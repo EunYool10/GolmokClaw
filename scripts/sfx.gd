@@ -1,0 +1,217 @@
+extends Node
+## Every sound is synthesised once at start-up, so the game ships no audio files.
+
+const RATE := 22050
+
+var streams: Dictionary = {}
+var pool: Array = []
+var loops: Dictionary = {}
+var _rng := RandomNumberGenerator.new()
+var _lp := 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_rng.seed = 11
+	_build()
+	for i in 10:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		pool.append(p)
+	for k in ["motor", "whir"]:
+		var lp := AudioStreamPlayer.new()
+		lp.stream = streams[k]
+		lp.volume_db = -60.0
+		add_child(lp)
+		loops[k] = lp
+	apply_sound()
+
+
+func apply_sound() -> void:
+	AudioServer.set_bus_mute(0, not bool(Save.data.get("sound", true)))
+
+
+func play(sname: String, db := 0.0, pitch := 1.0) -> void:
+	if not streams.has(sname):
+		return
+	var pick: AudioStreamPlayer = pool[0]
+	for p in pool:
+		var ap: AudioStreamPlayer = p
+		if not ap.playing:
+			pick = ap
+			break
+	pick.stream = streams[sname]
+	pick.volume_db = db
+	pick.pitch_scale = pitch
+	pick.play()
+
+
+func loop(sname: String, vol: float, pitch := 1.0) -> void:
+	var lp: AudioStreamPlayer = loops[sname]
+	if vol <= 0.01:
+		if lp.playing:
+			lp.stop()
+		return
+	lp.volume_db = linear_to_db(vol)
+	lp.pitch_scale = pitch
+	if not lp.playing:
+		lp.play()
+
+
+func stop_loops() -> void:
+	for k in loops:
+		(loops[k] as AudioStreamPlayer).stop()
+
+
+# --- synthesis ---------------------------------------------------------------
+
+func _buf(dur: float) -> PackedFloat32Array:
+	var a := PackedFloat32Array()
+	a.resize(int(dur * RATE))
+	return a
+
+
+func _wav(a: PackedFloat32Array, looped := false) -> AudioStreamWAV:
+	var b := PackedByteArray()
+	b.resize(a.size() * 2)
+	for i in a.size():
+		b.encode_s16(i * 2, int(clampf(a[i], -1.0, 1.0) * 30000.0))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = RATE
+	s.stereo = false
+	s.data = b
+	if looped:
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = a.size()
+	return s
+
+
+func _noise() -> float:
+	return _rng.randf_range(-1.0, 1.0)
+
+
+## One-pole low-pass noise; k near 0 = darker.
+func _dark(k: float) -> float:
+	_lp += (_noise() - _lp) * k
+	return _lp
+
+
+func _saw(x: float) -> float:
+	return 2.0 * (x - floor(x + 0.5))
+
+
+func _tone(f: float, t: float) -> float:
+	return sin(TAU * f * t) + 0.3 * sin(TAU * 2.0 * f * t) + 0.12 * sin(TAU * 3.0 * f * t)
+
+
+func _clink(t: float, at: float, amp: float) -> float:
+	var u := t - at
+	if u < 0.0:
+		return 0.0
+	var e := exp(-u * 30.0)
+	return amp * e * (0.5 * sin(TAU * 2680.0 * u) + 0.3 * sin(TAU * 4020.0 * u) + 0.2 * sin(TAU * 6150.0 * u))
+
+
+func _notes(seq: Array, each: float, tail: float, vol: float) -> PackedFloat32Array:
+	var a := _buf(each * seq.size() + tail)
+	for i in a.size():
+		var t := float(i) / RATE
+		var k := mini(int(t / each), seq.size() - 1)
+		var u := t - k * each
+		var env := minf(1.0, u * 200.0) * exp(-u * (3.0 if k == seq.size() - 1 else 9.0))
+		a[i] = _tone(seq[k], t) * env * vol
+	return a
+
+
+func _build() -> void:
+	var a: PackedFloat32Array
+
+	a = _buf(0.5)
+	for i in a.size():
+		var t := float(i) / RATE
+		var v := _clink(t, 0.0, 1.0) + _clink(t, 0.10, 0.55) + _clink(t, 0.17, 0.3)
+		if t > 0.32:
+			v += _dark(0.3) * exp(-(t - 0.32) * 55.0) * 0.7
+		a[i] = v * 0.45
+	streams["coin"] = _wav(a)
+
+	a = _buf(0.07)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = _noise() * exp(-t * 120.0) * 0.4 + sin(TAU * 1700.0 * t) * exp(-t * 80.0) * 0.3
+	streams["click"] = _wav(a)
+
+	a = _buf(0.34)
+	for i in a.size():
+		var t := float(i) / RATE
+		var f := 784.0 if t < 0.12 else 1175.0
+		var u := t if t < 0.12 else t - 0.12
+		a[i] = _tone(f, t) * minf(1.0, u * 300.0) * exp(-u * 8.0) * 0.22
+	streams["start"] = _wav(a)
+
+	a = _buf(0.07)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = sin(TAU * 1320.0 * t) * exp(-t * 45.0) * 0.35
+	streams["tick"] = _wav(a)
+
+	a = _buf(0.22)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = sin(TAU * 120.0 * t) * exp(-t * 25.0) * 0.5 + _dark(0.4) * exp(-t * 40.0) * 0.5
+	streams["drop"] = _wav(a)
+
+	a = _buf(0.5)
+	for i in a.size():
+		var t := float(i) / RATE
+		var f := 220.0 + 200.0 * t / 0.5
+		var env := minf(1.0, t * 30.0) * minf(1.0, (0.5 - t) * 20.0)
+		a[i] = (signf(sin(TAU * f * t)) * 0.10 + sin(TAU * 2.0 * f * t) * 0.08 + _noise() * 0.03) * env
+	streams["servo"] = _wav(a)
+
+	a = _buf(0.2)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = sin(TAU * 340.0 * t) * exp(-t * 30.0) * 0.35 + _noise() * exp(-t * 70.0) * 0.3
+	streams["clunk"] = _wav(a)
+
+	a = _buf(0.32)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = sin(TAU * (90.0 - 40.0 * t) * t) * exp(-t * 14.0) * 0.55 + _dark(0.15) * exp(-t * 20.0) * 0.6
+	streams["thud"] = _wav(a)
+
+	a = _buf(0.5)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = _dark(0.08) * minf(1.0, t * 12.0) * exp(-t * 6.0) * 0.9
+	streams["rustle"] = _wav(a)
+
+	streams["win"] = _wav(_notes([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.09, 0.55, 0.2))
+	streams["fail"] = _wav(_notes([392.0, 293.66], 0.17, 0.25, 0.18))
+
+	a = _buf(0.12)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = sin(TAU * 1568.0 * t) * exp(-t * 30.0) * 0.3 + sin(TAU * 2349.0 * t) * exp(-t * 40.0) * 0.15
+	streams["lamp"] = _wav(a)
+
+	a = _buf(0.12)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = _noise() * exp(-t * 80.0) * 0.45 + sin(TAU * 600.0 * t) * exp(-t * 50.0) * 0.3
+	streams["take"] = _wav(a)
+
+	a = _buf(0.5)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = 0.26 * _saw(100.0 * t) + 0.12 * sin(TAU * 200.0 * t) + 0.05 * _noise()
+	streams["motor"] = _wav(a, true)
+
+	a = _buf(0.5)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = 0.2 * sin(TAU * 150.0 * t) * (0.7 + 0.3 * sin(TAU * 8.0 * t)) + 0.1 * _saw(300.0 * t) + 0.04 * _noise()
+	streams["whir"] = _wav(a, true)
