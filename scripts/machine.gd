@@ -34,11 +34,21 @@ static var THEME_MAIN: Dictionary = {
 	"body": Color("#c8323d"), "panel": Color("#f1ede6"), "trim": Color("#1e2330"),
 	"sign": Color("#fff2d8"), "sign_text": Color("#c8323d"), "back": Color("#f5c3cf"),
 	"dots": Color("#fff7f9"), "mat": Color("#e4ddf0"), "button": Color("#ffc83a"), "ball": Color("#e23b3b"),
+	"set": "land", "title": "인형뽑기", "no": 1, "side": Vector3(1.58, 1.62, 0.14),
 }
-static var THEME_DECO: Dictionary = {
-	"body": Color("#2c7d8d"), "panel": Color("#eef1ef"), "trim": Color("#1b272d"),
-	"sign": Color("#e8f8fb"), "sign_text": Color("#2c7d8d"), "back": Color("#bfe2e8"),
-	"dots": Color("#f2fbfc"), "mat": Color("#efe7d6"), "button": Color("#ff8a3d"), "ball": Color("#2f6fd0"),
+static var THEME_EGG: Dictionary = {
+	"body": Color("#f7c935"), "panel": Color("#fbf6e8"), "trim": Color("#3b2a1a"),
+	"sign": Color("#fffaf0"), "sign_text": Color("#7a4a14"), "back": Color("#fff0c2"),
+	"dots": Color("#fffaf0"), "mat": Color("#f3ead8"), "button": Color("#e2553b"), "ball": Color("#e2553b"),
+	"set": "egg", "title": "계란이", "no": 2, "side": Vector3(-1.12, 1.62, 0.14),
+	"logo": "res://assets/egg_logo.png",
+}
+static var THEME_EGGS: Dictionary = {
+	"body": Color("#9d83d8"), "panel": Color("#f6f2fb"), "trim": Color("#2c2340"),
+	"sign": Color("#fbf8ff"), "sign_text": Color("#6a4bb0"), "back": Color("#e9e0fb"),
+	"dots": Color("#fbf8ff"), "mat": Color("#f1ecf8"), "button": Color("#ffcf3f"), "ball": Color("#7b3fc0"),
+	"set": "eggs", "title": "에그 뽑기", "no": 3, "side": Vector3(1.58, 1.62, 0.14),
+	"logo": "res://assets/eggs/logo.png", "logo_w": 0.42,
 }
 
 var decor := false
@@ -96,6 +106,12 @@ var btn_cap: MeshInstance3D
 var coin_node: Node3D
 var coin_led: MeshInstance3D
 var flap: Node3D
+var spot: SpotLight3D
+
+
+func set_quality(q: int) -> void:
+	if spot != null:
+		spot.shadow_enabled = q >= 1 and not decor
 
 var msg_text := ""
 var msg_t := 0.0
@@ -286,8 +302,33 @@ func _build_cabinet() -> void:
 	Mk.box(self, Vector3(0.84, 0.014, 0.03), Vector3(0, 1.672, 0.41), Mk.glow(Color("#fff4e2"), 2.2))
 	Mk.box(self, Vector3(0.92, 0.27, 0.12), Vector3(0, 1.915, 0.38), body)
 	Mk.box(self, Vector3(0.86, 0.21, 0.006), Vector3(0, 1.915, 0.442), Mk.glow(th.sign, 0.9))
-	Mk.label(self, "인형뽑기", Vector3(0, 1.93, 0.4455), 150, th.sign_text, Mk.font_b, 0.001)
-	Mk.label(self, "한 판에 코인 1개", Vector3(0, 1.838, 0.4455), 34, (th.sign_text as Color).darkened(0.2), Mk.font_b, 0.001)
+	var title: String = th.get("title", "인형뽑기")
+	Mk.label(self, title, Vector3(0, 1.93, 0.4455), 150 if title.length() <= 4 else 118, th.sign_text, Mk.font_b, 0.001)
+	if th.has("logo"):
+		_topper(load(th.logo))
+
+
+## A cut-out logo board standing on top of the sign (front shows the logo, back is plain).
+func _topper(tex: Texture2D) -> void:
+	var w: float = th.get("logo_w", 0.7)
+	var h := w * tex.get_height() / tex.get_width()
+	var front := StandardMaterial3D.new()
+	front.albedo_texture = tex
+	front.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	front.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	front.alpha_scissor_threshold = 0.5
+	front.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var back := front.duplicate() as StandardMaterial3D
+	back.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	back.albedo_color = Color(0.32, 0.3, 0.28)
+	var q := QuadMesh.new()
+	q.size = Vector2(w, h)
+	var y := 2.05 + h / 2.0 - 0.035
+	Mk.part(self, q, Vector3(0, y, 0.405), front)
+	Mk.part(self, q, Vector3(0, y, 0.4), back, Vector3(0, 180, 0))
+	Mk.box(self, Vector3(0.03, 0.06, 0.02), Vector3(-0.16, 2.06, 0.39), Mk.chrome())
+	Mk.box(self, Vector3(0.03, 0.06, 0.02), Vector3(0.16, 2.06, 0.39), Mk.chrome())
+	Mk.label(self, "%d번 기계 · 한 판에 코인 1개" % int(th.get("no", 1)), Vector3(0, 1.838, 0.4455), 34, (th.sign_text as Color).darkened(0.2), Mk.font_b, 0.001)
 	for i in 15:
 		var x := -0.42 + i * 0.06
 		bulbs.append(Mk.sph(self, 0.0085, Vector3(x, 2.035, 0.447), Mk.mat(Color("#6f6352")), Vector3.ONE, 12))
@@ -299,7 +340,7 @@ func _build_cabinet() -> void:
 	for i in 3:
 		bulbs.append(Mk.sph(self, 0.0085, Vector3(-0.445, 1.85 + i * 0.065, 0.447), Mk.mat(Color("#6f6352")), Vector3.ONE, 12))
 
-	var spot := SpotLight3D.new()
+	spot = SpotLight3D.new()
 	spot.position = Vector3(0, 1.665, 0.02)
 	spot.rotation_degrees = Vector3(-90, 0, 0)
 	spot.spot_range = 1.0
@@ -471,21 +512,49 @@ func _yaw() -> float:
 
 
 func fill(n: int) -> void:
+	if pset() == "egg":
+		_fill_flat(20)
+		return
 	var sp := _spots()
 	var bottom := sp.slice(0, 21)
 	var top := sp.slice(21)
 	bottom.shuffle()
 	top.shuffle()
 	var order := bottom + top
+	var pool := Plush.in_set(pset())
+	var rares: Array = pool.filter(func(x: Dictionary) -> bool: return Plush.rare(x))
+	var common: Dictionary = pool[0]
 	for i in mini(n, order.size()):
-		var t := Plush.pick(rng)
-		if i == 22:
-			t = Plush.by_id("whale")
-		elif i == 23:
-			t = Plush.by_id("dino")
+		var t := Plush.pick(rng, pset())
+		if i == 22 and rares.size() > 0:
+			t = rares[0]
+		elif i == 23 and rares.size() > 0:
+			t = rares[rares.size() - 1]
 		elif i >= 21 and Plush.rare(t):
-			t = Plush.by_id("bear")
+			t = common
 		spawn(t, order[i], _yaw())
+
+
+## Flat plushes (계란이) lie in low staggered layers with wider spacing.
+func _fill_flat(n: int) -> void:
+	var spots: Array = []
+	for layer in 3:
+		for gx in 4:
+			for gz in 4:
+				var x := -0.3 + gx * 0.2 + (0.1 if layer == 1 else 0.0)
+				var z := -0.3 + gz * 0.2 + (0.1 if layer == 1 else 0.0)
+				if absf(x) > 0.34 or absf(z) > 0.34 or (x < CX + 0.1 and z > CZ - 0.1):
+					continue
+				spots.append(Vector3(x + rng.randf_range(-0.015, 0.015), FLOOR_Y + 0.04 + layer * 0.075, z + rng.randf_range(-0.015, 0.015)))
+	var t := Plush.in_set(pset())[0] as Dictionary
+	for i in mini(n, spots.size()):
+		var b := spawn(t, spots[i], rng.randf_range(-PI, PI))
+		b.rotation.x = rng.randf_range(-0.12, 0.12)
+		b.rotation.z = rng.randf_range(-0.12, 0.12)
+
+
+func pset() -> String:
+	return th.get("set", "land")
 
 
 func spawn(t: Dictionary, pos: Vector3, yaw: float) -> RigidBody3D:
@@ -508,7 +577,7 @@ func restock() -> void:
 		var z := rng.randf_range(-0.33, 0.3)
 		if x < CX + 0.06 and z > CZ - 0.06:
 			x = rng.randf_range(0.0, 0.33)
-		spawn(Plush.pick(rng), Vector3(x, 1.42 + (i % 3) * 0.06, z), _yaw())
+		spawn(Plush.pick(rng, pset()), Vector3(x, 1.42 + (i % 3) * 0.06, z), _yaw())
 		await get_tree().create_timer(0.18, false, true).timeout
 
 
@@ -588,7 +657,7 @@ func take_prizes() -> Array:
 		rb.collision_layer = 0
 		rb.collision_mask = 0
 		var tw := create_tween()
-		tw.tween_property(rb, "global_position", rb.global_position + Vector3(0, 0.05, 0.42), 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(rb, "global_position", rb.global_position + global_basis.y * 0.05 + global_basis.z * 0.42, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		tw.tween_callback(rb.queue_free)
 	bin.clear()
 	if ids.size() > 0:
@@ -603,7 +672,7 @@ func pick_target() -> Vector3:
 	var best := Vector3(0.05, 1.1, -0.05)
 	var cands: Array = []
 	for b in plushes:
-		var c := _center(b) - global_position
+		var c := to_local(_center(b))
 		if absf(c.x) < 0.33 and absf(c.z) < 0.33 and not (c.x < CX + 0.05 and c.z > CZ - 0.05):
 			cands.append(c)
 	if cands.size() > 0:
@@ -1139,7 +1208,7 @@ func _safety() -> void:
 		var v := rb.linear_velocity
 		if v.length() > 2.2:
 			rb.linear_velocity = v.normalized() * 2.2
-		var p := rb.global_position - global_position
+		var p := to_local(rb.global_position)
 		if p.y < 0.6 or p.y > 1.75 or absf(p.x) > 0.5 or absf(p.z) > 0.5:
 			rb.global_position = global_position + Vector3(0.1, 1.45, -0.1)
 			rb.linear_velocity = Vector3.ZERO

@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- 계란이 logo for the 2번 기계 topper. Render:
+     chrome --headless=new --disable-gpu --hide-scrollbars --default-background-color=00000000
+            --window-size=1000,640 --screenshot=assets/egg_logo.png tools/egg_logo.html -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<svg width="1000" height="640" viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <path id="white" d="M70,330 C62,262 170,196 300,180 C380,170 470,150 590,150 C700,150 760,185 820,205 C900,232 960,290 962,350 C964,392 930,404 926,436 C920,500 800,520 690,492 C560,460 420,430 250,412 C140,400 76,380 70,330 Z"/>
+    <clipPath id="yolkclip"><ellipse cx="505" cy="215" rx="238" ry="128" transform="rotate(-3 505 215)"/></clipPath>
+  </defs>
+  <!-- one silhouette: outline drawn wide first, then the grey side band and the white top on top of it -->
+  <use href="#white" transform="translate(0,58)" fill="#111" stroke="#111" stroke-width="32" stroke-linejoin="round"/>
+  <use href="#white" fill="#111" stroke="#111" stroke-width="32" stroke-linejoin="round"/>
+  <use href="#white" transform="translate(0,58)" fill="#d9d9d9"/>
+  <use href="#white" transform="translate(0,29)" fill="#d9d9d9"/>
+  <use href="#white" fill="#ffffff"/>
+  <!-- yolk: darker crescent at the lower left, lighter face, outline -->
+  <g clip-path="url(#yolkclip)">
+    <ellipse cx="505" cy="215" rx="238" ry="128" transform="rotate(-3 505 215)" fill="#e0a54a"/>
+    <ellipse cx="530" cy="200" rx="236" ry="124" transform="rotate(-3 530 200)" fill="#ffd486"/>
+  </g>
+  <ellipse cx="505" cy="215" rx="238" ry="128" transform="rotate(-3 505 215)" fill="none" stroke="#111" stroke-width="16"/>
+  <!-- face -->
+  <path d="M375,178 C420,174 470,171 518,170" fill="none" stroke="#111" stroke-width="15" stroke-linecap="round"/>
+  <path d="M612,190 C645,199 678,214 710,232" fill="none" stroke="#111" stroke-width="15" stroke-linecap="round"/>
+  <path d="M575,250 C548,236 515,250 515,272 C515,296 548,306 575,294" fill="none" stroke="#111" stroke-width="14" stroke-linecap="round"/>
+</svg>
+</body>
+</html>

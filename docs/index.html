@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>골목 뽑기방</title>
+<meta name="description" content="늦은 밤 골목의 작은 인형뽑기 가게. 가게 안을 걸어 다니며 세 대의 뽑기 기계에서 인형을 뽑는 3D 게임이에요.">
+<link rel="icon" type="image/png" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="골목 뽑기방">
+<meta property="og:title" content="골목 뽑기방">
+<meta property="og:description" content="늦은 밤 골목의 작은 인형뽑기 가게. 가게 안을 걸어 다니며 세 대의 뽑기 기계에서 인형을 뽑아요.">
+<meta property="og:url" content="https://eunyool10.github.io/GolmokClaw/">
+<meta property="og:image" content="https://eunyool10.github.io/GolmokClaw/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="골목 뽑기방 — 빨강·노랑·보라 뽑기 기계가 있는 가게 안">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="골목 뽑기방">
+<meta name="twitter:description" content="늦은 밤 골목의 작은 인형뽑기 가게. 세 대의 뽑기 기계에서 인형을 뽑아요.">
+<meta name="twitter:image" content="https://eunyool10.github.io/GolmokClaw/og.jpg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  @font-face { font-family: "Galmuri11"; src: url("fonts/Galmuri11-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  /* layout: one 880px column; white page with a light band behind the download table and the history */
+  :root {
+    --bg: #ffffff; --band: #f4f5f7; --ink: #1f2328; --muted: #5b6470; --line: #e3e5e8;
+    --accent: #c8323d; --accent-ink: #ffffff; --row: #fbf3f3;
+    --f-title: "Galmuri11", "Pretendard", system-ui, sans-serif;
+    --f-body: "Pretendard", system-ui, -apple-system, "Malgun Gothic", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121418; --band: #191c21; --ink: #e9eaec; --muted: #a3a9b3; --line: #2b2f36; --accent: #e0545e; --accent-ink: #ffffff; --row: #24191b; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 var(--f-body); word-break: keep-all; }
+  a { color: inherit; }
+  .wrap { max-width: 880px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; gap: 14px; min-height: 60px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 700 18px var(--f-title); }
+  .brand img { width: 30px; height: 30px; border-radius: 6px; }
+  nav { margin-left: auto; display: flex; gap: 18px; font-size: 15px; }
+  nav a { text-decoration: none; color: var(--muted); }
+  nav a:hover, nav a:focus-visible { color: var(--ink); text-decoration: underline; }
+  h1 { font: 700 44px/1.2 var(--f-title); margin: 40px 0 10px; letter-spacing: 0; }
+  h2 { font: 700 24px/1.3 var(--f-title); margin: 0 0 18px; }
+  .lead { font-size: 18px; color: var(--muted); margin: 0 0 24px; max-width: 60ch; }
+  figure { margin: 0; }
+  figure img, .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  section { padding: 44px 0; }
+  .band { background: var(--band); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-weight: 600; color: var(--muted); font-size: 13px; border-bottom: 2px solid var(--ink); }
+  td.num { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  tr.mine td { background: var(--row); }
+  .here { display: block; color: var(--accent); font-size: 13px; font-weight: 600; }
+  .here[hidden] { display: none; }
+  .btn { display: inline-block; padding: 9px 16px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600; white-space: nowrap; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:focus-visible, nav a:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .notes { margin: 22px 0 0; padding: 0 0 0 20px; color: var(--muted); font-size: 15px; }
+  .notes li { margin: 4px 0; }
+  .machine { display: grid; grid-template-columns: 300px 1fr; gap: 22px; padding: 22px 0; border-top: 1px solid var(--line); }
+  .machine:first-of-type { border-top: 0; padding-top: 0; }
+  .machine h3 { margin: 0 0 6px; font: 700 18px var(--f-title); }
+  .machine p { margin: 0; color: var(--muted); }
+  .machine .count { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+  .tbl-wrap { overflow-x: auto; }
+  .hist td:first-child { white-space: nowrap; font-weight: 600; width: 90px; }
+  .hist td:nth-child(2) { white-space: nowrap; color: var(--muted); width: 120px; font-variant-numeric: tabular-nums; }
+  footer { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; }
+  @media (max-width: 640px) {
+    h1 { font-size: 34px; }
+    .machine { grid-template-columns: 1fr; }
+    .pair { grid-template-columns: 1fr; }
+    nav { margin-left: 0; width: 100%; padding-bottom: 10px; }
+    td.hide-sm, th.hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.png" alt="">골목 뽑기방</a>
+    <nav aria-label="페이지 안 바로 가기">
+      <a href="#download">내려받기</a><a href="#machines">기계</a><a href="#controls">조작</a><a href="#changes">바뀐 점</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <h1>골목 뽑기방</h1>
+    <p class="lead">늦은 밤 골목의 작은 인형뽑기 가게예요. 가게 안을 걸어 다니다가 세 대의 뽑기 기계에서 인형을 뽑고, 뽑은 인형은 선반과 도감에 모여요.</p>
+    <figure><img src="title.jpg" width="1280" height="673" alt="가게 안. 노란 계란이 기계, 빨간 인형뽑기 기계, 선반, 보라색 에그 뽑기 기계가 보여요."></figure>
+  </div>
+
+  <section id="download" class="band" style="margin-top:44px">
+    <div class="wrap">
+      <h2>내려받기 <span style="color:var(--muted);font-family:var(--f-body);font-size:16px;font-weight:500">1.1.0</span></h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>기기</th><th class="hide-sm">파일</th><th>크기</th><th></th></tr></thead>
+          <tbody>
+            <tr id="r-setup"><td>Windows 설치 프로그램<span class="here" hidden>이 기기에 맞는 파일</span></td><td class="hide-sm num">GolmokClaw-Setup-1.1.0.exe</td><td class="num">35MB</td><td><a class="btn" href="https://github.com/EunYool10/GolmokClaw/releases/download/v1.1.0/GolmokClaw-Setup-1.1.0.exe">내려받기</a></td></tr>
+            <tr id="r-zip"><td>Windows 압축 파일 (설치 없이)</td><td class="hide-sm num">GolmokClaw-1.1.0-windows.zip</td><td class="num">46MB</td><td><a class="btn" href="https://github.com/EunYool10/GolmokClaw/releases/download/v1.1.0/GolmokClaw-1.1.0-windows.zip">내려받기</a></td></tr>
+            <tr id="r-apk"><td>안드로이드 앱 (APK)<span class="here" hidden>이 기기에 맞는 파일</span></td><td class="hide-sm num">GolmokClaw-1.1.0.apk</td><td class="num">35MB</td><td><a class="btn" href="https://github.com/EunYool10/GolmokClaw/releases/download/v1.1.0/GolmokClaw-1.1.0.apk">내려받기</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="notes">
+        <li>Windows에서 처음 실행할 때 'Windows의 PC 보호' 창이 뜨면 <b>추가 정보 → 실행</b>을 눌러 주세요.</li>
+        <li>안드로이드에서는 내려받은 파일을 열고, 처음이라면 <b>출처를 알 수 없는 앱 설치</b>를 허용해 주세요.</li>
+        <li>새 버전이 나오면 게임 시작 화면에서 알려 드려요. 메뉴의 <b>새 버전 받기</b>를 누르면 이 페이지가 열려요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="machines">
+    <div class="wrap">
+      <h2>세 대의 기계</h2>
+      <div class="machine">
+        <img class="shot" src="play.jpg" width="1280" height="673" alt="빨간 1번 기계의 집게가 인형을 들어 올리는 모습" loading="lazy">
+        <div><h3>1번 기계 · 인형뽑기</h3><p>골목 친구들 <span class="count">10종</span>. 곰, 고양이, 토끼, 병아리, 개구리, 펭귄, 돼지, 판다가 있고, 큰 고래와 아기 공룡은 잘 안 나와요.</p></div>
+      </div>
+      <div class="machine">
+        <img class="shot" src="egg.jpg" width="1280" height="673" alt="노란 2번 기계 안에 납작한 계란이 인형이 가득한 모습" loading="lazy">
+        <div><h3>2번 기계 · 계란이</h3><p>계란이만 들어 있는 노란 기계예요. 납작해서 집기 어렵지만, 한 번 뽑으면 선반에 계란이가 올라가요.</p></div>
+      </div>
+      <div class="machine">
+        <img class="shot" src="eggs.jpg" width="1280" height="673" alt="보라색 3번 기계 안에 여러 무늬의 계란 인형이 가득한 모습" loading="lazy">
+        <div><h3>3번 기계 · 에그 뽑기</h3><p>계란이의 모험에 나오는 계란 <span class="count">302종</span>. 운영진 전용 계란은 더 드물게 나와요. 뽑은 계란은 오른쪽 벽의 에그 도감에 하나씩 채워져요.</p></div>
+      </div>
+      <div class="pair">
+        <figure><img src="shelf.jpg" width="1280" height="673" alt="뽑은 인형이 올라간 선반" loading="lazy"><figcaption>내가 뽑은 인형 선반</figcaption></figure>
+        <figure><img src="eggbook.jpg" width="1280" height="673" alt="계란판 모양의 에그 도감" loading="lazy"><figcaption>에그 도감 (30종씩 11쪽)</figcaption></figure>
+      </div>
+      <ul class="notes">
+        <li>코인은 30초마다 1개씩 생기고 10개까지 모여요.</li>
+        <li>한 기계에서 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요.</li>
+        <li>한 기계의 인형을 모두 모으면 코인 10개를 선물로 받아요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="controls" class="band">
+    <div class="wrap">
+      <h2>조작</h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>하는 일</th><th>키보드 · 마우스</th><th>게임패드</th><th>휴대폰</th></tr></thead>
+          <tbody>
+            <tr><td>걷기 · 둘러보기</td><td>W A S D, 마우스</td><td>왼쪽 · 오른쪽 스틱</td><td>왼쪽 아래 누르고 움직이기, 오른쪽 끌기</td></tr>
+            <tr><td>기계 앞에 서기</td><td>E, 왼쪽 클릭</td><td>A</td><td>[사용]</td></tr>
+            <tr><td>코인 넣기</td><td>E</td><td>X</td><td>[코인 넣기]</td></tr>
+            <tr><td>집게 옮기기</td><td>방향키, 조이스틱 끌기</td><td>왼쪽 스틱</td><td>왼쪽 아래 누르고 움직이기</td></tr>
+            <tr><td>집게 내리기</td><td>Space</td><td>A</td><td>[내리기]</td></tr>
+            <tr><td>시점 바꾸기</td><td>C</td><td>Y</td><td>[시점]</td></tr>
+            <tr><td>인형 꺼내기</td><td>F</td><td>A</td><td>[꺼내기]</td></tr>
+            <tr><td>기계에서 물러나기</td><td>Q</td><td>B</td><td>[물러나기]</td></tr>
+            <tr><td>메뉴 · 설정</td><td>Esc</td><td>Start</td><td>[메뉴]</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="changes">
+    <div class="wrap">
+      <h2>바뀐 점</h2>
+      <table class="hist">
+        <tbody>
+          <tr><td>1.1.0</td><td>2026-12-01</td><td>노란 계란이 기계와 보라색 에그 뽑기 기계(계란 302종, 에그 도감)를 새로 열었어요. 배경 음악과 가게 소리, 설정(음량·화면·그래픽)이 생기고, 새 버전 알림과 안드로이드 앱, 설치 프로그램을 더했어요.</td></tr>
+          <tr><td>1.0.0</td><td>2026-11-30</td><td>골목 뽑기방을 처음 열었어요.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>저작권 소유: 은율</span>
+    <a href="https://github.com/EunYool10/GolmokClaw/blob/main/LICENSES.txt">글꼴 · 라이선스 안내</a>
+  </div>
+</footer>
+<script>
+  (function () {
+    var ua = navigator.userAgent || '';
+    var id = /Android/i.test(ua) ? 'r-apk' : (/Windows/i.test(ua) ? 'r-setup' : '');
+    if (!id) return;
+    var row = document.getElementById(id);
+    row.classList.add('mine');
+    var tag = row.querySelector('.here');
+    if (tag) tag.hidden = false;
+    row.parentNode.insertBefore(row, row.parentNode.firstChild);
+  })();
+</script>
+</body>
+</html>

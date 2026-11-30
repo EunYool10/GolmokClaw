@@ -32,6 +32,9 @@ var list: VBoxContainer
 var page := ""
 var ctx := ""
 var fade: ColorRect
+var touch: TouchPad
+var menu_sub: Label
+var update_ver := ""
 var _blink := 0.0
 var _keys_sig := ""
 var _prompt_sig := ""
@@ -195,6 +198,11 @@ func _ready() -> void:
 	_style(credit, Mk.ui, 22, Color(0.95, 0.94, 0.9, 0.6))
 	title_box.add_child(credit)
 
+	if Save.mobile():
+		touch = TouchPad.new()
+		touch.visible = false
+		root.add_child(touch)
+
 	_build_menu()
 
 	fade = ColorRect.new()
@@ -321,7 +329,11 @@ func set_coins(n: int, next_s: float) -> void:
 
 func show_layer(mode: String) -> void:
 	var play := mode == "walk" or mode == "machine" or mode == "inspect"
-	keys_bar.visible = play
+	keys_bar.visible = play and touch == null
+	if touch != null:
+		touch.visible = play
+		touch.look_on = mode == "walk"
+		touch.reset()
 	coin_box.visible = play
 	cross.visible = mode == "walk"
 	prompt.visible = mode == "walk"
@@ -402,18 +414,18 @@ func _build_menu() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	var h2 := Label.new()
-	h2.text = "골목 뽑기방 1번 기계"
-	h2.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_style(h2, Mk.ui, 22, AMBER_DIM)
-	head.add_child(h2)
+	menu_sub = Label.new()
+	menu_sub.text = "골목 뽑기방"
+	menu_sub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_style(menu_sub, Mk.ui, 22, AMBER_DIM)
+	head.add_child(menu_sub)
 	vb.add_child(_rule())
 	list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 2)
 	vb.add_child(list)
 	vb.add_child(_rule())
 	var foot := Label.new()
-	foot.text = "↑↓ 고르기    Enter 확인    Esc 닫기"
+	foot.text = "눌러서 고르기" if Save.mobile() else "↑↓ 고르기    ←→ 바꾸기    Enter 확인    Esc 닫기"
 	_style(foot, Mk.ui, 22, AMBER_DIM)
 	vb.add_child(foot)
 
@@ -434,7 +446,8 @@ func hide_menu() -> void:
 
 
 ## context: "walk", "machine", ... decides which rows the main page shows.
-func show_menu(p: String, context := "") -> void:
+## keep: the action of the row that should get focus (after a value changes).
+func show_menu(p: String, context := "", keep := "") -> void:
 	page = p
 	if context != "":
 		ctx = context
@@ -442,33 +455,57 @@ func show_menu(p: String, context := "") -> void:
 		list.remove_child(c)
 		c.queue_free()
 	var first: Button = null
+	var mob := Save.mobile()
 	match p:
 		"main":
 			first = _row("계속하기", "resume")
 			if ctx == "machine":
 				_row("기계에서 물러나기", "leave")
-			_row("소리  " + ("켜짐" if bool(Save.data.sound) else "꺼짐"), "sound")
-			_row("마우스 감도  " + ["느리게", "보통", "빠르게"][int(Save.data.sens)], "sens")
+			_row("설정", "settings")
 			_row("조작 방법", "help")
+			if update_ver != "":
+				_row("새 버전 받기  " + update_ver, "update")
 			_row("기록 지우기", "reset")
-			if not OS.has_feature("web") and not OS.has_feature("mobile"):
+			if not OS.has_feature("web") and not mob:
 				_row("게임 끝내기", "quit")
+		"settings":
+			first = _row("배경음  " + _bar(int(Save.data.bgm)), "bgm", false, true)
+			_row("효과음  " + _bar(int(Save.data.sfx)), "sfx", false, true)
+			if not mob:
+				_row("화면  " + ("전체 화면" if bool(Save.data.full) else "창"), "full", false, true)
+			_row("그래픽  " + ["낮음", "보통", "높음"][int(Save.data.quality)], "quality", false, true)
+			_row(("화면 끌기 감도  " if mob else "마우스 감도  ") + ["느리게", "보통", "빠르게"][int(Save.data.sens)], "sens", false, true)
+			_row("돌아가기", "back")
 		"help":
 			var g := GridContainer.new()
 			g.columns = 2
 			g.add_theme_constant_override("h_separation", 30)
 			g.add_theme_constant_override("v_separation", 8)
-			for pair in [
-				["걷기", "W A S D · 마우스로 둘러보기"],
-				["기계 앞에 서기", "E (기계를 바라보고)"],
-				["코인 넣기", "E · 코인 넣는 곳 클릭"],
-				["집게 옮기기", "방향키 · 조이스틱 끌기"],
-				["집게 내리기", "Space · 노란 버튼 클릭"],
-				["시점 바꾸기", "C · 옆에서 보면 앞뒤가 잘 보여요"],
-				["인형 꺼내기", "F · 꺼내는 곳 클릭"],
-				["기계에서 물러나기", "Q"],
-				["게임패드", "왼쪽 스틱 · A · X 코인 · B 물러나기"],
-			]:
+			var rows: Array
+			if mob:
+				rows = [
+					["걷기", "왼쪽 아래를 누른 채 움직이기"],
+					["둘러보기", "오른쪽 화면 끌기"],
+					["기계 앞에 서기", "기계를 보고 [사용]"],
+					["집게 옮기기", "왼쪽 아래를 누른 채 움직이기"],
+					["집게 내리기", "[내리기] · 노란 버튼 누르기"],
+					["시점 바꾸기", "[시점] · 옆에서 보면 앞뒤가 잘 보여요"],
+					["인형 꺼내기", "[꺼내기] · 꺼내는 곳 누르기"],
+				]
+			else:
+				rows = [
+					["걷기", "W A S D · 마우스로 둘러보기"],
+					["기계 앞에 서기", "E (기계를 바라보고)"],
+					["코인 넣기", "E · 코인 넣는 곳 클릭"],
+					["집게 옮기기", "방향키 · 조이스틱 끌기"],
+					["집게 내리기", "Space · 노란 버튼 클릭"],
+					["시점 바꾸기", "C · 옆에서 보면 앞뒤가 잘 보여요"],
+					["인형 꺼내기", "F · 꺼내는 곳 클릭"],
+					["기계에서 물러나기", "Q"],
+					["전체 화면", "F11"],
+					["게임패드", "왼쪽 스틱 · A · X 코인 · B 물러나기"],
+				]
+			for pair in rows:
 				var a := Label.new()
 				a.text = pair[0]
 				_style(a, Mk.ui, 22, AMBER)
@@ -478,15 +515,23 @@ func show_menu(p: String, context := "") -> void:
 				_style(b, Mk.ui, 22, AMBER_DIM)
 				g.add_child(b)
 			list.add_child(g)
-			_note("코인은 30초마다 1개씩 생기고 10개까지 모여요. 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요.")
+			_note("코인은 30초마다 1개씩 생기고 10개까지 모여요. 기계마다 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요. 한 기계의 인형을 다 모으면 코인 10개를 선물로 받아요.")
 			first = _row("돌아가기", "back")
 		"reset":
-			_note("뽑은 인형, 코인, 행운 램프가 모두 처음 상태로 돌아가요. 지운 기록은 되돌릴 수 없어요.")
+			_note("뽑은 인형, 코인, 행운 램프가 모두 처음 상태로 돌아가요. 설정은 그대로예요. 지운 기록은 되돌릴 수 없어요.")
 			first = _row("그대로 두기", "back")
 			_row("모두 지우기", "reset_yes", true)
 	menu.visible = true
+	if keep != "":
+		for c in list.get_children():
+			if c is Button and c.get_meta("action", "") == keep:
+				first = c
 	if first != null:
 		first.call_deferred("grab_focus")
+
+
+func _bar(v: int) -> String:
+	return "■".repeat(v) + "□".repeat(10 - v)
 
 
 ## Joins Hangul syllables with a word joiner so lines only break at spaces.
@@ -517,11 +562,13 @@ func _gap(h: int) -> void:
 	list.add_child(c)
 
 
-func _row(text: String, action: String, danger := false) -> Button:
+## adjust: Enter/click/→ sends "<action>+", ← sends "<action>-".
+func _row(text: String, action: String, danger := false, adjust := false) -> Button:
 	var b := Button.new()
 	b.text = "   " + text
 	b.flat = true
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.set_meta("action", action)
 	var col := RED if danger else AMBER
 	_style(b, Mk.ui, 33, Color(col, 0.62))
 	for st in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
@@ -533,7 +580,13 @@ func _row(text: String, action: String, danger := false) -> Button:
 	b.focus_exited.connect(func() -> void: b.text = "   " + text)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
-		act.emit(action))
+		act.emit(action + "+" if adjust else action))
+	if adjust:
+		b.gui_input.connect(func(e: InputEvent) -> void:
+			if e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"):
+				b.accept_event()
+				Sfx.play("click")
+				act.emit(action + ("-" if e.is_action_pressed("ui_left") else "+")))
 	list.add_child(b)
 	return b
 

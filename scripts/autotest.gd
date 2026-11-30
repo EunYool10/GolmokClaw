@@ -1,12 +1,16 @@
 extends Node
-## Debug-only checks. Run:
+## Debug-only checks (not exported). Run:
 ##   godot --path . -- --autotest=<dir> --intro --shots --lineup
-##   godot --headless --fixed-fps 120 --path . -- --autotest=<dir> --sim=40
+##   godot --path . -- --autotest=<dir> --feel           (keyboard-driven play)
+##   godot --path . -- --autotest=<dir> --touch --touchtest
+##   godot --headless --fixed-fps 120 --path . -- --autotest=<dir> --sim=40 [--m=1]
+##   godot --path . -- --autotest=<dir> --icon
 
 var main: Node3D
 var dir := ""
 var n := 0
 var rng := RandomNumberGenerator.new()
+var fails: Array = []
 
 
 func _wait(sec: float) -> void:
@@ -31,6 +35,12 @@ func _shot(sname: String) -> void:
 	print("shot ", sname)
 
 
+func _check(ok: bool, what: String) -> void:
+	print(("PASS " if ok else "FAIL ") + what)
+	if not ok:
+		fails.append(what)
+
+
 func run(m: Node3D, args: Dictionary) -> void:
 	main = m
 	dir = args.dir
@@ -48,11 +58,337 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await shots()
 	if args.has("lineup"):
 		await lineup()
+	if args.has("feel"):
+		await feel()
+	if args.has("touchtest"):
+		await touchtest()
 	if args.has("sim"):
-		await sim(int(args.sim))
+		await sim(int(args.sim), int(args.get("m", "0")))
 	if args.has("icon"):
 		await iconshot()
+	if not fails.is_empty():
+		print("FAILURES: ", fails)
 	get_tree().quit()
+
+
+func intro() -> void:
+	main._intro()
+	await _wait(1.25)
+	await _shot("intro_coin")
+	await _until(func() -> bool: return main.machines[0].yool_held, 12.0)
+	await _wait(1.3)
+	await _shot("intro_lift")
+	await _until(func() -> bool: return main.mode == "title", 12.0)
+	await _wait(1.3)
+	await _shot("title")
+
+
+func shots() -> void:
+	main._start_walk()
+	await _wait(1.5)
+	await _shot("walk")
+	for i in 3:
+		var mc: Machine = main.machines[i]
+		main._enter_machine(i)
+		await _wait(1.0)
+		main._coin()
+		await _wait(0.6)
+		await _shot("m%d_front" % i)
+		var t := mc.pick_target()
+		mc.car = Vector2(t.x, t.z)
+		await _wait(0.5)
+		main._set_view("side")
+		await _wait(1.1)
+		await _shot("m%d_side" % i)
+		main._set_view("front")
+		await _wait(0.9)
+		mc.drop()
+		await _until(func() -> bool: return mc.state == Machine.S.RETURN or mc.state == Machine.S.IDLE, 10.0)
+		await _wait(0.4)
+		await _shot("m%d_lift" % i)
+		print("grab ", mc.last)
+		await _until(func() -> bool: return mc.state == Machine.S.IDLE, 15.0)
+		if mc.bin.is_empty():
+			var b: RigidBody3D = mc.plushes[0]
+			b.global_position = mc.global_transform * Vector3(-0.32, 1.25, 0.32)
+			b.linear_velocity = Vector3.ZERO
+		await _until(func() -> bool: return main.view == "prize", 6.0)
+		await _wait(1.0)
+		if i >= 1:
+			await _shot("m%d_prize" % i)
+		main._take()
+		await _wait(1.2)
+		main._set_view("front")
+		await _wait(0.6)
+		main._leave_machine()
+		await _wait(0.3)
+	Save.data.owned["cat"] = 2
+	Save.data.owned["whale"] = 1
+	for t in Plush.in_set("egg"):
+		Save.data.owned[t.id] = 1
+	Save.data.done = ["egg"]
+	main.shelf.refresh()
+	main._enter_inspect("shelf")
+	await _wait(1.2)
+	await _shot("shelf")
+	for k in ["e_white", "e_st-amethyst", "e_bee", "e_panda", "e_angel", "e_ladybug", "e_bunny"]:
+		Save.data.owned[k] = 1
+	main.eggbook.refresh()
+	main._set_mode("walk")
+	main._enter_inspect("eggbook")
+	await _wait(1.2)
+	await _shot("eggbook")
+	main._turn(1)
+	await _wait(0.3)
+	await _shot("eggbook_p2")
+	main._set_mode("walk")
+	main.player.global_position = Vector3(0.6, 0, 2.2)
+	main.yaw = deg_to_rad(-55)
+	main.pitch = -0.1
+	await _wait(1.0)
+	await _shot("walk_right")
+	main._pause()
+	await _wait(0.3)
+	await _shot("menu")
+	main.hud.show_menu("settings")
+	await _wait(0.2)
+	await _shot("settings")
+	main._unpause()
+
+
+func lineup() -> void:
+	var root := Node3D.new()
+	root.position = Vector3(0, 0, 8)
+	main.add_child(root)
+	Mk.box(root, Vector3(3, 0.02, 1.6), Vector3(0, 0.99, 0.2), Mk.mat(Color("#e9e5dd"), 0.9))
+	Mk.box(root, Vector3(3, 1.2, 0.02), Vector3(0, 1.5, -0.4), Mk.mat(Color("#e9e5dd"), 0.9))
+	var lt := OmniLight3D.new()
+	lt.position = Vector3(0.3, 1.8, 1.1)
+	lt.omni_range = 4.0
+	lt.light_energy = 0.8
+	root.add_child(lt)
+	var ids: Array = ["egg", "e_white", "e_bee", "e_st-amethyst", "e_panda", "e_angel", "e_bee"]
+	for i in ids.size():
+		var tp := Plush.by_id(ids[i])
+		var v := Plush.visual(tp)
+		root.add_child(v)
+		v.position = Vector3(-0.66 + i * 0.22, 1.0 - Plush.bottom(tp), 0.0)
+		v.rotation_degrees = Vector3(0, 180 if i == ids.size() - 1 else 12, 0)
+	main.mode = "intro"
+	main.cam.fov = 50.0
+	main.cam.global_position = root.global_position + Vector3(0, 1.24, 0.95)
+	main.cam.look_at(root.global_position + Vector3(0, 1.07, 0.0))
+	await _wait(0.6)
+	await _shot("lineup_eggs")
+	main.mode = "walk"
+
+
+func _key(action: String, on: bool) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = on
+	Input.parse_input_event(e)
+
+
+func _hold(action: String, sec: float) -> void:
+	Input.action_press(action)
+	await _wait(sec)
+	Input.action_release(action)
+
+
+## Plays through the real input path: walk, bump into things, use the machine, steer the claw.
+func feel() -> void:
+	main._start_walk()
+	main.player.global_position = main.START_POS
+	main.yaw = 0.0
+	main.pitch = -0.06
+	await _wait(0.5)
+	var p0: Vector3 = main.player.global_position
+	await _hold("fwd", 1.0)
+	await _wait(0.2)
+	var moved: float = p0.distance_to(main.player.global_position)
+	_check(moved > 1.0 and moved < 1.8, "걷기 1초에 %.2fm (1.0~1.8)" % moved)
+	await _hold("fwd", 3.0)
+	await _wait(0.2)
+	var z: float = main.player.global_position.z
+	_check(z > 0.6, "기계 앞에서 막힘 z=%.2f" % z)
+	main.yaw = 0.0
+	main.pitch = -0.35
+	await _wait(0.3)
+	_check(main.focus.begins_with("machine:0"), "기계를 보면 사용 표시 (focus=%s)" % main.focus)
+	_key("use", true)
+	await _wait(0.05)
+	_key("use", false)
+	await _wait(0.9)
+	_check(main.mode == "machine", "E로 기계 앞에 서기")
+	var mc: Machine = main.machine
+	var coins := int(Save.data.coins)
+	_key("coin", true)
+	await _wait(0.05)
+	_key("coin", false)
+	await _wait(0.3)
+	_check(mc.state == Machine.S.PLAY and int(Save.data.coins) == coins - 1, "E로 코인 넣기")
+	var c0: Vector2 = mc.car
+	await _hold("m_right", 1.5)
+	await _wait(0.4)
+	var dx: float = mc.car.x - c0.x
+	_check(dx > 0.2, "→ 1.5초에 집게가 오른쪽으로 %.2fm" % dx)
+	await _hold("m_fwd", 1.0)
+	await _wait(0.4)
+	_check(mc.car.y < c0.y - 0.1, "↑ 누르면 집게가 안쪽으로 (z %.2f → %.2f)" % [c0.y, mc.car.y])
+	_key("view", true)
+	await _wait(0.05)
+	_key("view", false)
+	await _wait(0.9)
+	var c1: Vector2 = mc.car
+	await _hold("m_right", 1.0)
+	await _wait(0.4)
+	_check(mc.car.y < c1.y - 0.1, "옆 시점에서 → 는 화면 오른쪽(안쪽)으로 (z %.2f → %.2f)" % [c1.y, mc.car.y])
+	_key("drop", true)
+	await _wait(0.05)
+	_key("drop", false)
+	await _wait(0.2)
+	_check(mc.state == Machine.S.DROP, "Space로 내리기")
+	var ok := await _until(func() -> bool: return mc.state == Machine.S.IDLE, 20.0)
+	_check(ok, "한 판이 끝나고 기다림 상태로 돌아옴 (%s)" % str(mc.last))
+	await _wait(1.0)
+	if main.view == "prize":
+		_key("take", true)
+		await _wait(0.05)
+		_key("take", false)
+		await _wait(1.0)
+	_key("leave", true)
+	await _wait(0.05)
+	_key("leave", false)
+	await _wait(0.9)
+	_check(main.mode == "walk", "Q로 물러나기")
+	main.player.global_position = Vector3(-1.6, 0, 1.6)
+	main.yaw = deg_to_rad(90)
+	await _hold("fwd", 2.5)
+	_check(main.player.global_position.x > -2.3, "동전 교환기에 막힘 x=%.2f" % main.player.global_position.x)
+	main.player.global_position = Vector3(0.3, 0, 3.0)
+	main.yaw = PI
+	await _hold("fwd", 3.0)
+	_check(main.player.global_position.z < 4.3, "앞벽에 막힘 z=%.2f" % main.player.global_position.z)
+
+
+## Drives the phone controls with fake screen touches.
+func _touch(idx: int, p: Vector2, on: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = idx
+	e.position = get_viewport().get_final_transform() * p
+	e.pressed = on
+	Input.parse_input_event(e)
+
+
+func _drag(idx: int, a: Vector2, b: Vector2, steps: int) -> void:
+	for i in steps:
+		var e := InputEventScreenDrag.new()
+		e.index = idx
+		var p := a.lerp(b, float(i + 1) / steps)
+		var xf := get_viewport().get_final_transform()
+		e.position = xf * p
+		e.relative = xf.basis_xform((b - a) / steps)
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+
+
+func touchtest() -> void:
+	var tp: TouchPad = main.hud.touch
+	_check(tp != null, "터치 조작 화면이 있음")
+	if tp == null:
+		return
+	main._start_walk()
+	await _wait(0.6)
+	await _shot("touch_walk")
+	var s := tp.size
+	var p0: Vector3 = main.player.global_position
+	var a := Vector2(200, s.y - 200)
+	_touch(0, a, true)
+	await _drag(0, a, a + Vector2(0, -90), 6)
+	await _wait(1.0)
+	_touch(0, a + Vector2(0, -90), false)
+	await _wait(0.2)
+	_check(main.player.global_position.z < p0.z - 0.6, "왼쪽 스틱으로 앞으로 걷기 (z %.2f → %.2f)" % [p0.z, main.player.global_position.z])
+	var y0: float = main.yaw
+	var r := Vector2(s.x * 0.65, s.y * 0.4)
+	_touch(1, r, true)
+	await _drag(1, r, r + Vector2(-120, 0), 6)
+	_touch(1, r + Vector2(-120, 0), false)
+	await _wait(0.2)
+	_check(main.yaw > y0 + 0.2, "오른쪽 끌어서 둘러보기 (yaw %.2f → %.2f)" % [y0, main.yaw])
+	main._enter_machine(0)
+	await _wait(1.0)
+	var mc: Machine = main.machine
+	var btn := Vector2(s.x - 150, s.y - 171)
+	_touch(2, btn, true)
+	await _wait(0.1)
+	_touch(2, btn, false)
+	await _wait(0.4)
+	_check(mc.state == Machine.S.PLAY, "[코인 넣기] 버튼")
+	await _shot("touch_machine")
+	var c0: Vector2 = mc.car
+	_touch(0, a, true)
+	await _drag(0, a, a + Vector2(90, 0), 6)
+	await _wait(1.2)
+	_touch(0, a + Vector2(90, 0), false)
+	await _wait(0.3)
+	_check(mc.car.x > c0.x + 0.15, "스틱으로 집게 옮기기 (x %.2f → %.2f)" % [c0.x, mc.car.x])
+	_touch(2, btn, true)
+	await _wait(0.1)
+	_touch(2, btn, false)
+	await _wait(0.3)
+	_check(mc.state == Machine.S.DROP, "[내리기] 버튼")
+	await _until(func() -> bool: return mc.state == Machine.S.IDLE, 20.0)
+
+
+func sim(count: int, mi: int) -> void:
+	main._start_walk()
+	main._enter_machine(mi)
+	var mc: Machine = main.machine
+	var o := Vector2(mc.global_position.x, mc.global_position.z)
+	await _wait(3.0)
+	var wins := 0
+	var grabs := 0
+	var slips := {}
+	var qsum := 0.0
+	var stuck := 0
+	var t0 := Time.get_ticks_msec()
+	for i in count:
+		Save.data.coins = 10
+		Save.data.miss = {"land": 0, "egg": 0}
+		main._coin()
+		await _wait(0.1)
+		var t := mc.pick_target()
+		var aim := Vector2(t.x, t.z) + Vector2(rng.randfn(0.0, 0.012), rng.randfn(0.0, 0.012))
+		mc.car = aim.clamp(Vector2(-Machine.LIM, -Machine.LIM), Vector2(Machine.LIM, Machine.LIM))
+		mc.car_v = Vector2.ZERO
+		mc.swing = Vector2.ZERO
+		mc.swing_v = Vector2.ZERO
+		await _wait(0.3)
+		mc.drop()
+		var ok := await _until(func() -> bool: return mc.state == Machine.S.IDLE, 30.0)
+		if not ok:
+			stuck += 1
+			print("play %d stuck in state %d" % [i, mc.state])
+			continue
+		var r: Dictionary = mc.last
+		qsum += float(r.get("q", 0.0))
+		if r.get("grab", false):
+			grabs += 1
+			var sl: String = r.get("slip", "")
+			slips[sl] = int(slips.get(sl, 0)) + 1
+		if r.get("win", false):
+			wins += 1
+		print("play %d  %s" % [i, r])
+		main._take(false)
+		await _wait(0.2)
+	var bad := 0
+	for b in mc.plushes:
+		var p: Vector3 = (b as RigidBody3D).global_position - mc.global_position
+		if p.y < 0.95 or absf(p.x) > 0.46 or absf(p.z) > 0.46:
+			bad += 1
+	print("SIM machine=%d plays=%d wins=%d grabs=%d avg_q=%.2f slips=%s stuck=%d out_of_bounds=%d plush=%d secs=%.1f" % [mi + 1, count, wins, grabs, qsum / maxf(1.0, count), slips, stuck, bad, mc.plushes.size(), (Time.get_ticks_msec() - t0) / 1000.0])
 
 
 ## App icon: the cheese cat plush on the machine's red, saved as square PNGs.
@@ -89,161 +425,3 @@ func iconshot() -> void:
 		c.resize(px, px, Image.INTERPOLATE_LANCZOS)
 		c.save_png(dir.path_join("icon_%d.png" % px))
 	print("icon saved")
-
-
-func intro() -> void:
-	main._intro()
-	await _wait(1.25)
-	await _shot("intro_coin")
-	await _until(func() -> bool: return main.machine.yool_held, 12.0)
-	await _wait(0.1)
-	await _shot("intro_grab")
-	await _wait(1.2)
-	await _shot("intro_lift")
-	await _until(func() -> bool: return main.mode == "title", 12.0)
-	await _wait(1.3)
-	await _shot("title")
-
-
-func shots() -> void:
-	var mc: Machine = main.machine
-	main._start_walk()
-	await _wait(2.0)
-	await _shot("walk")
-	main.player.global_position = Vector3(0.1, 0, 1.45)
-	main.yaw = 0.05
-	main.pitch = -0.22
-	await _wait(0.4)
-	await _shot("walk_prompt")
-	main._enter_machine()
-	await _wait(1.0)
-	main._coin()
-	await _wait(0.8)
-	await _shot("front")
-	var t := mc.pick_target()
-	mc.car = Vector2(t.x, t.z)
-	await _wait(0.6)
-	main._set_view("side")
-	await _wait(1.1)
-	await _shot("side")
-	main._set_view("front")
-	await _wait(0.9)
-	mc.drop()
-	await _until(func() -> bool: return mc.state == Machine.S.RETURN, 10.0)
-	await _wait(0.4)
-	await _shot("lift")
-	print("grab ", mc.last)
-	await _until(func() -> bool: return mc.state == Machine.S.IDLE, 15.0)
-	if mc.bin.is_empty():
-		var b: RigidBody3D = mc.plushes[0]
-		b.global_position = Vector3(-0.32, 1.25, 0.32)
-		b.linear_velocity = Vector3.ZERO
-	await _until(func() -> bool: return main.view == "prize", 6.0)
-	await _wait(1.0)
-	await _shot("prize")
-	main._take()
-	await _wait(1.2)
-	main._leave_machine()
-	await _wait(0.2)
-	Save.data.owned["cat"] = 2
-	Save.data.owned["whale"] = 1
-	main.shelf.refresh()
-	main._enter_inspect("shelf")
-	await _wait(1.2)
-	await _shot("shelf")
-	main._set_mode("walk")
-	main.player.global_position = Vector3(-1.6, 0, 1.6)
-	main.yaw = deg_to_rad(90)
-	main.pitch = -0.1
-	await _wait(1.0)
-	await _shot("changer")
-	main._pause()
-	await _wait(0.3)
-	await _shot("menu")
-	main.hud.show_menu("help")
-	await _wait(0.2)
-	await _shot("help")
-	main._unpause()
-
-
-func lineup() -> void:
-	var root := Node3D.new()
-	root.position = Vector3(0, 0, 8)
-	main.add_child(root)
-	Mk.box(root, Vector3(3, 0.02, 1.2), Vector3(0, 0.99, 0), Mk.mat(Color("#e9e5dd"), 0.9))
-	Mk.box(root, Vector3(3, 1.2, 0.02), Vector3(0, 1.5, -0.4), Mk.mat(Color("#e9e5dd"), 0.9))
-	var lt := OmniLight3D.new()
-	lt.position = Vector3(0.3, 1.8, 0.9)
-	lt.omni_range = 4.0
-	lt.light_energy = 0.8
-	root.add_child(lt)
-	for i in Plush.TYPES.size():
-		var tp: Dictionary = Plush.TYPES[i]
-		var v := Plush.visual(tp)
-		root.add_child(v)
-		var row := int(i / 5.0)
-		v.position = Vector3(-0.56 + (i % 5) * 0.28, 1.0 - Plush.bottom(tp), -0.05 + row * 0.3)
-		v.rotation_degrees = Vector3(0, 18 if tp.id != "whale" else 35, 0)
-	main.mode = "intro"
-	main.cam.fov = 50.0
-	main.cam.global_position = root.global_position + Vector3(0, 1.32, 1.15)
-	main.cam.look_at(root.global_position + Vector3(0, 1.06, 0.1))
-	await _wait(0.6)
-	await _shot("lineup")
-	main.mode = "walk"
-
-
-func sim(count: int) -> void:
-	var mc: Machine = main.machine
-	main._start_walk()
-	main._enter_machine()
-	await _wait(3.0)
-	var wins := 0
-	var grabs := 0
-	var slips := {}
-	var qsum := 0.0
-	var fails := 0
-	var t0 := Time.get_ticks_msec()
-	for i in count:
-		Save.data.coins = 10
-		Save.data.miss = 0
-		main._coin()
-		await _wait(0.1)
-		var t := mc.pick_target()
-		var aim := Vector2(t.x, t.z) + Vector2(rng.randfn(0.0, 0.012), rng.randfn(0.0, 0.012))
-		mc.car = aim.clamp(Vector2(-Machine.LIM, -Machine.LIM), Vector2(Machine.LIM, Machine.LIM))
-		mc.car_v = Vector2.ZERO
-		mc.swing = Vector2.ZERO
-		mc.swing_v = Vector2.ZERO
-		await _wait(0.3)
-		mc.drop()
-		await _until(func() -> bool: return mc.state == Machine.S.RETURN or mc.state == Machine.S.IDLE, 30.0)
-		var hb: RigidBody3D = mc.held
-		await _until(func() -> bool: return mc.state == Machine.S.RELEASE or mc.state == Machine.S.IDLE, 30.0)
-		var at_rel := Vector3.ZERO
-		if is_instance_valid(hb):
-			at_rel = hb.global_position
-		var ok := await _until(func() -> bool: return mc.state == Machine.S.IDLE, 30.0)
-		if is_instance_valid(hb):
-			print("   held %s at release %s -> now %s claw %s" % [hb.get_meta("type"), at_rel, hb.global_position, mc.car])
-		if not ok:
-			fails += 1
-			print("play %d stuck in state %d" % [i, mc.state])
-			continue
-		var r: Dictionary = mc.last
-		qsum += float(r.get("q", 0.0))
-		if r.get("grab", false):
-			grabs += 1
-			var sl: String = r.get("slip", "")
-			slips[sl] = int(slips.get(sl, 0)) + 1
-		if r.get("win", false):
-			wins += 1
-		print("play %d  %s" % [i, r])
-		main._take(false)
-		await _wait(0.2)
-	var bad := 0
-	for b in mc.plushes:
-		var p: Vector3 = (b as RigidBody3D).global_position
-		if p.y < 0.95 or absf(p.x) > 0.46 or absf(p.z) > 0.46:
-			bad += 1
-	print("SIM plays=%d wins=%d grabs=%d avg_q=%.2f slips=%s stuck=%d out_of_bounds=%d plush=%d secs=%.1f" % [count, wins, grabs, qsum / maxf(1.0, count), slips, fails, bad, mc.plushes.size(), (Time.get_ticks_msec() - t0) / 1000.0])

@@ -10,25 +10,65 @@ var _rng := RandomNumberGenerator.new()
 var _lp := 0.0
 
 
+var bgm: AudioStreamPlayer
+var room: AudioStreamPlayer
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = 11
+	for b in ["Music", "Sfx"]:
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, b)
+			AudioServer.set_bus_send(i, "Master")
 	_build()
 	for i in 10:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Sfx"
 		add_child(p)
 		pool.append(p)
 	for k in ["motor", "whir"]:
 		var lp := AudioStreamPlayer.new()
 		lp.stream = streams[k]
 		lp.volume_db = -60.0
+		lp.bus = "Sfx"
 		add_child(lp)
 		loops[k] = lp
+	bgm = _music("res://assets/audio/bgm.wav", -4.0)
+	room = _music("res://assets/audio/room.wav", -14.0)
 	apply_sound()
 
 
+func _music(path: String, db: float) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	var s: AudioStreamWAV = load(path)
+	if s.loop_mode == AudioStreamWAV.LOOP_DISABLED:
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = int(s.get_length() * s.mix_rate)
+	p.stream = s
+	p.volume_db = db
+	p.bus = "Music"
+	add_child(p)
+	return p
+
+
+func start_music() -> void:
+	if not bgm.playing:
+		bgm.play()
+	if not room.playing:
+		room.play()
+
+
+## Volumes are 0–10 steps; 0 mutes the bus.
 func apply_sound() -> void:
-	AudioServer.set_bus_mute(0, not bool(Save.data.get("sound", true)))
+	for pair in [["Music", int(Save.data.get("bgm", 6))], ["Sfx", int(Save.data.get("sfx", 8))]]:
+		var i := AudioServer.get_bus_index(pair[0])
+		var v: int = pair[1]
+		AudioServer.set_bus_mute(i, v <= 0)
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 1) / 10.0))
 
 
 func play(sname: String, db := 0.0, pitch := 1.0) -> void:

@@ -30,6 +30,7 @@ window/size/viewport_height=900
 window/size/mode=2
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/handheld/orientation=4
 
 [gui]
 
@@ -42,6 +43,9 @@ common/physics_ticks_per_second=120
 common/max_physics_steps_per_frame=12
 
 [rendering]
+
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
 
 anti_aliasing/quality/msaa_3d=1
 environment/defaults/default_clear_color=Color(0.055, 0.067, 0.086, 1)

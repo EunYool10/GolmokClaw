@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Renders the 302 eggs of 계란이의 모험 (C:/Users/key02/Egggame) with that game's own drawing code.
+     ?mode=body  — every egg, happy face, 18 columns (assets/eggs/body.png)
+     ?mode=back  — every egg without its face, for the back of the plush (assets/eggs/back.png)
+     ?mode=hat   — only what sticks out of the shell: hats, ears, halos (assets/eggs/hat.png)
+     ?mode=logo  — one big egg for the 3번 기계 sign (&id=st-amethyst)
+     Cell = viewBox -24 -44 168 196 at 132 x 154 px. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  .grid { display: grid; grid-template-columns: repeat(18, 132px); grid-auto-rows: 154px; }
+  .cell svg { display: block; width: 132px; height: 154px; overflow: hidden; }
+  .logo svg { display: block; width: 600px; height: 700px; overflow: hidden; }
+  .egg { --egg-ink: #3b2f2a; }
+  .egg .ink { stroke: var(--egg-ink); stroke-width: 2.5; stroke-linejoin: round; }
+  .egg .ln { fill: none; stroke: var(--egg-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .egg .ln.thin { stroke-width: 1.6; }
+  .egg .crack { stroke-width: 2.6; }
+  .egg .face circle, .egg .face ellipse { fill: var(--egg-ink); }
+  .egg .face .eye-w { fill: #fff; stroke: var(--egg-ink); stroke-width: 2; }
+</style>
+<script src="file:///C:/Users/key02/Egggame/js/meta.js"></script>
+<script src="file:///C:/Users/key02/Egggame/js/eggs.js"></script>
+<script src="file:///C:/Users/key02/Egggame/js/art.js"></script>
+<script src="file:///C:/Users/key02/Egggame/js/art-eggs.js"></script>
+</head>
+<body>
+<div id="out" class="egg"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const mode = q.get('mode') || 'body';
+  const EGG = 'M60 6 C90 6 112 56 112 88 C112 118 89 136 60 136 C31 136 8 118 8 88 C8 56 30 6 60 6 Z';
+  const VB = '-24 -44 168 196';
+  const draw = (skin) => {
+    let s = window.Art.egg(skin, { mood: 'happy' }).replace(/viewBox="[^"]*"/, `viewBox="${VB}"`);
+    if (mode === 'back') {
+      s = s.replace(/<g class="face">[\s\S]*?<\/g>/, '').split('<ellipse cx="33" cy="96" rx="7" ry="4" fill="#f4a19b" opacity=".75"/><ellipse cx="87" cy="96" rx="7" ry="4" fill="#f4a19b" opacity=".75"/>').join('');
+    }
+    if (mode === 'hat') {
+      const id = 'm' + Math.random().toString(36).slice(2);
+      const open = s.indexOf('>') + 1;
+      s = s.slice(0, open) +
+        `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-24" y="-44" width="168" height="196">` +
+        `<rect x="-24" y="-44" width="168" height="196" fill="#fff"/><path d="${EGG}" fill="#000" stroke="#000" stroke-width="7"/></mask></defs>` +
+        `<g mask="url(#${id})">` + s.slice(open, s.lastIndexOf('</svg>')) + '</g></svg>';
+    }
+    return s;
+  };
+  const out = document.getElementById('out');
+  const skins = window.META.skins;
+  if (mode === 'logo') {
+    out.className = 'egg logo';
+    out.innerHTML = draw(skins.find((k) => k.id === (q.get('id') || 'st-amethyst')));
+  } else {
+    out.className = 'egg grid';
+    out.innerHTML = skins.map((k) => `<div class="cell">${draw(k)}</div>`).join('');
+  }
+</script>
+</body>
+</html>

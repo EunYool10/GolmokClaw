@@ -1,9 +1,11 @@
 class_name Shelf
 extends Node3D
-## Wall shelf beside the machine. Won plushes sit here; missing ones are dark shapes.
+## Wall shelf beside the machines. Won plushes sit here; missing ones are dark shapes.
+## Rows 1–2: 골목 친구들 (1번 기계), row 3: 계란이 (2번 기계).
 
 const W := 1.5
-const ROWS := [0.95, 1.40]
+const ROWS := [0.95, 1.38, 1.81]
+const TOP := 2.27
 
 var slots: Node3D
 var stats: Label3D
@@ -12,23 +14,24 @@ var stats: Label3D
 func build() -> void:
 	var wood := Mk.mat(Color("#9b6b43"), 0.7)
 	var wood_d := Mk.mat(Color("#6c4a2d"), 0.75)
-	Mk.box(self, Vector3(W + 0.06, 1.06, 0.02), Vector3(0, 1.40, 0.01), Mk.mat(Color("#d9cdb9"), 0.92))
+	var h := TOP - 0.86
+	Mk.box(self, Vector3(W + 0.06, h, 0.02), Vector3(0, 0.86 + h / 2.0, 0.01), Mk.mat(Color("#d9cdb9"), 0.92))
 	for sx in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.03, 1.08, 0.27), Vector3(sx * (W / 2.0 + 0.015), 1.40, 0.135), wood_d)
+		Mk.box(self, Vector3(0.03, h + 0.02, 0.27), Vector3(sx * (W / 2.0 + 0.015), 0.86 + h / 2.0, 0.135), wood_d)
 	for y in ROWS:
 		Mk.box(self, Vector3(W, 0.025, 0.26), Vector3(0, y, 0.13), wood)
 		Mk.box(self, Vector3(W, 0.03, 0.006), Vector3(0, y - 0.014, 0.262), wood_d)
-	Mk.box(self, Vector3(W + 0.06, 0.03, 0.27), Vector3(0, 1.945, 0.135), wood_d)
-	var plaque := Mk.box(self, Vector3(0.5, 0.11, 0.012), Vector3(0, 1.84, 0.028), Mk.mat(Color("#fbfaf6"), 0.95))
+	Mk.box(self, Vector3(W + 0.06, 0.03, 0.27), Vector3(0, TOP + 0.015, 0.135), wood_d)
+	var plaque := Mk.box(self, Vector3(0.5, 0.11, 0.012), Vector3(0, TOP + 0.165, 0.028), Mk.mat(Color("#fbfaf6"), 0.95))
 	plaque.rotation_degrees = Vector3(0, 0, 1.5)
-	var t := Mk.label(self, "내가 뽑은 인형", Vector3(0, 1.855, 0.035), 120, Color("#2b2723"), Mk.font_pen, 0.0006)
+	var t := Mk.label(self, "내가 뽑은 인형", Vector3(0, TOP + 0.183, 0.035), 120, Color("#2b2723"), Mk.font_pen, 0.0006)
 	t.shaded = true
 	t.rotation_degrees = Vector3(0, 0, 1.5)
-	stats = Mk.label(self, "", Vector3(0, 1.808, 0.035), 40, Color("#5a534a"), Mk.font_b, 0.0005)
+	stats = Mk.label(self, "", Vector3(0, TOP + 0.133, 0.035), 40, Color("#5a534a"), Mk.font_b, 0.0005)
 	stats.shaded = true
 	stats.rotation_degrees = Vector3(0, 0, 1.5)
 	for sx in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.06, 0.02, 0.001), Vector3(sx * 0.24, 1.895, 0.035), Mk.glass(Color(0.95, 0.92, 0.8, 0.75)), Vector3(0, 0, sx * -25))
+		Mk.box(self, Vector3(0.06, 0.02, 0.001), Vector3(sx * 0.24, TOP + 0.218, 0.035), Mk.glass(Color(0.95, 0.92, 0.8, 0.75)), Vector3(0, 0, sx * -25))
 	slots = Node3D.new()
 	add_child(slots)
 
@@ -40,20 +43,36 @@ func refresh() -> void:
 	var owned: Dictionary = Save.data.owned
 	var shade := Mk.mat(Color("#4a4540"), 0.95)
 	var total := 0
-	for i in Plush.TYPES.size():
-		var tp: Dictionary = Plush.TYPES[i]
+	var land := Plush.in_set("land")
+	var sea := Plush.in_set("egg")
+	var places: Array = []
+	for i in land.size():
+		places.append([land[i], int(i / 5.0), i % 5, 5])
+	for i in sea.size():
+		places.append([sea[i], 2, i, sea.size()])
+	for p in places:
+		var tp: Dictionary = p[0]
+		var row: int = p[1]
+		var col: int = p[2]
+		var per: int = p[3]
+		var step := W / per
 		var n := int(owned.get(tp.id, 0))
 		total += n
-		var row := int(i / 5.0)
-		var col := i % 5
-		var x := -W / 2.0 + 0.15 + col * 0.3
+		var x := -W / 2.0 + step / 2.0 + col * step
 		var y: float = ROWS[row] + 0.0125
 		var v := Plush.visual(tp)
 		slots.add_child(v)
 		v.position = Vector3(x, y - Plush.bottom(tp) + 0.001, 0.12)
-		v.rotation_degrees = Vector3(0, -12.0 + col * 6.0 + (35.0 if tp.id == "whale" else 0.0), 0)
+		var turn := 35.0 if tp.id == "whale" else 0.0
+		v.rotation_degrees = Vector3(0, -12.0 + col * 6.0 + turn, 0)
+		if tp.id == "egg":
+			# flat: stand it up on a little easel so its face looks at you
+			v.rotation_degrees = Vector3(62, 0, 0)
+			v.scale = Vector3.ONE * 1.3
+			v.position = Vector3(x, y + 0.085, 0.11)
+			Mk.box(slots, Vector3(0.012, 0.11, 0.012), Vector3(x, y + 0.055, 0.06), Mk.mat(Color("#6c4a2d"), 0.75), Vector3(-25, 0, 0))
 		if n <= 0:
-			v.material_override = shade
+			Plush.silhouette(v)
 		var card := Mk.box(slots, Vector3(0.24, 0.05, 0.003), Vector3(x, y - 0.048, 0.267), Mk.mat(Color("#fbfaf6"), 0.95))
 		card.rotation_degrees = Vector3(0, 0, (col - 2) * 0.6)
 		var nm: String = tp.name if n > 0 else "???"
@@ -61,4 +80,20 @@ func refresh() -> void:
 		var l := Mk.label(slots, nm + "\n" + line2, Vector3(x, y - 0.048, 0.2695), 34, Color("#2b2723"), Mk.font_b, 0.0005)
 		l.shaded = true
 		l.line_spacing = -2
-	stats.text = "모은 종류 %d / %d   ·   뽑은 인형 %d개   ·   해 본 횟수 %d번" % [Save.kinds(), Plush.TYPES.size(), total, int(Save.data.plays)]
+	_set_tag("land", ROWS[1] + 0.33, Save.data.done.has("land"))
+	_set_tag("egg", ROWS[2] + 0.33, Save.data.done.has("egg"))
+	stats.text = "모은 종류 %d / %d   ·   뽑은 인형 %d개   ·   해 본 횟수 %d번" % [Save.kinds("land") + Save.kinds("egg"), land.size() + sea.size(), total, int(Save.data.plays)]
+
+
+## A paper tag on the left post naming the row's set; a red stamp when it is complete.
+func _set_tag(s: String, y: float, done: bool) -> void:
+	var x := -W / 2.0 + 0.11
+	var tag := Mk.box(slots, Vector3(0.2, 0.05, 0.002), Vector3(x, y, 0.022), Mk.mat(Color("#fbfaf6"), 0.95))
+	tag.rotation_degrees = Vector3(0, 0, -2)
+	var l := Mk.label(slots, Plush.SETS[s], Vector3(x, y + 0.002, 0.0245), 64, Color("#2b2723"), Mk.font_pen, 0.0005)
+	l.shaded = true
+	l.rotation_degrees = Vector3(0, 0, -2)
+	if done:
+		var st := Mk.label(slots, "다 모았어요", Vector3(x + 0.16, y + 0.004, 0.026), 40, Color("#c8323d"), Mk.dot_b, 0.0005)
+		st.shaded = true
+		st.rotation_degrees = Vector3(0, 0, 8)
