@@ -244,6 +244,16 @@ func _build() -> void:
 		a[i] = _noise() * exp(-t * 80.0) * 0.45 + sin(TAU * 600.0 * t) * exp(-t * 50.0) * 0.3
 	streams["take"] = _wav(a)
 
+	a = _buf(0.22)
+	for i in a.size():
+		var t := float(i) / RATE
+		var v := _noise() * exp(-t * 140.0) * 0.5 + sin(TAU * 2200.0 * t) * exp(-t * 90.0) * 0.18
+		if t > 0.09:
+			var u := t - 0.09
+			v += _noise() * exp(-u * 120.0) * 0.35 + sin(TAU * 1500.0 * u) * exp(-u * 80.0) * 0.14
+		a[i] = v
+	streams["shutter"] = _wav(a)
+
 	a = _buf(0.5)
 	for i in a.size():
 		var t := float(i) / RATE

@@ -46,6 +46,7 @@ func _layout() -> void:
 			r = Rect2(slots[mini(i - 1, 2)], Vector2(160, 92))
 		_rects.append([buttons[i][0], r, buttons[i][1]])
 	_rects.append(["menu", Rect2(s.x - 150, 24, 120, 70), "메뉴"])
+	_rects.append(["photo", Rect2(s.x - 290, 24, 120, 70), "사진"])
 
 
 func _hit(p: Vector2) -> String:

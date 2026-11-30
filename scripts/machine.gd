@@ -50,6 +50,12 @@ static var THEME_EGGS: Dictionary = {
 	"set": "eggs", "title": "에그 뽑기", "no": 3, "side": Vector3(1.58, 1.62, 0.14),
 	"logo": "res://assets/eggs/logo.png", "logo_w": 0.42,
 }
+static var THEME_SEA: Dictionary = {
+	"body": Color("#2a86a6"), "panel": Color("#eef6f8"), "trim": Color("#17303a"),
+	"sign": Color("#effafd"), "sign_text": Color("#1d6e8a"), "back": Color("#bfe5ef"),
+	"dots": Color("#effafd"), "mat": Color("#efe6d2"), "button": Color("#ff8a3d"), "ball": Color("#ff6a4a"),
+	"set": "sea", "title": "바다 친구들", "no": 4, "side": Vector3(1.58, 1.62, 0.14), "mascot": "octopus",
+}
 
 var decor := false
 var th: Dictionary = {}
@@ -306,6 +312,12 @@ func _build_cabinet() -> void:
 	Mk.label(self, title, Vector3(0, 1.93, 0.4455), 150 if title.length() <= 4 else 118, th.sign_text, Mk.font_b, 0.001)
 	if th.has("logo"):
 		_topper(load(th.logo))
+	if th.has("mascot"):
+		# a big plush sitting on top of the sign
+		var ms := Plush.visual(Plush.by_id(th.mascot))
+		add_child(ms)
+		ms.scale = Vector3.ONE * 2.3
+		ms.position = Vector3(0, 2.05 - Plush.bottom(Plush.by_id(th.mascot)) * 2.3, 0.37)
 
 
 ## A cut-out logo board standing on top of the sign (front shows the logo, back is plain).

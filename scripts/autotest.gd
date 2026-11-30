@@ -66,6 +66,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await sim(int(args.sim), int(args.get("m", "0")))
 	if args.has("icon"):
 		await iconshot()
+	if args.has("quick"):
+		await quick()
 	if not fails.is_empty():
 		print("FAILURES: ", fails)
 	get_tree().quit()
@@ -87,7 +89,7 @@ func shots() -> void:
 	main._start_walk()
 	await _wait(1.5)
 	await _shot("walk")
-	for i in 3:
+	for i in 4:
 		var mc: Machine = main.machines[i]
 		main._enter_machine(i)
 		await _wait(1.0)
@@ -124,6 +126,9 @@ func shots() -> void:
 		await _wait(0.3)
 	Save.data.owned["cat"] = 2
 	Save.data.owned["whale"] = 1
+	Save.data.owned["octopus"] = 1
+	Save.data.owned["turtle"] = 3
+	Save.data.owned["jelly"] = 1
 	for t in Plush.in_set("egg"):
 		Save.data.owned[t.id] = 1
 	Save.data.done = ["egg"]
@@ -154,6 +159,38 @@ func shots() -> void:
 	await _wait(0.2)
 	await _shot("settings")
 	main._unpause()
+	# photo: P saves a PNG with the date stamp, then the album lists it
+	main.player.global_position = Vector3(-0.6, 0, 2.6)
+	main.yaw = deg_to_rad(60)
+	await _wait(0.8)
+	main._photo()
+	await _wait(0.4)
+	await _shot("photo_print")
+	await _wait(0.4)
+	var shots: Array = main._photo_list()
+	_check(shots.size() >= 1, "사진 저장 (%d장, %s)" % [shots.size(), main._photo_dir()])
+	main._pause()
+	main._on_act("album")
+	await _wait(0.3)
+	await _shot("album")
+	main._unpause()
+
+
+func quick() -> void:
+	for t in Plush.in_set("sea"):
+		Save.data.owned[t.id] = 1
+	main.shelf.refresh()
+	main._start_walk()
+	main._enter_inspect("shelf")
+	await _wait(1.3)
+	await _shot("shelf")
+	main._set_mode("walk")
+	main.player.global_position = Vector3(-0.6, 0, 2.6)
+	main.yaw = deg_to_rad(60)
+	await _wait(1.0)
+	main._photo()
+	await _wait(0.5)
+	await _shot("photo_print")
 
 
 func lineup() -> void:

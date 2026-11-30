@@ -14,17 +14,14 @@ static var TYPES: Array = [
 	{"id": "panda", "name": "대나무 판다", "s": 1.05, "w": 8, "c": Color("#f6f5f1"), "c2": Color("#2a2a2e")},
 	{"id": "dino", "name": "아기 공룡", "s": 1.3, "w": 4, "c": Color("#5db389"), "c2": Color("#f2d27a")},
 	{"id": "whale", "name": "큰 고래", "s": 1.45, "w": 3, "c": Color("#5b8fd6"), "c2": Color("#eef3fb")},
-	{"id": "egg", "name": "계란이", "s": 1.0, "w": 10, "c": Color("#ffc84f"), "c2": Color("#f8f7f3"), "set": "egg", "grip_r": 0.04},
-]
-const SETS := {"land": "골목 친구들", "egg": "계란이", "eggs": "계란이의 모험 계란"}
-## 바다 친구들: models are ready but not in any machine for now (2번 기계 has only 계란이).
-static var SPARE: Array = [
 	{"id": "octopus", "name": "말랑 문어", "s": 0.95, "w": 14, "c": Color("#ef7b78"), "c2": Color("#ffd3cf"), "set": "sea"},
 	{"id": "puffer", "name": "볼록 복어", "s": 0.95, "w": 13, "c": Color("#f3cf57"), "c2": Color("#fff6dc"), "set": "sea"},
 	{"id": "turtle", "name": "느림보 거북", "s": 1.0, "w": 12, "c": Color("#93c972"), "c2": Color("#5f8a45"), "set": "sea"},
 	{"id": "jelly", "name": "둥실 해파리", "s": 0.95, "w": 12, "c": Color("#c7b3f0"), "c2": Color("#f1eaff"), "set": "sea"},
 	{"id": "ray", "name": "보라 가오리", "s": 1.35, "w": 4, "c": Color("#8a73c8"), "c2": Color("#f1ecfa"), "set": "sea"},
+	{"id": "egg", "name": "계란이", "s": 1.0, "w": 10, "c": Color("#ffc84f"), "c2": Color("#f8f7f3"), "set": "egg", "grip_r": 0.04},
 ]
+const SETS := {"land": "골목 친구들", "egg": "계란이", "eggs": "계란이의 모험 계란", "sea": "바다 친구들"}
 
 
 static func set_of(t: Dictionary) -> String:

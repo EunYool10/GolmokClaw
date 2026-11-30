@@ -1,10 +1,11 @@
 class_name Shelf
 extends Node3D
 ## Wall shelf beside the machines. Won plushes sit here; missing ones are dark shapes.
-## Rows 1–2: 골목 친구들 (1번 기계), row 3: 계란이 (2번 기계).
+## Bottom row: 바다 친구들 (4번 기계), rows 2–3: 골목 친구들 (1번 기계), top row: 계란이 (2번 기계).
 
 const W := 1.5
-const ROWS := [0.95, 1.38, 1.81]
+const ROWS := [0.52, 0.95, 1.38, 1.81]
+const BASE := 0.43
 const TOP := 2.27
 
 var slots: Node3D
@@ -14,10 +15,10 @@ var stats: Label3D
 func build() -> void:
 	var wood := Mk.mat(Color("#9b6b43"), 0.7)
 	var wood_d := Mk.mat(Color("#6c4a2d"), 0.75)
-	var h := TOP - 0.86
-	Mk.box(self, Vector3(W + 0.06, h, 0.02), Vector3(0, 0.86 + h / 2.0, 0.01), Mk.mat(Color("#d9cdb9"), 0.92))
+	var h := TOP - BASE
+	Mk.box(self, Vector3(W + 0.06, h, 0.02), Vector3(0, BASE + h / 2.0, 0.01), Mk.mat(Color("#d9cdb9"), 0.92))
 	for sx in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.03, h + 0.02, 0.27), Vector3(sx * (W / 2.0 + 0.015), 0.86 + h / 2.0, 0.135), wood_d)
+		Mk.box(self, Vector3(0.03, h + 0.02, 0.27), Vector3(sx * (W / 2.0 + 0.015), BASE + h / 2.0, 0.135), wood_d)
 	for y in ROWS:
 		Mk.box(self, Vector3(W, 0.025, 0.26), Vector3(0, y, 0.13), wood)
 		Mk.box(self, Vector3(W, 0.03, 0.006), Vector3(0, y - 0.014, 0.262), wood_d)
@@ -41,15 +42,17 @@ func refresh() -> void:
 		slots.remove_child(c)
 		c.queue_free()
 	var owned: Dictionary = Save.data.owned
-	var shade := Mk.mat(Color("#4a4540"), 0.95)
 	var total := 0
 	var land := Plush.in_set("land")
-	var sea := Plush.in_set("egg")
+	var egg := Plush.in_set("egg")
+	var sea := Plush.in_set("sea")
 	var places: Array = []
 	for i in land.size():
-		places.append([land[i], int(i / 5.0), i % 5, 5])
+		places.append([land[i], int(i / 5.0) + 1, i % 5, 5])
+	for i in egg.size():
+		places.append([egg[i], 3, i, egg.size()])
 	for i in sea.size():
-		places.append([sea[i], 2, i, sea.size()])
+		places.append([sea[i], 0, i, sea.size()])
 	for p in places:
 		var tp: Dictionary = p[0]
 		var row: int = p[1]
@@ -80,9 +83,10 @@ func refresh() -> void:
 		var l := Mk.label(slots, nm + "\n" + line2, Vector3(x, y - 0.048, 0.2695), 34, Color("#2b2723"), Mk.font_b, 0.0005)
 		l.shaded = true
 		l.line_spacing = -2
-	_set_tag("land", ROWS[1] + 0.33, Save.data.done.has("land"))
-	_set_tag("egg", ROWS[2] + 0.33, Save.data.done.has("egg"))
-	stats.text = "모은 종류 %d / %d   ·   뽑은 인형 %d개   ·   해 본 횟수 %d번" % [Save.kinds("land") + Save.kinds("egg"), land.size() + sea.size(), total, int(Save.data.plays)]
+	_set_tag("land", ROWS[2] + 0.33, Save.data.done.has("land"))
+	_set_tag("egg", ROWS[3] + 0.33, Save.data.done.has("egg"))
+	_set_tag("sea", ROWS[0] + 0.25, Save.data.done.has("sea"))
+	stats.text = "모은 종류 %d / %d   ·   뽑은 인형 %d개   ·   해 본 횟수 %d번" % [Save.kinds("land") + Save.kinds("egg") + Save.kinds("sea"), land.size() + egg.size() + sea.size(), total, int(Save.data.plays)]
 
 
 ## A paper tag on the left post naming the row's set; a red stamp when it is complete.

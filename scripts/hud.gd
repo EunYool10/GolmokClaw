@@ -35,6 +35,13 @@ var fade: ColorRect
 var touch: TouchPad
 var menu_sub: Label
 var update_ver := ""
+var shot_layer: Control
+var stamp: Label
+var flash: ColorRect
+var print_box: PanelContainer
+var print_tex: TextureRect
+var album_list: Array = []
+var album_where := ""
 var _blink := 0.0
 var _keys_sig := ""
 var _prompt_sig := ""
@@ -203,6 +210,7 @@ func _ready() -> void:
 		touch.visible = false
 		root.add_child(touch)
 
+	_build_shot_layer()
 	_build_menu()
 
 	fade = ColorRect.new()
@@ -463,6 +471,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				_row("기계에서 물러나기", "leave")
 			_row("설정", "settings")
 			_row("조작 방법", "help")
+			_row("사진첩", "album")
 			if update_ver != "":
 				_row("새 버전 받기  " + update_ver, "update")
 			_row("기록 지우기", "reset")
@@ -491,6 +500,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					["집게 내리기", "[내리기] · 노란 버튼 누르기"],
 					["시점 바꾸기", "[시점] · 옆에서 보면 앞뒤가 잘 보여요"],
 					["인형 꺼내기", "[꺼내기] · 꺼내는 곳 누르기"],
+					["사진 찍기", "[사진]"],
 				]
 			else:
 				rows = [
@@ -502,6 +512,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					["시점 바꾸기", "C · 옆에서 보면 앞뒤가 잘 보여요"],
 					["인형 꺼내기", "F · 꺼내는 곳 클릭"],
 					["기계에서 물러나기", "Q"],
+					["사진 찍기", "P"],
 					["전체 화면", "F11"],
 					["게임패드", "왼쪽 스틱 · A · X 코인 · B 물러나기"],
 				]
@@ -517,6 +528,30 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			list.add_child(g)
 			_note("코인은 30초마다 1개씩 생기고 10개까지 모여요. 기계마다 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요. 한 기계의 인형을 다 모으면 코인 10개를 선물로 받아요.")
 			first = _row("돌아가기", "back")
+		"album":
+			if album_list.is_empty():
+				_note("아직 찍은 사진이 없어요. 가게에서 P를 누르면 지금 보이는 모습을 사진으로 남겨요." if not mob else "아직 찍은 사진이 없어요. 오른쪽 위 [사진]을 누르면 지금 보이는 모습을 사진으로 남겨요.")
+			else:
+				var g2 := GridContainer.new()
+				g2.columns = 3
+				g2.add_theme_constant_override("h_separation", 10)
+				g2.add_theme_constant_override("v_separation", 10)
+				for path in album_list:
+					var im := Image.load_from_file(path)
+					if im == null or im.is_empty():
+						continue
+					im.resize(176, 99, Image.INTERPOLATE_BILINEAR)
+					var tr := TextureRect.new()
+					tr.texture = ImageTexture.create_from_image(im)
+					tr.custom_minimum_size = Vector2(176, 99)
+					g2.add_child(tr)
+				list.add_child(g2)
+			_note("저장 위치: " + album_where)
+			if not mob and not album_list.is_empty():
+				first = _row("사진 폴더 열기", "photos_open")
+			var bk := _row("돌아가기", "back")
+			if first == null:
+				first = bk
 		"reset":
 			_note("뽑은 인형, 코인, 행운 램프가 모두 처음 상태로 돌아가요. 설정은 그대로예요. 지운 기록은 되돌릴 수 없어요.")
 			first = _row("그대로 두기", "back")
@@ -528,6 +563,91 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				first = c
 	if first != null:
 		first.call_deferred("grab_focus")
+
+
+func show_album(paths: Array, where: String) -> void:
+	album_list = paths
+	album_where = where
+	show_menu("album")
+
+
+func _build_shot_layer() -> void:
+	shot_layer = Control.new()
+	shot_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shot_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shot_layer)
+	stamp = Label.new()
+	stamp.anchor_left = 1.0
+	stamp.anchor_right = 1.0
+	stamp.anchor_top = 1.0
+	stamp.anchor_bottom = 1.0
+	stamp.offset_left = -520
+	stamp.offset_right = -30
+	stamp.offset_top = -64
+	stamp.offset_bottom = -26
+	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_style(stamp, Mk.ui_b, 22, Color("#ffd486"))
+	_outline(stamp)
+	stamp.visible = false
+	shot_layer.add_child(stamp)
+	flash = ColorRect.new()
+	flash.color = Color(1, 1, 1, 0)
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shot_layer.add_child(flash)
+	print_box = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#fbfaf6")
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 26
+	sb.shadow_color = Color(0, 0, 0, 0.3)
+	sb.shadow_size = 8
+	print_box.add_theme_stylebox_override("panel", sb)
+	print_box.anchor_left = 1.0
+	print_box.anchor_right = 1.0
+	print_box.anchor_top = 1.0
+	print_box.anchor_bottom = 1.0
+	print_box.offset_left = -400
+	print_box.offset_right = -64
+	print_box.offset_top = -340
+	print_box.offset_bottom = -126
+	print_box.rotation_degrees = -3.0
+	print_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	print_box.visible = false
+	shot_layer.add_child(print_box)
+	print_tex = TextureRect.new()
+	print_tex.custom_minimum_size = Vector2(320, 180)
+	print_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	print_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	print_box.add_child(print_tex)
+
+
+## While a photo is taken: hide the usual screen text and show the date stamp.
+func photo_prepare(on: bool) -> void:
+	root.visible = not on
+	print_box.visible = false if on else print_box.visible
+	if on:
+		var t := Time.get_date_dict_from_system()
+		stamp.text = "골목 뽑기방 · %04d.%02d.%02d" % [t.year, t.month, t.day]
+	stamp.visible = on
+
+
+func photo_flash(img: Image) -> void:
+	var small := img.duplicate() as Image
+	small.resize(320, int(320.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_BILINEAR)
+	print_tex.texture = ImageTexture.create_from_image(small)
+	flash.color.a = 0.85
+	var tw := create_tween()
+	tw.tween_property(flash, "color:a", 0.0, 0.35)
+	print_box.visible = true
+	print_box.modulate.a = 0.0
+	var tp := create_tween()
+	tp.tween_property(print_box, "modulate:a", 1.0, 0.2)
+	tp.tween_interval(2.4)
+	tp.tween_property(print_box, "modulate:a", 0.0, 0.4)
+	tp.tween_callback(func() -> void: print_box.visible = false)
 
 
 func _bar(v: int) -> String:

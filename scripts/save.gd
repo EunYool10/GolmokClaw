@@ -33,7 +33,7 @@ func mobile() -> bool:
 func defaults() -> Dictionary:
 	return {
 		"v": 2, "coins": MAX_COINS, "coin_t": now(), "owned": {}, "plays": 0, "wins": 0,
-		"miss": {"land": 0, "egg": 0, "eggs": 0}, "done": [], "sens": 1, "bgm": 6, "sfx": 8,
+		"miss": {"land": 0, "egg": 0, "eggs": 0, "sea": 0}, "done": [], "sens": 1, "bgm": 6, "sfx": 8,
 		"full": false, "quality": 0 if mobile() else 2,
 	}
 

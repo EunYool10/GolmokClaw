@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.1.0"
+const VERSION := "1.2.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -15,12 +15,12 @@ const MVIEWS := {
 	"prize": [Vector3(-0.27, 0.76, 1.12), Vector3(-0.31, 0.50, 0.44)],
 }
 const VIEWS := {
-	"shelf": [Vector3(1.78, 1.66, 1.08), Vector3(1.78, 1.63, -0.95)],
+	"shelf": [Vector3(1.74, 1.46, 0.74), Vector3(1.76, 1.44, -0.95)],
 	"poster": [Vector3(0.76, 1.52, -0.42), Vector3(0.76, 1.5, -1.07)],
 	"eggbook": [Vector3(1.6, 1.5, 2.75), Vector3(2.98, 1.48, 2.75)],
 }
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
-const MPOS := {1: [Vector3(0, 0, 0), 0.0], 2: [Vector3(-1.15, 0, -0.05), 0.0], 3: [Vector3(2.47, 0, 1.05), -90.0]}
+const MPOS := {1: [Vector3(0, 0, 0), 0.0], 2: [Vector3(-1.15, 0, -0.05), 0.0], 3: [Vector3(2.47, 0, 1.05), -90.0], 4: [Vector3(-2.22, 0, 2.75), 90.0]}
 const PROMPTS := {
 	"machine": [["E"], "뽑기 하기"],
 	"shelf": [["E"], "선반 가까이 보기"],
@@ -84,7 +84,7 @@ func _ready() -> void:
 		Engine.physics_ticks_per_second = 60
 		Engine.max_physics_steps_per_frame = 6
 	_build_room()
-	for th in [Machine.THEME_MAIN, Machine.THEME_EGG, Machine.THEME_EGGS]:
+	for th in [Machine.THEME_MAIN, Machine.THEME_EGG, Machine.THEME_EGGS, Machine.THEME_SEA]:
 		var m := Machine.new()
 		m.name = "Machine%d" % int(th.no)
 		m.position = MPOS[int(th.no)][0]
@@ -140,14 +140,14 @@ func _inputs() -> void:
 		"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN],
 		"m_left": [KEY_LEFT, KEY_A], "m_right": [KEY_RIGHT, KEY_D], "m_fwd": [KEY_UP, KEY_W], "m_back": [KEY_DOWN, KEY_S],
 		"drop": [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER], "coin": [KEY_E], "use": [KEY_E], "view": [KEY_C, KEY_V],
-		"take": [KEY_F], "leave": [KEY_Q, KEY_BACKSPACE], "menu": [KEY_ESCAPE], "full": [KEY_F11],
+		"take": [KEY_F], "leave": [KEY_Q, KEY_BACKSPACE], "menu": [KEY_ESCAPE], "full": [KEY_F11], "photo": [KEY_P],
 		"look_left": [], "look_right": [], "look_up": [], "look_down": [],
 	}
 	var pads := {
 		"left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT, "fwd": JOY_BUTTON_DPAD_UP, "back": JOY_BUTTON_DPAD_DOWN,
 		"m_left": JOY_BUTTON_DPAD_LEFT, "m_right": JOY_BUTTON_DPAD_RIGHT, "m_fwd": JOY_BUTTON_DPAD_UP, "m_back": JOY_BUTTON_DPAD_DOWN,
 		"drop": JOY_BUTTON_A, "coin": JOY_BUTTON_X, "use": JOY_BUTTON_A, "view": JOY_BUTTON_Y,
-		"take": JOY_BUTTON_A, "leave": JOY_BUTTON_B, "menu": JOY_BUTTON_START,
+		"take": JOY_BUTTON_A, "leave": JOY_BUTTON_B, "menu": JOY_BUTTON_START, "photo": JOY_BUTTON_BACK,
 	}
 	var axes := {
 		"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "fwd": [JOY_AXIS_LEFT_Y, -1.0], "back": [JOY_AXIS_LEFT_Y, 1.0],
@@ -224,11 +224,11 @@ func _build_room() -> void:
 	Mk.box(self, Vector3(10, 3.2, 0.1), Vector3(0, 1.6, 4.5), wall)
 	Mk.box(self, Vector3(10, 0.9, 0.02), Vector3(0, 0.45, 4.44), low)
 	Mk.box(self, Vector3(10, 0.1, 8), Vector3(0, 3.05, 2.9), Mk.mat(Color("#1b1e24"), 0.9))
-	for p in [Vector3(0, 2.98, 0.7), Vector3(1.8, 2.98, 0.2), Vector3(-1.4, 2.98, 0.9), Vector3(0.4, 2.98, 2.9)]:
+	for p in [Vector3(0, 2.98, 0.7), Vector3(1.8, 2.98, 0.2), Vector3(-1.4, 2.98, 0.9), Vector3(0.4, 2.98, 2.9), Vector3(-1.6, 2.98, 2.8)]:
 		Mk.box(self, Vector3(1.24, 0.03, 0.14), p + Vector3(0, 0.02, 0), Mk.mat(Color("#cfd2d6"), 0.5))
 		Mk.box(self, Vector3(1.2, 0.03, 0.06), p, Mk.glow(Color("#f4f7ff"), 2.4))
 	for l in [[Vector3(0, 2.6, 1.1), 6.0, 0.8, Color(1.0, 0.97, 0.92)], [Vector3(1.8, 2.45, 0.1), 3.2, 0.75, Color.WHITE],
-			[Vector3(-2.0, 2.0, 1.6), 4.0, 0.3, Color("#86a7ff")], [Vector3(0.4, 2.6, 2.9), 5.0, 0.55, Color(1.0, 0.97, 0.92)]]:
+			[Vector3(-2.0, 2.0, 1.6), 4.0, 0.3, Color("#86a7ff")], [Vector3(0.4, 2.6, 2.9), 5.0, 0.55, Color(1.0, 0.97, 0.92)], [Vector3(-1.5, 2.6, 2.8), 3.5, 0.5, Color(1.0, 0.97, 0.92)]]:
 		var om := OmniLight3D.new()
 		om.position = l[0]
 		om.omni_range = l[1]
@@ -311,7 +311,7 @@ func _build_blockers() -> void:
 	_block(Vector3(0.38, 1.4, 0.54), Vector3(-2.45, 0.7, 1.6))
 	_block(Vector3(1.32, 0.5, 0.42), Vector3(-0.9, 0.25, 4.18))
 	_usable("eggbook", Vector3(0.1, 1.0, 1.1), Vector3(2.92, 1.45, 2.75))
-	_usable("shelf", Vector3(1.55, 1.5, 0.3), Vector3(1.78, 1.6, -0.86))
+	_usable("shelf", Vector3(1.55, 1.9, 0.3), Vector3(1.78, 1.4, -0.86))
 	_usable("poster", Vector3(0.4, 0.55, 0.06), Vector3(0.76, 1.5, -1.04))
 	_usable("changer", Vector3(0.1, 0.8, 0.5), Vector3(-2.24, 0.95, 1.6))
 	_usable("exit", Vector3(0.9, 2.0, 0.1), Vector3(1.9, 1.05, 4.36))
@@ -552,7 +552,7 @@ func _set_mode(m: String) -> void:
 	mode = m
 	cam_from = cam.global_transform
 	cam_k = 0.0
-	fov_to = 70.0 if (m == "walk" or m == "title") else 50.0
+	fov_to = 70.0 if (m == "walk" or m == "title") else (74.0 if (m == "inspect" and inspect == "shelf") else 50.0)
 	joy_drag = false
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	if not testing and not touch_mode:
@@ -729,11 +729,11 @@ func _keys() -> Array:
 		"walk":
 			if pad_mode:
 				return [[["L"], "걷기", ""], [["R"], "둘러보기", ""], [["A"], "사용하기", ""], [["Start"], "메뉴", "menu"]]
-			return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["Esc"], "메뉴", "menu"]]
+			return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
 		"inspect":
 			if inspect == "eggbook":
 				return [[["←"], "이전 쪽", "prev"], [["→"], "다음 쪽", "next"], [["B"] if pad_mode else ["Q"], "돌아가기", "back"]]
-			return [[["B"] if pad_mode else ["Q"], "돌아가기", "back"]]
+			return [[["B"] if pad_mode else ["Q"], "돌아가기", "back"], [["Select"] if pad_mode else ["P"], "사진", "photo"]]
 		"machine":
 			if view == "prize":
 				return [[["A"] if pad_mode else ["F"], "인형 꺼내기", "take"]]
@@ -741,7 +741,7 @@ func _keys() -> Array:
 				Machine.S.IDLE:
 					if pad_mode:
 						return [[["X"], "코인 넣기", "coin"], [["Y"], "시점 바꾸기", "view"], [["B"], "물러나기", "leave"], [["Start"], "메뉴", "menu"]]
-					return [[["E"], "코인 넣기", "coin"], [["C"], "시점 바꾸기", "view"], [["Q"], "물러나기", "leave"], [["Esc"], "메뉴", "menu"]]
+					return [[["E"], "코인 넣기", "coin"], [["C"], "시점 바꾸기", "view"], [["Q"], "물러나기", "leave"], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
 				Machine.S.PLAY:
 					if pad_mode:
 						return [[["L"], "집게 옮기기", ""], [["A"], "내리기", "drop"], [["Y"], "시점 바꾸기", "view"]]
@@ -791,6 +791,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		_apply_window()
 		return
 	if hud.menu_open():
+		return
+	if e.is_action_pressed("photo") and (mode == "walk" or mode == "machine" or mode == "inspect"):
+		_photo()
 		return
 	match mode:
 		"intro":
@@ -882,6 +885,8 @@ func _touch_btn(id: String) -> void:
 			_turn(-1)
 		"next":
 			_turn(1)
+		"photo":
+			_photo()
 		"menu":
 			_pause()
 
@@ -1034,6 +1039,65 @@ func _toggle_view() -> void:
 			_set_view(play_view)
 
 
+# --- photos ----------------------------------------------------------------------
+
+var _shooting := false
+
+
+func _photo_dir() -> String:
+	if testing:
+		return str(test_args.dir).path_join("photos")
+	var base := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES, false) if OS.has_feature("android") else OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+	if base == "":
+		base = OS.get_user_data_dir()
+	return base.path_join("골목 뽑기방")
+
+
+func _photo_where() -> String:
+	if OS.has_feature("android"):
+		return "휴대폰 내 파일 › Android › data › io.github.eunyool10.golmokclaw › files › Pictures › 골목 뽑기방"
+	return _photo_dir()
+
+
+## Newest photos first.
+func _photo_list(limit := 6) -> Array:
+	var dir := _photo_dir()
+	var out: Array = []
+	var d := DirAccess.open(dir)
+	if d == null:
+		return out
+	for f in d.get_files():
+		if f.ends_with(".png"):
+			out.append(dir.path_join(f))
+	out.sort()
+	out.reverse()
+	return out.slice(0, limit)
+
+
+## Takes a picture of what you see, with a small date stamp, and saves it as a PNG.
+func _photo() -> void:
+	if _shooting or hud.menu_open():
+		return
+	_shooting = true
+	hud.photo_prepare(true)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	hud.photo_prepare(false)
+	var dir := _photo_dir()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var t := Time.get_datetime_dict_from_system()
+	var fname := "골목뽑기방_%04d%02d%02d_%02d%02d%02d.png" % [t.year, t.month, t.day, t.hour, t.minute, t.second]
+	var err := img.save_png(dir.path_join(fname))
+	Sfx.play("shutter")
+	hud.photo_flash(img)
+	if err == OK:
+		hud.toast_msg("사진을 저장했어요. 메뉴의 사진첩에서 볼 수 있어요", 3.5)
+	else:
+		hud.toast_msg("사진을 저장하지 못했어요", 3.0)
+	_shooting = false
+
+
 func _pause() -> void:
 	get_tree().paused = true
 	Sfx.stop_loops()
@@ -1112,6 +1176,13 @@ func _on_act(a: String) -> void:
 			hud.show_menu("settings", "", "sens")
 		"help":
 			hud.show_menu("help")
+		"album":
+			hud.show_album(_photo_list(), _photo_where())
+		"photos_open":
+			OS.shell_open(_photo_dir())
+		"photo":
+			if not hud.menu_open():
+				_photo()
 		"update":
 			OS.shell_open(update_page)
 		"reset":
