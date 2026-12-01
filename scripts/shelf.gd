@@ -10,6 +10,8 @@ const TOP := 2.27
 
 var slots: Node3D
 var stats: Label3D
+## [type, world position] for each plush, in shelf order (for the cursor and the close-up).
+var items: Array = []
 
 
 func build() -> void:
@@ -43,6 +45,7 @@ func refresh() -> void:
 		c.queue_free()
 	var owned: Dictionary = Save.data.owned
 	var total := 0
+	items.clear()
 	var land := Plush.in_set("land")
 	var egg := Plush.in_set("egg")
 	var sea := Plush.in_set("sea")
@@ -76,6 +79,7 @@ func refresh() -> void:
 			Mk.box(slots, Vector3(0.012, 0.11, 0.012), Vector3(x, y + 0.055, 0.06), Mk.mat(Color("#6c4a2d"), 0.75), Vector3(-25, 0, 0))
 		if n <= 0:
 			Plush.silhouette(v)
+		items.append([tp, to_global(Vector3(x, y + 0.065, 0.12))])
 		var card := Mk.box(slots, Vector3(0.24, 0.05, 0.003), Vector3(x, y - 0.048, 0.267), Mk.mat(Color("#fbfaf6"), 0.95))
 		card.rotation_degrees = Vector3(0, 0, (col - 2) * 0.6)
 		var nm: String = tp.name if n > 0 else "???"

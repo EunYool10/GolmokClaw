@@ -12,6 +12,7 @@ var _lp := 0.0
 
 var bgm: AudioStreamPlayer
 var room: AudioStreamPlayer
+var rain: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -38,6 +39,7 @@ func _ready() -> void:
 		loops[k] = lp
 	bgm = _music("res://assets/audio/bgm.wav", -4.0)
 	room = _music("res://assets/audio/room.wav", -14.0)
+	rain = _music("res://assets/audio/rain.wav", -9.0)
 	apply_sound()
 
 
@@ -60,6 +62,19 @@ func start_music() -> void:
 		bgm.play()
 	if not room.playing:
 		room.play()
+
+
+## Rain outside: on rainy days only, quieter the further you are from the front door.
+func set_rain(on: bool, db: float) -> void:
+	if not on or db <= -60.0:
+		if rain.playing:
+			rain.stop()
+		return
+	var tw := create_tween()
+	tw.tween_property(rain, "volume_db", db, 0.6)
+	if not rain.playing:
+		rain.volume_db = db
+		rain.play()
 
 
 ## Volumes are 0–10 steps; 0 mutes the bus.
@@ -253,6 +268,53 @@ func _build() -> void:
 			v += _noise() * exp(-u * 120.0) * 0.35 + sin(TAU * 1500.0 * u) * exp(-u * 80.0) * 0.14
 		a[i] = v
 	streams["shutter"] = _wav(a)
+
+	# a heavy door swinging open
+	a = _buf(0.7)
+	for i in a.size():
+		var t := float(i) / RATE
+		var f := 180.0 + 90.0 * sin(TAU * 3.0 * t) + 60.0 * t
+		var env := minf(1.0, t * 20.0) * exp(-t * 3.2)
+		a[i] = (_saw(f * t) * 0.07 + _dark(0.2) * 0.12) * env
+		if t > 0.55:
+			a[i] += sin(TAU * 95.0 * (t - 0.55)) * exp(-(t - 0.55) * 30.0) * 0.4
+	streams["door"] = _wav(a)
+
+	# locked: two dull knocks on a metal lock
+	a = _buf(0.3)
+	for i in a.size():
+		var t := float(i) / RATE
+		var v := 0.0
+		for at in [0.0, 0.13]:
+			var u: float = t - at
+			if u >= 0.0:
+				v += (sin(TAU * 210.0 * u) * 0.5 + _noise() * 0.25) * exp(-u * 45.0)
+		a[i] = v * 0.55
+	streams["lock"] = _wav(a)
+
+	# footsteps on stairs
+	a = _buf(0.75)
+	for i in a.size():
+		var t := float(i) / RATE
+		var v := 0.0
+		for k in 4:
+			var u := t - k * 0.17
+			if u >= 0.0:
+				v += (sin(TAU * (110.0 - 30.0 * u) * u) * 0.5 + _dark(0.3) * 0.5) * exp(-u * 38.0)
+		a[i] = v * 0.5
+	streams["steps"] = _wav(a)
+
+	# something opened up: a small bright chime
+	streams["chime"] = _wav(_notes([1046.5, 1318.5, 1568.0, 2093.0], 0.07, 0.6, 0.15))
+
+	# receipt printer
+	a = _buf(0.9)
+	for i in a.size():
+		var t := float(i) / RATE
+		var tick := 0.5 + 0.5 * signf(sin(TAU * 38.0 * t))
+		var env := minf(1.0, t * 30.0) * minf(1.0, (0.9 - t) * 12.0)
+		a[i] = (_noise() * 0.12 * tick + sin(TAU * 520.0 * t) * 0.05) * env
+	streams["print"] = _wav(a)
 
 	a = _buf(0.5)
 	for i in a.size():

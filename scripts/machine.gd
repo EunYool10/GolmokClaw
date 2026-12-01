@@ -56,6 +56,18 @@ static var THEME_SEA: Dictionary = {
 	"dots": Color("#effafd"), "mat": Color("#efe6d2"), "button": Color("#ff8a3d"), "ball": Color("#ff6a4a"),
 	"set": "sea", "title": "바다 친구들", "no": 4, "side": Vector3(1.58, 1.62, 0.14), "mascot": "octopus",
 }
+static var THEME_WINTER: Dictionary = {
+	"body": Color("#e9eef5"), "panel": Color("#f7f9fc"), "trim": Color("#27405e"),
+	"sign": Color("#ffffff"), "sign_text": Color("#2f5f9e"), "back": Color("#d7e6f6"),
+	"dots": Color("#ffffff"), "mat": Color("#eef2f7"), "button": Color("#e2453b"), "ball": Color("#e2453b"),
+	"set": "winter", "title": "겨울 친구들", "no": 5, "side": Vector3(1.58, 1.62, 0.14), "mascot": "snowman",
+}
+static var THEME_SNACK: Dictionary = {
+	"body": Color("#e0843a"), "panel": Color("#fbf3e6"), "trim": Color("#4a2a17"),
+	"sign": Color("#fff8ec"), "sign_text": Color("#a4481e"), "back": Color("#fbe2bf"),
+	"dots": Color("#fff8ec"), "mat": Color("#f5ead6"), "button": Color("#ffd23f"), "ball": Color("#c8323d"),
+	"set": "snack", "title": "골목 간식", "no": 5, "side": Vector3(1.58, 1.62, 0.14), "mascot": "fishbread",
+}
 
 var decor := false
 var th: Dictionary = {}
@@ -76,6 +88,10 @@ var touch: Array = [null, null, null]
 var time_left := 0.0
 var strength := 0.5
 var lucky := false
+## 오늘의 기계: the claw is a little stronger all day.
+var today := false
+## Practice: no coin, and whatever you win goes back into the machine.
+var practice := false
 var won_this := false
 var held: RigidBody3D
 var held_rel := Transform3D.IDENTITY
@@ -624,7 +640,7 @@ func start_play(lk: bool) -> void:
 	if state != S.IDLE:
 		return
 	lucky = lk
-	strength = 1.0 if lk else rng.randf_range(0.25, 0.7)
+	strength = 1.0 if lk else (rng.randf_range(0.42, 0.82) if today else rng.randf_range(0.25, 0.7))
 	won_this = false
 	time_left = PLAY_TIME
 	_last_sec = -1
@@ -680,6 +696,25 @@ func take_prizes() -> Array:
 	return ids
 
 
+## Practice prizes go back into the pile instead of out of the machine.
+func return_prizes() -> Array:
+	var ids: Array = []
+	for b in bin:
+		if not is_instance_valid(b):
+			continue
+		var rb: RigidBody3D = b
+		ids.append(rb.get_meta("type"))
+		rb.queue_free()
+	bin.clear()
+	if ids.size() > 0:
+		Sfx.play("rustle")
+		for i in ids.size():
+			var x := rng.randf_range(0.0, 0.3)
+			var z := rng.randf_range(-0.3, 0.1)
+			spawn(Plush.by_id(ids[i]), Vector3(x, 1.42 + i * 0.06, z), _yaw())
+	return ids
+
+
 func pick_target() -> Vector3:
 	var best := Vector3(0.05, 1.1, -0.05)
 	var cands: Array = []
@@ -721,10 +756,10 @@ func panel_basis() -> Basis:
 func led(coins: int, next_s: float) -> void:
 	if decor:
 		return
-	var info := "코인 %d" % coins
+	var info := "연습 중 · 코인 안 써요" if practice else "코인 %d" % coins
 	if state == S.PLAY:
 		info += "    남은 시간 %d초" % maxi(0, ceili(time_left))
-	elif coins <= 0:
+	elif coins <= 0 and not practice:
 		info += "    다음 코인까지 %d초" % ceili(next_s)
 	if led_info.text != info:
 		led_info.text = info
@@ -736,8 +771,14 @@ func led(coins: int, next_s: float) -> void:
 func _idle_msg(coins: int) -> String:
 	match state:
 		S.IDLE:
+			if practice:
+				return "연습 모드예요. 코인 없이 해 봐요"
+			if today and coins > 0:
+				return "오늘의 기계예요! 집게 힘이 조금 세요"
 			return "코인을 넣어 주세요" if coins > 0 else "코인이 다시 생길 때까지 기다려요"
 		S.PLAY:
+			if practice:
+				return "연습 중이에요. 뽑으면 기계에 돌려놓아요"
 			return "행운 램프 덕분에 집게 힘이 세요" if lucky else "집게를 옮기고 내리기 버튼을 눌러요"
 		S.DROP, S.CLOSE:
 			return "집게가 내려가요"

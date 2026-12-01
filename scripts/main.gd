@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.2.0"
+const VERSION := "1.3.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -18,17 +18,48 @@ const VIEWS := {
 	"shelf": [Vector3(1.74, 1.46, 0.74), Vector3(1.76, 1.44, -0.95)],
 	"poster": [Vector3(0.76, 1.52, -0.42), Vector3(0.76, 1.5, -1.07)],
 	"eggbook": [Vector3(1.6, 1.5, 2.75), Vector3(2.98, 1.48, 2.75)],
+	"board": [Vector3(0.55, 1.56, 3.15), Vector3(0.55, 1.58, 4.43)],
+	"ltdboard": [Vector3(40.8, 1.6, -1.25), Vector3(40.8, 1.62, -2.4)],
+	"ltdshelf": [Vector3(38.7, 1.3, 0.6), Vector3(37.4, 1.18, 0.6)],
 }
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
-const MPOS := {1: [Vector3(0, 0, 0), 0.0], 2: [Vector3(-1.15, 0, -0.05), 0.0], 3: [Vector3(2.47, 0, 1.05), -90.0], 4: [Vector3(-2.22, 0, 2.75), 90.0]}
+## 5번 is the limited machine upstairs (2층 is built at x = 40).
+const MPOS := {1: [Vector3(0, 0, 0), 0.0], 2: [Vector3(-1.15, 0, -0.05), 0.0], 3: [Vector3(2.47, 0, 1.05), -90.0], 4: [Vector3(-2.22, 0, 2.75), 90.0], 5: [Vector3(39.4, 0, -1.3), 0.0]}
 const PROMPTS := {
 	"machine": [["E"], "뽑기 하기"],
 	"shelf": [["E"], "선반 가까이 보기"],
 	"poster": [["E"], "안내문 읽기"],
-	"changer": [["E"], "동전 교환기 보기"],
+	"changer": [["E"], "동전 교환기 쓰기"],
 	"exit": [["E"], "문 열어 보기"],
 	"eggbook": [["E"], "에그 도감 보기"],
+	"board": [["E"], "오늘의 가게 보기"],
+	"ltdboard": [["E"], "한정 기계 안내 보기"],
+	"ltdshelf": [["E"], "한정 인형 보기"],
+	"f2_down": [["E"], "1층으로 내려가기"],
+	"b1_up": [["E"], "1층으로 올라가기"],
+	"monitor": [["E"], "컴퓨터 보기"],
+	"note": [["E"], "쪽지 읽기"],
 }
+const LOCKED := {
+	"staff": ["STAFF 문 열기", "STAFF 문 · 도감 %d종 필요"],
+	"down": ["지하 창고로 내려가기", "지하 창고 · 도감 %d종 필요"],
+	"up": ["2층으로 올라가기", "2층 문 · STAFF 상위 키 필요"],
+	"dev": ["안쪽 문 열기", "잠긴 문 · 도감 %d종 필요"],
+}
+const LOCKED_MSG := {
+	"staff": "STAFF 문이에요. 도감 %d종을 모으면 열려요 (지금 %d종)",
+	"down": "지하 창고로 가는 계단이에요. 도감 %d종부터 내려갈 수 있어요 (지금 %d종)",
+	"up": "STAFF 상위 키가 있어야 열려요. 도감 %d종을 모으면 받아요 (지금 %d종)",
+	"dev": "문이 잠겨 있어요. 도감 %d종을 모으면 열려요 (지금 %d종)",
+}
+const GATE_MSG := {
+	"staff": "도감 %d종을 모았어요! 이제 STAFF 문이 열려요",
+	"down": "도감 %d종! 지하 창고로 내려갈 수 있어요",
+	"up": "도감 %d종! STAFF 상위 키를 받았어요. 2층 문이 열려요",
+	"dev": "도감 %d종! 지하 창고 안쪽 문이 열려요",
+}
+const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방"}
+const WEATHER_NAME := {"clear": "맑음", "rain": "비", "snow": "눈"}
 
 var machines: Array = []
 var machine: Machine
@@ -65,6 +96,16 @@ var testing := false
 var test_args: Dictionary = {}
 var changer_lcd: Label3D
 var update_page := PAGE_URL
+var floors: Floors
+var area := "shop"
+var today_day := 0
+var today_idx := 0
+var cursor := 0
+var cursor_mark: Label3D
+var _detail_list: Array = []
+var _detail_i := 0
+var _moving := false
+var _welcomed := false
 var _time := 0.0
 var _lcd_t := 0.0
 
@@ -84,7 +125,17 @@ func _ready() -> void:
 		Engine.physics_ticks_per_second = 60
 		Engine.max_physics_steps_per_frame = 6
 	_build_room()
-	for th in [Machine.THEME_MAIN, Machine.THEME_EGG, Machine.THEME_EGGS, Machine.THEME_SEA]:
+	today_day = Save.today()
+	today_idx = posmod(today_day, 4)
+	floors = Floors.new()
+	add_child(floors)
+	if testing:
+		floors.force_weather = str(test_args.get("weather", ""))
+		floors.force_dawn = test_args.has("dawn")
+	floors.build(today_day, int(Time.get_time_dict_from_system().hour))
+	var lset: String = str(test_args.get("ltd", floors.limited[0])) if testing else str(floors.limited[0])
+	var ltd: Dictionary = Machine.THEME_WINTER if lset == "winter" else Machine.THEME_SNACK
+	for th in [Machine.THEME_MAIN, Machine.THEME_EGG, Machine.THEME_EGGS, Machine.THEME_SEA, ltd]:
 		var m := Machine.new()
 		m.name = "Machine%d" % int(th.no)
 		m.position = MPOS[int(th.no)][0]
@@ -95,6 +146,8 @@ func _ready() -> void:
 		m.landed.connect(_on_landed)
 		m.play_done.connect(_on_done.bind(m))
 		m.set_lamps(Save.miss(m.pset()))
+		m.today = machines.size() == today_idx
+		m.practice = bool(Save.data.practice)
 		machines.append(m)
 	machine = machines[0]
 	shelf = Shelf.new()
@@ -125,6 +178,16 @@ func _ready() -> void:
 		hud.touch.tap.connect(_touch_tap)
 	Save.changed.connect(shelf.refresh)
 	Save.changed.connect(eggbook.refresh)
+	Save.changed.connect(floors.refresh)
+	hud.viewer.step.connect(_detail_step)
+	hud.paper.closed.connect(_unpause)
+	cursor_mark = Mk.label(self, "▼", Vector3.ZERO, 64, Color("#ffb54a"), Mk.dot_b, 0.0006)
+	cursor_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cursor_mark.no_depth_test = true
+	cursor_mark.outline_size = 8
+	cursor_mark.outline_modulate = Color(0.1, 0.08, 0.05, 0.9)
+	cursor_mark.visible = false
+	_set_board()
 	_apply_settings()
 	_apply_window()
 	if testing:
@@ -141,6 +204,7 @@ func _inputs() -> void:
 		"m_left": [KEY_LEFT, KEY_A], "m_right": [KEY_RIGHT, KEY_D], "m_fwd": [KEY_UP, KEY_W], "m_back": [KEY_DOWN, KEY_S],
 		"drop": [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER], "coin": [KEY_E], "use": [KEY_E], "view": [KEY_C, KEY_V],
 		"take": [KEY_F], "leave": [KEY_Q, KEY_BACKSPACE], "menu": [KEY_ESCAPE], "full": [KEY_F11], "photo": [KEY_P],
+		"page_prev": [KEY_PAGEUP], "page_next": [KEY_PAGEDOWN],
 		"look_left": [], "look_right": [], "look_up": [], "look_down": [],
 	}
 	var pads := {
@@ -148,6 +212,7 @@ func _inputs() -> void:
 		"m_left": JOY_BUTTON_DPAD_LEFT, "m_right": JOY_BUTTON_DPAD_RIGHT, "m_fwd": JOY_BUTTON_DPAD_UP, "m_back": JOY_BUTTON_DPAD_DOWN,
 		"drop": JOY_BUTTON_A, "coin": JOY_BUTTON_X, "use": JOY_BUTTON_A, "view": JOY_BUTTON_Y,
 		"take": JOY_BUTTON_A, "leave": JOY_BUTTON_B, "menu": JOY_BUTTON_START, "photo": JOY_BUTTON_BACK,
+		"page_prev": JOY_BUTTON_LEFT_SHOULDER, "page_next": JOY_BUTTON_RIGHT_SHOULDER,
 	}
 	var axes := {
 		"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "fwd": [JOY_AXIS_LEFT_Y, -1.0], "back": [JOY_AXIS_LEFT_Y, 1.0],
@@ -204,25 +269,35 @@ func _build_room() -> void:
 	we.environment = env
 	add_child(we)
 
+	# the shop floor only (the staff corridor behind the back wall has its own, with a stairwell)
 	var floor_mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(10, 10)
+	pm.size = Vector2(6.0, 5.7)
 	floor_mi.mesh = pm
-	floor_mi.material_override = Mk.tex_mat(Mk.tiles(Color("#bab5aa"), Color("#918c82"), Color("#6f6b63")), 0.55, Vector3(20, 20, 1))
+	floor_mi.position = Vector3(0.15, 0, 1.69)
+	floor_mi.material_override = Mk.tex_mat(Mk.tiles(Color("#bab5aa"), Color("#918c82"), Color("#6f6b63")), 0.55, Vector3(12, 11.4, 1))
 	add_child(floor_mi)
 
 	var wall := Mk.mat(Color("#34475b"), 0.85)
 	var low := Mk.mat(Color("#25313f"), 0.7)
 	var rail := Mk.mat(Color("#d8d1c4"), 0.6)
-	Mk.box(self, Vector3(10, 3.2, 0.1), Vector3(0, 1.6, -1.12), wall)
-	Mk.box(self, Vector3(10, 0.9, 0.02), Vector3(0, 0.45, -1.06), low)
-	Mk.box(self, Vector3(10, 0.03, 0.03), Vector3(0, 0.915, -1.055), rail)
+	# back wall, with the STAFF door's opening at x -2.55 … -1.85
+	Mk.box(self, Vector3(2.45, 3.2, 0.1), Vector3(-3.775, 1.6, -1.12), wall)
+	Mk.box(self, Vector3(6.85, 3.2, 0.1), Vector3(1.575, 1.6, -1.12), wall)
+	Mk.box(self, Vector3(0.7, 1.15, 0.1), Vector3(-2.2, 2.625, -1.12), wall)
+	Mk.box(self, Vector3(2.38, 0.9, 0.02), Vector3(-3.81, 0.45, -1.06), low)
+	Mk.box(self, Vector3(6.78, 0.9, 0.02), Vector3(1.61, 0.45, -1.06), low)
+	Mk.box(self, Vector3(2.38, 0.03, 0.03), Vector3(-3.81, 0.915, -1.055), rail)
+	Mk.box(self, Vector3(6.78, 0.03, 0.03), Vector3(1.61, 0.915, -1.055), rail)
 	Mk.box(self, Vector3(0.1, 3.2, 8), Vector3(-2.75, 1.6, 2.9), wall)
 	Mk.box(self, Vector3(0.02, 0.9, 5.6), Vector3(-2.69, 0.45, 1.7), low)
 	Mk.box(self, Vector3(0.1, 3.2, 8), Vector3(3.05, 1.6, 2.9), wall)
 	Mk.box(self, Vector3(0.02, 0.9, 5.6), Vector3(2.99, 0.45, 1.7), low)
-	Mk.box(self, Vector3(10, 3.2, 0.1), Vector3(0, 1.6, 4.5), wall)
-	Mk.box(self, Vector3(10, 0.9, 0.02), Vector3(0, 0.45, 4.44), low)
+	Mk.box(self, Vector3(6.4, 3.2, 0.1), Vector3(-1.8, 1.6, 4.5), wall)
+	Mk.box(self, Vector3(2.6, 3.2, 0.1), Vector3(3.7, 1.6, 4.5), wall)
+	Mk.box(self, Vector3(1.0, 1.0, 0.1), Vector3(1.9, 2.7, 4.5), wall)
+	Mk.box(self, Vector3(6.4, 0.9, 0.02), Vector3(-1.8, 0.45, 4.44), low)
+	Mk.box(self, Vector3(2.6, 0.9, 0.02), Vector3(3.7, 0.45, 4.44), low)
 	Mk.box(self, Vector3(10, 0.1, 8), Vector3(0, 3.05, 2.9), Mk.mat(Color("#1b1e24"), 0.9))
 	for p in [Vector3(0, 2.98, 0.7), Vector3(1.8, 2.98, 0.2), Vector3(-1.4, 2.98, 0.9), Vector3(0.4, 2.98, 2.9), Vector3(-1.6, 2.98, 2.8)]:
 		Mk.box(self, Vector3(1.24, 0.03, 0.14), p + Vector3(0, 0.02, 0), Mk.mat(Color("#cfd2d6"), 0.5))
@@ -243,7 +318,8 @@ func _build_room() -> void:
 	Mk.box(self, Vector3(0.38, 0.52, 0.004), Vector3(0.76, 1.5, -1.066), Mk.mat(Color("#f4f2ec"), 0.95), Vector3(0, 0, 1.5))
 	var pt := Mk.label(self, "이용 안내", Vector3(0.76, 1.69, -1.062), 110, Color("#c8323d"), Mk.font_pen, 0.0007)
 	pt.shaded = true
-	var body := "1  코인을 넣어요\n2  집게를 옮겨요\n3  내리기 버튼을 눌러요\n4  꺼내는 곳에서 가져가요\n\n코인은 30초마다 1개씩 생겨요\n한 기계를 다 모으면 코인 선물!"
+	var body := "1  코인을 넣어요\n2  집게를 옮겨요\n3  내리기 버튼을 눌러요\n4  꺼내는 곳에서 가져가요\n\n코인은 30초마다 1개씩 생겨요\n한 기계를 다 모으면 코인 선물!
+도감 8종이면 STAFF 문이 열려요"
 	var pb := Mk.label(self, body, Vector3(0.6, 1.46, -1.062), 40, Color("#2b2723"), Mk.font_b, 0.00055)
 	pb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	pb.shaded = true
@@ -252,8 +328,13 @@ func _build_room() -> void:
 
 	# front door (night outside)
 	var frame := Mk.mat(Color("#5d6168"), 0.4, 0.6)
-	Mk.box(self, Vector3(1.0, 2.2, 0.08), Vector3(1.9, 1.1, 4.43), frame)
-	Mk.box(self, Vector3(0.88, 2.08, 0.02), Vector3(1.9, 1.08, 4.4), Mk.mat(Color("#0c1220"), 0.08, 0.2))
+	# the door's frame is a ring, so the street outside shows through its glass
+	Mk.box(self, Vector3(0.06, 2.2, 0.12), Vector3(1.43, 1.1, 4.45), frame)
+	Mk.box(self, Vector3(0.06, 2.2, 0.12), Vector3(2.37, 1.1, 4.45), frame)
+	Mk.box(self, Vector3(1.0, 0.08, 0.12), Vector3(1.9, 2.16, 4.45), frame)
+	Mk.box(self, Vector3(1.0, 0.06, 0.12), Vector3(1.9, 0.03, 4.45), frame)
+	Mk.box(self, Vector3(0.88, 0.04, 0.05), Vector3(1.9, 1.02, 4.42), frame)
+	Mk.box(self, Vector3(0.88, 2.08, 0.01), Vector3(1.9, 1.08, 4.42), Mk.glass(Color(0.62, 0.72, 0.85, 0.16)))
 	Mk.box(self, Vector3(0.03, 0.4, 0.05), Vector3(1.55, 1.05, 4.37), Mk.chrome())
 	var open := Mk.box(self, Vector3(0.36, 0.13, 0.01), Vector3(1.9, 1.55, 4.385), Mk.mat(Color("#fbfaf6"), 0.9))
 	open.rotation_degrees = Vector3(0, 0, 2)
@@ -297,7 +378,8 @@ func _usable(id: String, size: Vector3, pos: Vector3, rot := 0.0) -> void:
 
 
 func _build_blockers() -> void:
-	_block(Vector3(10, 3, 0.2), Vector3(0, 1.5, -1.16))
+	_block(Vector3(2.45, 3, 0.2), Vector3(-3.775, 1.5, -1.16))
+	_block(Vector3(6.85, 3, 0.2), Vector3(1.575, 1.5, -1.16))
 	_block(Vector3(0.2, 3, 8), Vector3(-2.8, 1.5, 2.0))
 	_block(Vector3(0.2, 3, 8), Vector3(3.1, 1.5, 2.0))
 	_block(Vector3(10, 3, 0.2), Vector3(0, 1.5, 4.5))
@@ -544,6 +626,27 @@ func _end_intro(fast := false) -> void:
 func _start_walk() -> void:
 	Sfx.play("click")
 	_set_mode("walk")
+	if _welcomed:
+		return
+	_welcomed = true
+	var msgs: Array = []
+	if Save.daily():
+		msgs.append("오늘 처음 오셨네요! 선물로 코인 %d개를 드려요" % Save.DAILY)
+	if Save.new_gates().size() > 0:
+		msgs.append("도감이 %d종이라 STAFF 문 너머로 갈 수 있어요" % Save.kinds())
+	for i in msgs.size():
+		var m: String = msgs[i]
+		get_tree().create_timer(0.6 + i * 4.2).timeout.connect(func() -> void:
+			Sfx.play("coin" if i == 0 and m.begins_with("오늘") else "chime")
+			hud.toast_msg(m, 4.0))
+
+
+## 오늘의 가게 chalkboard by the door.
+func _set_board() -> void:
+	var d := Time.get_date_dict_from_system()
+	var mm: Machine = machines[today_idx]
+	var lim: String = Plush.SETS[floors.limited[0]]
+	floors.set_board("오늘의 가게    %d월 %d일\n\n오늘의 기계  %d번 %s\n집게 힘이 조금 세요\n\n바깥 날씨  %s\n2층 한정  %s" % [d.month, d.day, int(mm.th.no), str(mm.th.title), WEATHER_NAME[floors.weather] + (" · 새벽" if floors.dawn else ""), lim])
 
 
 # --- modes and camera ------------------------------------------------------------
@@ -553,6 +656,10 @@ func _set_mode(m: String) -> void:
 	cam_from = cam.global_transform
 	cam_k = 0.0
 	fov_to = 70.0 if (m == "walk" or m == "title") else (74.0 if (m == "inspect" and inspect == "shelf") else 50.0)
+	cursor_mark.visible = false
+	if m == "inspect" and not _items().is_empty():
+		cursor = clampi(cursor, 0, _items().size() - 1)
+		get_tree().create_timer(cam_dur).timeout.connect(_place_mark)
 	joy_drag = false
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	if not testing and not touch_mode:
@@ -636,7 +743,7 @@ func _update_cam(dt: float) -> void:
 # --- frame -----------------------------------------------------------------------
 
 func _physics_process(dt: float) -> void:
-	if mode != "walk":
+	if mode != "walk" or _moving or hud.menu_open():
 		player.velocity = Vector3.ZERO
 		return
 	var v := Input.get_vector("left", "right", "fwd", "back")
@@ -657,8 +764,12 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	_time += dt
 	_update_cam(dt)
-	if mode == "walk":
+	if mode == "walk" and not _moving:
 		_update_focus()
+	var ar := floors.area_of(player.global_position)
+	if ar != area:
+		area = ar
+		_area_changed()
 	var w := Vector2.ZERO
 	if mode == "machine" and machine.state == Machine.S.PLAY and (view == "front" or view == "side"):
 		var v := Input.get_vector("m_left", "m_right", "m_back", "m_fwd")
@@ -717,7 +828,13 @@ func _update_focus() -> void:
 			hud.set_prompt([], "꺼내는 곳")
 	elif kind == "machine":
 		var mm: Machine = machines[_focus_machine()]
-		hud.set_prompt(key, "%d번 기계 · %s" % [int(mm.th.no), Plush.SETS[mm.pset()]])
+		hud.set_prompt(key, "%d번 기계 · %s" % [int(mm.th.no), Plush.SETS[mm.pset()]] + ("  (오늘의 기계)" if mm.today else ""))
+	elif LOCKED.has(kind):
+		if Save.gate_open(kind):
+			hud.set_prompt(key, LOCKED[kind][0])
+		else:
+			var lt: String = LOCKED[kind][1]
+			hud.set_prompt(key, lt % int(Save.GATES[kind]) if lt.contains("%d") else lt)
 	elif PROMPTS.has(kind):
 		hud.set_prompt(key, PROMPTS[kind][1])
 	else:
@@ -731,9 +848,12 @@ func _keys() -> Array:
 				return [[["L"], "걷기", ""], [["R"], "둘러보기", ""], [["A"], "사용하기", ""], [["Start"], "메뉴", "menu"]]
 			return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
 		"inspect":
+			var bk: Array = [["B"] if pad_mode else ["Q"], "돌아가기", "back"]
 			if inspect == "eggbook":
-				return [[["←"], "이전 쪽", "prev"], [["→"], "다음 쪽", "next"], [["B"] if pad_mode else ["Q"], "돌아가기", "back"]]
-			return [[["B"] if pad_mode else ["Q"], "돌아가기", "back"], [["Select"] if pad_mode else ["P"], "사진", "photo"]]
+				return [[["←", "↑", "↓", "→"], "고르기", ""], [["A"] if pad_mode else ["E"], "자세히 보기", "detail"], [["LB"] if pad_mode else ["PgUp"], "이전 쪽", "prev"], [["RB"] if pad_mode else ["PgDn"], "다음 쪽", "next"], bk]
+			if inspect == "shelf" or inspect == "ltdshelf":
+				return [[["←", "↑", "↓", "→"], "고르기", ""], [["A"] if pad_mode else ["E"], "자세히 보기", "detail"], bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
+			return [bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
 		"machine":
 			if view == "prize":
 				return [[["A"] if pad_mode else ["F"], "인형 꺼내기", "take"]]
@@ -757,6 +877,8 @@ func _touch_buttons() -> Array:
 		"inspect":
 			if inspect == "eggbook":
 				return [["next", "다음 쪽"], ["prev", "이전 쪽"], ["back", "돌아가기"]]
+			if inspect == "shelf" or inspect == "ltdshelf":
+				return [["detail", "자세히"], ["back", "돌아가기"]]
 			return [["back", "돌아가기"]]
 		"machine":
 			if view == "prize":
@@ -790,7 +912,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		Save.save()
 		_apply_window()
 		return
-	if hud.menu_open():
+	if hud.menu_open() or _moving:
 		return
 	if e.is_action_pressed("photo") and (mode == "walk" or mode == "machine" or mode == "inspect"):
 		_photo()
@@ -805,13 +927,28 @@ func _unhandled_input(e: InputEvent) -> void:
 		"walk":
 			_walk_input(e)
 		"inspect":
+			var pick := not _items().is_empty()
 			if e.is_action_pressed("menu"):
 				_pause()
-			elif inspect == "eggbook" and e.is_action_pressed("m_left"):
+			elif e.is_action_pressed("leave"):
+				_set_mode("walk")
+			elif pick and e.is_action_pressed("use"):
+				_detail()
+			elif pick and e.is_action_pressed("m_left"):
+				_nav(-1, 0)
+			elif pick and e.is_action_pressed("m_right"):
+				_nav(1, 0)
+			elif pick and e.is_action_pressed("m_fwd"):
+				_nav(0, -1)
+			elif pick and e.is_action_pressed("m_back"):
+				_nav(0, 1)
+			elif inspect == "eggbook" and e.is_action_pressed("page_prev"):
 				_turn(-1)
-			elif inspect == "eggbook" and e.is_action_pressed("m_right"):
+			elif inspect == "eggbook" and e.is_action_pressed("page_next"):
 				_turn(1)
-			elif e.is_action_pressed("leave") or e.is_action_pressed("use"):
+			elif pick and e is InputEventMouseButton and not touch_mode and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				_tap_item((e as InputEventMouseButton).position)
+			elif e.is_action_pressed("use"):
 				_set_mode("walk")
 		"machine":
 			_machine_input(e)
@@ -889,6 +1026,8 @@ func _touch_btn(id: String) -> void:
 			_photo()
 		"menu":
 			_pause()
+		"detail":
+			_detail()
 
 
 func _touch_look(rel: Vector2) -> void:
@@ -900,6 +1039,9 @@ func _touch_look(rel: Vector2) -> void:
 
 
 func _touch_tap(pos: Vector2) -> void:
+	if mode == "inspect" and not hud.menu_open():
+		_tap_item(pos)
+		return
 	if mode != "machine" or hud.menu_open():
 		return
 	match _over_control(pos):
@@ -933,9 +1075,47 @@ func _use(id: String) -> void:
 		"eggbook":
 			_enter_inspect("eggbook")
 		"changer":
-			hud.toast_msg("코인은 30초마다 1개씩 생겨요. 10개까지 모여요")
+			Sfx.play("click")
+			_pause("changer")
 		"exit":
-			hud.toast_msg("밖은 늦은 밤이에요. 조금 더 놀다 가요")
+			var out := "밖은 늦은 밤이에요"
+			if floors.dawn:
+				out = "벌써 새벽이에요"
+			elif floors.weather == "rain":
+				out = "밖에 비가 와요"
+			elif floors.weather == "snow":
+				out = "밖에 눈이 와요"
+			hud.toast_msg(out + ". 조금 더 놀다 가요")
+		"board", "ltdboard", "ltdshelf":
+			_enter_inspect(kind)
+		"staff", "dev":
+			if not Save.gate_open(kind):
+				_locked(kind)
+			else:
+				floors.open_door(kind)
+		"down":
+			if not Save.gate_open(kind):
+				_locked(kind)
+			else:
+				_go("b1")
+		"up":
+			if not Save.gate_open(kind):
+				_locked(kind)
+			elif floors.is_open("up"):
+				_go("f2")
+			else:
+				floors.open_door("up")
+				get_tree().create_timer(0.6).timeout.connect(_go.bind("f2"))
+		"f2_down":
+			_go("corridor_up")
+		"b1_up":
+			_go("corridor_down")
+		"monitor":
+			Sfx.play("click")
+			_pause("devnote")
+		"note":
+			Sfx.play("rustle", -6.0)
+			_pause("note")
 
 
 func _near(world_p: Vector3, screen_p: Vector2, radius: float) -> bool:
@@ -994,6 +1174,13 @@ func _coin() -> void:
 		return
 	if machine.bin.size() > 0:
 		_take(false)
+	machine.practice = bool(Save.data.practice)
+	if machine.practice:
+		machine.start_play(false)
+		Sfx.play("coin", -4.0, 1.2)
+		if view == "prize":
+			_set_view(play_view)
+		return
 	if not Save.spend():
 		machine.say("코인이 없어요. 잠시 뒤에 다시 생겨요", 3.0)
 		Sfx.play("fail")
@@ -1008,15 +1195,16 @@ func _coin() -> void:
 
 
 func _take(go_back := true) -> void:
-	var ids := machine.take_prizes()
+	var ids := machine.return_prizes() if machine.practice else machine.take_prizes()
 	if ids.is_empty():
 		return
 	Sfx.play("take")
 	prize_shown = false
 	prize_t = 0.0
-	machine.say("선반에 올려 두었어요", 3.5)
+	var where := "2층 선반에" if Plush.LIMITED.has(machine.pset()) else ("에그 도감에" if machine.pset() == "eggs" else "선반에")
+	machine.say("연습 판이라 기계에 다시 넣었어요" if machine.practice else where + " 올려 두었어요", 3.5)
 	if mode == "walk":
-		hud.toast_msg("인형을 선반에 올려 두었어요")
+		hud.toast_msg("연습 판이라 기계에 다시 넣었어요" if machine.practice else "인형을 " + where + " 올려 두었어요")
 	if go_back and mode == "machine" and view == "prize":
 		get_tree().create_timer(0.55).timeout.connect(func() -> void:
 			if mode == "machine" and view == "prize":
@@ -1027,6 +1215,210 @@ func _turn(d: int) -> void:
 	if mode == "inspect" and inspect == "eggbook":
 		eggbook.turn(d)
 		Sfx.play("rustle", -8.0, 1.6)
+		cursor = clampi(cursor, 0, maxi(0, eggbook.items.size() - 1))
+		_place_mark()
+
+
+# --- looking closely: a cursor over the shelf / 도감, and the close-up viewer ---------------
+
+func _items() -> Array:
+	if mode != "inspect":
+		return []
+	match inspect:
+		"shelf":
+			return shelf.items
+		"ltdshelf":
+			return floors.ltd_items
+		"eggbook":
+			return eggbook.items
+	return []
+
+
+func _place_mark() -> void:
+	var items := _items()
+	if items.is_empty() or mode != "inspect":
+		cursor_mark.visible = false
+		return
+	cursor = clampi(cursor, 0, items.size() - 1)
+	cursor_mark.global_position = (items[cursor][1] as Vector3) + Vector3(0, 0.11 if inspect != "eggbook" else 0.064, 0)
+	cursor_mark.font_size = 64 if inspect != "eggbook" else 44
+	cursor_mark.visible = true
+
+
+## Moves the cursor to the nearest plush on screen in the direction (dx, dy).
+func _nav(dx: int, dy: int) -> void:
+	var items := _items()
+	if items.is_empty():
+		return
+	cursor = clampi(cursor, 0, items.size() - 1)
+	var cur := cam.unproject_position(items[cursor][1])
+	var dir := Vector2(dx, dy)
+	var best := -1
+	var bd := INF
+	for i in items.size():
+		if i == cursor:
+			continue
+		var v := cam.unproject_position(items[i][1]) - cur
+		var along := v.dot(dir)
+		if along <= 6.0:
+			continue
+		var score := along + absf(v.dot(Vector2(-dir.y, dir.x))) * 2.5
+		if score < bd:
+			bd = score
+			best = i
+	if best >= 0:
+		cursor = best
+	elif inspect == "eggbook" and dx != 0:
+		var row := int(cursor / float(EggBook.COLS))
+		eggbook.turn(dx)
+		Sfx.play("rustle", -8.0, 1.6)
+		cursor = clampi(row * EggBook.COLS + (0 if dx > 0 else EggBook.COLS - 1), 0, maxi(0, eggbook.items.size() - 1))
+	Sfx.play("tick", -14.0, 1.3)
+	_place_mark()
+
+
+func _tap_item(pos: Vector2) -> void:
+	var items := _items()
+	var best := -1
+	var bd := 70.0 * get_viewport().get_visible_rect().size.y / 1080.0
+	for i in items.size():
+		var p: Vector3 = items[i][1]
+		if cam.is_position_behind(p):
+			continue
+		var d := cam.unproject_position(p).distance_to(pos)
+		if d < bd:
+			bd = d
+			best = i
+	if best >= 0:
+		cursor = best
+		_place_mark()
+		_detail()
+
+
+func _detail() -> void:
+	var items := _items()
+	if items.is_empty():
+		return
+	cursor = clampi(cursor, 0, items.size() - 1)
+	if inspect == "eggbook":
+		_detail_list = Plush.in_set("eggs")
+		_detail_i = eggbook.page * EggBook.PER + cursor
+	else:
+		_detail_list = items.map(func(x: Array) -> Dictionary: return x[0])
+		_detail_i = cursor
+	_show_detail()
+
+
+func _show_detail() -> void:
+	var t: Dictionary = _detail_list[_detail_i]
+	hud.viewer.show_plush(t, int(Save.data.owned.get(t.id, 0)), str(Save.data.first.get(t.id, "")), _detail_i, _detail_list.size())
+	Sfx.play("click")
+
+
+func _detail_step(d: int) -> void:
+	if _detail_list.is_empty():
+		return
+	_detail_i = posmod(_detail_i + d, _detail_list.size())
+	if inspect == "eggbook":
+		var pg := int(_detail_i / float(EggBook.PER))
+		if pg != eggbook.page:
+			eggbook.page = pg
+			eggbook.refresh()
+		cursor = _detail_i % EggBook.PER
+	else:
+		cursor = _detail_i
+	_place_mark()
+	_show_detail()
+
+
+# --- behind the STAFF door ----------------------------------------------------------------
+
+func _locked(g: String) -> void:
+	Sfx.play("lock")
+	hud.toast_msg(LOCKED_MSG[g] % [int(Save.GATES[g]), Save.kinds()], 3.5)
+
+
+func _spot(dest: String) -> Array:
+	match dest:
+		"f2":
+			var p := Floors.O2 + Vector3(1.3, 0, 0.2)
+			var t: Vector3 = (machines[4] as Node3D).global_position
+			return [p, atan2(-(t.x - p.x), -(t.z - p.z))]
+		"corridor_up":
+			return [Vector3(-0.45, 0, -1.5), PI]
+		"corridor_down":
+			return [Vector3(-2.2, 0, -1.55), PI]
+		"b1":
+			return [Floors.OB + Vector3(1.9, 0, 0.4), PI / 2.0]
+	return [START_POS, 0.0]
+
+
+## Stairs: a short fade, and you are on the other floor.
+func _go(dest: String) -> void:
+	if _moving or mode != "walk":
+		return
+	_moving = true
+	Sfx.play("steps")
+	await hud.fade_to(1.0, 0.35).finished
+	var sp := _spot(dest)
+	player.global_position = sp[0]
+	yaw = float(sp[1])
+	pitch = -0.05
+	cam_k = 1.0
+	cam.global_transform = _eye_xf()
+	await get_tree().create_timer(0.2).timeout
+	hud.fade_to(0.0, 0.4)
+	_moving = false
+
+
+func _area_changed() -> void:
+	var nm: String = AREA_NAME.get(area, "")
+	if mode != "machine":
+		hud.menu_sub.text = "골목 뽑기방" + ((" · " + nm) if nm != "" else "")
+	Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0}.get(area, -80.0))
+	if area == "dev" and not bool(Save.data.dev):
+		Save.data.dev = true
+		Save.give_coins(Save.DEV_GIFT)
+		Sfx.play("chime")
+		hud.toast_msg("개발자 방을 찾았어요! 선물로 코인 %d개를 드려요" % Save.DEV_GIFT, 5.0)
+	elif area != "shop" and nm != "":
+		hud.toast_msg(nm, 2.0)
+
+
+# --- coin changer: receipt ----------------------------------------------------------------
+
+func _receipt() -> void:
+	var d: Dictionary = Save.data
+	var t := Time.get_datetime_dict_from_system()
+	var plays := int(d.plays)
+	var wins := int(d.wins)
+	var rows: Array = ["골목 뽑기방", "내 기록 영수증", "%04d.%02d.%02d  %02d:%02d" % [t.year, t.month, t.day, t.hour, t.minute], "-"]
+	rows.append(["해 본 횟수", "%d번" % plays])
+	rows.append(["뽑은 인형", "%d개" % wins])
+	rows.append(["성공률", "%d%%" % (mini(100, roundi(wins * 100.0 / plays)) if plays > 0 else 0)])
+	rows.append(["가장 길게 연속으로", "%d번" % int(d.best)])
+	rows.append(["가게에 온 날", "%d일" % int(d.days)])
+	rows.append("-")
+	for m in machines:
+		var mc: Machine = m
+		var st: Array = d.stats.get(mc.pset(), [0, 0])
+		rows.append(["%d번 %s" % [int(mc.th.no), str(mc.th.title)], "%d판 · %d개" % [int(st[0]), int(st[1])]])
+	var top_id := ""
+	var top_n := 0
+	for k in d.owned:
+		if int(d.owned[k]) > top_n:
+			top_n = int(d.owned[k])
+			top_id = k
+	rows.append("-")
+	if top_id != "":
+		rows.append(["제일 많이 뽑은 인형", "%s %d개" % [Plush.by_id(top_id).name, top_n]])
+	rows.append(["도감", "%d / %d종" % [Save.kinds(), Plush.TYPES.size()]])
+	rows.append(["코인", "%d개" % int(d.coins)])
+	rows.append("-")
+	rows.append("또 오세요!")
+	hud.hide_menu()
+	Sfx.play("print")
+	hud.paper.show_slip(rows)
 
 
 func _toggle_view() -> void:
@@ -1098,7 +1490,7 @@ func _photo() -> void:
 	_shooting = false
 
 
-func _pause() -> void:
+func _pause(page := "main") -> void:
 	get_tree().paused = true
 	Sfx.stop_loops()
 	joy_drag = false
@@ -1107,11 +1499,13 @@ func _pause() -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	if not testing and not touch_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	hud.show_menu("main", mode)
+	hud.page_note = ""
+	hud.show_menu(page, mode)
 
 
 func _unpause() -> void:
 	hud.hide_menu()
+	hud.paper.visible = false
 	get_tree().paused = false
 	if mode == "walk" and not testing and not touch_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -1174,6 +1568,61 @@ func _on_act(a: String) -> void:
 		"sens+", "sens-":
 			_step("sens", 1 if a.ends_with("+") else -1, 0, 2, true)
 			hud.show_menu("settings", "", "sens")
+		"frame+", "frame-":
+			_step("frame", 1 if a.ends_with("+") else -1, 0, 3, true)
+			hud.show_menu("settings", "", "frame")
+		"practice+", "practice-":
+			Save.data.practice = not bool(Save.data.practice)
+			Save.save()
+			for m in machines:
+				var mc: Machine = m
+				if mc.state == Machine.S.IDLE:
+					mc.practice = bool(Save.data.practice)
+			hud.show_menu("main", "", "practice")
+		"detail":
+			_detail()
+		"exchange":
+			var ex := Save.exchange()
+			Sfx.play("coin")
+			var full := " (코인은 %d개까지 모여요)" % Save.COIN_CAP if int(ex[1]) < int(Save.dupes()[1]) else ""
+			hud.toast_msg("겹친 인형 %d개를 코인 %d개로 바꿨어요" % [ex[0], ex[1]] + full, 4.0)
+			hud.show_menu("changer")
+		"receipt":
+			_receipt()
+		"transfer":
+			hud.page_note = ""
+			hud.show_menu("transfer")
+		"copy_code":
+			var code := Save.export_code()
+			DisplayServer.clipboard_set(code)
+			hud.page_note = "코드를 복사했어요 (%d글자). 다른 기기에서 '복사한 코드로 가져오기'를 눌러 주세요." % code.length()
+			hud.show_menu("transfer", "", "paste_code")
+		"paste_code":
+			var rec := Save.parse_code(DisplayServer.clipboard_get())
+			if rec.is_empty():
+				hud.page_note = "코드를 읽지 못했어요. 코드를 처음부터 끝까지 복사했는지 확인해 주세요."
+				hud.show_menu("transfer", "", "paste_code")
+			else:
+				hud.pending = rec
+				var kinds := 0
+				var dolls := 0
+				for k in rec.owned:
+					if int(rec.owned[k]) > 0:
+						kinds += 1
+						dolls += int(rec.owned[k])
+				hud.page_note = "가져올 기록: 도감 %d종 · 인형 %d개 · 코인 %d개\n\n지금 이 기기의 기록은 지워지고 가져온 기록으로 바뀌어요. 되돌릴 수 없어요." % [kinds, dolls, int(rec.coins)]
+				hud.show_menu("transfer_check")
+		"import_yes":
+			Save.apply_record(hud.pending)
+			hud.pending = {}
+			Save.new_gates()
+			for m in machines:
+				var mc2: Machine = m
+				mc2.set_lamps(Save.miss(mc2.pset()))
+				mc2.practice = false
+			_unpause()
+			Sfx.play("chime")
+			hud.toast_msg("기록을 가져왔어요. 도감 %d종이에요" % Save.kinds(), 4.0)
 		"help":
 			hud.show_menu("help")
 		"album":
@@ -1208,6 +1657,13 @@ func _josa(word: String, a := "을", b := "를") -> String:
 
 func _on_won(b: RigidBody3D, m: Machine) -> void:
 	var t := Plush.by_id(b.get_meta("type"))
+	if m.practice:
+		m.celebrate()
+		Sfx.play("win")
+		var pm := "연습 판 성공! %s 집었어요. 인형은 기계에 돌려놓을게요" % _josa(t.name)
+		m.say(pm, 5.0)
+		hud.toast_msg(pm, 3.5)
+		return
 	var first := int(Save.data.owned.get(t.id, 0)) == 0
 	var done := Save.add_win(t.id)
 	m.set_lamps(0)
@@ -1222,6 +1678,13 @@ func _on_won(b: RigidBody3D, m: Machine) -> void:
 			Sfx.play("coin")
 			m.say(gift, 6.0)
 			hud.toast_msg(gift, 6.0))
+	var gates := Save.new_gates()
+	for i in gates.size():
+		var g: String = gates[i]
+		var gm: String = GATE_MSG[g] % int(Save.GATES[g])
+		get_tree().create_timer(4.0 + (3.0 if done != "" else 0.0) + i * 4.0).timeout.connect(func() -> void:
+			Sfx.play("chime")
+			hud.toast_msg(gm, 5.0))
 
 
 func _on_landed(_b: RigidBody3D) -> void:
@@ -1230,6 +1693,11 @@ func _on_landed(_b: RigidBody3D) -> void:
 
 func _on_done(win: bool, m: Machine) -> void:
 	var s := m.pset()
+	if m.practice:
+		if not win:
+			m.say("아깝다! 연습이니까 다시 해 봐요", 3.0)
+		return
+	Save.add_result(s, win)
 	if m.lucky and not win:
 		Save.clear_miss(s)
 	elif not win:

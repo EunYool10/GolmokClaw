@@ -20,8 +20,61 @@ static var TYPES: Array = [
 	{"id": "jelly", "name": "둥실 해파리", "s": 0.95, "w": 12, "c": Color("#c7b3f0"), "c2": Color("#f1eaff"), "set": "sea"},
 	{"id": "ray", "name": "보라 가오리", "s": 1.35, "w": 4, "c": Color("#8a73c8"), "c2": Color("#f1ecfa"), "set": "sea"},
 	{"id": "egg", "name": "계란이", "s": 1.0, "w": 10, "c": Color("#ffc84f"), "c2": Color("#f8f7f3"), "set": "egg", "grip_r": 0.04},
+	{"id": "snowman", "name": "꼬마 눈사람", "s": 1.0, "w": 14, "c": Color("#f7f9fc"), "c2": Color("#d8453f"), "set": "winter"},
+	{"id": "tangerine", "name": "새콤 귤", "s": 0.92, "w": 14, "c": Color("#f59a2e"), "c2": Color("#5f9a3c"), "set": "winter"},
+	{"id": "polar", "name": "아기 북극곰", "s": 1.0, "w": 12, "c": Color("#f4f2ec"), "c2": Color("#5f8fd0"), "set": "winter"},
+	{"id": "reindeer", "name": "빨간 코 사슴", "s": 1.15, "w": 4, "c": Color("#9a6a45"), "c2": Color("#ecdcc2"), "set": "winter"},
+	{"id": "fishbread", "name": "붕어빵", "s": 1.05, "w": 14, "c": Color("#d9963f"), "c2": Color("#8a4f22"), "set": "snack"},
+	{"id": "potato", "name": "군고구마", "s": 1.0, "w": 13, "c": Color("#8a3f5c"), "c2": Color("#f6c445"), "set": "snack"},
+	{"id": "bun", "name": "호호 찐빵", "s": 0.95, "w": 13, "c": Color("#f6f0e4"), "c2": Color("#8a4a3a"), "set": "snack"},
+	{"id": "skewer", "name": "떡꼬치", "s": 1.15, "w": 4, "c": Color("#d9452f"), "c2": Color("#e9d3a8"), "set": "snack"},
 ]
-const SETS := {"land": "골목 친구들", "egg": "계란이", "eggs": "계란이의 모험 계란", "sea": "바다 친구들"}
+const SETS := {"land": "골목 친구들", "egg": "계란이", "eggs": "계란이의 모험 계란", "sea": "바다 친구들", "winter": "겨울 친구들", "snack": "골목 간식"}
+## One line about each plush, shown when you look at it closely.
+const DESC := {
+	"bear": "밤톨처럼 동그란 귀가 자랑이에요.",
+	"cat": "치즈 색 털에 배만 하얘요.",
+	"rabbit": "솜뭉치 같은 꼬리를 숨기고 있어요.",
+	"chick": "주황색 부리가 귀여운 막내예요.",
+	"frog": "비 오는 날이면 기분이 좋아요.",
+	"penguin": "배가 하얗고 걸음이 뒤뚱뒤뚱해요.",
+	"pig": "코를 누르면 꿀꿀 소리가 날 것 같아요.",
+	"panda": "대나무를 좋아하고 낮잠을 더 좋아해요.",
+	"dino": "작아도 공룡이에요. 등에 뿔이 있어요.",
+	"whale": "기계 안에서 제일 커요. 잡기도 제일 어려워요.",
+	"octopus": "다리가 여섯 개지만 아무도 세어 보지 않아요.",
+	"puffer": "놀라면 더 볼록해져요.",
+	"turtle": "느려도 꼭 도착해요.",
+	"jelly": "둥실둥실 떠다니는 걸 좋아해요.",
+	"ray": "날개처럼 넓은 지느러미로 헤엄쳐요.",
+	"egg": "노른자가 반짝이는 납작한 계란 프라이예요.",
+	"snowman": "녹지 않는 눈사람이에요. 목도리는 빨간색이에요.",
+	"tangerine": "겨울 이불 속 단짝이에요.",
+	"polar": "하얀 털에 파란 목도리를 둘렀어요.",
+	"reindeer": "빨간 코가 반짝여요. 겨울에만 만날 수 있어요.",
+	"fishbread": "팥이 꼬리까지 꽉 찼어요.",
+	"potato": "반으로 가르면 노란 속이 보여요.",
+	"bun": "김이 모락모락 날 것 같은 찐빵이에요.",
+	"skewer": "달콤한 양념을 바른 떡이 네 개예요.",
+}
+## The 2층 machine changes its plushes every LIMITED_DAYS days, taking turns through LIMITED.
+const LIMITED := ["winter", "snack"]
+const LIMITED_DAYS := 14
+const LIMITED_EPOCH := 20787
+
+
+static func desc(t: Dictionary) -> String:
+	if set_of(t) == "eggs":
+		return ("운영진 전용 계란이에요. " if bool(t.get("admin", false)) else "") + "계란이의 모험 옷장 %d번 계란이에요." % int(t.no)
+	return DESC.get(t.id, "")
+
+
+## [set now in the 2층 machine, next set, last day (unix day) of this turn]
+static func limited_at(day: int) -> Array:
+	var k := floori(float(day - LIMITED_EPOCH) / LIMITED_DAYS)
+	var cur: String = LIMITED[posmod(k, LIMITED.size())]
+	var nxt: String = LIMITED[posmod(k + 1, LIMITED.size())]
+	return [cur, nxt, LIMITED_EPOCH + (k + 1) * LIMITED_DAYS - 1]
 
 
 static func set_of(t: Dictionary) -> String:
@@ -98,6 +151,20 @@ static func shapes(t: Dictionary) -> Array:
 			return [[0.042 * s, Vector3.ZERO], [0.027 * s, Vector3(0, 0.008 * s, 0.062 * s)], [0.034 * s, Vector3(0.03 * s, -0.006 * s, -0.012 * s)], [0.034 * s, Vector3(-0.03 * s, -0.006 * s, -0.012 * s)]]
 		"jelly":
 			return [[0.05 * s, Vector3(0, 0.024 * s, 0)], [0.036 * s, Vector3(0, -0.032 * s, 0)]]
+		"snowman":
+			return [[0.05 * s, Vector3.ZERO], [0.038 * s, Vector3(0, 0.07 * s, 0.002 * s)]]
+		"tangerine":
+			return [[0.05 * s, Vector3(0, -0.004 * s, 0)], [0.046 * s, Vector3(0, 0.008 * s, 0)]]
+		"reindeer":
+			return [[0.046 * s, Vector3.ZERO], [0.05 * s, Vector3(0, 0.062 * s, 0.006 * s)]]
+		"fishbread":
+			return [[0.032 * s, Vector3(0.018 * s, 0, 0)], [0.032 * s, Vector3(-0.018 * s, 0, 0)], [0.024 * s, Vector3(0.052 * s, 0, 0)], [0.022 * s, Vector3(-0.058 * s, 0.002 * s, 0)]]
+		"potato":
+			return [[0.036 * s, Vector3(0.024 * s, 0, 0)], [0.036 * s, Vector3(-0.024 * s, 0, 0)], [0.026 * s, Vector3(0.058 * s, 0, 0)], [0.024 * s, Vector3(-0.058 * s, 0, 0)]]
+		"bun":
+			return [[0.05 * s, Vector3(0, -0.004 * s, 0)], [0.044 * s, Vector3(0, 0.01 * s, 0)]]
+		"skewer":
+			return [[0.026 * s, Vector3(0, -0.012 * s, 0)], [0.026 * s, Vector3(0, 0.02 * s, 0)], [0.026 * s, Vector3(0, -0.044 * s, 0)], [0.026 * s, Vector3(0, 0.052 * s, 0)], [0.008 * s, Vector3(0, -0.085 * s, 0)]]
 		"ray":
 			return [[0.022 * s, Vector3(0.03 * s, 0, 0)], [0.022 * s, Vector3(-0.03 * s, 0, 0)], [0.022 * s, Vector3(0, 0, 0.026 * s)], [0.022 * s, Vector3(0, 0, -0.022 * s)], [0.02 * s, Vector3(0.062 * s, 0, -0.008 * s)], [0.02 * s, Vector3(-0.062 * s, 0, -0.008 * s)], [0.012 * s, Vector3(0, 0, -0.07 * s)]]
 	return [[0.046 * s, Vector3.ZERO], [0.05 * s, Vector3(0, 0.062 * s, 0.003 * s)]]
@@ -195,6 +262,22 @@ static func mesh(t: Dictionary) -> ArrayMesh:
 			_jelly(root, s, c, c2)
 		"ray":
 			_ray(root, s, c, c2)
+		"snowman":
+			_snowman(root, s, c, c2)
+		"tangerine":
+			_tangerine(root, s, c, c2)
+		"polar":
+			_polar(root, s, c, c2)
+		"reindeer":
+			_reindeer(root, s, c, c2)
+		"fishbread":
+			_fishbread(root, s, c, c2)
+		"potato":
+			_potato(root, s, c, c2)
+		"bun":
+			_bun(root, s, c, c2)
+		"skewer":
+			_skewer(root, s, c, c2)
 	var mi := Mk.merge(root)
 	var am: ArrayMesh = mi.mesh
 	root.free()
@@ -615,6 +698,191 @@ static func _ray(r: Node3D, s: float, c: Color, c2: Color) -> void:
 	Mk.cap(r, 0.0024 * s, 0.024 * s, Vector3(0, -0.002 * s, 0.062 * s), Mk.mat(Color("#3a2c55"), 0.6), Vector3(0, 0, 90))
 	Mk.cap(r, 0.0042 * s, 0.09 * s, Vector3(0, 0.002 * s, -0.1 * s), f, Vector3(90, 0, 0))
 	_tag(r, 0.05 * s, s)
+
+
+# --- 한정 인형 (2층 기계) ---------------------------------------------------------
+
+static func _snowman(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var f := Mk.fabric(c)
+	var red := Mk.fabric(c2)
+	var rb := 0.05 * s
+	Mk.sph(r, rb, Vector3.ZERO, f, Vector3(1, 0.92, 0.95))
+	var hc := Vector3(0, 0.07 * s, 0.002 * s)
+	var hr := 0.038 * s
+	Mk.sph(r, hr, hc, f)
+	# knitted hat, rolled brim and pompom
+	Mk.sph(r, hr * 0.97, hc + Vector3(0, 0.02 * s, -0.002 * s), red, Vector3(1, 0.78, 1))
+	Mk.cyl(r, 0.0362 * s, 0.009 * s, hc + Vector3(0, 0.017 * s, -0.001 * s), f)
+	Mk.sph(r, 0.011 * s, hc + Vector3(0, 0.05 * s, -0.004 * s), f, Vector3.ONE, 12)
+	# scarf
+	Mk.cyl(r, 0.037 * s, 0.014 * s, Vector3(0, 0.043 * s, 0.001 * s), red)
+	Mk.box(r, Vector3(0.014 * s, 0.04 * s, 0.006 * s), Vector3(0.018 * s, 0.022 * s, 0.043 * s), red, Vector3(14, 0, -10))
+	# carrot nose
+	var nose := Mk.cone(r, 0.0062 * s, 0.024 * s, hc + Vector3(0, -0.004 * s, hr + 0.006 * s), Mk.fabric(Color("#f08a2c")))
+	Mk.aim_y(nose, Vector3(0, -0.1, 1))
+	_eyes(r, hc, hr, s, 0.4, 0.16, 0.0058)
+	_cheeks(r, hc, hr, s, Color("#f4a6ae"), 0.66, -0.16)
+	for i in 2:
+		var y := (0.006 - i * 0.022) * s
+		var z := 0.0475 * s * sqrt(maxf(0.0, 1.0 - pow(y / (0.046 * s), 2)))
+		Mk.sph(r, 0.0055 * s, Vector3(0, y, z), _ink(), Vector3(1, 1, 0.5), 10)
+	var twig := Mk.fabric(Color("#6b4a2e"))
+	for sx in [-1.0, 1.0]:
+		Mk.cap(r, 0.0035 * s, 0.05 * s, Vector3(sx * 0.064 * s, 0.03 * s, 0), twig, Vector3(0, 0, sx * -60))
+	_tag(r, rb, s)
+
+
+static func _tangerine(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var f := Mk.fabric(c)
+	var bc := Vector3(0, 0.002 * s, 0)
+	var br := 0.054 * s
+	Mk.sph(r, br, bc, f, Vector3(1, 0.86, 1), 26)
+	var pore := Mk.fabric(c.darkened(0.12))
+	var n := 30
+	for i in n:
+		var y := 1.0 - 2.0 * (i + 0.5) / n
+		var rad := sqrt(1.0 - y * y)
+		var th := i * 2.39996
+		var d := Vector3(cos(th) * rad, y, sin(th) * rad)
+		if d.z > 0.45 and absf(d.y) < 0.6:
+			continue
+		var p := bc + Vector3(d.x, d.y * 0.86, d.z) * br * 0.995
+		var pm := Mk.sph(r, 0.0032 * s, p, pore, Vector3(1, 1, 0.35), 8)
+		Mk.aim_z(pm, Vector3(d.x, d.y / 0.86, d.z))
+	Mk.cyl(r, 0.0035 * s, 0.012 * s, bc + Vector3(0, br * 0.86 + 0.003 * s, 0), Mk.fabric(Color("#6b4a2e")), Vector3.ZERO, -1.0, 8)
+	var lf := Mk.sph(r, 0.017 * s, bc + Vector3(0.013 * s, br * 0.86 + 0.006 * s, -0.004 * s), Mk.fabric(c2), Vector3(1.4, 0.25, 0.7), 14)
+	lf.rotation_degrees = Vector3(0, -25, 18)
+	_eyes(r, bc, br * 0.98, s, 0.36, 0.04, 0.0072)
+	_cheeks(r, bc, br * 0.95, s, Color("#f27a5a"), 0.62, -0.25)
+	var md := Vector3(0, -0.24, 1).normalized()
+	var m := Mk.sph(r, 0.006 * s, bc + Vector3(md.x, md.y * 0.86, md.z) * br * 0.99, _ink(), Vector3(1.5, 0.55, 0.45), 10)
+	Mk.aim_z(m, md)
+	_tag(r, br * 0.9, s)
+
+
+static func _polar(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	_bear(r, s, c, Color("#e6dfd2"))
+	var scarf := Mk.fabric(c2)
+	Mk.cyl(r, 0.04 * s, 0.013 * s, Vector3(0, 0.027 * s, 0.002 * s), scarf)
+	Mk.box(r, Vector3(0.014 * s, 0.038 * s, 0.006 * s), Vector3(0.02 * s, 0.008 * s, 0.043 * s), scarf, Vector3(12, 0, -8))
+	Mk.box(r, Vector3(0.0146 * s, 0.004 * s, 0.0066 * s), Vector3(0.0203 * s, 0.0, 0.0432 * s), Mk.fabric(Color("#f7f6f1")), Vector3(12, 0, -8))
+
+
+static func _reindeer(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var b := _bh(r, s, c)
+	var rb: float = b[0]
+	var hr: float = b[1]
+	var hc: Vector3 = b[2]
+	var f := Mk.fabric(c)
+	var f2 := Mk.fabric(c2)
+	for sx in [-1.0, 1.0]:
+		var ear := Mk.sph(r, 0.016 * s, hc + Vector3(sx * hr * 0.95, hr * 0.3, -0.004 * s), f, Vector3(0.5, 1.0, 0.35), 12)
+		ear.rotation_degrees = Vector3(0, 0, sx * -62)
+	var horn := Mk.fabric(Color("#e9d7b0"))
+	for sx in [-1.0, 1.0]:
+		var base := hc + Vector3(sx * hr * 0.42, hr * 0.86, -0.006 * s)
+		Mk.cap(r, 0.0044 * s, 0.05 * s, base + Vector3(sx * 0.008 * s, 0.02 * s, 0), horn, Vector3(0, 0, sx * -22))
+		Mk.cap(r, 0.0036 * s, 0.026 * s, base + Vector3(sx * 0.018 * s, 0.022 * s, 0.002 * s), horn, Vector3(0, 0, sx * -70))
+		Mk.cap(r, 0.0036 * s, 0.022 * s, base + Vector3(sx * 0.003 * s, 0.034 * s, 0), horn, Vector3(0, 0, sx * 28))
+	var md := Vector3(0, -0.3, 1).normalized()
+	var mp := hc + md * (hr * 0.84)
+	var mz := Mk.sph(r, 0.022 * s, mp, f2, Vector3(1.25, 0.88, 0.75))
+	Mk.aim_z(mz, md)
+	Mk.sph(r, 0.011 * s, mp + md * (0.016 * s) + Vector3(0, 0.005 * s, 0), Mk.mat(Color("#e2362f"), 0.35), Vector3.ONE, 14)
+	_eyes(r, hc, hr, s, 0.38, 0.18)
+	_cheeks(r, hc, hr, s, Color("#f2a0a6"), 0.68, -0.08)
+	_belly(r, rb, c2)
+	_limbs(r, rb, s, f, Mk.fabric(Color("#4a3426")))
+	Mk.sph(r, 0.01 * s, Vector3(0, -rb * 0.2, -rb * 0.95), f2, Vector3.ONE, 12)
+	_tag(r, rb, s)
+
+
+static func _fish_z(s: float, x: float, y: float) -> float:
+	return 0.022 * s * sqrt(maxf(0.0, 1.0 - pow((x - 0.004 * s) / (0.065 * s), 2) - pow(y / (0.039 * s), 2)))
+
+
+static func _fishbread(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var f := Mk.fabric(c)
+	var crust := Mk.fabric(c.darkened(0.18))
+	Mk.sph(r, 0.05 * s, Vector3(0.004 * s, 0, 0), f, Vector3(1.3, 0.78, 0.44), 26)
+	Mk.sph(r, 0.051 * s, Vector3(0.004 * s, 0, 0), crust, Vector3(1.31, 0.8, 0.16), 26)
+	for sy in [-1.0, 1.0]:
+		var tl := Mk.sph(r, 0.024 * s, Vector3(-0.07 * s, sy * 0.014 * s, 0), f, Vector3(1.0, 0.62, 0.36), 16)
+		tl.rotation_degrees = Vector3(0, 0, sy * 32)
+	var fin := Mk.sph(r, 0.022 * s, Vector3(-0.008 * s, 0.036 * s, 0), f, Vector3(1.4, 0.5, 0.3), 14)
+	fin.rotation_degrees = Vector3(0, 0, -10)
+	for side in [-1.0, 1.0]:
+		for i in 3:
+			for j in 2:
+				var x := (-0.034 + i * 0.021) * s
+				var y := (-0.009 + j * 0.018) * s
+				Mk.sph(r, 0.0068 * s, Vector3(x, y, side * _fish_z(s, x, y)), crust, Vector3(1, 0.7, 0.25), 10)
+		var ex := 0.042 * s
+		var ey := 0.008 * s
+		var ez: float = side * (_fish_z(s, ex, ey) + 0.0005 * s)
+		Mk.sph(r, 0.0105 * s, Vector3(ex, ey, ez), Mk.fabric(Color("#f6e7c4")), Vector3(1, 1, 0.3), 14)
+		Mk.sph(r, 0.0062 * s, Vector3(ex, ey, ez + side * 0.002 * s), _ink(), Vector3(1, 1.1, 0.5), 12)
+		Mk.sph(r, 0.0018 * s, Vector3(ex + 0.0018 * s, ey + 0.0024 * s, ez + side * 0.004 * s), Mk.mat(Color.WHITE, 0.3), Vector3.ONE, 8)
+		var chx := 0.05 * s
+		var chy := -0.011 * s
+		Mk.sph(r, 0.0075 * s, Vector3(chx, chy, side * _fish_z(s, chx, chy)), Mk.fabric(Color("#f0a08a")), Vector3(1, 0.7, 0.3), 10)
+	Mk.sph(r, 0.005 * s, Vector3(0.068 * s, -0.004 * s, 0), Mk.fabric(c2), Vector3(0.6, 0.8, 1.2), 10)
+
+
+static func _potato(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var skin := Mk.fabric(c)
+	Mk.sph(r, 0.04 * s, Vector3(-0.004 * s, 0, 0), skin, Vector3(1.75, 0.92, 0.92), 26)
+	Mk.sph(r, 0.034 * s, Vector3(0.062 * s, 0.002 * s, 0), Mk.fabric(c2), Vector3(0.3, 0.92, 0.92), 18)
+	Mk.sph(r, 0.03 * s, Vector3(0.067 * s, 0.003 * s, 0), Mk.fabric(c2.lightened(0.22)), Vector3(0.18, 0.8, 0.8), 16)
+	Mk.cap(r, 0.004 * s, 0.024 * s, Vector3(-0.078 * s, -0.002 * s, 0), skin, Vector3(0, 0, 80))
+	var spot := Mk.fabric(c.darkened(0.3))
+	for e in [Vector3(-0.03, 0.033, 0.01), Vector3(0.012, 0.034, -0.008), Vector3(-0.048, 0.024, -0.016), Vector3(0.03, 0.03, 0.014)]:
+		Mk.sph(r, 0.0042 * s, (e as Vector3) * s, spot, Vector3(1, 0.4, 1), 8)
+	var hc := Vector3(-0.006 * s, 0.003 * s, 0)
+	_eyes(r, hc, 0.037 * s, s, 0.3, 0.12, 0.0062)
+	_cheeks(r, hc, 0.037 * s, s, Color("#e3828f"), 0.62, -0.25)
+	_tag(r, 0.04 * s, s)
+
+
+static func _bun(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var f := Mk.fabric(c)
+	var bc := Vector3(0, -0.004 * s, 0)
+	var br := 0.054 * s
+	Mk.sph(r, br, bc, f, Vector3(1, 0.8, 1), 26)
+	Mk.box(r, Vector3(0.1 * s, 0.003 * s, 0.1 * s), bc + Vector3(0, -0.041 * s, 0), Mk.fabric(Color("#efe2c2")), Vector3(0, 45, 0))
+	var fold := Mk.fabric(c.darkened(0.06))
+	for i in 6:
+		var a := TAU * i / 6.0
+		var p := bc + Vector3(sin(a) * 0.012 * s, br * 0.8 - 0.0015 * s, cos(a) * 0.012 * s)
+		var fm := Mk.sph(r, 0.006 * s, p, fold, Vector3(1.6, 0.4, 0.6), 8)
+		fm.rotation_degrees = Vector3(0, rad_to_deg(a), 0)
+	Mk.sph(r, 0.007 * s, bc + Vector3(0, br * 0.8 + 0.001 * s, 0), Mk.fabric(c2), Vector3(1, 0.45, 1), 10)
+	_eyes(r, bc, br, s, 0.34, 0.06)
+	_cheeks(r, bc, br, s, Color("#f4a0a8"), 0.6, -0.18)
+	var md := Vector3(0, -0.14, 1).normalized()
+	var m := Mk.sph(r, 0.0055 * s, bc + Vector3(md.x, md.y * 0.8, md.z) * br * 0.99, _ink(), Vector3(1.5, 0.55, 0.45), 10)
+	Mk.aim_z(m, md)
+	_tag(r, br * 0.9, s)
+
+
+static func _skewer(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	Mk.cyl(r, 0.0045 * s, 0.19 * s, Vector3(0, -0.01 * s, 0), Mk.fabric(c2), Vector3.ZERO, -1.0, 10)
+	Mk.sph(r, 0.0048 * s, Vector3(0, 0.085 * s, 0), Mk.fabric(c2), Vector3.ONE, 8)
+	var glaze := Mk.fabric(c)
+	var sesame := Mk.fabric(Color("#f5efe2"))
+	var ys := [-0.044, -0.012, 0.02, 0.052]
+	for i in 4:
+		var y: float = float(ys[i]) * s
+		Mk.sph(r, 0.026 * s, Vector3(0, y, 0), glaze, Vector3(1.15, 0.62, 0.95), 18)
+		for k in 3:
+			var sx := (-0.014 + k * 0.012 + (0.004 if i % 2 == 0 else 0.0)) * s
+			var sd := Mk.sph(r, 0.0022 * s, Vector3(sx, y + 0.012 * s, 0.012 * s), sesame, Vector3(1.4, 0.5, 0.7), 6)
+			sd.rotation_degrees = Vector3(-40, 0, 20.0 * (k - 1))
+	var hc := Vector3(0, 0.052 * s, 0)
+	for sx in [-1.0, 1.0]:
+		Mk.sph(r, 0.0048 * s, hc + Vector3(sx * 0.01 * s, 0.002 * s, 0.0236 * s), _ink(), Vector3(1, 1.15, 0.6), 10)
+		Mk.sph(r, 0.0015 * s, hc + Vector3(sx * 0.01 * s + 0.0014 * s, 0.0042 * s, 0.0262 * s), Mk.mat(Color.WHITE, 0.3), Vector3.ONE, 6)
+		Mk.sph(r, 0.006 * s, hc + Vector3(sx * 0.02 * s, -0.004 * s, 0.0205 * s), Mk.fabric(Color("#f6a18c")), Vector3(1, 0.7, 0.3), 10)
 
 
 # --- 계란이 ---------------------------------------------------------------------

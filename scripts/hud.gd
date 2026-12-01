@@ -14,6 +14,13 @@ const KEY_BG := Color("#ecebe6")
 const KEY_EDGE := Color("#a8a49a")
 const KEY_INK := Color("#1d1c1a")
 const TXT := Color("#f3f1ec")
+const FRAMES := ["없음", "폴라로이드", "필름", "영수증"]
+const DEVNOTE := [
+	["1.3.0", "STAFF 문 너머: 2층 한정 기계, 지하 창고, 개발자 방. 인형 자세히 보기, 연습 모드, 기록 옮기기, 겹친 인형 바꾸기, 영수증, 오늘의 기계, 날씨, 사진 테두리"],
+	["1.2.0", "4번 기계 바다 친구들, 사진 찍기와 사진첩"],
+	["1.1.0", "계란이 기계, 에그 뽑기 기계와 에그 도감, 배경 음악, 설정, 안드로이드"],
+	["1.0.0", "골목 뽑기방을 처음 열었어요"],
+]
 
 var root: Control
 var keys_bar: HBoxContainer
@@ -42,6 +49,12 @@ var print_box: PanelContainer
 var print_tex: TextureRect
 var album_list: Array = []
 var album_where := ""
+var viewer: PlushViewer
+var paper: Paper
+var frame_art: FrameArt
+## Set by the game before it opens a page that needs it (기록 옮기기).
+var pending: Dictionary = {}
+var page_note := ""
 var _blink := 0.0
 var _keys_sig := ""
 var _prompt_sig := ""
@@ -65,6 +78,67 @@ class Cross:
 		var c := size / 2.0
 		draw_circle(c, 3.5, Color(0, 0, 0, 0.45))
 		draw_circle(c, 2.2, Color(1, 1, 1, 0.9))
+
+
+## The border drawn over a photo while it is taken (사진 테두리).
+class FrameArt:
+	extends Control
+
+	var style := 0
+	var date := ""
+	var when := ""
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		match style:
+			1:
+				var m := h * 0.035
+				var b := h * 0.15
+				var c := Color("#fbfaf6")
+				draw_rect(Rect2(0, 0, w, m), c)
+				draw_rect(Rect2(0, h - b, w, b), c)
+				draw_rect(Rect2(0, 0, m, h), c)
+				draw_rect(Rect2(w - m, 0, m, h), c)
+				draw_rect(Rect2(m, m, w - 2.0 * m, h - m - b), Color(0, 0, 0, 0.18), false, 2.0)
+				draw_string(Mk.font_pen, Vector2(m * 1.4, h - b * 0.36), "골목 뽑기방   " + date, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * 0.065), Color("#2b2723"))
+			2:
+				var bh := h * 0.1
+				var black := Color("#121212")
+				draw_rect(Rect2(0, 0, w, bh), black)
+				draw_rect(Rect2(0, h - bh, w, bh), black)
+				var hole := Vector2(h * 0.028, bh * 0.32)
+				var step := h * 0.06
+				var x := step * 0.4
+				while x < w:
+					draw_rect(Rect2(Vector2(x, bh * 0.12), hole), Color("#d8d2c4"))
+					draw_rect(Rect2(Vector2(x, h - bh * 0.12 - hole.y), hole), Color("#d8d2c4"))
+					x += step
+				var fs := int(bh * 0.3)
+				draw_string(Mk.ui_b, Vector2(w * 0.04, bh * 0.86), "GOLMOK 400", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#ffb54a"))
+				draw_string(Mk.ui_b, Vector2(w * 0.04, h - bh * 0.5), "12A    골목 뽑기방    " + date, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#ffb54a"))
+			3:
+				var side := h * 0.03
+				var top := h * 0.13
+				var bot := h * 0.13
+				var c := Color("#f7f5ef")
+				var ink := Color("#2b2723")
+				draw_rect(Rect2(0, 0, w, top), c)
+				draw_rect(Rect2(0, h - bot, w, bot), c)
+				draw_rect(Rect2(0, 0, side, h), c)
+				draw_rect(Rect2(w - side, 0, side, h), c)
+				var fs := int(h * 0.042)
+				draw_string(Mk.ui_b, Vector2(0, top * 0.48), "골목 뽑기방  사진 영수증", HORIZONTAL_ALIGNMENT_CENTER, w, fs, ink)
+				var dash := "- ".repeat(int(w / (fs * 0.62)))
+				draw_string(Mk.ui, Vector2(0, top * 0.86), dash, HORIZONTAL_ALIGNMENT_CENTER, w, int(fs * 0.8), Color(ink, 0.5))
+				draw_string(Mk.ui, Vector2(side * 1.6, h - bot * 0.42), when + "    찍어 줘서 고마워요", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+				var bx := w - side * 1.6 - h * 0.28
+				var rng := RandomNumberGenerator.new()
+				rng.seed = 7
+				while bx < w - side * 1.6:
+					var bw := rng.randf_range(1.0, 4.0)
+					draw_rect(Rect2(bx, h - bot * 0.74, bw, bot * 0.5), ink)
+					bx += bw + rng.randf_range(1.5, 4.0)
 
 
 class Scan:
@@ -212,6 +286,10 @@ func _ready() -> void:
 
 	_build_shot_layer()
 	_build_menu()
+	viewer = PlushViewer.new()
+	add_child(viewer)
+	paper = Paper.new()
+	add_child(paper)
 
 	fade = ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
@@ -446,7 +524,7 @@ func _rule() -> ColorRect:
 
 
 func menu_open() -> bool:
-	return menu.visible
+	return menu.visible or viewer.visible or paper.visible
 
 
 func hide_menu() -> void:
@@ -469,9 +547,11 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			first = _row("계속하기", "resume")
 			if ctx == "machine":
 				_row("기계에서 물러나기", "leave")
+			_row("연습 모드  " + ("켜짐" if bool(Save.data.practice) else "꺼짐"), "practice", false, true)
 			_row("설정", "settings")
 			_row("조작 방법", "help")
 			_row("사진첩", "album")
+			_row("기록 옮기기", "transfer")
 			if update_ver != "":
 				_row("새 버전 받기  " + update_ver, "update")
 			_row("기록 지우기", "reset")
@@ -484,6 +564,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				_row("화면  " + ("전체 화면" if bool(Save.data.full) else "창"), "full", false, true)
 			_row("그래픽  " + ["낮음", "보통", "높음"][int(Save.data.quality)], "quality", false, true)
 			_row(("화면 끌기 감도  " if mob else "마우스 감도  ") + ["느리게", "보통", "빠르게"][int(Save.data.sens)], "sens", false, true)
+			_row("사진 테두리  " + FRAMES[int(Save.data.frame)], "frame", false, true)
 			_row("돌아가기", "back")
 		"help":
 			var g := GridContainer.new()
@@ -501,6 +582,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					["시점 바꾸기", "[시점] · 옆에서 보면 앞뒤가 잘 보여요"],
 					["인형 꺼내기", "[꺼내기] · 꺼내는 곳 누르기"],
 					["사진 찍기", "[사진]"],
+					["인형 자세히 보기", "선반 · 도감에서 인형 누르기"],
 				]
 			else:
 				rows = [
@@ -513,6 +595,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					["인형 꺼내기", "F · 꺼내는 곳 클릭"],
 					["기계에서 물러나기", "Q"],
 					["사진 찍기", "P"],
+					["인형 자세히 보기", "선반 · 도감에서 고르고 E"],
 					["전체 화면", "F11"],
 					["게임패드", "왼쪽 스틱 · A · X 코인 · B 물러나기"],
 				]
@@ -526,7 +609,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				_style(b, Mk.ui, 22, AMBER_DIM)
 				g.add_child(b)
 			list.add_child(g)
-			_note("코인은 30초마다 1개씩 생기고 10개까지 모여요. 기계마다 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요. 한 기계의 인형을 다 모으면 코인 10개를 선물로 받아요.")
+			_note("코인은 30초마다 1개씩 생기고 10개까지 모여요. 기계마다 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요. 한 기계의 인형을 다 모으면 코인 10개를 선물로 받아요. 날마다 처음 오면 코인 5개를 드려요. 도감을 모을수록 STAFF 문 너머로 갈 수 있어요.")
 			first = _row("돌아가기", "back")
 		"album":
 			if album_list.is_empty():
@@ -552,6 +635,51 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			var bk := _row("돌아가기", "back")
 			if first == null:
 				first = bk
+		"changer":
+			var nx := Save.next_coin()
+			_note("내 코인 %d개 · %s" % [int(Save.data.coins), "가득 찼어요" if nx <= 0.0 else "다음 코인까지 %d초" % ceili(nx)])
+			var d := Save.dupes()
+			if int(d[0]) > 0:
+				first = _row("겹친 인형 바꾸기  %d개 → 코인 %d개" % [d[0], d[1]], "exchange")
+			else:
+				_note("겹친 인형이 생기면 여기서 코인으로 바꿀 수 있어요. 한 종류에 하나씩은 남겨 둬요.")
+			var rc := _row("내 기록 영수증 뽑기", "receipt")
+			if first == null:
+				first = rc
+			_row("닫기", "resume")
+		"transfer":
+			_note("기록을 글자 코드로 만들어 다른 기기로 옮겨요. 코드를 복사해서 메모나 메신저로 보내고, 다른 기기의 같은 메뉴에서 붙여 넣으면 돼요. 설정은 옮기지 않아요.")
+			if page_note != "":
+				_note(page_note)
+			first = _row("기록 코드 복사하기", "copy_code")
+			_row("복사한 코드로 가져오기", "paste_code")
+			_row("돌아가기", "back")
+		"transfer_check":
+			_note(page_note)
+			first = _row("그대로 두기", "transfer")
+			_row("가져오기", "import_yes", true)
+		"devnote":
+			var g3 := GridContainer.new()
+			g3.columns = 2
+			g3.add_theme_constant_override("h_separation", 24)
+			g3.add_theme_constant_override("v_separation", 6)
+			for pair in DEVNOTE:
+				var a3 := Label.new()
+				a3.text = pair[0]
+				_style(a3, Mk.ui, 22, AMBER)
+				g3.add_child(a3)
+				var b3 := Label.new()
+				b3.text = _keep_words(pair[1])
+				b3.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				b3.custom_minimum_size = Vector2(440, 0)
+				_style(b3, Mk.ui, 22, AMBER_DIM)
+				g3.add_child(b3)
+			list.add_child(g3)
+			first = _row("닫기", "resume")
+		"note":
+			_note("여기까지 와 줘서 고마워요. 이 방에서 골목 뽑기방의 인형과 기계를 하나씩 만들었어요. 선반에 있는 건 처음 만든 인형들이에요. 앞으로도 재미있는 인형을 많이 넣어 둘게요.")
+			_note("— YOOL")
+			first = _row("닫기", "resume")
 		"reset":
 			_note("뽑은 인형, 코인, 행운 램프가 모두 처음 상태로 돌아가요. 설정은 그대로예요. 지운 기록은 되돌릴 수 없어요.")
 			first = _row("그대로 두기", "back")
@@ -590,6 +718,11 @@ func _build_shot_layer() -> void:
 	_outline(stamp)
 	stamp.visible = false
 	shot_layer.add_child(stamp)
+	frame_art = FrameArt.new()
+	frame_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame_art.visible = false
+	shot_layer.add_child(frame_art)
 	flash = ColorRect.new()
 	flash.color = Color(1, 1, 1, 0)
 	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -628,10 +761,17 @@ func _build_shot_layer() -> void:
 func photo_prepare(on: bool) -> void:
 	root.visible = not on
 	print_box.visible = false if on else print_box.visible
+	var fr := int(Save.data.frame)
 	if on:
-		var t := Time.get_date_dict_from_system()
-		stamp.text = "골목 뽑기방 · %04d.%02d.%02d" % [t.year, t.month, t.day]
-	stamp.visible = on
+		var t := Time.get_datetime_dict_from_system()
+		var d := "%04d.%02d.%02d" % [t.year, t.month, t.day]
+		stamp.text = "골목 뽑기방 · " + d
+		frame_art.style = fr
+		frame_art.date = d
+		frame_art.when = "%s  %02d:%02d" % [d, t.hour, t.minute]
+		frame_art.queue_redraw()
+	stamp.visible = on and fr == 0
+	frame_art.visible = on and fr > 0
 
 
 func photo_flash(img: Image) -> void:
@@ -716,7 +856,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
-		if page != "main":
-			show_menu("main")
-		else:
+		if page == "changer" or page == "devnote" or page == "note" or page == "main":
 			act.emit("resume")
+		elif page == "transfer_check":
+			show_menu("transfer")
+		else:
+			show_menu("main")

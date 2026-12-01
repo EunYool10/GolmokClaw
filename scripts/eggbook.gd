@@ -9,6 +9,7 @@ const PER := 30
 var page := 0
 var slots: Node3D
 var info: Label3D
+var items: Array = []
 
 
 func pages() -> int:
@@ -41,6 +42,7 @@ func refresh() -> void:
 	var owned: Dictionary = Save.data.owned
 	var shade := Mk.mat(Color("#4a4540"), 0.95)
 	var pocket := Mk.mat(Color("#c5b38d"), 0.95)
+	items.clear()
 	for k in PER:
 		var idx := page * PER + k
 		if idx >= eggs.size():
@@ -56,6 +58,7 @@ func refresh() -> void:
 		var got := int(owned.get(tp.id, 0)) > 0
 		if not got:
 			Plush.silhouette(v)
+		items.append([tp, to_global(Vector3(x, y, 0.082))])
 		var l := Mk.label(slots, "%03d" % int(tp.no), Vector3(x, y - 0.066, 0.06), 30, Color("#3b2f2a") if got else Color("#7d725f"), Mk.dot, 0.0005)
 		l.shaded = true
 	var n := 0

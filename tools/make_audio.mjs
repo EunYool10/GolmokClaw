@@ -1,5 +1,5 @@
 // Renders the looping background tracks to WAV (mono, 16-bit, 22050 Hz).
-// usage: node tools/make_audio.mjs   → assets/audio/bgm.wav, assets/audio/room.wav
+// usage: node tools/make_audio.mjs   → assets/audio/bgm.wav, room.wav, rain.wav
 import { writeFileSync, mkdirSync } from "node:fs";
 
 const RATE = 22050;
@@ -164,6 +164,7 @@ wav("assets/audio/bgm.wav", mix);
 const RN = 12 * RATE;
 const FADE = RATE;
 const room = new Float32Array(RN + FADE);
+const rainBuf = new Float32Array(RN + FADE);
 let brown = 0;
 let rainLp = 0;
 for (let i = 0; i < room.length; i++) {
@@ -173,15 +174,21 @@ for (let i = 0; i < room.length; i++) {
   rainLp += (n - rainLp) * 0.25;
   const rain = (n - rainLp) * 0.05 * (0.8 + 0.2 * Math.sin(TAU * 0.13 * t));
   const hum = 0.018 * Math.sin(TAU * 120 * t) + 0.008 * Math.sin(TAU * 240 * t) + 0.004 * Math.sin(TAU * 360 * t);
-  room[i] = brown * 0.9 + rain + hum;
+  room[i] = brown * 0.9 + hum;
+  rainBuf[i] = rain;
 }
-const loop = new Float32Array(RN);
-for (let i = 0; i < RN; i++) loop[i] = room[i];
-for (let i = 0; i < FADE; i++) {
-  const a = i / FADE;
-  loop[i] = room[i] * a + room[RN + i] * (1 - a);
+// the rain is its own loop: the game only plays it on rainy days
+function looped(src, peak) {
+  const out = new Float32Array(RN);
+  for (let i = 0; i < RN; i++) out[i] = src[i];
+  for (let i = 0; i < FADE; i++) {
+    const a = i / FADE;
+    out[i] = src[i] * a + src[RN + i] * (1 - a);
+  }
+  let rp = 0;
+  for (const v of out) rp = Math.max(rp, Math.abs(v));
+  for (let i = 0; i < RN; i++) out[i] *= peak / rp;
+  return out;
 }
-let rp = 0;
-for (const v of loop) rp = Math.max(rp, Math.abs(v));
-for (let i = 0; i < RN; i++) loop[i] *= 0.5 / rp;
-wav("assets/audio/room.wav", loop);
+wav("assets/audio/room.wav", looped(room, 0.5));
+wav("assets/audio/rain.wav", looped(rainBuf, 0.6));
