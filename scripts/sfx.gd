@@ -307,6 +307,13 @@ func _build() -> void:
 	# something opened up: a small bright chime
 	streams["chime"] = _wav(_notes([1046.5, 1318.5, 1568.0, 2093.0], 0.07, 0.6, 0.15))
 
+	# a rubber stamp on paper
+	a = _buf(0.25)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = (sin(TAU * 150.0 * t) * 0.6 + _dark(0.35) * 0.5) * exp(-t * 28.0) * 0.7
+	streams["stamp"] = _wav(a)
+
 	# receipt printer
 	a = _buf(0.9)
 	for i in a.size():

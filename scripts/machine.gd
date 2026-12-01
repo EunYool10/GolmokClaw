@@ -68,6 +68,27 @@ static var THEME_SNACK: Dictionary = {
 	"dots": Color("#fff8ec"), "mat": Color("#f5ead6"), "button": Color("#ffd23f"), "ball": Color("#c8323d"),
 	"set": "snack", "title": "골목 간식", "no": 5, "side": Vector3(1.58, 1.62, 0.14), "mascot": "fishbread",
 }
+static var THEME_SPRING: Dictionary = {
+	"body": Color("#f4a7bb"), "panel": Color("#fff6f8"), "trim": Color("#5b2a3a"),
+	"sign": Color("#fffafb"), "sign_text": Color("#c2456a"), "back": Color("#ffe3ea"),
+	"dots": Color("#fffafb"), "mat": Color("#f6eee6"), "button": Color("#8fd16a"), "ball": Color("#e8414b"),
+	"set": "spring", "title": "봄 친구들", "no": 5, "side": Vector3(1.58, 1.62, 0.14), "mascot": "strawberry",
+}
+static var THEME_SUMMER: Dictionary = {
+	"body": Color("#3fa7d6"), "panel": Color("#f2fbff"), "trim": Color("#173a4c"),
+	"sign": Color("#f7fdff"), "sign_text": Color("#1f7fae"), "back": Color("#c9ecfa"),
+	"dots": Color("#f7fdff"), "mat": Color("#f6efd8"), "button": Color("#ffd34d"), "ball": Color("#e8453c"),
+	"set": "summer", "title": "여름 친구들", "no": 5, "side": Vector3(1.58, 1.62, 0.14), "mascot": "watermelon",
+}
+static func theme_for(s: String) -> Dictionary:
+	match s:
+		"snack":
+			return THEME_SNACK
+		"spring":
+			return THEME_SPRING
+		"summer":
+			return THEME_SUMMER
+	return THEME_WINTER
 
 var decor := false
 var th: Dictionary = {}
@@ -109,6 +130,8 @@ var claw_prev := Vector3.ZERO
 var claw_vel := Vector3.ZERO
 
 var claw_node: Node3D
+## Every chrome part of the claw, so the claw colour can be changed (꾸미기 가게).
+var claw_parts: Array = []
 var prong_pivots: Array = []
 var prong_base: Array = []
 var prong_pos: Array = []
@@ -472,6 +495,20 @@ func _build_claw() -> void:
 		prong_pos.append(pos)
 		prong_dir.append(dir)
 		prong_segs.append(segs)
+	_collect_claw(claw_node, chrome)
+
+
+func _collect_claw(n: Node, chrome: Material) -> void:
+	for ch in n.get_children():
+		if ch is MeshInstance3D and (ch as MeshInstance3D).material_override == chrome:
+			claw_parts.append(ch)
+		_collect_claw(ch, chrome)
+
+
+func set_claw_color(c: Color) -> void:
+	var m: Material = Mk.chrome() if c.a == 0.0 else Mk.mat(c, 0.25, 0.85)
+	for p in claw_parts:
+		(p as MeshInstance3D).material_override = m
 
 
 func _build_colliders() -> void:

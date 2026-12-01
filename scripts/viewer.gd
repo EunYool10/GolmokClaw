@@ -5,6 +5,9 @@ extends Control
 
 signal closed
 signal step(d: int)
+## Pick mode (내 방, 선물): ↑ ↓ change the set, and the action buttons say what to do with this plush.
+signal step_set(d: int)
+signal action(name: String)
 
 const INK := Color("#2b2723")
 const MUTED := Color("#6f665b")
@@ -20,6 +23,10 @@ var tag_l: Label
 var desc_l: Label
 var info_l: Label
 var count_l: Label
+var head_l: Label
+var act_box: HBoxContainer
+var hint_l: Label
+var acts: Array = []
 var _drag := false
 var _spin_v := 0.0
 
@@ -108,6 +115,7 @@ func _ready() -> void:
 	vb.custom_minimum_size = Vector2(380, 0)
 	vb.add_theme_constant_override("separation", 10)
 	hb.add_child(vb)
+	head_l = _label(vb, Mk.ui_b, 22, Color("#c8323d"))
 	set_l = _label(vb, Mk.ui, 22, MUTED)
 	name_l = _label(vb, Mk.ui_b, 44, INK)
 	tag_l = _label(vb, Mk.ui_b, 22, Color("#c8323d"))
@@ -122,41 +130,48 @@ func _ready() -> void:
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(sp)
 	count_l = _label(vb, Mk.ui, 22, MUTED)
+	act_box = HBoxContainer.new()
+	act_box.add_theme_constant_override("separation", 10)
+	vb.add_child(act_box)
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 10)
 	vb.add_child(btns)
 	for b in [["◀ 이전", -1], ["다음 ▶", 1], ["닫기", 0]]:
-		var bt := Button.new()
-		bt.text = b[0]
-		bt.focus_mode = Control.FOCUS_NONE
-		bt.add_theme_font_override("font", Mk.ui)
-		bt.add_theme_font_size_override("font_size", 22)
-		var n := StyleBoxFlat.new()
-		n.bg_color = Color("#e6e0d5")
-		n.border_color = Color("#3a332c")
-		n.set_border_width_all(1)
-		n.set_corner_radius_all(3)
-		n.content_margin_left = 14
-		n.content_margin_right = 14
-		n.content_margin_top = 6
-		n.content_margin_bottom = 6
-		var h := n.duplicate() as StyleBoxFlat
-		h.bg_color = Color("#d8cfc0")
-		bt.add_theme_stylebox_override("normal", n)
-		bt.add_theme_stylebox_override("hover", h)
-		bt.add_theme_stylebox_override("pressed", h)
-		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
-			bt.add_theme_color_override(c, INK)
 		var d: int = b[1]
-		bt.pressed.connect(func() -> void:
-			Sfx.play("click")
+		btns.add_child(_button(b[0], func() -> void:
 			if d == 0:
 				close()
 			else:
-				step.emit(d))
-		btns.add_child(bt)
-	var hint := _label(vb, Mk.ui, 22, MUTED)
-	hint.text = "" if Save.mobile() else "← → 다른 인형    끌어서 돌리기    Q 닫기"
+				step.emit(d), false))
+	hint_l = _label(vb, Mk.ui, 22, MUTED)
+
+
+func _button(text: String, cb: Callable, strong: bool) -> Button:
+	var bt := Button.new()
+	bt.text = text
+	bt.focus_mode = Control.FOCUS_NONE
+	bt.add_theme_font_override("font", Mk.ui_b if strong else Mk.ui)
+	bt.add_theme_font_size_override("font_size", 22)
+	var n := StyleBoxFlat.new()
+	n.bg_color = Color("#c8323d") if strong else Color("#e6e0d5")
+	n.border_color = Color("#3a332c")
+	n.set_border_width_all(1)
+	n.set_corner_radius_all(3)
+	n.content_margin_left = 14
+	n.content_margin_right = 14
+	n.content_margin_top = 6
+	n.content_margin_bottom = 6
+	var h := n.duplicate() as StyleBoxFlat
+	h.bg_color = Color("#a92631") if strong else Color("#d8cfc0")
+	bt.add_theme_stylebox_override("normal", n)
+	bt.add_theme_stylebox_override("hover", h)
+	bt.add_theme_stylebox_override("pressed", h)
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		bt.add_theme_color_override(c, Color("#fbfaf6") if strong else INK)
+	bt.pressed.connect(func() -> void:
+		Sfx.play("click")
+		cb.call())
+	return bt
 
 
 func _label(parent: Control, f: Font, size: int, col: Color) -> Label:
@@ -168,7 +183,24 @@ func _label(parent: Control, f: Font, size: int, col: Color) -> Label:
 	return l
 
 
-func show_plush(t: Dictionary, n: int, first: String, pos: int, total: int) -> void:
+## headline: a red line above the name ("캡슐에서 나왔어요!"). actions: [[button text, name], ...].
+func show_plush(t: Dictionary, n: int, first: String, pos: int, total: int, headline := "", actions: Array = []) -> void:
+	head_l.text = headline
+	head_l.visible = headline != ""
+	acts = actions
+	for c0 in act_box.get_children():
+		act_box.remove_child(c0)
+		c0.queue_free()
+	for a in actions:
+		var nm: String = a[1]
+		act_box.add_child(_button(a[0], func() -> void: action.emit(nm), act_box.get_child_count() == 0))
+	act_box.visible = not actions.is_empty()
+	if Save.mobile():
+		hint_l.text = ""
+	elif actions.is_empty():
+		hint_l.text = "← → 다른 인형    끌어서 돌리기    Q 닫기"
+	else:
+		hint_l.text = "← → 다른 인형    ↑ ↓ 다른 묶음    Enter %s    Q 닫기" % str(actions[0][0])
 	for c in pivot.get_children():
 		pivot.remove_child(c)
 		c.queue_free()
@@ -246,6 +278,12 @@ func _unhandled_input(e: InputEvent) -> void:
 		step.emit(-1)
 	elif e.is_action_pressed("ui_right") or e.is_action_pressed("m_right"):
 		step.emit(1)
+	elif not acts.is_empty() and (e.is_action_pressed("ui_up") or e.is_action_pressed("m_fwd")):
+		step_set.emit(-1)
+	elif not acts.is_empty() and (e.is_action_pressed("ui_down") or e.is_action_pressed("m_back")):
+		step_set.emit(1)
+	elif not acts.is_empty() and (e.is_action_pressed("ui_accept") or e.is_action_pressed("use") or e.is_action_pressed("drop")):
+		action.emit(str(acts[0][1]))
 	elif e.is_action_pressed("menu") or e.is_action_pressed("leave") or e.is_action_pressed("use") or e.is_action_pressed("ui_cancel"):
 		close()
 	elif e is InputEventJoypadButton and (e as InputEventJoypadButton).pressed and (e as InputEventJoypadButton).button_index == JOY_BUTTON_B:

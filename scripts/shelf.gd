@@ -12,6 +12,8 @@ var slots: Node3D
 var stats: Label3D
 ## [type, world position] for each plush, in shelf order (for the cursor and the close-up).
 var items: Array = []
+## 도감 완성 트로피, on top of the shelf once every plush is collected.
+var trophy: Node3D
 
 
 func build() -> void:
@@ -37,6 +39,21 @@ func build() -> void:
 		Mk.box(self, Vector3(0.06, 0.02, 0.001), Vector3(sx * 0.24, TOP + 0.218, 0.035), Mk.glass(Color(0.95, 0.92, 0.8, 0.75)), Vector3(0, 0, sx * -25))
 	slots = Node3D.new()
 	add_child(slots)
+	trophy = Node3D.new()
+	trophy.position = Vector3(0.52, TOP + 0.03, 0.13)
+	trophy.scale = Vector3.ONE * 1.4
+	add_child(trophy)
+	var gold := Mk.mat(Color("#e2b84a"), 0.22, 0.95)
+	Mk.box(trophy, Vector3(0.1, 0.03, 0.08), Vector3(0, 0.015, 0), Mk.mat(Color("#3a2c1e"), 0.5))
+	Mk.cyl(trophy, 0.012, 0.06, Vector3(0, 0.06, 0), gold)
+	Mk.cyl(trophy, 0.045, 0.07, Vector3(0, 0.125, 0), gold, Vector3.ZERO, 0.022, 24)
+	for sx in [-1.0, 1.0]:
+		var hd := TorusMesh.new()
+		hd.inner_radius = 0.014
+		hd.outer_radius = 0.02
+		Mk.part(trophy, hd, Vector3(sx * 0.047, 0.13, 0), gold, Vector3(90, 0, 0))
+	var tl := Mk.label(trophy, "도감 완성", Vector3(0, 0.015, 0.041), 36, Color("#e2b84a"), Mk.dot_b, 0.0005)
+	tl.shaded = true
 
 
 func refresh() -> void:
@@ -87,6 +104,7 @@ func refresh() -> void:
 		var l := Mk.label(slots, nm + "\n" + line2, Vector3(x, y - 0.048, 0.2695), 34, Color("#2b2723"), Mk.font_b, 0.0005)
 		l.shaded = true
 		l.line_spacing = -2
+	trophy.visible = bool(Save.data.get("complete", false))
 	_set_tag("land", ROWS[2] + 0.33, Save.data.done.has("land"))
 	_set_tag("egg", ROWS[3] + 0.33, Save.data.done.has("egg"))
 	_set_tag("sea", ROWS[0] + 0.25, Save.data.done.has("sea"))

@@ -16,6 +16,7 @@ const KEY_INK := Color("#1d1c1a")
 const TXT := Color("#f3f1ec")
 const FRAMES := ["없음", "폴라로이드", "필름", "영수증"]
 const DEVNOTE := [
+	["1.4.0", "도장 카드, 캡슐 뽑기와 열쇠고리, 봄 · 여름 한정 인형, 내 방, 인형 선물, 꾸미기 가게, 도감 완성 보상, 그래픽 자동 맞춤"],
 	["1.3.0", "STAFF 문 너머: 2층 한정 기계, 지하 창고, 개발자 방. 인형 자세히 보기, 연습 모드, 기록 옮기기, 겹친 인형 바꾸기, 영수증, 오늘의 기계, 날씨, 사진 테두리"],
 	["1.2.0", "4번 기계 바다 친구들, 사진 찍기와 사진첩"],
 	["1.1.0", "계란이 기계, 에그 뽑기 기계와 에그 도감, 배경 음악, 설정, 안드로이드"],
@@ -290,6 +291,7 @@ func _ready() -> void:
 	add_child(viewer)
 	paper = Paper.new()
 	add_child(paper)
+	_build_ending()
 
 	fade = ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
@@ -524,7 +526,76 @@ func _rule() -> ColorRect:
 
 
 func menu_open() -> bool:
-	return menu.visible or viewer.visible or paper.visible
+	return menu.visible or viewer.visible or paper.visible or ending.visible
+
+
+# --- 도감 완성 엔딩 ---------------------------------------------------------------------
+
+signal ending_closed
+
+var ending: Control
+var ending_box: VBoxContainer
+var _ending_ready := false
+
+
+func _build_ending() -> void:
+	ending = Control.new()
+	ending.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ending.mouse_filter = Control.MOUSE_FILTER_STOP
+	ending.visible = false
+	add_child(ending)
+	var bg := ColorRect.new()
+	bg.color = Color("#0b0d10")
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ending.add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ending.add_child(center)
+	ending_box = VBoxContainer.new()
+	ending_box.add_theme_constant_override("separation", 22)
+	center.add_child(ending_box)
+	ending.gui_input.connect(func(e: InputEvent) -> void:
+		if _ending_ready and (e is InputEventMouseButton or e is InputEventScreenTouch) and e.is_pressed():
+			_close_ending())
+
+
+## lines: [text, size]; they come up one after another.
+func show_ending(lines: Array) -> void:
+	for c in ending_box.get_children():
+		ending_box.remove_child(c)
+		c.queue_free()
+	_ending_ready = false
+	ending.visible = true
+	ending.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(ending, "modulate:a", 1.0, 1.2)
+	for i in lines.size():
+		var l := Label.new()
+		l.text = str(lines[i][0])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_style(l, Mk.ui_b if int(lines[i][1]) >= 44 else Mk.ui, int(lines[i][1]), TXT if i != 0 else AMBER)
+		l.modulate.a = 0.0
+		ending_box.add_child(l)
+		tw.tween_property(l, "modulate:a", 1.0, 0.9)
+		tw.tween_interval(0.6)
+	var hint := Label.new()
+	hint.text = "눌러서 돌아가기" if Save.mobile() else "아무 키나 누르면 돌아가요"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style(hint, Mk.ui, 22, AMBER_DIM)
+	hint.modulate.a = 0.0
+	ending_box.add_child(hint)
+	tw.tween_property(hint, "modulate:a", 1.0, 0.6)
+	tw.tween_callback(func() -> void: _ending_ready = true)
+
+
+func _close_ending() -> void:
+	if not ending.visible:
+		return
+	var tw := create_tween()
+	tw.tween_property(ending, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(func() -> void:
+		ending.visible = false
+		ending_closed.emit())
 
 
 func hide_menu() -> void:
@@ -551,6 +622,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_row("설정", "settings")
 			_row("조작 방법", "help")
 			_row("사진첩", "album")
+			_row("인형 선물", "gift")
 			_row("기록 옮기기", "transfer")
 			if update_ver != "":
 				_row("새 버전 받기  " + update_ver, "update")
@@ -646,7 +718,28 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			var rc := _row("내 기록 영수증 뽑기", "receipt")
 			if first == null:
 				first = rc
+			_row("도장 카드 보기", "card")
+			_row("꾸미기 가게", "shop")
 			_row("닫기", "resume")
+		"shop":
+			_note("내 코인 %d개. 산 것은 언제든 다시 골라 쓸 수 있어요." % int(Save.data.coins))
+			if page_note != "":
+				_note(page_note)
+			for item in Save.SHOP:
+				var it: Array = Save.SHOP[item]
+				var state := "쓰는 중" if Save.data.style[it[0]] == item else ("쓰기" if Save.owns(item) else "코인 %d" % int(it[2]))
+				var b4 := _row("%s · %s    %s" % [Save.SHOP_KIND[it[0]], it[1], state], "buy:" + item)
+				b4.add_theme_font_size_override("font_size", 26)
+				if first == null:
+					first = b4
+			_row("돌아가기", "changer")
+		"gift":
+			_note("겹친 인형 하나를 선물 코드로 만들어 친구에게 보내요. 코드를 만들면 그 인형은 내 기록에서 하나 빠져요. 받은 코드는 아래에서 붙여 넣으면 돼요.")
+			if page_note != "":
+				_note(page_note)
+			first = _row("선물할 인형 고르기", "gift_pick")
+			_row("받은 선물 코드 붙여 넣기", "gift_take")
+			_row("돌아가기", "back")
 		"transfer":
 			_note("기록을 글자 코드로 만들어 다른 기기로 옮겨요. 코드를 복사해서 메모나 메신저로 보내고, 다른 기기의 같은 메뉴에서 붙여 넣으면 돼요. 설정은 옮기지 않아요.")
 			if page_note != "":
@@ -676,6 +769,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				g3.add_child(b3)
 			list.add_child(g3)
 			first = _row("닫기", "resume")
+			if bool(Save.data.get("complete", false)):
+				_row("엔딩 다시 보기", "ending")
 		"note":
 			_note("여기까지 와 줘서 고마워요. 이 방에서 골목 뽑기방의 인형과 기계를 하나씩 만들었어요. 선반에 있는 건 처음 만든 인형들이에요. 앞으로도 재미있는 인형을 많이 넣어 둘게요.")
 			_note("— YOOL")
@@ -852,6 +947,11 @@ func _row(text: String, action: String, danger := false, adjust := false) -> But
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if ending.visible:
+		if _ending_ready and (e is InputEventKey or e is InputEventJoypadButton) and e.is_pressed():
+			get_viewport().set_input_as_handled()
+			_close_ending()
+		return
 	if not menu.visible:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
@@ -860,5 +960,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			act.emit("resume")
 		elif page == "transfer_check":
 			show_menu("transfer")
+		elif page == "shop":
+			show_menu("changer")
 		else:
 			show_menu("main")

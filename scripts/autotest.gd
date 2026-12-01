@@ -60,6 +60,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await lineup(str(args.lineup))
 	if args.has("rooms"):
 		await rooms()
+	if args.has("v14"):
+		await v14()
 	if args.has("feel"):
 		await feel()
 	if args.has("touchtest"):
@@ -211,6 +213,12 @@ func lineup(which := "eggs") -> void:
 	if which == "ltd":
 		ids = ["snowman", "tangerine", "polar", "reindeer", "fishbread", "potato", "bun", "skewer"]
 		back = 1.15
+	elif which == "season":
+		ids = ["strawberry", "blossom", "ladybug", "sprout", "watermelon", "icecream", "sunflower", "duck"]
+		back = 1.15
+	elif which == "keys":
+		ids = ["k_bear", "k_cat", "k_rabbit", "k_chick", "k_frog", "k_penguin", "k_pig", "k_panda", "k_octopus", "k_egg", "k_coin", "k_claw"]
+		back = 1.5
 	for i in ids.size():
 		var tp := Plush.by_id(ids[i])
 		var v := Plush.visual(tp)
@@ -621,3 +629,141 @@ func rooms() -> void:
 	await _until(func() -> bool: return main.machine.state == Machine.S.IDLE, 20.0)
 	Save.data.practice = false
 	main._leave_machine()
+
+
+## 1.4.0: capsule machine, keyrings, 도장 카드, 내 방, 꾸미기 가게, 선물 코드, 도감 보상과 엔딩.
+func v14() -> void:
+	Save.data.coins = 60
+	var eggs := Plush.in_set("eggs")
+	for i in 47:
+		Save.data.owned[eggs[i].id] = 1
+	for k in ["cat", "whale", "snowman", "fishbread", "strawberry", "duck", "octopus"]:
+		Save.data.owned[k] = 2
+	Save.save()
+	Save.changed.emit()
+	main._start_walk()
+	await _wait(0.4)
+	# capsule
+	_look(Vector3(-2.3, 0, 3.0), 0.0, -0.25)
+	main.yaw = deg_to_rad(180)
+	await _wait(0.6)
+	await _shot("capsule_machine")
+	Save.new_miles()
+	Save.new_gates()
+	var before := int(Save.data.coins)
+	main._use("capsule")
+	await _wait(2.6)
+	_check(int(Save.data.coins) == before - Save.CAPSULE_PRICE and Save.kinds("keys") >= 1, "캡슐 뽑기: 코인 %d개, 열쇠고리 생김" % Save.CAPSULE_PRICE)
+	await _shot("capsule_result")
+	main.hud.viewer.close()
+	for t in Plush.in_set("keys"):
+		if randf() < 0.6:
+			Save.data.owned[t.id] = 1
+	Save.changed.emit()
+	main._enter_inspect("keys")
+	await _wait(1.2)
+	await _shot("keys_board")
+	main._set_mode("walk")
+	# 도장 카드
+	for g in Save.card().goals:
+		if randf() < 0.5:
+			Save.card().prog[g] = int(Save.GOALS[g][1])
+	Save.save()
+	main._show_card()
+	await _wait(0.5)
+	await _shot("stamp_card")
+	main.hud.paper.close()
+	await _wait(0.2)
+	var c0 := int(Save.data.coins)
+	var no0 := int(Save.card().no)
+	for g in Save.card().goals.duplicate():
+		var gd: Array = Save.GOALS[g]
+		if gd[0] == "streak":
+			Save.card_event("streak", 1, int(gd[1]))
+		elif gd[0] == "machines":
+			for mn in [1, 2, 3, 4]:
+				Save.card_event("machines", 1, mn)
+		else:
+			Save.card_event(gd[0], int(gd[1]))
+	_check(int(Save.card().no) == no0 + 1 and int(Save.data.coins) == mini(Save.COIN_CAP, c0 + Save.CARD_GIFT), "도장 카드 다 채우면 코인과 새 카드")
+	# 꾸미기 가게
+	_check(Save.use_item("claw_gold") == "" and Save.data.style.claw == "claw_gold", "꾸미기 가게: 금색 집게 사기")
+	Save.use_item("wall_mint")
+	Save.use_item("rug_check")
+	Save.use_item("lamp_star")
+	Save.data.coins = 40
+	main._pause("shop")
+	await _wait(0.3)
+	await _shot("shop")
+	main._unpause()
+	main._enter_machine(0)
+	await _wait(1.0)
+	await _shot("gold_claw")
+	main._leave_machine()
+	# 내 방
+	Save.data.owned["staff"] = 0
+	main.floors.open_door("staff")
+	_look(Vector3(-0.6, 0, -1.55), -90.0, 0.0)
+	await _wait(0.4)
+	main._use("room_door")
+	await _wait(1.0)
+	await _shot("room_door_open")
+	_look(Vector3(0.6, 0, -1.6), -120.0, -0.1)
+	await _wait(0.6)
+	main._enter_inspect("room")
+	await _wait(1.2)
+	main.cursor = 12
+	main._detail()
+	await _wait(0.6)
+	await _shot("room_pick")
+	main._pick_action("place")
+	for i in [0, 5, 13, 16]:
+		main.cursor = i
+		main._pick_open("room", ["cat", "octopus", "whale", "snowman"][[0, 5, 13, 16].find(i)])
+		main._pick_action("place")
+	await _wait(0.4)
+	_check((Save.data.room as Dictionary).size() >= 4, "내 방에 인형 놓기 (%d자리)" % (Save.data.room as Dictionary).size())
+	main._place_mark()
+	await _wait(0.3)
+	await _shot("room")
+	main._set_mode("walk")
+	# 선물 코드
+	var n0 := int(Save.data.owned.cat)
+	var code: String = Save.gift_code("cat")
+	_check(code != "" and int(Save.data.owned.cat) == n0 - 1, "선물 코드 만들기 (%d글자)" % code.length())
+	var g: Dictionary = Save.parse_gift(code)
+	_check(g.get("id", "") == "cat", "선물 코드 읽기")
+	Save.take_gift(g)
+	_check(Save.parse_gift(code).has("used") and int(Save.data.owned.cat) == n0, "같은 선물 두 번 못 받기")
+	_check(Save.parse_gift(code.substr(0, code.length() - 3) + "abc").is_empty(), "망가진 선물 코드 거부")
+	# 2층 진열장
+	for t in Plush.in_set("spring") + Plush.in_set("summer"):
+		if randf() < 0.5:
+			Save.data.owned[t.id] = 1
+	Save.changed.emit()
+	main.player.global_position = Floors.O2 + Vector3(1.3, 0, 0.2)
+	main._enter_inspect("ltdshelf")
+	await _wait(1.2)
+	await _shot("ltdshelf4")
+	main._set_mode("walk")
+	# 도감 보상과 엔딩
+	for t in Plush.TYPES:
+		Save.data.owned[t.id] = maxi(1, int(Save.data.owned.get(t.id, 0)))
+	var last: Dictionary = Plush.by_id("k_claw")
+	Save.data.owned.erase(last.id)
+	Save.data.coins = 0
+	Save.save()
+	main.player.global_position = Vector3(0.35, 0, 3.0)
+	main.yaw = 0.0
+	var done := Save.add_item(last.id)
+	main._after_gain(done, 0.2)
+	await _wait(1.0)
+	_check(bool(Save.data.complete) and (Save.data.mile as Array).size() == Save.MILES.size(), "도감 완성과 단계 보상 (코인 %d개)" % int(Save.data.coins))
+	await _wait(4.5)
+	await _shot("ending")
+	main.hud._close_ending()
+	await _wait(1.2)
+	main._enter_inspect("shelf")
+	await _wait(1.2)
+	await _shot("trophy")
+	main._set_mode("walk")

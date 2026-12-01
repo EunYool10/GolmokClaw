@@ -12,8 +12,53 @@ const DAILY := 5
 const DEV_GIFT := 20
 ## How many kinds you need in your collection to get past each door behind the STAFF door.
 const GATES := {"staff": 8, "down": 15, "up": 25, "dev": 40}
-const SETTINGS := ["sens", "bgm", "sfx", "full", "quality", "frame"]
+const SETTINGS := ["sens", "bgm", "sfx", "full", "quality", "frame", "q_user", "q_auto"]
 const CODE_HEAD := "GOLMOK-"
+const GIFT_HEAD := "GOLMOKGIFT-"
+const CAPSULE_PRICE := 2
+const CARD_GIFT := 15
+const ENDING_GIFT := 100
+## 도감 milestones: [kinds, coins].
+const MILES := [[50, 10], [100, 15], [150, 20], [200, 25], [250, 30], [300, 40]]
+## 도장 카드 goals: id → [kind, how many, text]. A card takes 10 of them.
+const GOALS := {
+	"win3": ["win", 3, "인형 3개 뽑기"],
+	"win5": ["win", 5, "인형 5개 뽑기"],
+	"play10": ["play", 10, "10판 해 보기"],
+	"streak2": ["streak", 2, "연속으로 2번 뽑기"],
+	"new3": ["new_kind", 3, "처음 보는 인형 3종"],
+	"egg3": ["new_egg", 3, "새 계란 3종 모으기"],
+	"lucky": ["lucky_win", 1, "행운 램프로 뽑기"],
+	"today": ["today_win", 1, "오늘의 기계에서 뽑기"],
+	"rare": ["rare_win", 1, "드문 인형 뽑기"],
+	"ltd": ["ltd_win", 1, "2층 한정 인형 뽑기"],
+	"machines": ["machines", 4, "1층 기계 네 대 다 해 보기"],
+	"photo3": ["photo", 3, "사진 3장 찍기"],
+	"capsule2": ["capsule", 2, "캡슐 뽑기 2번"],
+	"detail5": ["detail", 5, "인형 자세히 보기 5번"],
+	"practice": ["practice", 1, "연습 모드로 한 판"],
+	"receipt": ["receipt", 1, "내 기록 영수증 뽑기"],
+	"exchange": ["exchange", 1, "겹친 인형 바꾸기"],
+	"room": ["room", 1, "내 방에 인형 놓기"],
+	"gift": ["gift", 1, "인형 선물하기 · 받기"],
+}
+## 꾸미기 가게: id → [kind, name, price, value]. Price 0 is what you start with.
+const SHOP := {
+	"claw_silver": ["claw", "은색", 0, "#00000000"],
+	"claw_pink": ["claw", "분홍", 15, "#f29ab4"],
+	"claw_black": ["claw", "검정", 15, "#2a2c31"],
+	"claw_gold": ["claw", "금색", 30, "#e2b84a"],
+	"wall_cream": ["wall", "크림", 0, "#e9dcc6"],
+	"wall_sky": ["wall", "하늘", 10, "#cfe3f2"],
+	"wall_mint": ["wall", "민트", 10, "#cdebdc"],
+	"wall_pink": ["wall", "분홍", 10, "#f6d6de"],
+	"rug_blue": ["rug", "파랑", 0, "#6d8fa8"],
+	"rug_yellow": ["rug", "노랑", 8, "#e8c45a"],
+	"rug_check": ["rug", "빨강 체크", 12, "#c8323d"],
+	"lamp_warm": ["lamp", "따뜻한 등", 0, "#ffe9c8"],
+	"lamp_star": ["lamp", "별빛 등", 20, "#bcd2ff"],
+}
+const SHOP_KIND := {"claw": "집게 색", "wall": "내 방 벽지", "rug": "내 방 러그", "lamp": "내 방 조명"}
 
 var path := "user://save.json"
 var data: Dictionary = {}
@@ -56,6 +101,8 @@ func defaults() -> Dictionary:
 		"miss": miss, "done": [], "sens": 1, "bgm": 6, "sfx": 8,
 		"full": false, "quality": 0 if mobile() else 2, "frame": 0, "practice": false,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
+		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
+		"gifts_in": [], "mile": [], "complete": false, "q_user": false, "q_auto": false,
 	}
 
 
@@ -128,6 +175,56 @@ func _read(d: Dictionary) -> void:
 			if k is String and GATES.has(k) and not data.opened.has(k):
 				data.opened.append(k)
 	data.dev = bool(d.get("dev", false))
+	data.q_user = bool(d.get("q_user", false))
+	data.q_auto = bool(d.get("q_auto", false))
+	data.complete = bool(d.get("complete", false))
+	data.cards = maxi(0, int(_num(d.get("cards"), 0)))
+	var cd: Variant = d.get("card", {})
+	if cd is Dictionary and (cd as Dictionary).get("goals") is Array:
+		var goals: Array = []
+		for g in (cd.goals as Array):
+			if g is String and GOALS.has(g) and not goals.has(g):
+				goals.append(g)
+		if goals.size() == 10:
+			var prog := {}
+			var pg: Variant = cd.get("prog", {})
+			if pg is Dictionary:
+				for k in (pg as Dictionary):
+					if k is String and GOALS.has(k):
+						prog[k] = clampi(int(_num(pg[k], 0)), 0, int(GOALS[k][1]))
+			var seen: Array = []
+			var sn: Variant = cd.get("seen", [])
+			if sn is Array:
+				for v in (sn as Array):
+					if (v is int or v is float) and int(v) >= 1 and int(v) <= 4 and not seen.has(int(v)):
+						seen.append(int(v))
+			data.card = {"no": maxi(1, int(_num(cd.get("no"), 1))), "goals": goals, "prog": prog, "seen": seen}
+	var rm: Variant = d.get("room", {})
+	if rm is Dictionary:
+		for k in (rm as Dictionary):
+			if str(k).is_valid_int() and int(str(k)) >= 0 and int(str(k)) < 40 and rm[k] is String and Plush.has_id(rm[k]):
+				data.room[str(int(str(k)))] = rm[k]
+	var bt: Variant = d.get("bought", [])
+	if bt is Array:
+		for k in (bt as Array):
+			if k is String and SHOP.has(k) and not data.bought.has(k):
+				data.bought.append(k)
+	var sty: Variant = d.get("style", {})
+	if sty is Dictionary:
+		for kind in data.style:
+			var v2: Variant = (sty as Dictionary).get(kind)
+			if v2 is String and SHOP.has(v2) and SHOP[v2][0] == kind and (int(SHOP[v2][2]) == 0 or data.bought.has(v2)):
+				data.style[kind] = v2
+	var gi: Variant = d.get("gifts_in", [])
+	if gi is Array:
+		for k in (gi as Array):
+			if k is String and k.length() <= 16:
+				data.gifts_in.append(k)
+	var ml: Variant = d.get("mile", [])
+	if ml is Array:
+		for k in (ml as Array):
+			if (k is int or k is float) and not data.mile.has(int(k)):
+				data.mile.append(int(k))
 
 
 func save() -> void:
@@ -384,3 +481,194 @@ func apply_record(rec: Dictionary) -> void:
 	data.practice = false
 	save()
 	changed.emit()
+
+
+func total() -> int:
+	return Plush.TYPES.size()
+
+
+## Pays for something that isn't a play (캡슐 뽑기).
+func pay(n: int) -> bool:
+	tick()
+	if int(data.coins) < n:
+		return false
+	if int(data.coins) >= MAX_COINS and int(data.coins) - n < MAX_COINS:
+		data.coin_t = now()
+	data.coins = int(data.coins) - n
+	save()
+	changed.emit()
+	return true
+
+
+## Adds a plush that did not come out of a claw machine (capsule, gift). Returns a completed set or "".
+func add_item(id: String) -> String:
+	data.owned[id] = int(data.owned.get(id, 0)) + 1
+	if not data.first.has(id):
+		data.first[id] = date_of(today())
+	var s := Plush.set_of(Plush.by_id(id))
+	var done := ""
+	if not data.done.has(s) and kinds(s) == Plush.in_set(s).size():
+		data.done.append(s)
+		data.coins = mini(COIN_CAP, int(data.coins) + SET_BONUS)
+		done = s
+	save()
+	changed.emit()
+	return done
+
+
+## 도감 milestones reached since we last looked: [[kinds, coins], ...]; their coins are given here.
+func new_miles() -> Array:
+	var out: Array = []
+	var k := kinds()
+	for m in MILES:
+		if k >= int(m[0]) and not data.mile.has(int(m[0])):
+			data.mile.append(int(m[0]))
+			data.coins = mini(COIN_CAP, int(data.coins) + int(m[1]))
+			out.append(m)
+	if out.size() > 0:
+		save()
+		changed.emit()
+	return out
+
+
+## True once, the first time every plush in the game has been collected.
+func just_completed() -> bool:
+	if bool(data.complete) or kinds() < total():
+		return false
+	data.complete = true
+	data.coins = mini(COIN_CAP, int(data.coins) + ENDING_GIFT)
+	save()
+	changed.emit()
+	return true
+
+
+# --- 도장 카드 ---------------------------------------------------------------------
+
+func card() -> Dictionary:
+	if (data.card as Dictionary).is_empty():
+		_new_card(1)
+	return data.card
+
+
+func _new_card(no: int) -> void:
+	var pool: Array = GOALS.keys()
+	if not gate_open("up"):
+		pool.erase("ltd")
+	if not gate_open("staff"):
+		pool.erase("room")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = no * 7717 + 3
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var tmp: Variant = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	var goals: Array = pool.slice(0, 10)
+	var order: Array = GOALS.keys()
+	goals.sort_custom(func(a: String, b: String) -> bool: return order.find(a) < order.find(b))
+	data.card = {"no": no, "goals": goals, "prog": {}, "seen": []}
+
+
+func goal_done(g: String) -> bool:
+	return int(card().prog.get(g, 0)) >= int(GOALS[g][1])
+
+
+## Something happened that a goal may count. Returns {"stamped": [goal texts], "full": bool}.
+## value: for "streak" the current streak, for "machines" the machine number.
+func card_event(kind: String, n := 1, value := -1) -> Dictionary:
+	var c := card()
+	var stamped: Array = []
+	for g in c.goals:
+		var gd: Array = GOALS[g]
+		if gd[0] != kind or goal_done(g):
+			continue
+		var p := int(c.prog.get(g, 0))
+		match kind:
+			"streak":
+				p = maxi(p, value)
+			"machines":
+				if value >= 1 and value <= 4 and not (c.seen as Array).has(value):
+					(c.seen as Array).append(value)
+				p = (c.seen as Array).size()
+			_:
+				p += n
+		c.prog[g] = mini(p, int(gd[1]))
+		if goal_done(g):
+			stamped.append(gd[2])
+	var full := false
+	if stamped.size() > 0:
+		full = true
+		for g in c.goals:
+			if not goal_done(g):
+				full = false
+		if full:
+			data.cards = int(data.cards) + 1
+			data.coins = mini(COIN_CAP, int(data.coins) + CARD_GIFT)
+			_new_card(int(c.no) + 1)
+	save()
+	if stamped.size() > 0:
+		changed.emit()
+	return {"stamped": stamped, "full": full}
+
+
+# --- 꾸미기 가게 -----------------------------------------------------------------------
+
+func owns(item: String) -> bool:
+	return int(SHOP[item][2]) == 0 or data.bought.has(item)
+
+
+## Buys (if needed) and uses an item. Returns "" or why it failed.
+func use_item(item: String) -> String:
+	if not owns(item):
+		if not pay(int(SHOP[item][2])):
+			return "코인이 모자라요"
+		data.bought.append(item)
+	data.style[SHOP[item][0]] = item
+	save()
+	changed.emit()
+	return ""
+
+
+func style_color(kind: String) -> Color:
+	return Color(str(SHOP[data.style[kind]][3]))
+
+
+# --- 인형 선물 ---------------------------------------------------------------------------
+
+## Makes a gift code for one spare plush and takes that plush out of the collection.
+func gift_code(id: String) -> String:
+	if int(data.owned.get(id, 0)) < 2:
+		return ""
+	var nonce := "%08x" % (randi() & 0x7fffffff)
+	var body := Marshalls.utf8_to_base64(JSON.stringify({"id": id, "n": nonce, "d": today()}))
+	data.owned[id] = int(data.owned[id]) - 1
+	save()
+	changed.emit()
+	return GIFT_HEAD + body + "-" + (body + "golmok").sha256_text().substr(0, 8)
+
+
+## Reads a gift code. Returns {"id", "n"}, {"used": true} when already received here, or {} when broken.
+func parse_gift(code: String) -> Dictionary:
+	var c := code.strip_edges().replace("\n", "").replace("\r", "").replace(" ", "")
+	if not c.begins_with(GIFT_HEAD):
+		return {}
+	c = c.substr(GIFT_HEAD.length())
+	var cut := c.rfind("-")
+	if cut <= 0:
+		return {}
+	var body := c.substr(0, cut)
+	if (body + "golmok").sha256_text().substr(0, 8) != c.substr(cut + 1):
+		return {}
+	var j: Variant = JSON.parse_string(Marshalls.base64_to_utf8(body))
+	if not (j is Dictionary) or not (j.get("id") is String) or not Plush.has_id(j.id) or not (j.get("n") is String):
+		return {}
+	if (data.gifts_in as Array).has(j.n):
+		return {"used": true}
+	return {"id": j.id, "n": j.n}
+
+
+func take_gift(g: Dictionary) -> String:
+	data.gifts_in.append(g.n)
+	if (data.gifts_in as Array).size() > 300:
+		data.gifts_in = (data.gifts_in as Array).slice(-300)
+	return add_item(g.id)
