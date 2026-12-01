@@ -43,6 +43,7 @@ var fade: ColorRect
 var touch: TouchPad
 var menu_sub: Label
 var update_ver := ""
+var update_bar: Label
 var shot_layer: Control
 var stamp: Label
 var flash: ColorRect
@@ -445,8 +446,19 @@ func set_fade(a: float) -> void:
 	fade.color.a = a
 
 
+func _update_bar() -> void:
+	if update_bar == null or not is_instance_valid(update_bar):
+		return
+	var up: Updater = get_parent().updater
+	var p := up.progress()
+	var n := int(p * 20.0)
+	update_bar.text = "■".repeat(n) + "□".repeat(20 - n) + "  %d%%" % int(p * 100.0)
+
+
 func _process(delta: float) -> void:
 	_blink += delta
+	if menu.visible and page == "update":
+		_update_bar()
 	if title_box.visible:
 		title_sub.modulate.a = 0.45 + 0.55 * absf(sin(_blink * 2.2))
 	if toast_t > 0.0:
@@ -625,7 +637,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_row("인형 선물", "gift")
 			_row("기록 옮기기", "transfer")
 			if update_ver != "":
-				_row("새 버전 받기  " + update_ver, "update")
+				_row("새 버전 받기  " + update_ver, "update_page")
 			_row("기록 지우기", "reset")
 			if not OS.has_feature("web") and not mob:
 				_row("게임 끝내기", "quit")
@@ -739,6 +751,39 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				_note(page_note)
 			first = _row("선물할 인형 고르기", "gift_pick")
 			_row("받은 선물 코드 붙여 넣기", "gift_take")
+			_row("돌아가기", "back")
+		"update":
+			var up: Updater = get_parent().updater
+			match up.state:
+				"found":
+					_note("새 버전 %s이 나왔어요." % up.ver + (" " + up.notes if up.notes != "" else ""))
+					if up.can_self_update():
+						_note("게임 안에서 바로 받아 바꿀 수 있어요. 받을 크기 %s. 기록은 그대로 남아요." % up.size_mb())
+						first = _row("지금 업데이트", "update_go")
+					else:
+						_note("내려받기 페이지에서 새 파일을 받아 주세요.")
+				"downloading":
+					_note("새 버전 %s 받는 중이에요. 메뉴를 닫아도 계속 받아요." % up.ver)
+					update_bar = Label.new()
+					_style(update_bar, Mk.ui, 33, AMBER)
+					list.add_child(update_bar)
+					_update_bar()
+					first = _row("그만두기", "update_cancel")
+				"ready":
+					if up.platform() == "android":
+						_note("다 받았어요. '설치하기'를 누르면 휴대폰 설치 화면이 열려요. '업데이트'를 누르면 끝나요.")
+						first = _row("설치하기", "update_apply")
+					else:
+						_note("다 받았어요. 다시 시작하면 %s으로 바뀌어요. 기록은 그대로예요." % up.ver)
+						first = _row("지금 다시 시작", "update_apply")
+				"error":
+					_note("새 버전을 받지 못했어요. " + up.error)
+					first = _row("다시 해 보기", "update_go")
+			if page_note != "":
+				_note(page_note)
+			var pg := _row("내려받기 페이지 열기", "update")
+			if first == null:
+				first = pg
 			_row("돌아가기", "back")
 		"transfer":
 			_note("기록을 글자 코드로 만들어 다른 기기로 옮겨요. 코드를 복사해서 메모나 메신저로 보내고, 다른 기기의 같은 메뉴에서 붙여 넣으면 돼요. 설정은 옮기지 않아요.")

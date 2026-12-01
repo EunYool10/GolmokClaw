@@ -1,1 +1,17 @@
-{"version": "1.4.0", "page": "https://eunyool10.github.io/GolmokClaw/"}
+{
+  "version": "1.5.0",
+  "page": "https://eunyool10.github.io/GolmokClaw/",
+  "notes": "게임 안에서 바로 업데이트할 수 있게 했어요.",
+  "files": {
+    "windows": {
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.5.0/GolmokClaw-1.5.0-windows.zip",
+      "sha256": "f710b289b036b3532446c6b23fae8556ea983844c5607b313262f12a269ba84b",
+      "size": 48266846
+    },
+    "android": {
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.5.0/GolmokClaw-1.5.0.apk",
+      "sha256": "64441feed1103c488f3f83872a13c31bca918dd4f9f1178ff18f0e64e3ed08e8",
+      "size": 36939296
+    }
+  }
+}

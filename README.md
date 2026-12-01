@@ -10,9 +10,11 @@
 
 | 기기 | 파일 |
 |---|---|
-| Windows 설치 프로그램 | `GolmokClaw-Setup-1.4.0.exe` |
-| Windows 압축 파일 (설치 없이) | `GolmokClaw-1.4.0-windows.zip` |
-| 안드로이드 앱 | `GolmokClaw-1.4.0.apk` |
+| Windows 설치 프로그램 | `GolmokClaw-Setup-1.5.0.exe` |
+| Windows 압축 파일 (설치 없이) | `GolmokClaw-1.5.0-windows.zip` |
+| 안드로이드 앱 | `GolmokClaw-1.5.0.apk` |
+
+1.5.0부터는 새 버전이 나오면 메뉴의 **새 버전 받기**에서 게임 안에서 바로 업데이트할 수 있어요.
 
 Windows에서 처음 실행할 때 'Windows의 PC 보호' 창이 뜨면 **추가 정보 → 실행**을 눌러 주세요. 안드로이드에서는 처음이라면 **출처를 알 수 없는 앱 설치**를 허용해 주세요.
 

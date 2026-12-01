@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.4.0"
+const VERSION := "1.5.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -107,6 +107,10 @@ var testing := false
 var test_args: Dictionary = {}
 var changer_lcd: Label3D
 var update_page := PAGE_URL
+var updater: Updater
+## Tests: a version.json on a local server, and a file the restarted game writes.
+var update_test := ""
+var update_marker := ""
 var floors: Floors
 var area := "shop"
 var today_day := 0
@@ -131,6 +135,17 @@ func _ready() -> void:
 			var kv := a.substr(2).split("=")
 			test_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	testing = test_args.has("dir") and OS.is_debug_build()
+	updater = Updater.new()
+	updater.current = VERSION
+	add_child(updater)
+	var ut := str(test_args.get("update-test", ""))
+	if ut.begins_with("http://127.0.0.1:") or ut.begins_with("http://10.0.2.2:"):
+		update_test = ut
+		updater.test_base = ut.substr(0, ut.find("/", 7) + 1)
+		update_marker = str(test_args.get("update-marker", OS.get_user_data_dir().path_join("update_test.txt")))
+	if test_args.has("update-test-done"):
+		_update_done_check(str(test_args["update-test-done"]))
+		return
 	touch_mode = Save.mobile()
 	if touch_mode:
 		Engine.physics_ticks_per_second = 60
@@ -207,6 +222,8 @@ func _ready() -> void:
 	_set_board()
 	_apply_settings()
 	_apply_window()
+	updater.changed.connect(_update_changed)
+	_after_update()
 	if testing:
 		var at: Node = load("res://scripts/autotest.gd").new()
 		add_child(at)
@@ -505,7 +522,7 @@ func _step(key: String, d: int, lo: int, hi: int, wrap := false) -> void:
 # --- version check ---------------------------------------------------------------
 
 func _check_update() -> void:
-	if testing:
+	if testing and update_test == "":
 		return
 	var http := HTTPRequest.new()
 	http.timeout = 8.0
@@ -518,10 +535,64 @@ func _check_update() -> void:
 				update_page = str((j as Dictionary).get("page", PAGE_URL))
 				if not update_page.begins_with("https://eunyool10.github.io/"):
 					update_page = PAGE_URL
-				hud.toast_msg("새 버전 %s이 나왔어요. 메뉴에서 받을 수 있어요" % hud.update_ver, 6.0)
+				updater.offer(j)
+				if updater.can_self_update():
+					hud.toast_msg("새 버전 %s이 나왔어요. 메뉴의 '새 버전 받기'에서 바로 업데이트할 수 있어요" % hud.update_ver, 6.0)
+				else:
+					hud.toast_msg("새 버전 %s이 나왔어요. 메뉴에서 받을 수 있어요" % hud.update_ver, 6.0)
+				if update_test != "":
+					updater.start()
 		http.queue_free())
-	if http.request(VERSION_URL) != OK:
+	if http.request(update_test if update_test != "" else VERSION_URL) != OK:
 		http.queue_free()
+
+
+## The update finished downloading, or failed.
+func _update_changed() -> void:
+	if hud.menu.visible and hud.page == "update":
+		hud.show_menu("update")
+	match updater.state:
+		"ready":
+			if update_test != "":
+				_update_apply()
+			elif not (hud.menu.visible and hud.page == "update"):
+				Sfx.play("chime")
+				hud.toast_msg("새 버전 %s을 다 받았어요. 메뉴의 '새 버전 받기'에서 마무리해 주세요" % updater.ver, 6.0)
+		"error":
+			if update_test != "":
+				var mf := FileAccess.open(update_marker, FileAccess.WRITE)
+				if mf != null:
+					mf.store_string(JSON.stringify({"version": VERSION, "error": updater.error}))
+					mf.close()
+				get_tree().quit()
+			elif not (hud.menu.visible and hud.page == "update"):
+				hud.toast_msg("새 버전을 받지 못했어요. " + updater.error, 5.0)
+
+
+func _update_apply() -> void:
+	Save.save()
+	var args := PackedStringArray()
+	if DisplayServer.get_name() == "headless":
+		args.append("--headless")
+	args.append("--")
+	args.append("--updated=" + updater.ver)
+	if update_test != "":
+		args.append("--update-test-done=" + update_marker)
+	var err := updater.apply(args)
+	if err != "":
+		Sfx.play("fail")
+		hud.page_note = err
+		if hud.menu.visible:
+			hud.show_menu("update")
+		else:
+			hud.toast_msg(err, 5.0)
+		return
+	if updater.platform() == "windows":
+		get_tree().quit()
+	else:
+		hud.page_note = "설치 화면에서 '업데이트'를 눌러 주세요. 처음이라면 '이 출처 허용'을 켠 뒤 돌아와서 '설치하기'를 한 번 더 눌러 주세요."
+		if hud.menu.visible:
+			hud.show_menu("update")
 
 
 func _newer(a: String, b: String) -> bool:
@@ -1971,6 +2042,18 @@ func _on_act(a: String) -> void:
 				_photo()
 		"update":
 			OS.shell_open(update_page)
+		"update_page":
+			hud.page_note = ""
+			hud.show_menu("update")
+		"update_go":
+			hud.page_note = ""
+			updater.start()
+			hud.show_menu("update")
+		"update_cancel":
+			updater.cancel()
+			hud.show_menu("update")
+		"update_apply":
+			_update_apply()
 		"reset":
 			hud.show_menu("reset")
 		"reset_yes":
@@ -2054,3 +2137,29 @@ func _on_done(win: bool, m: Machine) -> void:
 		else:
 			m.say("아깝다! 행운 램프가 하나 켜졌어요", 3.0)
 	m.set_lamps(Save.miss(s))
+
+
+## After the game restarted into a new version: tidy up and say so.
+func _after_update() -> void:
+	var gone := updater.cleanup()
+	if not str(test_args.get("updated", "")).is_empty():
+		if not gone:
+			get_tree().create_timer(3.0).timeout.connect(func() -> void: updater.cleanup())
+		get_tree().create_timer(2.0).timeout.connect(func() -> void:
+			Sfx.play("chime")
+			hud.toast_msg("골목 뽑기방 %s으로 업데이트했어요. 기록은 그대로예요" % VERSION, 5.0))
+
+
+## Tests only: the restarted game checks that the old exe is gone, writes a marker and quits.
+func _update_done_check(marker: String) -> void:
+	var gone := false
+	for i in 20:
+		gone = updater.cleanup()
+		if gone:
+			break
+		await get_tree().create_timer(0.5).timeout
+	var f := FileAccess.open(marker, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"version": VERSION, "old_removed": gone, "exe": OS.get_executable_path(), "args": OS.get_cmdline_user_args()}))
+		f.close()
+	get_tree().quit()
