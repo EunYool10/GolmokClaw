@@ -1,17 +1,17 @@
 {
-  "version": "1.6.3",
+  "version": "1.6.4",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "코인 선물과 선물함, 정리된 메뉴, 에어컨 습도 · 스윙 · 꺼짐 예약, 내 방 액자에 내 사진, 새 창문과 침대, 겹친 모델 수정",
+  "notes": "인형뽑기 출구를 새로 만들었어요(꺼내는 곳 테두리와 덮개, 통로, 투명 가림막). 겹쳐 보이던 모델과 계란끼리 파고들던 문제를 고치고 걸레와 침대를 다듬었어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.3/GolmokClaw-1.6.3-windows.zip",
-      "sha256": "73cdf527c7717009c71cf9ae800ee9ae789615f1a0b863e7183a9247d74a86b5",
-      "size": 52648918
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.4/GolmokClaw-1.6.4-windows.zip",
+      "sha256": "12a671ed374f46edb7f0b80a2e1fd0e24b989857e0a71b151a9001cd94a17a38",
+      "size": 52650759
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.3/GolmokClaw-1.6.3.apk",
-      "sha256": "fd68d85c03ed1c2bb8932e08b869c63e62bfd671cc648542654dd075373c3938",
-      "size": 41353185
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.4/GolmokClaw-1.6.4.apk",
+      "sha256": "7766ddde3d92f1a1c576728d8dc8c13fea858ae3dc4fa17bb6325b4139555599",
+      "size": 41357281
     }
   }
 }

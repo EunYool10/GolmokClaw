@@ -118,7 +118,7 @@ func defaults() -> Dictionary:
 		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "mile": [], "complete": false, "q_user": false, "q_auto": false, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0,
+		"gifts_in": [], "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0,
 	}
 
 
@@ -144,6 +144,7 @@ func load_data() -> void:
 
 func _read(d: Dictionary) -> void:
 	data.coins = clampi(int(_num(d.get("coins"), MAX_COINS)), 0, COIN_CAP)
+	data.free = d.get("free", false) == true
 	data.coin_t = _num(d.get("coin_t"), now())
 	data.plays = maxi(0, int(_num(d.get("plays"), 0)))
 	data.wins = maxi(0, int(_num(d.get("wins"), 0)))
@@ -322,6 +323,12 @@ func next_coin() -> float:
 
 func spend() -> bool:
 	tick()
+	if bool(data.free):
+		data.coins = COIN_CAP
+		data.plays = int(data.plays) + 1
+		save()
+		changed.emit()
+		return true
 	if int(data.coins) <= 0:
 		return false
 	if int(data.coins) == MAX_COINS:
@@ -529,6 +536,8 @@ func total() -> int:
 ## Pays for something that isn't a play (캡슐 뽑기).
 func pay(n: int) -> bool:
 	tick()
+	if bool(data.free):
+		return true
 	if int(data.coins) < n:
 		return false
 	if int(data.coins) >= MAX_COINS and int(data.coins) - n < MAX_COINS:
@@ -806,7 +815,7 @@ const CODE_ABC := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 func coin_gift_code(n: int) -> String:
 	if n <= 0 or n > COIN_CAP:
 		return ""
-	var admin := is_admin()
+	var admin := is_admin() or bool(data.free)
 	if not admin:
 		tick()
 		if int(data.coins) < n:
@@ -839,6 +848,29 @@ func parse_coin_gift(code: String) -> Dictionary:
 	if (data.gifts_in as Array).has("c" + parts[2]):
 		return {"used": true}
 	return {"coins": n, "n": "c" + parts[2]}
+
+
+## The owner's code (only its hash is kept here): coins never run out, and every plush is in the 도감.
+const OWNER_CODE := "2a69a025f678000276e6a69186836774d5f2dcdf0fb814d4448ec6b788fe70d1"
+
+
+func owner_code(code: String) -> bool:
+	var c := code.strip_edges().replace(" ", "").to_upper()
+	if (c + "golmok-owner").sha256_text() != OWNER_CODE:
+		return false
+	data.free = true
+	data.coins = COIN_CAP
+	for s in Plush.SETS:
+		for t in Plush.in_set(s):
+			if int(data.owned.get(t.id, 0)) <= 0:
+				data.owned[t.id] = 1
+			if not data.first.has(t.id):
+				data.first[t.id] = date_of(today())
+		if not data.done.has(s):
+			data.done.append(s)
+	save()
+	changed.emit()
+	return true
 
 
 ## False when the coins would go over the cap; the code stays unused then.

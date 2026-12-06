@@ -436,7 +436,9 @@ func set_prompt(keys: Array, text: String) -> void:
 
 
 func set_coins(n: int, next_s: float) -> void:
-	var t := "× %d" % n
+	var t := "× ∞" if bool(Save.data.get("free", false)) else "× %d" % n
+	if t == "× ∞":
+		next_s = 0.0
 	if coin_n.text != t:
 		coin_n.text = t
 	var s := "" if next_s <= 0.0 else "다음 코인 %d초" % ceili(next_s)

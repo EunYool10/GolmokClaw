@@ -326,7 +326,7 @@ func _corridor() -> void:
 	Mk.box(self, Vector3(0.1, 0.9, 0.6), Vector3(0.05, 2.45, -1.57), cw)
 	Mk.box(self, Vector3(2.9, 2.9, 0.1), Vector3(-1.35, 1.45, -3.87), cw)
 	var ceil := Mk.mat(Color("#2a2d33"), 0.9)
-	Mk.box(self, Vector3(1.85, 0.06, 2.65), Vector3(-1.775, 2.93, -2.495), ceil)
+	Mk.box(self, Vector3(1.82, 0.06, 2.65), Vector3(-1.79, 2.93, -2.495), ceil)
 	Mk.box(self, Vector3(0.85, 0.06, 1.38), Vector3(-0.425, 2.93, -1.86), ceil)
 	var fl := Mk.tex_mat(Mk.tiles(Color("#8d8a84"), Color("#827f79"), Color("#5f5c57")), 0.75, Vector3(4, 2, 1))
 	Mk.box(self, Vector3(2.7, 0.02, 0.78), Vector3(-1.35, -0.01, -1.56), fl)
@@ -338,7 +338,7 @@ func _corridor() -> void:
 		var zf := -1.95 - 0.18 * i
 		Mk.box(self, Vector3(0.8, 0.17, 0.18), Vector3(-2.3, top - 0.085, zf - 0.09), concrete)
 		Mk.box(self, Vector3(0.8, 0.012, 0.03), Vector3(-2.3, top + 0.006, zf - 0.015), Mk.mat(Color("#d9b43a"), 0.6))
-	Mk.box(self, Vector3(0.8, 0.17, 0.02), Vector3(-2.3, -0.085, -1.96), concrete)
+	Mk.box(self, Vector3(0.8, 0.158, 0.02), Vector3(-2.3, -0.079, -1.96), concrete)
 	Mk.box(self, Vector3(0.1, 2.0, 1.9), Vector3(-2.75, -1.0, -2.885), cw)
 	Mk.box(self, Vector3(0.04, 1.98, 1.87), Vector3(-1.88, -1.01, -2.885), cw)
 	Mk.box(self, Vector3(0.025, 0.024, 1.864), Vector3(-1.9125, -0.013, -2.887), Mk.mat(Color("#5a5d62"), 0.4, 0.6))
@@ -765,7 +765,8 @@ func _second_floor() -> void:
 		var zf := -0.6 - 0.18 * i
 		Mk.box(self, Vector3(0.8, 0.17, 0.18), o + Vector3(2.2, top - 0.085, zf - 0.09), concrete)
 		Mk.box(self, Vector3(0.8, 0.012, 0.03), o + Vector3(2.2, top + 0.006, zf - 0.015), Mk.mat(Color("#d9b43a"), 0.6))
-	Mk.box(self, Vector3(0.04, 2.0, 1.85), o + Vector3(1.78, -1.0, -1.5), wall)
+	Mk.box(self, Vector3(0.04, 1.98, 1.85), o + Vector3(1.775, -1.01, -1.5), wall)
+	Mk.box(self, Vector3(0.025, 0.024, 1.846), o + Vector3(1.8125, -0.013, -1.5), Mk.mat(Color("#5a5d62"), 0.4, 0.6))
 	Mk.box(self, Vector3(0.1, 2.0, 1.85), o + Vector3(2.65, -1.0, -1.5), wall)
 	Mk.box(self, Vector3(0.8, 2.0, 0.1), o + Vector3(2.2, -1.0, -2.45), wall)
 	Mk.box(self, Vector3(0.8, 0.02, 0.4), o + Vector3(2.2, -1.72, -2.2), Mk.mat(Color("#0b0c0e"), 1.0))
@@ -1455,7 +1456,7 @@ func _dev_shelf(o: Vector3) -> void:
 		v.position = o + Vector3(px, py + 0.085 - 0.045 - Plush.bottom(tp) * 0.46, 1.745)
 		v.rotation_degrees.y = 180.0
 		Mk.box(self, Vector3(0.27, 0.17, 0.1), o + Vector3(px, py, 1.74), Mk.fabric(Color("#cdbd9c")))
-		Mk.box(self, Vector3(0.27, 0.014, 0.102), o + Vector3(px, py + 0.08, 1.74), Mk.fabric(Color("#e6dcc6")))
+		Mk.box(self, Vector3(0.274, 0.014, 0.102), o + Vector3(px, py + 0.08, 1.74), Mk.fabric(Color("#e6dcc6")))
 	Mk.box(self, Vector3(0.3, 0.07, 0.003), o + Vector3(-5.95, 1.99, 1.797), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, 1.5))
 	var pl := _text(self, "처음 만든 인형들", o + Vector3(-5.95, 1.99, 1.794), 90, Color("#2b2723"), Mk.font_hand, 0.0006, 180.0)
 	pl.rotation_degrees.z = 1.5
@@ -2907,16 +2908,24 @@ func _ac_base() -> float:
 	return clampf(20.0 + ((temp if live else 10.0) - 10.0) * 0.4, 15.0, 32.0)
 
 
+## Test runs keep their own file so they never touch the player's settings.
+func _ac_cfg() -> String:
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("--autotest"):
+			return "user://ac_test.cfg"
+	return AC_CFG
+
+
 func _ac_save() -> void:
 	var cf := ConfigFile.new()
 	for k in ["ac_on", "ac_mode", "ac_set", "ac_fan", "ac_swing"]:
 		cf.set_value("ac", k, get(k))
-	cf.save(AC_CFG)
+	cf.save(_ac_cfg())
 
 
 func _ac_load() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(AC_CFG) != OK:
+	if cf.load(_ac_cfg()) != OK:
 		return
 	ac_on = bool(cf.get_value("ac", "ac_on", false))
 	ac_mode = clampi(int(cf.get_value("ac", "ac_mode", 0)), 0, 3)

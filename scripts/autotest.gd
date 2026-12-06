@@ -77,6 +77,10 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v162()
 	if args.has("v163"):
 		await v163()
+	if args.has("site"):
+		await site()
+	if args.has("chute"):
+		await chute()
 	if args.has("eggshot"):
 		main._start_walk()
 		await _wait(3.0)
@@ -1150,6 +1154,23 @@ func v163() -> void:
 	_check(Save.take_coin_gift(g) and int(Save.data.coins) == 30, "coin gift received")
 	_check(Save.parse_coin_gift(code).has("used"), "coin gift only once")
 	_check(Save.parse_coin_gift("CN-10-ABCDEF-000000").is_empty(), "bad coin code refused")
+	_check(not Save.owner_code("wrong-code"), "wrong owner code refused")
+	var oc := OS.get_environment("GOLMOK_OWNER_CODE")
+	if oc != "":
+		_check(Save.owner_code(" " + oc.to_lower() + " "), "owner code accepted")
+	else:
+		Save.data.free = true
+		for st in Plush.SETS:
+			for t in Plush.in_set(st):
+				Save.data.owned[t.id] = 1
+	var all_in := true
+	for st in Plush.SETS:
+		for t in Plush.in_set(st):
+			if int(Save.data.owned.get(t.id, 0)) <= 0:
+				all_in = false
+	_check(all_in and bool(Save.data.free), "owner code fills the 도감")
+	_check(Save.spend() and int(Save.data.coins) == Save.COIN_CAP, "free coins never run out")
+	_check(Save.coin_gift_code(50) != "" and int(Save.data.coins) == Save.COIN_CAP, "free coin gift costs nothing")
 	await _free(Vector3(-1.37, 1.45, -3.1), Vector3(-1.37, 1.45, -3.8), "staff_notice")
 	await _free(Vector3(-1.1, 1.6, -2.3), Vector3(-1.5, 0.25, -3.6), "mop")
 	await _free(Vector3(-3.5, 1.1, 3.5), Vector3(-4.42, 0.5, 4.1), "extinguisher")
@@ -1187,3 +1208,158 @@ func v163() -> void:
 		await _wait(0.3)
 		await _shot("menu_" + p)
 	main.hud.hide_menu()
+
+
+## Pictures for the download page (docs/*.jpg, 1280 x 673).
+func _site(sname: String, hud_on := false) -> void:
+	main.hud.root.visible = hud_on
+	await _wait(0.15)
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var w := img.get_width()
+	var h := img.get_height()
+	var ch := mini(h, int(round(w * 673.0 / 1280.0)))
+	img = img.get_region(Rect2i(0, (h - ch) / 2, w, ch))
+	if w != 1280 or ch != 673:
+		img.resize(1280, 673, Image.INTERPOLATE_LANCZOS)
+	img.save_jpg(dir.path_join(sname + ".jpg"), 0.86)
+	main.hud.root.visible = true
+	print("site ", sname)
+
+
+func _site_cam(at: Vector3, look: Vector3, sname: String, fov := 64.0) -> void:
+	main.player.global_position = Vector3(at.x, 0, at.z)
+	var c := Camera3D.new()
+	c.fov = fov
+	main.add_child(c)
+	c.global_transform = Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
+	c.make_current()
+	await _wait(0.7)
+	await _site(sname)
+	c.queue_free()
+	main.cam.make_current()
+
+
+func site() -> void:
+	await _wait(1.5)
+	await _site("title", true)
+	rng.seed = 7
+	for st in Plush.SETS:
+		for t in Plush.in_set(st):
+			if rng.randf() < (0.45 if st == "eggs" else 0.75):
+				Save.data.owned[t.id] = 1 + (1 if rng.randf() < 0.3 else 0)
+				Save.data.first[t.id] = "2026.12.0%d" % rng.randi_range(1, 7)
+	Save.data.owned["egg"] = 2
+	Save.data.coins = 40
+	Save.data.room = {"0": "cat", "1": "octopus", "3": "egg", "5": "snowman", "12": "whale", "15": "turtle"}
+	Save.save()
+	Save.changed.emit()
+	main._start_walk()
+	main.floors.weather = "snow"
+	main.floors.phase = "night"
+	main.floors.apply_weather()
+	await _wait(1.0)
+	_look(Vector3(0.4, 0, 3.4), 180.0, -0.12)
+	await _wait(0.8)
+	await _site("walk")
+	# machine 1: the claw lifting a plush
+	var mc: Machine = main.machines[0]
+	main._enter_machine(0)
+	await _wait(1.0)
+	main._coin()
+	await _wait(0.6)
+	var t0 := mc.pick_target()
+	mc.car = Vector2(t0.x, t0.z)
+	await _wait(0.8)
+	mc.drop()
+	await _until(func() -> bool: return mc.state == Machine.S.RETURN, 10.0)
+	await _wait(0.5)
+	await _site("play", true)
+	await _until(func() -> bool: return mc.state == Machine.S.IDLE, 15.0)
+	main._take()
+	await _wait(0.6)
+	main._leave_machine()
+	for i in [1, 2, 3]:
+		main._enter_machine(i)
+		await _wait(1.2)
+		await _site(["", "egg", "eggs", "sea"][i])
+		main._leave_machine()
+		await _wait(0.3)
+	main.shelf.refresh()
+	main._enter_inspect("shelf")
+	await _wait(1.2)
+	await _site("shelf")
+	main._detail()
+	await _wait(1.0)
+	await _site("detail", true)
+	main.hud.viewer.close()
+	await _wait(0.3)
+	main._set_mode("walk")
+	main.eggbook.refresh()
+	main._enter_inspect("eggbook")
+	await _wait(1.2)
+	await _site("eggbook")
+	main._set_mode("walk")
+	main._enter_inspect("board")
+	await _wait(1.2)
+	await _site("board")
+	main._set_mode("walk")
+	main._enter_inspect("ac")
+	if not main.floors.ac_on:
+		main.floors.ac_press("power")
+	main.floors.ac_press("down")
+	main.floors.ac_press("swing")
+	main.floors.ac_press("timer")
+	await _wait(1.2)
+	await _site("ac")
+	main._set_mode("walk")
+	await _site_cam(Vector3(1.9, 1.6, 2.9), Vector3(1.9, 1.3, 8.0), "outside")
+	main._use("capsule")
+	await _wait(2.6)
+	await _site("capsule", true)
+	main.hud.viewer.close()
+	for g in Save.card().goals:
+		if rng.randf() < 0.5:
+			Save.card().prog[g] = int(Save.GOALS[g][1])
+	main._show_card()
+	await _wait(0.6)
+	await _site("card", true)
+	main.hud.paper.close()
+	main._set_mode("walk")
+	main._use("staff")
+	await _wait(1.2)
+	_look(Vector3(-1.4, 0, -1.4), 0.0, -0.1)
+	await _wait(0.8)
+	await _site("staff")
+	var o2 := Floors.O2
+	await _site_cam(o2 + Vector3(2.3, 1.7, 2.1), o2 + Vector3(-1.5, 0.4, -1.5), "f2")
+	main.floors.open_door("room")
+	main.floors._refresh_room()
+	var pd: String = main._photo_dir()
+	DirAccess.make_dir_recursive_absolute(pd)
+	var pic := Image.load_from_file(dir.path_join("eggs.jpg"))
+	if pic:
+		pic.save_png(pd.path_join("walk.png"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://frame_test.cfg"))
+	main._frame_next()
+	await _site_cam(Vector3(0.75, 1.65, -3.75), Vector3(2.6, 1.0, -1.7), "room")
+	await _site_cam(Vector3(2.7, 1.7, -1.45), Vector3(0.9, 1.0, -3.7), "room2")
+	main._set_mode("walk")
+	for p in ["gift", "giftbox"]:
+		main.hud.show_menu(p, "walk")
+		await _wait(0.4)
+		await _site(p, true)
+	main.hud.hide_menu()
+
+
+## Close looks at the prize chute of machine 1.
+func chute() -> void:
+	main._start_walk()
+	await _wait(1.0)
+	var m: Node3D = main.machines[0]
+	var T := m.global_transform
+	await _free(T * Vector3(-0.31, 0.72, 1.05), T * Vector3(-0.31, 0.52, 0.45), "chute_door")
+	await _free(T * Vector3(-0.85, 1.45, 1.05), T * Vector3(-0.31, 0.98, 0.32), "chute_above_l")
+	await _free(T * Vector3(0.25, 1.35, 0.95), T * Vector3(-0.32, 0.95, 0.3), "chute_above_r")
+	await _free(T * Vector3(-0.31, 1.55, 0.36), T * Vector3(-0.31, 0.6, 0.30), "chute_down")
+	await _free(T * Vector3(-0.75, 0.6, 0.9), T * Vector3(-0.31, 0.6, 0.42), "chute_side")

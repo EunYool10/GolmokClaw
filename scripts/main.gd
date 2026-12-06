@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.6.3"
+const VERSION := "1.6.4"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -15,7 +15,7 @@ const MVIEWS := {
 	"top": [Vector3(0.0, 1.58, 0.40), Vector3(0.0, 0.98, -0.12)],
 	"left": [Vector3(-0.66, 1.6, 1.28), Vector3(0.0, 1.1, 0.02)],
 	"right": [Vector3(0.66, 1.6, 1.28), Vector3(0.0, 1.1, 0.02)],
-	"prize": [Vector3(-0.27, 0.76, 1.12), Vector3(-0.31, 0.50, 0.44)],
+	"prize": [Vector3(-0.28, 0.74, 1.12), Vector3(-0.32, 0.50, 0.44)],
 }
 ## The views C (or [시점]) goes through while playing, in order, and what the toast calls them.
 const PLAY_VIEWS := ["front", "side", "top", "left", "right"]
@@ -2188,17 +2188,21 @@ func _photo_where() -> String:
 
 
 ## 내 방 frame: E steps through your photos, newest first, then back to the print.
+func _frame_cfg() -> String:
+	return "user://frame_test.cfg" if testing else "user://frame.cfg"
+
+
 func _frame_next() -> void:
 	var list := _photo_list(40)
 	if list.is_empty():
 		hud.toast_msg("아직 찍은 사진이 없어요. %s 사진을 찍으면 여기에 걸 수 있어요" % ("오른쪽 위 [사진]으로" if Save.mobile() else "P를 눌러"), 4.0)
 		return
 	var cf := ConfigFile.new()
-	cf.load("user://frame.cfg")
+	cf.load(_frame_cfg())
 	var i := list.find(str(cf.get_value("frame", "photo", "")))
 	var nxt := "" if i == list.size() - 1 else str(list[i + 1])
 	cf.set_value("frame", "photo", nxt)
-	cf.save("user://frame.cfg")
+	cf.save(_frame_cfg())
 	floors.show_room_photo(nxt)
 	Sfx.play("rustle", -6.0)
 	hud.toast_msg("액자에 원래 그림을 걸었어요" if nxt == "" else "액자에 사진을 걸었어요 (%d / %d)" % [i + 2, list.size()], 2.5)
@@ -2208,12 +2212,18 @@ func _frame_load() -> void:
 	if testing:
 		return
 	var cf := ConfigFile.new()
-	if cf.load("user://frame.cfg") == OK:
+	if cf.load(_frame_cfg()) == OK:
 		floors.show_room_photo(str(cf.get_value("frame", "photo", "")))
 
 
 ## 선물함: a coin code or a plush code, typed or pasted.
 func _redeem(code: String, from: String) -> void:
+	if Save.owner_code(code):
+		Sfx.play("win")
+		hud.page_note = "코인이 무한으로 바뀌고 도감이 모두 채워졌어요."
+		hud.toast_msg("코인 무한 · 도감 모두 채움", 3.5)
+		hud.show_menu("giftbox", "", from)
+		return
 	var cg := Save.parse_coin_gift(code)
 	if cg.has("used"):
 		hud.page_note = "이미 받은 선물이에요."

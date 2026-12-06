@@ -228,7 +228,7 @@ static func merge(base: Dictionary, other: Dictionary) -> Array:
 				if not (d[k] as Array).has(v):
 					(d[k] as Array).append(v)
 					extra = true
-	for k in ["complete", "dev"]:
+	for k in ["complete", "dev", "free"]:
 		if bool(other.get(k, false)) and not bool(d.get(k, false)):
 			d[k] = true
 			extra = true

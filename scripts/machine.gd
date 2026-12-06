@@ -26,7 +26,7 @@ const PIVOT_Y := -0.028
 const PLAY_TIME := 20.0
 const PANEL_C := Vector3(0, 0.862, 0.56)
 const TILT := 12.0
-const DOOR := Vector3(-0.31, 0.51, 0.47)
+const DOOR := Vector3(-0.32, 0.52, 0.47)
 
 static var PTS: Array = [Vector3(0, 0, 0), Vector3(0, -0.085, 0.014), Vector3(0, -0.132, -0.018), Vector3(0, -0.136, -0.034)]
 
@@ -256,32 +256,46 @@ func _build_cabinet() -> void:
 	Mk.box(self, Vector3(0.62, 0.86, 0.92), Vector3(0.15, 0.45, 0), body)
 	Mk.box(self, Vector3(0.30, 0.36, 0.92), Vector3(-0.31, 0.20, 0), body)
 	Mk.box(self, Vector3(0.30, 0.50, 0.60), Vector3(-0.31, 0.63, -0.16), body)
+	# prize column: side walls, front plate with the door opening (x -0.43..-0.21, y 0.41..0.63)
 	Mk.box(self, Vector3(0.02, 0.50, 0.32), Vector3(-0.45, 0.63, 0.30), body)
-	Mk.box(self, Vector3(0.018, 0.48, 0.3), Vector3(-0.171, 0.63, 0.29), dark)
-	Mk.box(self, Vector3(0.30, 0.26, 0.02), Vector3(-0.31, 0.75, 0.45), body)
-	Mk.box(self, Vector3(0.30, 0.02, 0.02), Vector3(-0.31, 0.39, 0.45), chrome)
-	Mk.box(self, Vector3(0.03, 0.24, 0.02), Vector3(-0.425, 0.51, 0.45), body)
-	Mk.box(self, Vector3(0.03, 0.24, 0.02), Vector3(-0.195, 0.51, 0.45), body)
+	Mk.box(self, Vector3(0.02, 0.50, 0.32), Vector3(-0.17, 0.63, 0.30), body)
+	Mk.box(self, Vector3(0.30, 0.25, 0.02), Vector3(-0.31, 0.755, 0.45), body)
+	Mk.box(self, Vector3(0.30, 0.03, 0.02), Vector3(-0.31, 0.395, 0.45), body)
+	Mk.box(self, Vector3(0.03, 0.22, 0.02), Vector3(-0.445, 0.52, 0.45), body)
+	Mk.box(self, Vector3(0.05, 0.22, 0.02), Vector3(-0.185, 0.52, 0.45), body)
+	# moulded black bezel and the short tunnel behind it
+	var bezel := Mk.mat(Color("#16171a"), 0.45)
+	Mk.box(self, Vector3(0.256, 0.016, 0.008), Vector3(-0.32, 0.638, 0.464), bezel)
+	Mk.box(self, Vector3(0.256, 0.016, 0.008), Vector3(-0.32, 0.402, 0.464), bezel)
+	Mk.box(self, Vector3(0.018, 0.22, 0.008), Vector3(-0.439, 0.52, 0.464), bezel)
+	Mk.box(self, Vector3(0.018, 0.22, 0.008), Vector3(-0.201, 0.52, 0.464), bezel)
+	Mk.box(self, Vector3(0.004, 0.22, 0.02), Vector3(-0.428, 0.52, 0.45), bezel)
+	Mk.box(self, Vector3(0.004, 0.22, 0.02), Vector3(-0.212, 0.52, 0.45), bezel)
+	Mk.box(self, Vector3(0.212, 0.004, 0.02), Vector3(-0.32, 0.628, 0.45), bezel)
+	Mk.box(self, Vector3(0.212, 0.004, 0.02), Vector3(-0.32, 0.412, 0.45), bezel)
+	# one straight dark chute from the hole down to the prize bin
 	var liner := Mk.mat(Color("#232429"), 0.9)
-	Mk.box(self, Vector3(0.26, 0.24, 0.01), Vector3(-0.31, 0.51, 0.145), liner)
-	Mk.box(self, Vector3(0.24, 0.015, 0.32), Vector3(-0.31, 0.40, 0.30), Mk.mat(Color("#2e3036"), 0.8), Vector3(10, 0, 0))
-	Mk.box(self, Vector3(0.01, 0.60, 0.32), Vector3(-0.435, 0.69, 0.30), liner)
-	Mk.box(self, Vector3(0.01, 0.60, 0.32), Vector3(-0.185, 0.69, 0.30), liner)
-	Mk.box(self, Vector3(0.25, 0.35, 0.01), Vector3(-0.31, 0.815, 0.195), liner)
-	Mk.box(self, Vector3(0.25, 0.35, 0.01), Vector3(-0.31, 0.815, 0.437), liner)
-	var lab := Mk.label(self, "꺼내는 곳", Vector3(-0.31, 0.652, 0.4606), 40, th.panel, Mk.font_b, 0.0005)
+	Mk.box(self, Vector3(0.006, 0.59, 0.244), Vector3(-0.441, 0.69, 0.32), liner)
+	Mk.box(self, Vector3(0.006, 0.59, 0.244), Vector3(-0.199, 0.69, 0.32), liner)
+	Mk.box(self, Vector3(0.236, 0.59, 0.006), Vector3(-0.32, 0.69, 0.201), liner)
+	Mk.box(self, Vector3(0.236, 0.345, 0.006), Vector3(-0.32, 0.8125, 0.439), liner)
+	Mk.box(self, Vector3(0.236, 0.012, 0.25), Vector3(-0.32, 0.427, 0.32), Mk.mat(Color("#2e3036"), 0.8), Vector3(10, 0, 0))
+	var lab := Mk.label(self, "꺼내는 곳", Vector3(-0.32, 0.661, 0.4606), 40, th.panel, Mk.font_b, 0.0005)
 	lab.shaded = true
+	# smoked flap, hinged at the top, swings out when the prize is taken
 	flap = Node3D.new()
-	flap.position = Vector3(-0.31, 0.62, 0.463)
+	flap.position = Vector3(-0.32, 0.624, 0.452)
 	add_child(flap)
-	Mk.box(flap, Vector3(0.205, 0.22, 0.004), Vector3(0, -0.11, 0), Mk.glass(Color(0.16, 0.18, 0.2, 0.5)))
-	Mk.box(flap, Vector3(0.205, 0.012, 0.008), Vector3(0, -0.004, 0), chrome)
+	Mk.box(flap, Vector3(0.208, 0.206, 0.004), Vector3(0, -0.105, 0), Mk.glass(Color(0.12, 0.13, 0.15, 0.55)))
+	Mk.cyl(flap, 0.004, 0.21, Vector3.ZERO, chrome, Vector3(0, 0, 90))
+	Mk.box(flap, Vector3(0.07, 0.01, 0.006), Vector3(0, -0.196, 0.004), bezel)
 
 	# deck under the play floor (open over the chute)
 	Mk.box(self, Vector3(0.66, 0.105, 0.92), Vector3(0.13, 0.9325, 0), body)
 	Mk.box(self, Vector3(0.26, 0.105, 0.64), Vector3(-0.33, 0.9325, -0.14), body)
-	Mk.box(self, Vector3(0.23, 0.105, 0.02), Vector3(-0.315, 0.9325, 0.19), body)
+	Mk.box(self, Vector3(0.24, 0.105, 0.02), Vector3(-0.32, 0.9325, 0.19), body)
 	Mk.box(self, Vector3(0.02, 0.105, 0.28), Vector3(-0.45, 0.9325, 0.32), body)
+	Mk.box(self, Vector3(0.24, 0.105, 0.016), Vector3(-0.32, 0.9325, 0.45), liner)
 
 	# bands, coin box door, kick plate, feet
 	Mk.box(self, Vector3(0.924, 0.05, 0.004), Vector3(0, 0.70, 0.462), panel)
@@ -361,11 +375,15 @@ func _build_cabinet() -> void:
 	Mk.box(self, Vector3(0.64, 0.015, 0.88), Vector3(0.12, 0.9925, 0), mat)
 	Mk.box(self, Vector3(0.24, 0.015, 0.64), Vector3(-0.32, 0.9925, -0.12), mat)
 	# acrylic barrier around the chute
-	var acr := Mk.glass(Color(0.9, 0.96, 1.0, 0.18))
-	Mk.box(self, Vector3(0.006, 0.16, 0.25), Vector3(-0.197, 1.08, 0.325), acr)
-	Mk.box(self, Vector3(0.25, 0.16, 0.006), Vector3(-0.322, 1.08, 0.197), acr)
-	Mk.box(self, Vector3(0.012, 0.008, 0.25), Vector3(-0.197, 1.164, 0.325), panel)
-	Mk.box(self, Vector3(0.256, 0.008, 0.012), Vector3(-0.322, 1.164, 0.197), panel)
+	var acr := Mk.glass(Color(0.85, 0.93, 1.0, 0.1))
+	var alu := Mk.mat(Color("#b9bdc2"), 0.35, 0.8)
+	Mk.box(self, Vector3(0.005, 0.15, 0.244), Vector3(-0.1975, 1.075, 0.322), acr)
+	Mk.box(self, Vector3(0.245, 0.15, 0.005), Vector3(-0.3225, 1.075, 0.1975), acr)
+	Mk.box(self, Vector3(0.011, 0.012, 0.247), Vector3(-0.1975, 1.156, 0.3225), trim)
+	Mk.box(self, Vector3(0.2415, 0.012, 0.011), Vector3(-0.32425, 1.156, 0.1975), trim)
+	Mk.box(self, Vector3(0.012, 0.012, 0.244), Vector3(-0.1975, 1.006, 0.324), alu)
+	Mk.box(self, Vector3(0.2395, 0.012, 0.012), Vector3(-0.32475, 1.006, 0.1975), alu)
+	Mk.box(self, Vector3(0.012, 0.138, 0.012), Vector3(-0.1975, 1.081, 0.1975), alu)
 
 	# header, light strip, sign
 	Mk.box(self, Vector3(0.92, 0.10, 0.92), Vector3(0, 1.73, 0), body)
@@ -434,7 +452,7 @@ func _topper(tex: Texture2D) -> void:
 	add_child(fill_l)
 	if not decor:
 		var bin_l := OmniLight3D.new()
-		bin_l.position = Vector3(-0.31, 0.6, 0.3)
+		bin_l.position = Vector3(-0.32, 0.56, 0.32)
 		bin_l.omni_range = 0.4
 		bin_l.light_energy = 0.5
 		bin_l.light_color = Color(1.0, 0.94, 0.86)
@@ -553,14 +571,13 @@ func _build_colliders() -> void:
 	# chute shaft and prize bin
 	Mk.solid(self, Vector3(0.01, 0.62, 0.33), Vector3(-0.445, 0.69, 0.30))
 	Mk.solid(self, Vector3(0.01, 0.62, 0.33), Vector3(-0.195, 0.69, 0.30))
-	Mk.solid(self, Vector3(0.26, 0.36, 0.01), Vector3(-0.32, 0.82, 0.195))
+	Mk.solid(self, Vector3(0.26, 0.62, 0.01), Vector3(-0.32, 0.69, 0.195))
 	Mk.solid(self, Vector3(0.26, 0.36, 0.01), Vector3(-0.32, 0.82, 0.445))
-	Mk.solid(self, Vector3(0.26, 0.26, 0.01), Vector3(-0.32, 0.51, 0.135))
-	Mk.solid(self, Vector3(0.26, 0.02, 0.36), Vector3(-0.32, 0.40, 0.30), Vector3(10, 0, 0))
-	Mk.solid(self, Vector3(0.26, 0.26, 0.01), Vector3(-0.32, 0.51, 0.458))
+	Mk.solid(self, Vector3(0.26, 0.02, 0.30), Vector3(-0.32, 0.423, 0.32), Vector3(10, 0, 0))
+	Mk.solid(self, Vector3(0.26, 0.24, 0.01), Vector3(-0.32, 0.52, 0.456))
 	var ch := _sensor(Vector3(0.22, 0.12, 0.22), Vector3(-0.32, 0.88, 0.32))
 	ch.body_entered.connect(_on_chute)
-	var bn := _sensor(Vector3(0.22, 0.2, 0.28), Vector3(-0.32, 0.50, 0.30))
+	var bn := _sensor(Vector3(0.22, 0.18, 0.22), Vector3(-0.32, 0.52, 0.32))
 	bn.body_entered.connect(_on_bin)
 
 
