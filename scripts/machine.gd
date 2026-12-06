@@ -185,6 +185,7 @@ func setup(theme: Dictionary, is_decor: bool, intro := false) -> void:
 	else:
 		rng.randomize()
 	_build_cabinet()
+	_extras()
 	_build_gantry()
 	_build_claw()
 	if decor:
@@ -216,6 +217,31 @@ func _pp(x: float, d: float, h := 0.0) -> Vector3:
 func _panel_label(text: String, x: float, d: float) -> void:
 	var l := Mk.label(self, text, _pp(x, d, 0.0012), 38, Color("#e9e5dc"), Mk.font_b, 0.0005)
 	l.basis = _pb() * Basis(Vector3.RIGHT, deg_to_rad(-90))
+
+
+## Small parts that make the cabinet look built: feet, kick plate, vents, side decal, speaker, key lock.
+func _extras() -> void:
+	var dark := Mk.mat(Color("#141518"), 0.85)
+	var chrome := Mk.chrome()
+	var trim := Mk.mat(th.trim, 0.5)
+	for sx in [-0.42, 0.42]:
+		for sz in [-0.42, 0.42]:
+			Mk.cyl(self, 0.028, 0.02, Vector3(sx, 0.01, sz), dark, Vector3.ZERO, -1.0, 12)
+	Mk.box(self, Vector3(0.9, 0.05, 0.006), Vector3(0, 0.05, 0.463), chrome)
+	for side in [-1.0, 1.0]:
+		for i in 6:
+			Mk.box(self, Vector3(0.006, 0.011, 0.26), Vector3(side * 0.463, 0.16 + i * 0.026, -0.18), dark)
+		Mk.box(self, Vector3(0.004, 0.13, 0.62), Vector3(side * 0.463, 0.64, -0.02), Mk.mat(th.panel, 0.5))
+		Mk.box(self, Vector3(0.005, 0.02, 0.62), Vector3(side * 0.4635, 0.715, -0.02), trim)
+		var l := Mk.label(self, str(th.title), Vector3(side * 0.4662, 0.635, -0.02), 120, th.sign_text, Mk.font_b, 0.0007)
+		l.rotation_degrees.y = 90.0 * side
+		l.shaded = true
+	# speaker grille and the service door's key lock on the front of the cabinet
+	for gx in 5:
+		for gy in 3:
+			Mk.sph(self, 0.005, Vector3(0.24 + gx * 0.022, 0.6 + gy * 0.022, 0.462), dark, Vector3(1, 1, 0.3), 6)
+	Mk.cyl(self, 0.012, 0.008, Vector3(0.34, 0.42, 0.463), chrome, Vector3(90, 0, 0), -1.0, 12)
+	Mk.box(self, Vector3(0.003, 0.012, 0.002), Vector3(0.34, 0.42, 0.468), dark)
 
 
 func _build_cabinet() -> void:
@@ -590,7 +616,7 @@ func fill(n: int) -> void:
 	var rares: Array = pool.filter(func(x: Dictionary) -> bool: return Plush.rare(x))
 	var common: Dictionary = pool[0]
 	for i in mini(n, order.size()):
-		var t := Plush.pick(rng, pset())
+		var t := Plush.pick_fresh(rng, pset(), Save.data.owned, fresh_p())
 		if i == 22 and rares.size() > 0:
 			t = rares[0]
 		elif i == 23 and rares.size() > 0:
@@ -618,6 +644,11 @@ func _fill_flat(n: int) -> void:
 		b.rotation.z = rng.randf_range(-0.12, 0.12)
 
 
+## How often a refill brings plushes you do not have yet (the 302 eggs need it most).
+func fresh_p() -> float:
+	return 0.75 if pset() == "eggs" else 0.5
+
+
 func pset() -> String:
 	return th.get("set", "land")
 
@@ -642,7 +673,7 @@ func restock() -> void:
 		var z := rng.randf_range(-0.33, 0.3)
 		if x < CX + 0.06 and z > CZ - 0.06:
 			x = rng.randf_range(0.0, 0.33)
-		spawn(Plush.pick(rng, pset()), Vector3(x, 1.42 + (i % 3) * 0.06, z), _yaw())
+		spawn(Plush.pick_fresh(rng, pset(), Save.data.owned, fresh_p()), Vector3(x, 1.42 + (i % 3) * 0.06, z), _yaw())
 		await get_tree().create_timer(0.18, false, true).timeout
 
 
@@ -810,6 +841,9 @@ func _idle_msg(coins: int) -> String:
 		S.IDLE:
 			if practice:
 				return "연습 모드예요. 코인 없이 해 봐요"
+			if pset() == "eggs" and not Plush.egg_ltd.is_empty() and fmod(_time, 9.0) > 4.5:
+				var d := Time.get_date_dict_from_unix_time(Plush.egg_ltd_end * 86400)
+				return "한정판 에그 %d종 · %d월 %d일까지" % [Plush.egg_ltd.size(), int(d.month), int(d.day)]
 			if today and coins > 0:
 				return "오늘의 기계예요! 집게 힘이 조금 세요"
 			return "코인을 넣어 주세요" if coins > 0 else "코인이 다시 생길 때까지 기다려요"

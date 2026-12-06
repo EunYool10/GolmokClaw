@@ -16,6 +16,8 @@ const KEY_INK := Color("#1d1c1a")
 const TXT := Color("#f3f1ec")
 const FRAMES := ["없음", "폴라로이드", "필름", "영수증"]
 const DEVNOTE := [
+	["1.6.0", "Google 로그인과 게스트 시작, 폰 · PC 기록 맞추기, 매주 바뀌는 한정판 에그, 시간 선물과 바닥 코인, 서울 날씨와 시간, 더 넓어진 가게, 새로 꾸민 개발자 방, 더 사실적인 기계와 방"],
+	["1.5.0", "게임 안에서 바로 업데이트"],
 	["1.4.0", "도장 카드, 캡슐 뽑기와 열쇠고리, 봄 · 여름 한정 인형, 내 방, 인형 선물, 꾸미기 가게, 도감 완성 보상, 그래픽 자동 맞춤"],
 	["1.3.0", "STAFF 문 너머: 2층 한정 기계, 지하 창고, 개발자 방. 인형 자세히 보기, 연습 모드, 기록 옮기기, 겹친 인형 바꾸기, 영수증, 오늘의 기계, 날씨, 사진 테두리"],
 	["1.2.0", "4번 기계 바다 친구들, 사진 찍기와 사진첩"],
@@ -24,7 +26,7 @@ const DEVNOTE := [
 ]
 
 var root: Control
-var keys_bar: HBoxContainer
+var keys_bar: HFlowContainer
 var coin_box: HBoxContainer
 var coin_n: Label
 var coin_next: Label
@@ -162,14 +164,17 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	keys_bar = HBoxContainer.new()
+	keys_bar = HFlowContainer.new()
 	keys_bar.anchor_top = 1.0
 	keys_bar.anchor_bottom = 1.0
 	keys_bar.offset_left = 32
 	keys_bar.offset_top = -62
-	keys_bar.offset_right = 1300
+	keys_bar.anchor_right = 1.0
+	keys_bar.offset_right = -440
+	keys_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	keys_bar.offset_bottom = -26
-	keys_bar.add_theme_constant_override("separation", 26)
+	keys_bar.add_theme_constant_override("h_separation", 26)
+	keys_bar.add_theme_constant_override("v_separation", 8)
 	keys_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(keys_bar)
 
@@ -230,6 +235,8 @@ func _ready() -> void:
 	root.add_child(toast)
 	toast_l = Label.new()
 	_style(toast_l, Mk.ui, 22, AMBER)
+	toast_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.add_child(toast_l)
 
 	title_box = Control.new()
@@ -293,6 +300,8 @@ func _ready() -> void:
 	paper = Paper.new()
 	add_child(paper)
 	_build_ending()
+	_build_film()
+	_build_login()
 
 	fade = ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
@@ -430,7 +439,8 @@ func show_layer(mode: String) -> void:
 
 
 func toast_msg(text: String, dur := 3.0) -> void:
-	toast_l.text = text
+	toast_l.text = _keep_words(text)
+	toast_l.custom_minimum_size = Vector2(minf(780.0, 22.0 * text.length() + 10.0), 0)
 	toast.visible = true
 	toast.reset_size()
 	toast_t = dur
@@ -463,8 +473,10 @@ func _process(delta: float) -> void:
 		title_sub.modulate.a = 0.45 + 0.55 * absf(sin(_blink * 2.2))
 	if toast_t > 0.0:
 		toast_t -= delta
-		if toast_t <= 0.0:
-			toast.visible = false
+		toast.visible = toast_t > 0.0 and not menu_open()
+		if toast.visible:
+			toast.reset_size()
+			toast.position.x = (root.size.x - toast.size.x) / 2.0
 
 
 # --- service-menu screen -------------------------------------------------------------
@@ -538,7 +550,7 @@ func _rule() -> ColorRect:
 
 
 func menu_open() -> bool:
-	return menu.visible or viewer.visible or paper.visible or ending.visible
+	return menu.visible or viewer.visible or paper.visible or ending.visible or login.visible
 
 
 # --- 도감 완성 엔딩 ---------------------------------------------------------------------
@@ -635,6 +647,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_row("조작 방법", "help")
 			_row("사진첩", "album")
 			_row("인형 선물", "gift")
+			var acc := str(Save.data.account)
+			_row(_pair("계정", ("로그인 안 함" if acc == "" else (acc.get_slice("@", 0) + ("  · 관리자" if Save.is_admin() else "")))), "account")
 			_row("기록 옮기기", "transfer")
 			if update_ver != "":
 				_row("새 버전 받기  " + update_ver, "update_page")
@@ -642,13 +656,21 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if not OS.has_feature("web") and not mob:
 				_row("게임 끝내기", "quit")
 		"settings":
-			first = _row("배경음  " + _bar(int(Save.data.bgm)), "bgm", false, true)
-			_row("효과음  " + _bar(int(Save.data.sfx)), "sfx", false, true)
+			_section("소리")
+			first = _row(_pair("배경음", _bar(int(Save.data.bgm)) + " %2d" % int(Save.data.bgm)), "bgm", false, true)
+			_row(_pair("효과음", _bar(int(Save.data.sfx)) + " %2d" % int(Save.data.sfx)), "sfx", false, true)
+			_section("화면")
 			if not mob:
-				_row("화면  " + ("전체 화면" if bool(Save.data.full) else "창"), "full", false, true)
-			_row("그래픽  " + ["낮음", "보통", "높음"][int(Save.data.quality)], "quality", false, true)
-			_row(("화면 끌기 감도  " if mob else "마우스 감도  ") + ["느리게", "보통", "빠르게"][int(Save.data.sens)], "sens", false, true)
-			_row("사진 테두리  " + FRAMES[int(Save.data.frame)], "frame", false, true)
+				_row(_pair("화면", "전체 화면" if bool(Save.data.full) else "창"), "full", false, true)
+			_row(_pair("그래픽", ["낮음", "보통", "높음"][int(Save.data.quality)] + ("  (자동으로 맞춤)" if bool(Save.data.q_auto) and not bool(Save.data.q_user) else "")), "quality", false, true)
+			_section("조작")
+			_row(_pair("화면 끌기 감도" if mob else "마우스 감도", _bar(int(Save.data.sens10)) + " %2d" % int(Save.data.sens10)), "sens", false, true)
+			_section("사진")
+			_row(_pair("사진 테두리", FRAMES[int(Save.data.frame)]), "frame", false, true)
+			if page_note != "":
+				_note(page_note)
+				page_note = ""
+			_row("처음 설정으로 되돌리기", "settings_reset")
 			_row("돌아가기", "back")
 		"help":
 			var g := GridContainer.new()
@@ -693,7 +715,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				_style(b, Mk.ui, 22, AMBER_DIM)
 				g.add_child(b)
 			list.add_child(g)
-			_note("코인은 30초마다 1개씩 생기고 10개까지 모여요. 기계마다 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요. 한 기계의 인형을 다 모으면 코인 10개를 선물로 받아요. 날마다 처음 오면 코인 5개를 드려요. 도감을 모을수록 STAFF 문 너머로 갈 수 있어요.")
+			_note("코인은 20초마다 1개씩 생기고 15개까지 모여요. 동전 교환기에서 한 시간마다 코인 5개를 받을 수 있고, 가게 바닥에 떨어진 코인을 주울 수도 있어요. 기계마다 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요. 한 기계의 인형을 다 모으면 코인 10개를 선물로 받아요. 날마다 처음 오면 코인 5개를 드려요. 도감을 모을수록 STAFF 문 너머로 갈 수 있어요.")
 			first = _row("돌아가기", "back")
 		"album":
 			if album_list.is_empty():
@@ -722,9 +744,16 @@ func show_menu(p: String, context := "", keep := "") -> void:
 		"changer":
 			var nx := Save.next_coin()
 			_note("내 코인 %d개 · %s" % [int(Save.data.coins), "가득 찼어요" if nx <= 0.0 else "다음 코인까지 %d초" % ceili(nx)])
+			var hl := Save.hour_left()
+			if hl <= 0.0:
+				first = _row("시간 선물 받기 · 코인 %d개" % Save.HOURLY, "hourly")
+			else:
+				_note("다음 시간 선물까지 %d분" % ceili(hl / 60.0))
 			var d := Save.dupes()
 			if int(d[0]) > 0:
-				first = _row("겹친 인형 바꾸기  %d개 → 코인 %d개" % [d[0], d[1]], "exchange")
+				var ex := _row("겹친 인형 바꾸기  %d개 → 코인 %d개" % [d[0], d[1]], "exchange")
+				if first == null:
+					first = ex
 			else:
 				_note("겹친 인형이 생기면 여기서 코인으로 바꿀 수 있어요. 한 종류에 하나씩은 남겨 둬요.")
 			var rc := _row("내 기록 영수증 뽑기", "receipt")
@@ -827,10 +856,14 @@ func show_menu(p: String, context := "", keep := "") -> void:
 	menu.visible = true
 	if keep != "":
 		for c in list.get_children():
-			if c is Button and c.get_meta("action", "") == keep:
-				first = c
+			var bc: Node = c.get_child(0) if c is HBoxContainer and c.get_child_count() > 0 else c
+			if bc is Button and bc.get_meta("action", "") == keep:
+				first = bc
 	if first != null:
-		first.call_deferred("grab_focus")
+		var fb := first
+		(func() -> void:
+			if is_instance_valid(fb) and fb.is_inside_tree():
+				fb.grab_focus()).call_deferred()
 
 
 func show_album(paths: Array, where: String) -> void:
@@ -886,6 +919,15 @@ func _build_shot_layer() -> void:
 	print_box.offset_right = -64
 	print_box.offset_top = -340
 	print_box.offset_bottom = -126
+	if Save.mobile():
+		print_box.anchor_left = 0.0
+		print_box.anchor_right = 0.0
+		print_box.anchor_top = 0.0
+		print_box.anchor_bottom = 0.0
+		print_box.offset_left = 40
+		print_box.offset_right = 376
+		print_box.offset_top = 40
+		print_box.offset_bottom = 254
 	print_box.rotation_degrees = -3.0
 	print_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	print_box.visible = false
@@ -930,6 +972,68 @@ func photo_flash(img: Image) -> void:
 	tp.tween_callback(func() -> void: print_box.visible = false)
 
 
+## "label    value" with the value lined up.
+func _pair(label: String, value: String) -> String:
+	return label + "\t" + value
+
+
+# --- intro: film bars and a caption -----------------------------------------------------
+
+var bars: Array = []
+var caption: Label
+
+
+func _build_film() -> void:
+	for top in [true, false]:
+		var r := ColorRect.new()
+		r.color = Color.BLACK
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.anchor_left = 0.0
+		r.anchor_right = 1.0
+		r.anchor_top = 0.0 if top else 1.0
+		r.anchor_bottom = 0.0 if top else 1.0
+		add_child(r)
+		bars.append(r)
+	caption = Label.new()
+	caption.anchor_left = 0.0
+	caption.anchor_right = 1.0
+	caption.anchor_top = 1.0
+	caption.anchor_bottom = 1.0
+	caption.offset_top = -170
+	caption.offset_bottom = -110
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style(caption, Mk.font_pen, 54, Color("#f2efe6"))
+	caption.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	caption.add_theme_constant_override("shadow_offset_x", 2)
+	caption.add_theme_constant_override("shadow_offset_y", 2)
+	caption.modulate.a = 0.0
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(caption)
+	set_bars(0.0)
+
+
+## h: bar height as a share of the screen height (0 hides them).
+func set_bars(h: float) -> void:
+	var px := h * 900.0
+	(bars[0] as ColorRect).offset_top = 0.0
+	(bars[0] as ColorRect).offset_bottom = px
+	(bars[1] as ColorRect).offset_top = -px
+	(bars[1] as ColorRect).offset_bottom = 0.0
+
+
+func film(on: bool, dur := 0.8) -> void:
+	var tw := create_tween()
+	tw.tween_method(set_bars, 0.11 if not on else 0.0, 0.11 if on else 0.0, dur).set_trans(Tween.TRANS_SINE)
+
+
+func show_caption(text: String, dur: float) -> void:
+	caption.text = text
+	var tw := create_tween()
+	tw.tween_property(caption, "modulate:a", 1.0, 0.8)
+	tw.tween_interval(maxf(0.2, dur - 1.6))
+	tw.tween_property(caption, "modulate:a", 0.0, 0.8)
+
+
 func _bar(v: int) -> String:
 	return "■".repeat(v) + "□".repeat(10 - v)
 
@@ -964,6 +1068,10 @@ func _gap(h: int) -> void:
 
 ## adjust: Enter/click/→ sends "<action>+", ← sends "<action>-".
 func _row(text: String, action: String, danger := false, adjust := false) -> Button:
+	var value := ""
+	if text.contains("\t"):
+		value = text.get_slice("\t", 1)
+		text = text.get_slice("\t", 0)
 	var b := Button.new()
 	b.text = "   " + text
 	b.flat = true
@@ -981,13 +1089,49 @@ func _row(text: String, action: String, danger := false, adjust := false) -> But
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
 		act.emit(action + "+" if adjust else action))
-	if adjust:
-		b.gui_input.connect(func(e: InputEvent) -> void:
-			if e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"):
-				b.accept_event()
-				Sfx.play("click")
-				act.emit(action + ("-" if e.is_action_pressed("ui_left") else "+")))
-	list.add_child(b)
+	if not adjust:
+		if value != "":
+			text = text + "    " + value
+			b.text = "   " + text
+		list.add_child(b)
+		return b
+	b.gui_input.connect(func(e: InputEvent) -> void:
+		if e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"):
+			b.accept_event()
+			Sfx.play("click")
+			act.emit(action + ("-" if e.is_action_pressed("ui_left") else "+")))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	b.custom_minimum_size = Vector2(270, 0)
+	hb.add_child(b)
+	var vl := Label.new()
+	vl.text = value
+	vl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style(vl, Mk.ui, 30, AMBER)
+	vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(vl)
+	for arrow in [["◀", "-"], ["▶", "+"]]:
+		var ab := Button.new()
+		ab.text = arrow[0]
+		ab.focus_mode = Control.FOCUS_NONE
+		ab.custom_minimum_size = Vector2(56, 0)
+		_style(ab, Mk.ui_b, 30, AMBER_DIM)
+		ab.add_theme_color_override("font_hover_color", AMBER)
+		ab.add_theme_color_override("font_pressed_color", AMBER)
+		var abox := StyleBoxFlat.new()
+		abox.bg_color = Color(AMBER_DIM, 0.12)
+		abox.border_color = Color(AMBER_DIM, 0.6)
+		abox.set_border_width_all(1)
+		abox.set_corner_radius_all(3)
+		for sbn in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+			ab.add_theme_stylebox_override(sbn, abox)
+		var sign: String = arrow[1]
+		ab.pressed.connect(func() -> void:
+			Sfx.play("click")
+			act.emit(action + sign))
+		hb.add_child(ab)
+	list.add_child(hb)
 	return b
 
 
@@ -996,6 +1140,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		if _ending_ready and (e is InputEventKey or e is InputEventJoypadButton) and e.is_pressed():
 			get_viewport().set_input_as_handled()
 			_close_ending()
+		return
+	if login.visible:
+		if e.is_action_pressed("menu") or e.is_action_pressed("leave") or e.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			if login_waiting:
+				login_choice.emit("cancel")
+			elif login_ctx == "menu":
+				login_choice.emit("close")
 		return
 	if not menu.visible:
 		return
@@ -1009,3 +1161,198 @@ func _unhandled_input(e: InputEvent) -> void:
 			show_menu("changer")
 		else:
 			show_menu("main")
+
+
+## A small heading between groups of rows.
+func _section(t: String) -> void:
+	var l := Label.new()
+	l.text = t
+	_style(l, Mk.ui_b, 22, Color(AMBER_DIM, 0.9))
+	if list.get_child_count() > 0:
+		_gap(4)
+	list.add_child(l)
+
+
+# --- 로그인 -------------------------------------------------------------------------------------
+
+## What the player chose on the login card: google, reopen, cancel, guest, start, logout, close.
+signal login_choice(kind: String)
+
+const INK := Color("#2b2723")
+const PAPER := Color("#f4efe3")
+const STAMP := Color("#c8323d")
+
+var login: Control
+var login_box: VBoxContainer
+## "title" (the game starts after a choice) or "menu" (opened from the menu's 계정 row).
+var login_ctx := "title"
+var login_waiting := false
+
+
+func _build_login() -> void:
+	login = Control.new()
+	login.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	login.visible = false
+	add_child(login)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.025, 0.03, 0.55)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	login.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	login.add_child(center)
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PAPER
+	sb.set_corner_radius_all(3)
+	sb.shadow_color = Color(0, 0, 0, 0.42)
+	sb.shadow_size = 16
+	sb.shadow_offset = Vector2(0, 8)
+	sb.content_margin_left = 46.0
+	sb.content_margin_right = 46.0
+	sb.content_margin_top = 34.0
+	sb.content_margin_bottom = 38.0
+	card.add_theme_stylebox_override("panel", sb)
+	card.custom_minimum_size = Vector2(660, 0)
+	center.add_child(card)
+	login_box = VBoxContainer.new()
+	login_box.add_theme_constant_override("separation", 12)
+	card.add_child(login_box)
+
+
+## The login card. ctx "title": the game starts after a choice; "menu": opened from the menu.
+func show_login(ctx := "menu", err := "") -> void:
+	login_ctx = ctx
+	login_waiting = false
+	_login_clear()
+	var acc := str(Save.data.account)
+	_login_head("어서 오세요" if ctx == "title" else "계정")
+	var first: Control
+	if acc == "":
+		_login_text("Google 계정으로 로그인하거나, 게스트로 바로 시작할 수 있어요. 로그인은 이 기기에만 기억돼요." if ctx == "title" else "Google 계정으로 로그인할 수 있어요. 로그인은 이 기기에만 기억돼요.")
+		_login_err(err)
+		first = _login_btn("Google 계정으로 로그인", "google", true)
+		_login_btn("게스트로 시작" if ctx == "title" else "닫기", "guest" if ctx == "title" else "close", false)
+	else:
+		var who := Label.new()
+		who.text = acc + ("  · 관리자" if Save.is_admin() else "")
+		_style(who, Mk.ui_b, 28, INK)
+		login_box.add_child(who)
+		var cl: Variant = get_parent().get("cloud") if get_parent() != null else null
+		var sync := ""
+		if cl != null and (cl as Cloud).on():
+			sync = " 기록은 같은 계정으로 로그인한 폰·PC와 맞춰져요." + ("" if str((cl as Cloud).last) == "" else " (" + str((cl as Cloud).last) + ")")
+		_login_text("이 계정으로 로그인되어 있어요." + sync)
+		_login_err(err)
+		first = _login_btn("이 계정으로 시작" if ctx == "title" else "닫기", "start" if ctx == "title" else "close", true)
+		_login_btn("로그아웃", "logout", false)
+	_login_show(first)
+
+
+## While the browser is open for Google.
+func login_wait() -> void:
+	login_waiting = true
+	_login_clear()
+	_login_head("브라우저에서 로그인 중")
+	_login_text("열린 브라우저 창에서 Google 계정을 고르면 게임으로 자동으로 돌아와요. 휴대폰에서는 로그인을 마친 뒤 게임으로 돌아와 주세요.")
+	var first := _login_btn("브라우저 다시 열기", "reopen", true)
+	_login_btn("취소", "cancel", false)
+	_login_show(first)
+
+
+func hide_login() -> void:
+	login.visible = false
+	login_waiting = false
+	var m: Node = get_parent()
+	if m != null and m.get("mode") == "walk" and m.get("touch_mode") == false and m.get("testing") == false and not menu.visible:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _login_clear() -> void:
+	for c in login_box.get_children():
+		login_box.remove_child(c)
+		c.queue_free()
+
+
+func _login_head(t: String) -> void:
+	var shop := Label.new()
+	shop.text = "골목 뽑기방 회원 명부"
+	_style(shop, Mk.ui_b, 20, STAMP)
+	login_box.add_child(shop)
+	var h := Label.new()
+	h.text = t
+	_style(h, Mk.font_pen, 54, INK)
+	login_box.add_child(h)
+	var rule := ColorRect.new()
+	rule.color = Color(INK, 0.18)
+	rule.custom_minimum_size = Vector2(0, 2)
+	login_box.add_child(rule)
+
+
+func _login_text(t: String) -> void:
+	var l := Label.new()
+	l.text = _keep_words(t)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(568, 0)
+	_style(l, Mk.ui, 23, Color(INK, 0.78))
+	login_box.add_child(l)
+
+
+func _login_err(t: String) -> void:
+	if t == "":
+		return
+	var l := Label.new()
+	l.text = _keep_words(t)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(568, 0)
+	_style(l, Mk.ui_b, 22, STAMP)
+	login_box.add_child(l)
+
+
+func _login_btn(text: String, kind: String, primary: bool) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 62)
+	b.focus_mode = Control.FOCUS_ALL
+	var fc := Color("#1f1f1f") if primary else INK
+	_style(b, Mk.ui_b, 26, fc)
+	for st in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(st, fc)
+	var base := StyleBoxFlat.new()
+	base.bg_color = Color.WHITE if primary else Color(PAPER, 0.0)
+	base.border_color = Color("#c9c4b8") if primary else Color(INK, 0.45)
+	base.set_border_width_all(1)
+	base.set_corner_radius_all(4)
+	base.content_margin_left = 18.0
+	base.content_margin_right = 18.0
+	var hover := base.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#f2f2f2") if primary else Color(INK, 0.06)
+	var focus := base.duplicate() as StyleBoxFlat
+	focus.border_color = INK
+	focus.set_border_width_all(3)
+	focus.draw_center = false
+	b.add_theme_stylebox_override("normal", base)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
+	b.add_theme_stylebox_override("hover_pressed", hover)
+	b.add_theme_stylebox_override("focus", focus)
+	b.mouse_entered.connect(b.grab_focus)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		login_choice.emit(kind))
+	if login_box.get_child_count() > 0 and not (login_box.get_child(login_box.get_child_count() - 1) is Button):
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 6)
+		login_box.add_child(gap)
+	login_box.add_child(b)
+	return b
+
+
+func _login_show(first: Control) -> void:
+	login.visible = true
+	if get_parent() != null and get_parent().get("touch_mode") == false:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var f := first
+	(func() -> void:
+		if is_instance_valid(f) and f.is_inside_tree():
+			f.grab_focus()).call_deferred()

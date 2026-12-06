@@ -107,7 +107,7 @@ func refresh() -> void:
 	trophy.visible = bool(Save.data.get("complete", false))
 	_set_tag("land", ROWS[2] + 0.33, Save.data.done.has("land"))
 	_set_tag("egg", ROWS[3] + 0.33, Save.data.done.has("egg"))
-	_set_tag("sea", ROWS[0] + 0.25, Save.data.done.has("sea"))
+	_set_tag("sea", ROWS[0] + 0.18, Save.data.done.has("sea"))
 	stats.text = "모은 종류 %d / %d   ·   뽑은 인형 %d개   ·   해 본 횟수 %d번" % [Save.kinds("land") + Save.kinds("egg") + Save.kinds("sea"), land.size() + egg.size() + sea.size(), total, int(Save.data.plays)]
 
 

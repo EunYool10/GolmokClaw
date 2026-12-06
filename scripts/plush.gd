@@ -95,13 +95,21 @@ const SEASON := {1: ["winter", "snack"], 2: ["winter", "snack"], 3: ["spring", "
 	11: ["winter", "snack", "spring"], 12: ["winter", "snack"]}
 const LIMITED_DAYS := 14
 const LIMITED_EPOCH := 20787
+## 한정판 에그: the 운영진 eggs take turns in 에그 뽑기, EGG_LTD_N at a time for EGG_LTD_DAYS
+## days (turns start on Mondays). It goes by the date only, so nothing is updated by hand.
+const EGG_LTD_DAYS := 7
+const EGG_LTD_N := 8
+static var egg_ltd: Array = []
+static var egg_ltd_end := 0
 
 
 static func desc(t: Dictionary) -> String:
 	if t.has("base"):
 		return "%s 모양 작은 열쇠고리예요. 캡슐 뽑기에서 나와요." % by_id(t.base).name
 	if set_of(t) == "eggs":
-		return ("운영진 전용 계란이에요. " if bool(t.get("admin", false)) else "") + "계란이의 모험 옷장 %d번 계란이에요." % int(t.no)
+		if bool(t.get("admin", false)):
+			return ("지금 에그 뽑기에 나오는 한정판 에그예요. " if egg_ltd.has(t.id) else "한정판 에그예요. 일주일에 8종씩 돌아가며 에그 뽑기에 나와요. ") + "계란이의 모험 옷장 %d번 계란이에요." % int(t.no)
+		return "계란이의 모험 옷장 %d번 계란이에요." % int(t.no)
 	return DESC.get(t.id, "")
 
 
@@ -118,6 +126,43 @@ static func _turn_set(k: int, start_day: int) -> String:
 	var month := int(Time.get_date_dict_from_unix_time(start_day * 86400).month)
 	var pool: Array = SEASON[month]
 	return pool[posmod(k, pool.size())]
+
+
+## [ids in 에그 뽑기 on that day, last day (unix day) of that turn]
+static func egg_ltd_at(day: int) -> Array:
+	var sp: Array = []
+	for t in in_set("eggs"):
+		if bool(t.get("admin", false)):
+			sp.append(t.id)
+	var k := floori(float(day - LIMITED_EPOCH) / EGG_LTD_DAYS)
+	var ids: Array = []
+	if not sp.is_empty():
+		for i in mini(EGG_LTD_N, sp.size()):
+			ids.append(sp[posmod(k * EGG_LTD_N + i, sp.size())])
+	return [ids, LIMITED_EPOCH + (k + 1) * EGG_LTD_DAYS - 1]
+
+
+static func set_egg_day(day: int) -> void:
+	var r := egg_ltd_at(day)
+	egg_ltd = r[0]
+	egg_ltd_end = int(r[1])
+
+
+## What a machine can drop: of the 운영진 eggs, 에그 뽑기 only has this turn's 한정판.
+static func drop_pool(s: String) -> Array:
+	var pool := in_set(s)
+	if s != "eggs" or egg_ltd.is_empty():
+		return pool
+	var out: Array = []
+	for t in pool:
+		if not bool(t.get("admin", false)) or egg_ltd.has(t.id):
+			out.append(t)
+	return out
+
+
+## 한정판 eggs come up a little more often than 운영진 eggs used to.
+static func drop_w(t: Dictionary) -> int:
+	return 4 if egg_ltd.has(t.id) else int(t.w)
 
 
 static func set_of(t: Dictionary) -> String:
@@ -154,16 +199,34 @@ static func rare(t: Dictionary) -> bool:
 
 
 static func pick(rng: RandomNumberGenerator, s := "land") -> Dictionary:
-	var pool := in_set(s)
+	var pool := drop_pool(s)
 	var total := 0
 	for t in pool:
-		total += int(t.w)
+		total += drop_w(t)
 	var r := rng.randi_range(1, total)
 	for t in pool:
-		r -= int(t.w)
+		r -= drop_w(t)
 		if r <= 0:
 			return t
 	return pool[0]
+
+
+## Like pick, but often (chance p) takes one you do not own yet, so a whole set can be finished.
+static func pick_fresh(rng: RandomNumberGenerator, s: String, owned: Dictionary, p: float) -> Dictionary:
+	if rng.randf() < p:
+		var fresh: Array = []
+		var total := 0
+		for t in drop_pool(s):
+			if int(owned.get(t.id, 0)) <= 0:
+				fresh.append(t)
+				total += drop_w(t) + 4
+		if not fresh.is_empty():
+			var r := rng.randi_range(1, total)
+			for t in fresh:
+				r -= drop_w(t) + 4
+				if r <= 0:
+					return t
+	return pick(rng, s)
 
 
 ## Collision spheres: [radius, centre]. The first two are the main body.

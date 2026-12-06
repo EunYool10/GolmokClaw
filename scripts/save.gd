@@ -3,17 +3,25 @@ extends Node
 
 signal changed
 
-const MAX_COINS := 10
+const MAX_COINS := 15
 const COIN_CAP := 99
-const REGEN := 30.0
+const REGEN := 20.0
 const LAMPS := 5
 const SET_BONUS := 10
 const DAILY := 5
+## 시간 선물: the coin changer gives this many coins once an hour.
+const HOURLY := 5
+const HOUR := 3600.0
+## Coins found on the floor: silver 1, gold 3.
+const FLOOR_SILVER := 1
+const FLOOR_GOLD := 3
 const DEV_GIFT := 20
 ## How many kinds you need in your collection to get past each door behind the STAFF door.
 const GATES := {"staff": 8, "down": 15, "up": 25, "dev": 40}
-const SETTINGS := ["sens", "bgm", "sfx", "full", "quality", "frame", "q_user", "q_auto"]
+const SETTINGS := ["sens", "sens10", "bgm", "sfx", "full", "quality", "frame", "q_user", "q_auto"]
 const CODE_HEAD := "GOLMOK-"
+## Only a salted hash of the admin's e-mail is kept in the game.
+const ADMIN_HASH := "1594ab5b0574128363869f57dadb72c8f64e5a2b56b9232949aad3e69bd66f34"
 const GIFT_HEAD := "GOLMOKGIFT-"
 const CAPSULE_PRICE := 2
 const CARD_GIFT := 15
@@ -99,10 +107,10 @@ func defaults() -> Dictionary:
 	return {
 		"v": 3, "coins": MAX_COINS, "coin_t": now(), "owned": {}, "plays": 0, "wins": 0,
 		"miss": miss, "done": [], "sens": 1, "bgm": 6, "sfx": 8,
-		"full": false, "quality": 0 if mobile() else 2, "frame": 0, "practice": false,
+		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "mile": [], "complete": false, "q_user": false, "q_auto": false,
+		"gifts_in": [], "mile": [], "complete": false, "q_user": false, "q_auto": false, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0,
 	}
 
 
@@ -114,6 +122,7 @@ func _num(v: Variant, def: float) -> float:
 
 func load_data() -> void:
 	Plush.ensure_eggs()
+	Plush.set_egg_day(today())
 	data = defaults()
 	if FileAccess.file_exists(path):
 		var f := FileAccess.open(path, FileAccess.READ)
@@ -142,6 +151,8 @@ func _read(d: Dictionary) -> void:
 			if k is String and Plush.SETS.has(k) and not data.done.has(k):
 				data.done.append(k)
 	data.sens = clampi(int(_num(d.get("sens"), 1)), 0, 2)
+	data.sens10 = clampi(int(_num(d.get("sens10"), [3, 5, 8][data.sens])), 1, 10)
+	data.hour_t = _num(d.get("hour_t"), 0.0)
 	data.bgm = clampi(int(_num(d.get("bgm"), 6)), 0, 10)
 	data.sfx = clampi(int(_num(d.get("sfx"), 8)), 0, 10)
 	data.full = bool(d.get("full", false))
@@ -175,6 +186,14 @@ func _read(d: Dictionary) -> void:
 			if k is String and GATES.has(k) and not data.opened.has(k):
 				data.opened.append(k)
 	data.dev = bool(d.get("dev", false))
+	var acc := str(d.get("account", "")).strip_edges().to_lower()
+	data.account = acc if acc.length() <= 120 and acc.contains("@") else ""
+	data.login_asked = bool(d.get("login_asked", false))
+	var uid := str(d.get("uid", ""))
+	data.uid = uid if uid.length() <= 128 and RegEx.create_from_string("^[A-Za-z0-9]*$").search(uid) != null else ""
+	var rt := str(d.get("rt", ""))
+	data.rt = rt if rt.length() <= 4096 and data.uid != "" else ""
+	data.t = _num(d.get("t"), 0.0)
 	data.q_user = bool(d.get("q_user", false))
 	data.q_auto = bool(d.get("q_auto", false))
 	data.complete = bool(d.get("complete", false))
@@ -402,7 +421,7 @@ func new_gates() -> Array:
 
 # --- duplicates ------------------------------------------------------------------
 
-## [extra plushes, coins they are worth]. A rare one is worth 3 coins, the rest 1.
+## [extra plushes, coins they are worth]. A rare one is worth 5 coins, the rest 2.
 func dupes() -> Array:
 	var n := 0
 	var c := 0
@@ -410,7 +429,7 @@ func dupes() -> Array:
 		var extra := int(data.owned[k]) - 1
 		if extra > 0:
 			n += extra
-			c += extra * (3 if Plush.rare(Plush.by_id(k)) else 1)
+			c += extra * (5 if Plush.rare(Plush.by_id(k)) else 2)
 	return [n, c]
 
 
@@ -435,6 +454,10 @@ func export_code() -> String:
 	var d := data.duplicate(true)
 	for k in SETTINGS:
 		d.erase(k)
+	d.erase("account")
+	d.erase("login_asked")
+	d.erase("uid")
+	d.erase("rt")
 	d.erase("practice")
 	var raw := JSON.stringify(d).to_utf8_buffer()
 	var z := raw.compress(FileAccess.COMPRESSION_GZIP)
@@ -474,7 +497,12 @@ func parse_code(code: String) -> Dictionary:
 ## Replaces the record with one read by parse_code, keeping this device's settings.
 func apply_record(rec: Dictionary) -> void:
 	var keep := _keep_settings()
+	var me := [data.get("account", ""), data.get("login_asked", false), data.get("uid", ""), data.get("rt", "")]
 	data = rec.duplicate(true)
+	data.account = me[0]
+	data.login_asked = me[1]
+	data.uid = me[2]
+	data.rt = me[3]
 	for k in keep:
 		if keep[k] != null:
 			data[k] = keep[k]
@@ -672,3 +700,95 @@ func take_gift(g: Dictionary) -> String:
 	if (data.gifts_in as Array).size() > 300:
 		data.gifts_in = (data.gifts_in as Array).slice(-300)
 	return add_item(g.id)
+
+
+## Seconds until the coin changer's hourly gift is ready (0 = ready now).
+func hour_left() -> float:
+	return maxf(0.0, float(data.hour_t) + HOUR - now())
+
+
+func take_hourly() -> int:
+	if hour_left() > 0.0:
+		return 0
+	data.hour_t = now()
+	var before := int(data.coins)
+	data.coins = mini(COIN_CAP, before + HOURLY)
+	save()
+	changed.emit()
+	return int(data.coins) - before
+
+
+## Back to the default settings (the record is not touched).
+func reset_settings() -> void:
+	data.bgm = 6
+	data.sfx = 8
+	data.sens10 = 5
+	data.frame = 0
+	data.full = false
+	data.quality = 1 if mobile() else 2
+	data.q_user = false
+	save()
+
+
+# --- 로그인 · 관리자 ----------------------------------------------------------------------
+
+static func valid_email(e: String) -> bool:
+	var re := RegEx.create_from_string("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+	return e.length() <= 120 and re.search(e) != null
+
+
+func is_admin() -> bool:
+	return str(data.account) != "" and ("golmok-admin:" + str(data.account)).sha256_text() == ADMIN_HASH
+
+
+## Signs in on this device. Returns "" or why not.
+func login(email: String) -> String:
+	var e := email.strip_edges().to_lower()
+	if not valid_email(e):
+		return "이메일 주소를 다시 확인해 주세요"
+	data.account = e
+	data.login_asked = true
+	if is_admin():
+		admin_grant()
+	save()
+	changed.emit()
+	return ""
+
+
+func logout() -> void:
+	data.account = ""
+	data.uid = ""
+	data.rt = ""
+	save()
+	changed.emit()
+
+
+## Admin: every plush in the collection at once (no rewards or ending for it).
+func admin_grant() -> void:
+	var day := date_of(today())
+	for t in Plush.TYPES:
+		if int(data.owned.get(t.id, 0)) <= 0:
+			data.owned[t.id] = 1
+		if not data.first.has(t.id):
+			data.first[t.id] = day
+	for s in Plush.SETS:
+		if not data.done.has(s):
+			data.done.append(s)
+	for m in MILES:
+		if not data.mile.has(int(m[0])):
+			data.mile.append(int(m[0]))
+	for g in GATES:
+		if not data.opened.has(g):
+			data.opened.append(g)
+	data.complete = true
+	save()
+	changed.emit()
+
+
+## Admin: a gift code for any plush, as many as wanted; nothing leaves the collection.
+func gift_code_admin(id: String) -> String:
+	if not is_admin() or not Plush.has_id(id):
+		return ""
+	var nonce := "%08x%04x" % [randi() & 0x7fffffff, randi() & 0xffff]
+	var body := Marshalls.utf8_to_base64(JSON.stringify({"id": id, "n": nonce, "d": today()}))
+	return GIFT_HEAD + body + "-" + (body + "golmok").sha256_text().substr(0, 8)

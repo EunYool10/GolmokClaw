@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.5.0"
+const VERSION := "1.6.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -15,9 +15,9 @@ const MVIEWS := {
 	"prize": [Vector3(-0.27, 0.76, 1.12), Vector3(-0.31, 0.50, 0.44)],
 }
 const VIEWS := {
-	"shelf": [Vector3(1.74, 1.46, 0.74), Vector3(1.76, 1.44, -0.95)],
+	"shelf": [Vector3(1.74, 1.44, 0.74), Vector3(1.76, 1.37, -0.95)],
 	"poster": [Vector3(0.76, 1.52, -0.42), Vector3(0.76, 1.5, -1.07)],
-	"eggbook": [Vector3(1.6, 1.5, 2.75), Vector3(2.98, 1.48, 2.75)],
+	"eggbook": [Vector3(3.35, 1.47, 2.75), Vector3(4.83, 1.4, 2.75)],
 	"board": [Vector3(0.55, 1.56, 3.15), Vector3(0.55, 1.58, 4.43)],
 	"ltdboard": [Vector3(40.8, 1.6, -1.25), Vector3(40.8, 1.62, -2.4)],
 	"ltdshelf": [Vector3(39.25, 1.25, 0.6), Vector3(37.4, 1.22, 0.6)],
@@ -29,7 +29,7 @@ const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
-const MPOS := {1: [Vector3(0, 0, 0), 0.0], 2: [Vector3(-1.15, 0, -0.05), 0.0], 3: [Vector3(2.47, 0, 1.05), -90.0], 4: [Vector3(-2.22, 0, 2.75), 90.0], 5: [Vector3(39.4, 0, -1.3), 0.0]}
+const MPOS := {1: [Vector3(0, 0, 0), 0.0], 2: [Vector3(-1.15, 0, -0.05), 0.0], 3: [Vector3(4.32, 0, 1.05), -90.0], 4: [Vector3(-4.07, 0, 2.75), 90.0], 5: [Vector3(39.4, 0, -1.3), 0.0]}
 const PROMPTS := {
 	"machine": [["E"], "뽑기 하기"],
 	"shelf": [["E"], "선반 가까이 보기"],
@@ -70,7 +70,10 @@ const GATE_MSG := {
 	"dev": "도감 %d종! 지하 창고 안쪽 문이 열려요",
 }
 const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방"}
-const WEATHER_NAME := {"clear": "맑음", "rain": "비", "snow": "눈"}
+const WEATHER_NAME := {"clear": "맑음", "cloudy": "흐림", "rain": "비", "snow": "눈"}
+const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
+## Seoul's weather now (no key needed); only fixed coordinates are sent.
+const WEATHER_URL := "https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978&current=temperature_2m,weather_code&timezone=Asia%2FSeoul"
 
 var machines: Array = []
 var machine: Machine
@@ -182,7 +185,7 @@ func _ready() -> void:
 	shelf.build()
 	shelf.refresh()
 	eggbook = EggBook.new()
-	eggbook.position = Vector3(2.97, 0, 2.75)
+	eggbook.position = Vector3(4.82, 0, 2.75)
 	eggbook.rotation_degrees.y = -90.0
 	add_child(eggbook)
 	eggbook.build()
@@ -224,6 +227,24 @@ func _ready() -> void:
 	_apply_window()
 	updater.changed.connect(_update_changed)
 	_after_update()
+	floors.outside_changed.connect(_outside_changed)
+	hud.login_choice.connect(_login_choice)
+	google = GoogleLogin.new()
+	add_child(google)
+	google.finished.connect(_google_done)
+	cloud = Cloud.new()
+	cloud.version = VERSION
+	add_child(cloud)
+	cloud.pulled.connect(_cloud_pulled)
+	if not testing:
+		cloud.pull()
+	get_tree().set_auto_accept_quit(false)
+	_fetch_weather()
+	var wt := Timer.new()
+	wt.wait_time = 600.0
+	wt.autostart = true
+	wt.timeout.connect(_fetch_weather)
+	add_child(wt)
 	if testing:
 		var at: Node = load("res://scripts/autotest.gd").new()
 		add_child(at)
@@ -300,17 +321,24 @@ func _build_room() -> void:
 	env.ssao_enabled = true
 	env.ssao_radius = 0.25
 	env.ssao_intensity = 1.2
+	env.ssil_radius = 2.5
+	env.ssil_intensity = 0.75
 	we.environment = env
 	add_child(we)
 
 	# the shop floor only (the staff corridor behind the back wall has its own, with a stairwell)
 	var floor_mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(6.0, 5.7)
+	pm.size = Vector2(9.7, 5.7)
 	floor_mi.mesh = pm
 	floor_mi.position = Vector3(0.15, 0, 1.69)
-	floor_mi.material_override = Mk.tex_mat(Mk.tiles(Color("#bab5aa"), Color("#918c82"), Color("#6f6b63")), 0.55, Vector3(12, 11.4, 1))
+	var fm := Mk.tex_mat(Mk.tiles(Color("#bab5aa"), Color("#918c82"), Color("#6f6b63")), 0.4, Vector3(19.4, 11.4, 1))
+	fm.clearcoat_enabled = true
+	fm.clearcoat = 0.6
+	fm.clearcoat_roughness = 0.12
+	floor_mi.material_override = fm
 	add_child(floor_mi)
+	Mk.probe(self, Vector3(0.15, 1.55, 1.69), Vector3(9.5, 3.1, 5.62))
 
 	var wall := Mk.mat(Color("#34475b"), 0.85)
 	var low := Mk.mat(Color("#25313f"), 0.7)
@@ -323,17 +351,18 @@ func _build_room() -> void:
 	Mk.box(self, Vector3(6.78, 0.9, 0.02), Vector3(1.61, 0.45, -1.06), low)
 	Mk.box(self, Vector3(2.38, 0.03, 0.03), Vector3(-3.81, 0.915, -1.055), rail)
 	Mk.box(self, Vector3(6.78, 0.03, 0.03), Vector3(1.61, 0.915, -1.055), rail)
-	Mk.box(self, Vector3(0.1, 3.2, 8), Vector3(-2.75, 1.6, 2.9), wall)
-	Mk.box(self, Vector3(0.02, 0.9, 5.6), Vector3(-2.69, 0.45, 1.7), low)
-	Mk.box(self, Vector3(0.1, 3.2, 8), Vector3(3.05, 1.6, 2.9), wall)
-	Mk.box(self, Vector3(0.02, 0.9, 5.6), Vector3(2.99, 0.45, 1.7), low)
+	Mk.box(self, Vector3(0.1, 3.2, 5.67), Vector3(-4.6, 1.6, 1.715), wall)
+	Mk.box(self, Vector3(0.02, 0.9, 5.6), Vector3(-4.54, 0.45, 1.7), low)
+	Mk.box(self, Vector3(0.1, 3.2, 5.67), Vector3(4.9, 1.6, 1.715), wall)
+	Mk.box(self, Vector3(0.02, 0.9, 5.6), Vector3(4.84, 0.45, 1.7), low)
 	Mk.box(self, Vector3(6.4, 3.2, 0.1), Vector3(-1.8, 1.6, 4.5), wall)
 	Mk.box(self, Vector3(2.6, 3.2, 0.1), Vector3(3.7, 1.6, 4.5), wall)
 	Mk.box(self, Vector3(1.0, 1.0, 0.1), Vector3(1.9, 2.7, 4.5), wall)
 	Mk.box(self, Vector3(6.4, 0.9, 0.02), Vector3(-1.8, 0.45, 4.44), low)
 	Mk.box(self, Vector3(2.6, 0.9, 0.02), Vector3(3.7, 0.45, 4.44), low)
-	Mk.box(self, Vector3(10, 0.1, 8), Vector3(0, 3.05, 2.9), Mk.mat(Color("#1b1e24"), 0.9))
-	for p in [Vector3(0, 2.98, 0.7), Vector3(1.8, 2.98, 0.2), Vector3(-1.4, 2.98, 0.9), Vector3(0.4, 2.98, 2.9), Vector3(-1.6, 2.98, 2.8)]:
+	Mk.box(self, Vector3(9.5, 0.1, 5.67), Vector3(0.15, 3.05, 1.715), Mk.mat(Color("#1b1e24"), 0.9))
+	for p in [Vector3(0, 2.98, 0.7), Vector3(1.8, 2.98, 0.2), Vector3(-1.4, 2.98, 0.9), Vector3(0.4, 2.98, 2.9), Vector3(-1.6, 2.98, 2.8),
+			Vector3(-3.4, 2.98, 0.9), Vector3(-3.4, 2.98, 3.1), Vector3(3.6, 2.98, 0.9), Vector3(3.6, 2.98, 3.1)]:
 		Mk.box(self, Vector3(1.24, 0.03, 0.14), p + Vector3(0, 0.02, 0), Mk.mat(Color("#cfd2d6"), 0.5))
 		Mk.box(self, Vector3(1.2, 0.03, 0.06), p, Mk.glow(Color("#f4f7ff"), 2.4))
 	for l in [[Vector3(0, 2.6, 1.1), 6.0, 0.8, Color(1.0, 0.97, 0.92)], [Vector3(1.8, 2.45, 0.1), 3.2, 0.75, Color.WHITE],
@@ -344,6 +373,21 @@ func _build_room() -> void:
 		om.light_energy = l[2]
 		om.light_color = l[3]
 		add_child(om)
+		if shop_light == null:
+			shop_light = om
+	# the wider side bays: a downlight each (spot lights, so phones keep their 8 omni lights per mesh)
+	for sx in [-3.4, 3.6]:
+		Mk.cyl(self, 0.1, 0.03, Vector3(sx, 2.985, 2.0), Mk.mat(Color("#cfd2d6"), 0.5), Vector3.ZERO, -1.0, 24)
+		Mk.cyl(self, 0.075, 0.004, Vector3(sx, 2.968, 2.0), Mk.glow(Color("#fff4e2"), 2.2), Vector3.ZERO, -1.0, 24)
+		var sp := SpotLight3D.new()
+		sp.position = Vector3(sx, 2.94, 2.0)
+		sp.rotation_degrees = Vector3(-90, 0, 0)
+		sp.spot_range = 4.4
+		sp.spot_angle = 64.0
+		sp.spot_attenuation = 0.8
+		sp.light_energy = 1.1
+		sp.light_color = Color(1.0, 0.97, 0.92)
+		add_child(sp)
 
 	# painted sign above the machines, rules poster
 	Mk.box(self, Vector3(1.4, 0.32, 0.03), Vector3(0.05, 2.56, -1.055), Mk.mat(Color("#2f5d50"), 0.8))
@@ -352,7 +396,7 @@ func _build_room() -> void:
 	Mk.box(self, Vector3(0.38, 0.52, 0.004), Vector3(0.76, 1.5, -1.066), Mk.mat(Color("#f4f2ec"), 0.95), Vector3(0, 0, 1.5))
 	var pt := Mk.label(self, "이용 안내", Vector3(0.76, 1.69, -1.062), 110, Color("#c8323d"), Mk.font_pen, 0.0007)
 	pt.shaded = true
-	var body := "1  코인을 넣어요\n2  집게를 옮겨요\n3  내리기 버튼을 눌러요\n4  꺼내는 곳에서 가져가요\n\n코인은 30초마다 1개씩 생겨요\n한 기계를 다 모으면 코인 선물!
+	var body := "1  코인을 넣어요\n2  집게를 옮겨요\n3  내리기 버튼을 눌러요\n4  꺼내는 곳에서 가져가요\n\n코인은 20초마다 1개씩 생겨요\n한 기계를 다 모으면 코인 선물!
 도감 8종이면 STAFF 문이 열려요"
 	var pb := Mk.label(self, body, Vector3(0.6, 1.46, -1.062), 40, Color("#2b2723"), Mk.font_b, 0.00055)
 	pb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -378,7 +422,7 @@ func _build_room() -> void:
 
 	# coin changer on the left wall
 	var ch := Node3D.new()
-	ch.position = Vector3(-2.45, 0, 1.6)
+	ch.position = Vector3(-4.3, 0, 1.6)
 	ch.rotation_degrees = Vector3(0, 90, 0)
 	add_child(ch)
 	Mk.box(ch, Vector3(0.52, 1.3, 0.36), Vector3(0, 0.65, 0), Mk.mat(Color("#d9d6cf"), 0.5))
@@ -395,9 +439,10 @@ func _build_room() -> void:
 
 	# bench by the right wall
 	var wood := Mk.mat(Color("#9b6b43"), 0.7)
-	Mk.box(self, Vector3(1.3, 0.05, 0.38), Vector3(-0.9, 0.44, 4.18), wood)
-	for bx in [-1.45, -0.35]:
-		Mk.box(self, Vector3(0.05, 0.42, 0.34), Vector3(bx, 0.21, 4.18), Mk.mat(Color("#3a3d44"), 0.5))
+	for cx in [-0.9, 3.85]:
+		Mk.box(self, Vector3(1.3, 0.05, 0.38), Vector3(cx, 0.44, 4.18), wood)
+		for bx in [-0.55, 0.55]:
+			Mk.box(self, Vector3(0.05, 0.42, 0.34), Vector3(cx + bx, 0.21, 4.18), Mk.mat(Color("#3a3d44"), 0.5))
 
 
 func _block(size: Vector3, pos: Vector3, rot := 0.0) -> void:
@@ -414,8 +459,8 @@ func _usable(id: String, size: Vector3, pos: Vector3, rot := 0.0) -> void:
 func _build_blockers() -> void:
 	_block(Vector3(2.45, 3, 0.2), Vector3(-3.775, 1.5, -1.16))
 	_block(Vector3(6.85, 3, 0.2), Vector3(1.575, 1.5, -1.16))
-	_block(Vector3(0.2, 3, 8), Vector3(-2.8, 1.5, 2.0))
-	_block(Vector3(0.2, 3, 8), Vector3(3.1, 1.5, 2.0))
+	_block(Vector3(0.2, 3, 8), Vector3(-4.65, 1.5, 2.0))
+	_block(Vector3(0.2, 3, 8), Vector3(4.95, 1.5, 2.0))
 	_block(Vector3(10, 3, 0.2), Vector3(0, 1.5, 4.5))
 	for i in machines.size():
 		var mx: Transform3D = (machines[i] as Node3D).transform
@@ -424,12 +469,13 @@ func _build_blockers() -> void:
 		_usable("machine:%d" % i, Vector3(0.94, 1.15, 0.2), mx * Vector3(0, 1.35, 0.62), ry)
 		_usable("door:%d" % i, Vector3(0.26, 0.26, 0.12), mx * Vector3(-0.31, 0.51, 0.5), ry)
 	_block(Vector3(1.62, 2.4, 0.34), Vector3(1.78, 1.2, -0.87))
-	_block(Vector3(0.38, 1.4, 0.54), Vector3(-2.45, 0.7, 1.6))
+	_block(Vector3(0.38, 1.4, 0.54), Vector3(-4.3, 0.7, 1.6))
 	_block(Vector3(1.32, 0.5, 0.42), Vector3(-0.9, 0.25, 4.18))
-	_usable("eggbook", Vector3(0.1, 1.0, 1.1), Vector3(2.92, 1.45, 2.75))
+	_block(Vector3(1.32, 0.5, 0.42), Vector3(3.85, 0.25, 4.18))
+	_usable("eggbook", Vector3(0.1, 1.0, 1.1), Vector3(4.77, 1.45, 2.75))
 	_usable("shelf", Vector3(1.55, 1.9, 0.3), Vector3(1.78, 1.4, -0.86))
 	_usable("poster", Vector3(0.4, 0.55, 0.06), Vector3(0.76, 1.5, -1.04))
-	_usable("changer", Vector3(0.1, 0.8, 0.5), Vector3(-2.24, 0.95, 1.6))
+	_usable("changer", Vector3(0.1, 0.8, 0.5), Vector3(-4.09, 0.95, 1.6))
 	_usable("exit", Vector3(0.9, 2.0, 0.1), Vector3(1.9, 1.05, 4.36))
 
 
@@ -458,12 +504,22 @@ func _apply_settings() -> void:
 	vp.msaa_3d = Viewport.MSAA_2X if q >= 1 else Viewport.MSAA_DISABLED
 	vp.scaling_3d_scale = 1.0 if q >= 1 else 0.75
 	env.ssao_enabled = q >= 2
+	# bounced light between nearby surfaces (desktop renderer only; phones skip it)
+	env.ssil_enabled = q >= 2
 	env.glow_enabled = q >= 1
+	if shop_light != null:
+		shop_light.shadow_enabled = q >= 2
 	for m in machines:
 		(m as Machine).set_quality(q)
 	floors.set_quality(q)
 	if hud != null:
 		hud.viewer.sv.msaa_3d = Viewport.MSAA_4X if q >= 2 else Viewport.MSAA_2X
+
+
+## Look speed for mouse or touch, from the 1–10 setting.
+func _sens(touch: bool) -> float:
+	var k := (int(Save.data.sens10) - 1) / 9.0
+	return lerpf(0.0025, 0.011, k) if touch else lerpf(0.0008, 0.0042, k)
 
 
 ## Claw colour from the 꾸미기 가게 (the room's own colours are applied by Floors).
@@ -636,13 +692,57 @@ func _intro() -> void:
 	intro_done = false
 	hud.show_layer("intro")
 	hud.set_fade(1.0)
+	hud.film(true, 0.01)
 	Sfx.room.play()
+	Sfx.set_rain(floors.weather == "rain", -7.0)
 	m.scripted = true
 	m.car = Vector2(0.0, 0.02)
 	m.cable = Machine.L_MIN
+	var dof := CameraAttributesPractical.new()
+	dof.dof_blur_amount = 0.06
+	cam.attributes = dof
+	# 1. the alley at night, slowly walking up to the lit door
+	dof.dof_blur_far_enabled = true
+	dof.dof_blur_far_distance = 6.0
+	dof.dof_blur_far_transition = 3.0
+	_cam_set(Vector3(2.5, 1.62, 8.3), Vector3(1.6, 1.7, 4.5), 52.0)
+	await _tw().tween_property(hud.fade, "color:a", 0.0, 1.4).finished
+	if intro_skip:
+		return
+	hud.show_caption("늦은 밤, 골목 끝 작은 가게", 3.4)
+	var w := _tw().set_parallel()
+	w.tween_property(cam, "global_position", Vector3(1.95, 1.52, 5.6), 3.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	w.tween_method(func(k: float) -> void: cam.look_at(Vector3(lerpf(1.6, 1.9, k), lerpf(1.7, 1.4, k), 4.4)), 0.0, 1.0, 3.6)
+	await w.finished
+	if intro_skip:
+		return
+	await _tw().tween_property(hud.fade, "color:a", 1.0, 0.45).finished
+	if intro_skip:
+		return
+	# 2. inside: the lights come on one after another
+	dof.dof_blur_far_enabled = false
+	_cam_set(Vector3(1.2, 1.55, 3.6), Vector3(-0.3, 1.3, 0.0), 56.0)
+	env.tonemap_exposure = 0.18
+	hud.set_fade(0.0)
+	for k in [0.55, 0.25, 0.8, 0.5, 1.15]:
+		Sfx.play("tick", -10.0, 0.6)
+		await _tw().tween_property(env, "tonemap_exposure", k, 0.12).finished
+		if not await _iw(0.12):
+			return
+	m.say("어서 오세요", 4.0)
+	await _tw().tween_property(cam, "global_position", Vector3(0.55, 1.5, 2.2), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).finished
+	if intro_skip:
+		return
+	await _tw().tween_property(hud.fade, "color:a", 1.0, 0.3).finished
+	if intro_skip:
+		return
+	# 3. a coin into the slot (close, with the background soft)
 	var slot := m.coin_slot_point()
 	var pb := m.panel_basis()
 	var up := pb.y
+	dof.dof_blur_far_enabled = true
+	dof.dof_blur_far_distance = 0.35
+	dof.dof_blur_far_transition = 0.4
 	_cam_set(slot + up * 0.07 + pb.z * 0.17 + pb.x * 0.07, slot + up * 0.012, 38.0)
 	intro_coin = Mk.cyl(self, 0.0125, 0.0028, slot + up * 0.085, Mk.mat(Color("#dfe2e7"), 0.35, 0.45), Vector3.ZERO, -1.0, 28)
 	var coin_l := OmniLight3D.new()
@@ -651,22 +751,25 @@ func _intro() -> void:
 	intro_coin.add_child(coin_l)
 	coin_l.position = Vector3(0.0, 0.0, 0.12)
 	intro_coin.basis = pb * Basis(Vector3.BACK, PI / 2.0)
-	m.say("어서 오세요", 4.0)
-	await _tw().tween_property(hud.fade, "color:a", 0.0, 0.7).finished
-	if not await _iw(0.35):
+	await _tw().tween_property(hud.fade, "color:a", 0.0, 0.35).finished
+	if not await _iw(0.3):
 		return
-	var t := _tw()
+	var t := _tw().set_parallel()
 	t.tween_property(intro_coin, "global_position", slot - up * 0.03, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(intro_coin, "rotation:z", intro_coin.rotation.z + 0.6, 0.5)
 	await t.finished
 	if intro_skip:
 		return
 	Sfx.play("coin")
 	intro_coin.visible = false
-	if not await _iw(0.7):
+	if not await _iw(0.6):
 		return
 	await _tw().tween_property(hud.fade, "color:a", 1.0, 0.3).finished
 	if intro_skip:
 		return
+	# 4. the claw goes down for something hidden in the pile
+	dof.dof_blur_far_distance = 1.6
+	dof.dof_blur_far_transition = 1.2
 	_cam_set(Vector3(0.0, 1.34, 1.02), Vector3(0.0, 1.24, 0.0), 46.0)
 	m.say("집게가 내려가요", 6.0)
 	await _tw().tween_property(hud.fade, "color:a", 0.0, 0.35).finished
@@ -676,6 +779,7 @@ func _intro() -> void:
 	var d := _tw().set_parallel()
 	d.tween_property(m, "cable", 0.405, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	d.tween_method(m.set_all_angles, Machine.CLOSED_A, Machine.OPEN_A, 0.7)
+	d.tween_property(cam, "global_position", Vector3(0.0, 1.3, 0.92), 1.8)
 	await d.finished
 	if intro_skip:
 		return
@@ -686,12 +790,19 @@ func _intro() -> void:
 	if intro_skip:
 		return
 	m.grab_yool()
+	Sfx.play("clunk", -3.0)
+	var base := cam.global_position
+	var sh := _tw()
+	for i in 6:
+		sh.tween_property(cam, "global_position", base + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.004 * (6 - i), 0.04)
+	sh.tween_property(cam, "global_position", base, 0.05)
+	await sh.finished
 	m.say("잡았다!", 6.0)
 	if not await _iw(0.3):
 		return
 	var l := _tw().set_parallel()
 	l.tween_property(m, "cable", Machine.L_MIN, 2.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	l.tween_property(cam, "global_position", Vector3(0.0, 1.36, 0.9), 2.8)
+	l.tween_property(cam, "global_position", Vector3(0.0, 1.36, 0.88), 2.8)
 	var vh := get_viewport().get_visible_rect().size.y
 	while l.is_running():
 		await get_tree().process_frame
@@ -728,6 +839,11 @@ func _end_intro(fast := false) -> void:
 	if is_instance_valid(intro_coin):
 		intro_coin.queue_free()
 	var m: Machine = machines[0]
+	cam.attributes = null
+	env.tonemap_exposure = 1.15
+	hud.film(false, 0.6)
+	hud.caption.modulate.a = 0.0
+	Sfx.set_rain(floors.weather == "rain", -9.0)
 	m.drop_yool()
 	m.park()
 	m.say("", 0.0)
@@ -743,6 +859,8 @@ func _end_intro(fast := false) -> void:
 	hud.show_layer("title")
 	if not testing:
 		Sfx.start_music()
+		if str(Save.data.account) == "":
+			hud.show_login("title")
 	if fast:
 		hud.set_fade(0.0)
 	else:
@@ -774,7 +892,42 @@ func _set_board() -> void:
 	var d := Time.get_date_dict_from_system()
 	var mm: Machine = machines[today_idx]
 	var lim: String = Plush.SETS[floors.limited[0]]
-	floors.set_board("오늘의 가게    %d월 %d일\n\n오늘의 기계  %d번 %s\n집게 힘이 조금 세요\n\n바깥 날씨  %s\n2층 한정  %s" % [d.month, d.day, int(mm.th.no), str(mm.th.title), WEATHER_NAME[floors.weather] + (" · 새벽" if floors.dawn else ""), lim])
+	floors.set_board("오늘의 가게    %d월 %d일\n\n오늘의 기계  %d번 %s\n집게 힘이 조금 세요\n\n바깥 날씨  %s\n2층 한정  %s" % [d.month, d.day, int(mm.th.no), str(mm.th.title), _outside_text(), lim])
+
+
+func _outside_text() -> String:
+	var t := WEATHER_NAME.get(floors.weather, "맑음") as String
+	if floors.live:
+		t += " %d°" % roundi(floors.temp)
+	return t + " · 서울 " + str(PHASE_NAME[floors.phase])
+
+
+func _fetch_weather() -> void:
+	if testing:
+		return
+	var http := HTTPRequest.new()
+	http.timeout = 10.0
+	add_child(http)
+	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		http.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+			return
+		var j: Variant = JSON.parse_string(body.get_string_from_utf8())
+		if not (j is Dictionary) or not ((j as Dictionary).get("current") is Dictionary):
+			return
+		var cur: Dictionary = j.current
+		floors.weather = Floors.weather_of(int(cur.get("weather_code", 0)))
+		floors.temp = float(cur.get("temperature_2m", 0.0))
+		floors.live = true
+		floors.apply_weather())
+	if http.request(WEATHER_URL) != OK:
+		http.queue_free()
+
+
+func _outside_changed() -> void:
+	_set_board()
+	if mode != "intro":
+		Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0}.get(area, -80.0))
 
 
 # --- modes and camera ------------------------------------------------------------
@@ -896,6 +1049,12 @@ func _process(dt: float) -> void:
 	_watch_fps(dt)
 	if mode == "walk" and not _moving:
 		_update_focus()
+	if mode == "walk" and not _moving:
+		var got := floors.pick_floor_coin(player.global_position)
+		if got > 0:
+			Save.give_coins(got)
+			Sfx.play("coin", 0.0, 1.15 if got == 1 else 0.9)
+			hud.toast_msg("바닥에 떨어진 %s 코인 %d개를 주웠어요" % ["금빛" if got > 1 else "", got] if got > 1 else "바닥에 떨어진 코인을 주웠어요", 2.5)
 	var ar := floors.area_of(player.global_position)
 	if ar != area:
 		area = ar
@@ -1091,7 +1250,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _walk_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel := (e as InputEventMouseMotion).relative
-		var s: float = SENS[int(Save.data.sens)]
+		var s := _sens(false)
 		yaw -= rel.x * s
 		pitch = clampf(pitch - rel.y * s, -1.35, 1.35)
 	elif e.is_action_pressed("menu"):
@@ -1167,7 +1326,7 @@ func _touch_btn(id: String) -> void:
 func _touch_look(rel: Vector2) -> void:
 	if mode != "walk" or hud.menu_open():
 		return
-	var s: float = TOUCH_SENS[int(Save.data.sens)]
+	var s := _sens(true)
 	yaw -= rel.x * s
 	pitch = clampf(pitch - rel.y * s, -1.35, 1.35)
 
@@ -1213,9 +1372,13 @@ func _use(id: String) -> void:
 			_pause("changer")
 		"exit":
 			var out := "밖은 늦은 밤이에요"
-			if floors.dawn:
+			if floors.phase == "dawn":
 				out = "벌써 새벽이에요"
-			elif floors.weather == "rain":
+			elif floors.phase == "day":
+				out = "밖은 환한 낮이에요"
+			elif floors.phase == "dusk":
+				out = "밖에 해가 지고 있어요"
+			if floors.weather == "rain":
 				out = "밖에 비가 와요"
 			elif floors.weather == "snow":
 				out = "밖에 눈이 와요"
@@ -1462,7 +1625,8 @@ func _detail() -> void:
 
 func _show_detail() -> void:
 	var t: Dictionary = _detail_list[_detail_i]
-	hud.viewer.show_plush(t, int(Save.data.owned.get(t.id, 0)), str(Save.data.first.get(t.id, "")), _detail_i, _detail_list.size())
+	var acts: Array = [["선물 코드 만들기", "admin_gift"]] if Save.is_admin() else []
+	hud.viewer.show_plush(t, int(Save.data.owned.get(t.id, 0)), str(Save.data.first.get(t.id, "")), _detail_i, _detail_list.size(), "관리자" if Save.is_admin() else "", acts)
 	Sfx.play("click")
 
 
@@ -1554,6 +1718,14 @@ func _pick_set_step(d: int) -> void:
 
 
 func _pick_action(a: String) -> void:
+	if a == "admin_gift":
+		var at: Dictionary = _detail_list[_detail_i]
+		var ac := Save.gift_code_admin(at.id)
+		if ac != "":
+			DisplayServer.clipboard_set(ac)
+			Sfx.play("chime")
+			hud.toast_msg("%s 선물 코드를 복사했어요 (관리자 · 횟수 제한 없음)" % str(at.name), 3.5)
+		return
 	var t: Dictionary = _pick_sets[_pick_si][1][_pick_i]
 	match a:
 		"nextset":
@@ -1608,7 +1780,7 @@ func _capsule() -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var t := Plush.pick(rng, "keys")
+	var t := Plush.pick_fresh(rng, "keys", Save.data.owned, 0.6)
 	var first := int(Save.data.owned.get(t.id, 0)) == 0
 	await cp.play()
 	var done := Save.add_item(t.id)
@@ -1867,6 +2039,12 @@ func _unpause() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if cloud != null:
+			cloud.flush_then(get_tree().quit)
+		else:
+			get_tree().quit()
+		return
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not machines.is_empty() and hud != null and not testing:
 		if (mode == "walk" or (mode == "machine" and machine.state == Machine.S.PLAY)) and not hud.menu_open():
 			_pause()
@@ -1916,11 +2094,11 @@ func _on_act(a: String) -> void:
 		"settings":
 			hud.show_menu("settings")
 		"bgm+", "bgm-":
-			_step("bgm", 1 if a.ends_with("+") else -1, 0, 10, a.ends_with("+"))
+			_step("bgm", 1 if a.ends_with("+") else -1, 0, 10)
 			Sfx.apply_sound()
 			hud.show_menu("settings", "", "bgm")
 		"sfx+", "sfx-":
-			_step("sfx", 1 if a.ends_with("+") else -1, 0, 10, a.ends_with("+"))
+			_step("sfx", 1 if a.ends_with("+") else -1, 0, 10)
 			Sfx.apply_sound()
 			Sfx.play("click")
 			hud.show_menu("settings", "", "sfx")
@@ -1935,8 +2113,21 @@ func _on_act(a: String) -> void:
 			_apply_settings()
 			hud.show_menu("settings", "", "quality")
 		"sens+", "sens-":
-			_step("sens", 1 if a.ends_with("+") else -1, 0, 2, true)
+			_step("sens10", 1 if a.ends_with("+") else -1, 1, 10)
 			hud.show_menu("settings", "", "sens")
+		"settings_reset":
+			Save.reset_settings()
+			_apply_settings()
+			_apply_window()
+			Sfx.apply_sound()
+			hud.page_note = "설정을 처음 상태로 되돌렸어요"
+			hud.show_menu("settings", "", "settings_reset")
+		"hourly":
+			var got := Save.take_hourly()
+			if got > 0:
+				Sfx.play("coin")
+				hud.toast_msg("시간 선물로 코인 %d개를 받았어요" % got, 3.0)
+			hud.show_menu("changer", "", "hourly")
 		"frame+", "frame-":
 			_step("frame", 1 if a.ends_with("+") else -1, 0, 3, true)
 			hud.show_menu("settings", "", "frame")
@@ -2042,6 +2233,9 @@ func _on_act(a: String) -> void:
 				_photo()
 		"update":
 			OS.shell_open(update_page)
+		"account":
+			hud.hide_menu()
+			hud.show_login("menu")
 		"update_page":
 			hud.page_note = ""
 			hud.show_menu("update")
@@ -2063,7 +2257,7 @@ func _on_act(a: String) -> void:
 			_unpause()
 			hud.toast_msg("기록을 지웠어요")
 		"quit":
-			get_tree().quit()
+			cloud.flush_then(get_tree().quit)
 
 
 # --- machine events ----------------------------------------------------------------
@@ -2163,3 +2357,68 @@ func _update_done_check(marker: String) -> void:
 		f.store_string(JSON.stringify({"version": VERSION, "old_removed": gone, "exe": OS.get_executable_path(), "args": OS.get_cmdline_user_args()}))
 		f.close()
 	get_tree().quit()
+
+
+var google: GoogleLogin
+var shop_light: OmniLight3D
+var cloud: Cloud
+
+
+## Another device's record arrived: show it.
+func _cloud_pulled() -> void:
+	Save.new_gates()
+	for m in machines:
+		(m as Machine).set_lamps(Save.miss((m as Machine).pset()))
+	floors.refresh()
+	hud.toast_msg("다른 기기의 기록과 맞췄어요. 도감 %d종이에요" % Save.kinds(), 3.5)
+
+
+func _login_choice(kind: String) -> void:
+	match kind:
+		"google":
+			if google.start():
+				hud.login_wait()
+			else:
+				hud.show_login(hud.login_ctx, "로그인 창을 열지 못했어요. 잠시 뒤 다시 해 주세요")
+		"reopen":
+			google.reopen()
+		"cancel":
+			google.cancel()
+			hud.show_login(hud.login_ctx)
+		"guest", "start":
+			hud.hide_login()
+			if mode == "title":
+				_start_walk()
+		"logout":
+			Save.logout()
+			cloud.forget()
+			hud.show_login(hud.login_ctx)
+		"close":
+			hud.hide_login()
+
+
+## Google answered (after the browser sign-in and Google's own check of the token).
+func _google_done(ok: bool, email: String, err: String) -> void:
+	if not ok:
+		if hud.login.visible:
+			hud.show_login(hud.login_ctx, err)
+		return
+	if Save.login(email) != "":
+		hud.show_login(hud.login_ctx, "이 계정으로는 로그인할 수 없어요")
+		return
+	Save.data.uid = google.last_uid
+	Save.data.rt = google.last_rt
+	Save.save()
+	cloud.forget()
+	cloud.pull()
+	var admin := Save.is_admin()
+	if admin:
+		for mm in machines:
+			(mm as Machine).set_lamps(Save.miss((mm as Machine).pset()))
+	Sfx.play("chime")
+	if hud.login_ctx == "title" and mode == "title":
+		hud.hide_login()
+		_start_walk()
+	else:
+		hud.hide_login()
+	hud.toast_msg("관리자 계정으로 로그인했어요. 모든 인형을 도감에 넣었어요" if admin else "%s 계정으로 로그인했어요" % email.get_slice("@", 0), 4.5)

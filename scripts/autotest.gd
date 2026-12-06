@@ -62,6 +62,10 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await rooms()
 	if args.has("v14"):
 		await v14()
+	if args.has("v16"):
+		await v16()
+	if args.has("devroom"):
+		await devroom()
 	if args.has("feel"):
 		await feel()
 	if args.has("touchtest"):
@@ -313,10 +317,10 @@ func feel() -> void:
 	_key("leave", false)
 	await _wait(0.9)
 	_check(main.mode == "walk", "Q로 물러나기")
-	main.player.global_position = Vector3(-1.6, 0, 1.6)
+	main.player.global_position = Vector3(-3.45, 0, 1.6)
 	main.yaw = deg_to_rad(90)
 	await _hold("fwd", 2.5)
-	_check(main.player.global_position.x > -2.3, "동전 교환기에 막힘 x=%.2f" % main.player.global_position.x)
+	_check(main.player.global_position.x > -4.15, "동전 교환기에 막힘 x=%.2f" % main.player.global_position.x)
 	main.player.global_position = Vector3(0.3, 0, 3.0)
 	main.yaw = PI
 	await _hold("fwd", 3.0)
@@ -644,7 +648,7 @@ func v14() -> void:
 	main._start_walk()
 	await _wait(0.4)
 	# capsule
-	_look(Vector3(-2.3, 0, 3.0), 0.0, -0.25)
+	_look(Vector3(-4.15, 0, 3.0), 0.0, -0.25)
 	main.yaw = deg_to_rad(180)
 	await _wait(0.6)
 	await _shot("capsule_machine")
@@ -767,3 +771,162 @@ func v14() -> void:
 	await _wait(1.2)
 	await _shot("trophy")
 	main._set_mode("walk")
+
+
+## 1.6.0: street front, shop details, settings, coin changer, framing, floor coins.
+func v16() -> void:
+	main.mode = "intro"
+	main.cam.attributes = null
+	main.hud.film(true, 0.01)
+	main._cam_set(Vector3(2.5, 1.62, 8.3), Vector3(1.6, 1.9, 4.5), 56.0)
+	await _wait(0.8)
+	await _shot("street")
+	main.hud.film(false, 0.01)
+	main._end_intro(true)
+	main._start_walk()
+	_look(Vector3(0.6, 0, 2.6), 160.0, 0.12)
+	await _wait(0.8)
+	await _shot("front_wall")
+	_look(Vector3(0.9, 0, 3.0), -70.0, 0.05)
+	await _wait(0.6)
+	await _shot("right_wall")
+	_look(Vector3(-1.2, 0, 1.6), 140.0, -0.1)
+	await _wait(0.6)
+	await _shot("left_corner")
+	main._pause("settings")
+	await _wait(0.3)
+	await _shot("settings")
+	main._on_act("bgm+")
+	main._on_act("bgm+")
+	main._on_act("bgm+")
+	main._on_act("bgm+")
+	main._on_act("bgm+")
+	_check(int(Save.data.bgm) == 10, "배경음은 10에서 멈춤 (0으로 돌아가지 않음)")
+	main._on_act("settings_reset")
+	_check(int(Save.data.bgm) == 6, "처음 설정으로 되돌리기")
+	main.hud.show_menu("changer")
+	await _wait(0.3)
+	await _shot("changer")
+	var c0 := int(Save.data.coins)
+	main._on_act("hourly")
+	_check(int(Save.data.coins) == mini(Save.COIN_CAP, c0 + Save.HOURLY) and Save.hour_left() > 3500.0, "시간 선물 코인 %d개" % Save.HOURLY)
+	main._unpause()
+	main._enter_inspect("shelf")
+	await _wait(1.2)
+	await _shot("shelf")
+	main._set_mode("walk")
+	main._enter_inspect("eggbook")
+	await _wait(1.2)
+	await _shot("eggbook")
+	main._set_mode("walk")
+	var fc: Array = main.floors.floor_coins[0]
+	var c1 := int(Save.data.coins)
+	main.player.global_position = (fc[0] as Node3D).global_position
+	await _wait(0.3)
+	_check(int(Save.data.coins) > c1, "바닥 코인 줍기 (+%d)" % (int(Save.data.coins) - c1))
+	var seen := {}
+	var d0 := Save.today()
+	var a0: Array = Plush.egg_ltd_at(d0)[0]
+	var a1: Array = Plush.egg_ltd_at(d0 + 7)[0]
+	for w in 13:
+		for id in Plush.egg_ltd_at(d0 + w * 7)[0]:
+			seen[id] = true
+	var adm := 0
+	for t in Plush.in_set("eggs"):
+		if bool(t.admin):
+			adm += 1
+	_check(a0.size() == 8 and a0 != a1 and seen.size() == adm, "한정판 에그: 주마다 8종, 13주에 %d/%d종 모두" % [seen.size(), adm])
+	var pool := Plush.drop_pool("eggs")
+	_check(pool.size() == Plush.in_set("eggs").size() - adm + 8, "에그 뽑기에는 이번 주 한정판만 (%d종)" % pool.size())
+	# weather: Seoul daytime snow, then evening rain
+	main.floors.phase = "day"
+	main.floors.weather = "snow"
+	main.floors.apply_weather()
+	_check((main.floors.fx_snow[0] as GPUParticles3D).emitting and not (main.floors.fx_rain[0] as GPUParticles3D).emitting, "낮 눈: 눈 입자만 켜짐")
+	main.mode = "intro"
+	main._cam_set(Vector3(2.5, 1.62, 8.3), Vector3(1.6, 1.9, 4.5), 56.0)
+	await _wait(0.8)
+	await _shot("street_day_snow")
+	main.floors.phase = "dusk"
+	main.floors.weather = "rain"
+	main.floors.apply_weather()
+	_check((main.floors.fx_rain[0] as GPUParticles3D).emitting and (main.floors.puddles[0] as Node3D).visible, "저녁 비: 비 입자와 물웅덩이")
+	await _wait(0.8)
+	await _shot("street_dusk_rain")
+	main.mode = "walk"
+	_check(Floors.weather_of(73) == "snow" and Floors.weather_of(61) == "rain" and Floors.weather_of(3) == "cloudy" and Floors.weather_of(0) == "clear", "날씨 코드 변환")
+	# login
+	_check(Save.login("not-an-email") != "", "잘못된 이메일은 거절")
+	_check(Save.login("Tester@Example.com") == "" and str(Save.data.account) == "tester@example.com" and not Save.is_admin(), "일반 로그인 (관리자 아님)")
+	_check(Save.gift_code_admin("bear") == "", "일반 계정은 관리자 선물 코드 불가")
+	Save.logout()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--login="):
+			Save.login(a.get_slice("=", 1))
+			var owned := 0
+			for t in Plush.TYPES:
+				if int(Save.data.owned.get(t.id, 0)) > 0:
+					owned += 1
+			_check(Save.is_admin() and owned == Plush.TYPES.size(), "관리자 로그인: 도감 %d/%d" % [owned, Plush.TYPES.size()])
+			var have := int(Save.data.owned.get("bear", 0))
+			var g1 := Save.gift_code_admin("bear")
+			var g2 := Save.gift_code_admin("bear")
+			_check(g1 != "" and g2 != "" and g1 != g2 and int(Save.data.owned.get("bear", 0)) == have, "관리자 선물 코드 무제한 (도감에서 빠지지 않음)")
+			var pg := Save.parse_gift(g1)
+			_check(str(pg.get("id", "")) == "bear", "관리자 선물 코드를 받을 수 있음")
+			main.hud.show_login("menu")
+			await _wait(0.4)
+			await _shot("login_admin")
+			main.hud.hide_login()
+			Save.logout()
+	main.hud.show_login("title")
+	await _wait(0.4)
+	await _shot("login")
+	main.hud.hide_login()
+	# the game's side of Google sign-in: a wrong state is refused, a fake token is not trusted
+	var gl: GoogleLogin = main.google
+	gl.no_browser = true
+	_check(gl.start() and gl.port > 0, "구글 로그인 대기 (포트 %d)" % gl.port)
+	var res := [false, "", ""]
+	gl.finished.connect(func(ok: bool, em: String, er: String) -> void:
+		res[0] = ok
+		res[1] = em
+		res[2] = er
+		res.append(true), CONNECT_ONE_SHOT)
+	var bad := HTTPRequest.new()
+	add_child(bad)
+	bad.request("http://127.0.0.1:%d/cb?s=wrong&t=x" % gl.port)
+	var r1: Array = await bad.request_completed
+	_check(int(r1[1]) == 403 and gl.busy, "구글 로그인: 다른 요청은 거절")
+	var fake := HTTPRequest.new()
+	add_child(fake)
+	fake.request("http://127.0.0.1:%d/cb?s=%s&t=%s" % [gl.port, gl.state(), "x".repeat(200)])
+	var r2: Array = await fake.request_completed
+	_check(int(r2[1]) == 200 and not gl.busy, "구글 로그인: 게임으로 돌아옴")
+	for i in 60:
+		if res.size() > 3:
+			break
+		await _wait(0.25)
+	_check(res.size() > 3 and not bool(res[0]) and str(Save.data.account) == "", "구글 로그인: 가짜 토큰은 믿지 않음 (%s)" % str(res[2]))
+	main.hud.show_login("title", str(res[2]))
+	await _wait(0.3)
+	await _shot("login_error")
+	main.hud.hide_login()
+
+
+func devroom() -> void:
+	main._end_intro(true)
+	main._start_walk()
+	# the developer's room, laid out like the photo (seen from the doorway first)
+	for sh in [["dev_photo", Vector3(-3.3, 0, 0.0), 90.0, -0.22], ["dev_desk", Vector3(-4.0, 0, 0.1), 175.0, -0.3],
+			["dev_window", Vector3(-4.3, 0, 0.3), 40.0, -0.2], ["dev_closet", Vector3(-5.0, 0, 0.25), 95.0, -0.1], ["dev_corner", Vector3(-4.6, 0, 0.3), -27.0, -0.25]]:
+		_look(Floors.OB + (sh[1] as Vector3), sh[2], sh[3])
+		await _wait(0.6)
+		await _shot(sh[0])
+	# what you can use there still works where the furniture moved to
+	_look(Floors.OB + Vector3(-4.0, 0, 0.75), 208.0, -0.53)
+	await _wait(0.2)
+	_check(main.focus == "monitor", "모니터 보기 (%s)" % main.focus)
+	_look(Floors.OB + Vector3(-4.3, 0, 0.55), 163.0, -0.88)
+	await _wait(0.2)
+	_check(main.focus == "note", "쪽지 읽기 (%s)" % main.focus)

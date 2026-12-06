@@ -1,0 +1,261 @@
+class_name Cloud
+extends Node
+## Keeps the record the same on every device signed in with the same Google account
+## (Firestore golmok/{uid} in the sign-in project). The newer record wins, and the
+## collection of the other one is merged in, so no plush is lost.
+
+signal pulled
+signal state_changed(text: String)
+
+const DOC := "https://firestore.googleapis.com/v1/projects/egggame-eunyool/databases/(default)/documents/golmok/"
+const TOKEN := "https://securetoken.googleapis.com/v1/token?key="
+const DEBOUNCE := 10.0
+const GAP := 30.0
+
+var version := ""
+var last := ""
+var busy := false
+var dirty := false
+var _id_token := ""
+var _id_until := 0.0
+var _wait := 0.0
+var _since := 999.0
+var _sig := ""
+var _applying := false
+var _after: Array = []
+
+
+func _ready() -> void:
+	_sig = _signature()
+	Save.changed.connect(_on_changed)
+
+
+## Signed in with Google on this device (so the record can be kept in the cloud).
+func on() -> bool:
+	return str(Save.data.uid) != "" and str(Save.data.rt) != ""
+
+
+func forget() -> void:
+	_id_token = ""
+	_id_until = 0.0
+	dirty = false
+	last = ""
+
+
+## Only real progress counts (coins coming back over time do not).
+func _signature() -> String:
+	var d: Dictionary = Save.data
+	var n := 0
+	for k in d.owned:
+		n += int(d.owned[k])
+	return JSON.stringify([d.plays, d.wins, n, (d.first as Dictionary).size(), d.cards, (d.bought as Array).size(), (d.mile as Array).size(),
+		(d.opened as Array).size(), (d.gifts_in as Array).size(), d.hour_t, d.day, d.style, d.room, d.card, d.dev, d.complete])
+
+
+func _on_changed() -> void:
+	if _applying:
+		return
+	var s := _signature()
+	if s == _sig:
+		return
+	_sig = s
+	Save.data.t = Save.now()
+	Save.save()
+	if on():
+		dirty = true
+		_wait = DEBOUNCE
+
+
+func _process(dt: float) -> void:
+	_since += dt
+	if dirty and not busy and on():
+		_wait -= dt
+		if _wait <= 0.0 and _since >= GAP:
+			push()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if dirty and on() and not busy:
+			push()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		if on() and not busy:
+			pull()
+
+
+## Sends what is left, then calls cb (at most a few seconds later).
+func flush_then(cb: Callable) -> void:
+	if not (dirty and on()):
+		cb.call()
+		return
+	_after.append(cb)
+	get_tree().create_timer(4.0).timeout.connect(_run_after)
+	if not busy:
+		push()
+
+
+func _run_after() -> void:
+	var list := _after.duplicate()
+	_after.clear()
+	for cb in list:
+		(cb as Callable).call()
+
+
+func _status(text: String) -> void:
+	last = text
+	state_changed.emit(text)
+
+
+func _request(url: String, headers: Array, method: int, body: String, done: Callable) -> void:
+	var http := HTTPRequest.new()
+	http.timeout = 20.0
+	add_child(http)
+	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> void:
+		http.queue_free()
+		var j: Variant = null
+		if result == HTTPRequest.RESULT_SUCCESS:
+			j = JSON.parse_string(b.get_string_from_utf8())
+		done.call(result == HTTPRequest.RESULT_SUCCESS, code, j))
+	var ph := PackedStringArray(headers)
+	ph.append("Referer: https://eunyool10.github.io/")
+	if http.request(url, ph, method, body) != OK:
+		http.queue_free()
+		done.call(false, 0, null)
+
+
+## A fresh ID token from the saved sign-in ("" when it could not be had).
+func _with_token(cb: Callable) -> void:
+	if _id_token != "" and Time.get_unix_time_from_system() < _id_until - 120.0:
+		cb.call(_id_token)
+		return
+	var body := "grant_type=refresh_token&refresh_token=" + str(Save.data.rt).uri_encode()
+	_request(TOKEN + GoogleLogin.API_KEY, ["Content-Type: application/x-www-form-urlencoded"], HTTPClient.METHOD_POST, body,
+		func(ok: bool, code: int, j: Variant) -> void:
+			if ok and code == 200 and j is Dictionary and str((j as Dictionary).get("id_token", "")) != "":
+				var d: Dictionary = j
+				_id_token = str(d.id_token)
+				_id_until = Time.get_unix_time_from_system() + float(str(d.get("expires_in", "3600")))
+				var nrt := str(d.get("refresh_token", ""))
+				if nrt != "" and nrt != str(Save.data.rt):
+					Save.data.rt = nrt
+					Save.save()
+				cb.call(_id_token)
+				return
+			if ok and code == 400:
+				# the sign-in ended (password change, account removed...): sign in again
+				Save.data.uid = ""
+				Save.data.rt = ""
+				Save.save()
+				_status("로그인이 끝났어요. 다시 로그인하면 이어서 동기화해요")
+			else:
+				_status("동기화하지 못했어요. 인터넷 연결을 확인해 주세요")
+			cb.call(""))
+
+
+## Fetches the cloud record and settles which one to keep.
+func pull() -> void:
+	if busy or not on():
+		return
+	busy = true
+	_with_token(func(tok: String) -> void:
+		if tok == "":
+			busy = false
+			return
+		_request(DOC + str(Save.data.uid), ["Authorization: Bearer " + tok], HTTPClient.METHOD_GET, "",
+			func(ok: bool, code: int, j: Variant) -> void:
+				busy = false
+				if ok and code == 404:
+					push()
+					return
+				if not ok or code != 200 or not (j is Dictionary):
+					_status("동기화하지 못했어요. 인터넷 연결을 확인해 주세요")
+					return
+				var fields: Variant = (j as Dictionary).get("fields")
+				var code_s := ""
+				if fields is Dictionary and (fields as Dictionary).get("save") is Dictionary:
+					code_s = str(((fields as Dictionary).save as Dictionary).get("stringValue", ""))
+				var rec := Save.parse_code(code_s)
+				if rec.is_empty():
+					push()
+					return
+				_settle(rec)))
+
+
+func _settle(rec: Dictionary) -> void:
+	var cloud_newer := float(rec.get("t", 0.0)) > float(Save.data.t) + 1.0
+	var local_newer := float(Save.data.t) > float(rec.get("t", 0.0)) + 1.0
+	var res: Array
+	if cloud_newer:
+		res = merge(rec, Save.data)
+	else:
+		res = merge(Save.data, rec)
+	var m: Dictionary = res[0]
+	var extra: bool = res[1]
+	if cloud_newer or extra:
+		_applying = true
+		Save.apply_record(m)
+		if extra:
+			Save.data.t = Save.now()
+			Save.save()
+		_applying = false
+		_sig = _signature()
+		pulled.emit()
+	if cloud_newer and not extra:
+		_status("다른 기기의 기록을 받아왔어요")
+	elif local_newer or extra:
+		push()
+	else:
+		_status("동기화됨")
+
+
+## base plus the collection of other: [record, whether other added anything].
+static func merge(base: Dictionary, other: Dictionary) -> Array:
+	var d := base.duplicate(true)
+	var extra := false
+	var oo: Dictionary = other.get("owned", {})
+	for id in oo:
+		if int(oo[id]) > int(d.owned.get(id, 0)):
+			d.owned[id] = int(oo[id])
+			extra = true
+	var of: Dictionary = other.get("first", {})
+	for id in of:
+		if not d.first.has(id):
+			d.first[id] = of[id]
+	for k in ["done", "mile", "opened", "gifts_in", "bought"]:
+		var ol: Variant = other.get(k, [])
+		if ol is Array:
+			for v in (ol as Array):
+				if not (d[k] as Array).has(v):
+					(d[k] as Array).append(v)
+					extra = true
+	for k in ["complete", "dev"]:
+		if bool(other.get(k, false)) and not bool(d.get(k, false)):
+			d[k] = true
+			extra = true
+	return [d, extra]
+
+
+func push() -> void:
+	if busy or not on():
+		return
+	busy = true
+	dirty = false
+	_since = 0.0
+	_with_token(func(tok: String) -> void:
+		if tok == "":
+			busy = false
+			dirty = on()
+			_wait = 60.0
+			_run_after()
+			return
+		var doc := {"fields": {"save": {"stringValue": Save.export_code()}, "t": {"doubleValue": float(Save.data.t)}, "ver": {"stringValue": version}}}
+		_request(DOC + str(Save.data.uid), ["Authorization: Bearer " + tok, "Content-Type: application/json"], HTTPClient.METHOD_PATCH, JSON.stringify(doc),
+			func(ok: bool, code: int, _j: Variant) -> void:
+				busy = false
+				if ok and code == 200:
+					_status("동기화됨")
+				else:
+					dirty = true
+					_wait = 60.0
+					_status("동기화하지 못했어요. 잠시 뒤 다시 해요")
+				_run_after()))

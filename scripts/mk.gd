@@ -43,6 +43,11 @@ static func mat(c: Color, rough := 0.6, metal := 0.0) -> StandardMaterial3D:
 	m.albedo_color = c
 	m.roughness = rough
 	m.metallic = metal
+	if rough <= 0.65 and metal < 0.5:
+		# painted, lacquered and plastic surfaces get a thin glossy coat
+		m.clearcoat_enabled = true
+		m.clearcoat = 0.35
+		m.clearcoat_roughness = 0.18
 	_mats[key] = m
 	return m
 
@@ -130,13 +135,175 @@ static func part(parent: Node3D, mesh: Mesh, pos: Vector3, m: Material, rot := V
 	return mi
 
 
+## Boxes get chamfered edges (so their outline catches the light); very thin parts and
+## UV-textured ones stay plain.
 static func box(parent: Node3D, size: Vector3, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var bv := bevel_of(minf(size.x, minf(size.y, size.z)))
+	var sm := m as StandardMaterial3D
+	if bv > 0.0 and (sm == null or sm.albedo_texture == null or sm.uv1_triplanar):
+		return part(parent, bevel_box(size, bv), pos, m, rot)
 	var b := BoxMesh.new()
 	b.size = size
 	return part(parent, b, pos, m, rot)
 
 
+## Edge size for a part whose thinnest side is t (0: too thin, keep it sharp).
+static func bevel_of(t: float) -> float:
+	if t < 0.012:
+		return 0.0
+	return minf(t * 0.18, 0.012)
+
+
+static var _bev: Dictionary = {}
+
+
+static func bevel_box(size: Vector3, bv: float) -> ArrayMesh:
+	var key := "b%.4f,%.4f,%.4f,%.4f" % [size.x, size.y, size.z, bv]
+	if _bev.has(key):
+		return _bev[key]
+	var h := size / 2.0
+	var i := h - Vector3(bv, bv, bv)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ax in 3:
+		var u := (ax + 1) % 3
+		var v := (ax + 2) % 3
+		for sg in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[ax] = sg
+			var q: Array = []
+			for c in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]:
+				var p := Vector3.ZERO
+				p[ax] = sg * h[ax]
+				p[u] = float(c[0]) * i[u]
+				p[v] = float(c[1]) * i[v]
+				q.append(p)
+			_quad(st, q, n, size)
+		for su in [-1.0, 1.0]:
+			for sv in [-1.0, 1.0]:
+				var a := Vector3.ZERO
+				var b := Vector3.ZERO
+				var c2 := Vector3.ZERO
+				var d := Vector3.ZERO
+				a[ax] = -i[ax]
+				b[ax] = i[ax]
+				c2[ax] = i[ax]
+				d[ax] = -i[ax]
+				a[u] = su * h[u]
+				a[v] = sv * i[v]
+				b[u] = su * h[u]
+				b[v] = sv * i[v]
+				c2[u] = su * i[u]
+				c2[v] = sv * h[v]
+				d[u] = su * i[u]
+				d[v] = sv * h[v]
+				var en := Vector3.ZERO
+				en[u] = su
+				en[v] = sv
+				_quad(st, [a, b, c2, d], en.normalized(), size)
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				_tri(st, Vector3(sx * h.x, sy * i.y, sz * i.z), Vector3(sx * i.x, sy * h.y, sz * i.z), Vector3(sx * i.x, sy * i.y, sz * h.z), Vector3(sx, sy, sz).normalized(), size)
+	st.generate_tangents()
+	var mesh := st.commit()
+	_bev[key] = mesh
+	return mesh
+
+
+static func _quad(st: SurfaceTool, q: Array, n: Vector3, size: Vector3) -> void:
+	_tri(st, q[0], q[1], q[2], n, size)
+	_tri(st, q[0], q[2], q[3], n, size)
+
+
+## One flat triangle; Godot's front faces wind clockwise.
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, size: Vector3) -> void:
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		var t := b
+		b = c
+		c = t
+	for p in [a, b, c]:
+		st.set_normal(n)
+		st.set_uv(_box_uv(p, n, size))
+		st.add_vertex(p)
+
+
+static func _box_uv(p: Vector3, n: Vector3, size: Vector3) -> Vector2:
+	var s := size.max(Vector3(0.001, 0.001, 0.001))
+	var an := n.abs()
+	if an.x >= an.y and an.x >= an.z:
+		return Vector2(p.z / s.z + 0.5, 0.5 - p.y / s.y)
+	if an.y >= an.z:
+		return Vector2(p.x / s.x + 0.5, p.z / s.z + 0.5)
+	return Vector2(p.x / s.x + 0.5, 0.5 - p.y / s.y)
+
+
+## A cylinder (or tapered one) with chamfered rims.
+static func bevel_cyl(rt: float, rb: float, h: float, bv: float, seg: int) -> ArrayMesh:
+	var key := "c%.4f,%.4f,%.4f,%.4f,%d" % [rt, rb, h, bv, seg]
+	if _bev.has(key):
+		return _bev[key]
+	var hh := h / 2.0
+	var prof: Array = [Vector2(0.0, hh), Vector2(rt - bv, hh), Vector2(rt, hh - bv), Vector2(rb, -hh + bv), Vector2(rb - bv, -hh), Vector2(0.0, -hh)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in prof.size() - 1:
+		var p0: Vector2 = prof[k]
+		var p1: Vector2 = prof[k + 1]
+		var d := (p1 - p0).normalized()
+		var n2 := Vector2(-d.y, d.x)
+		for s in seg:
+			var a0 := TAU * s / seg
+			var a1 := TAU * (s + 1) / seg
+			var am := (a0 + a1) / 2.0
+			var v00 := Vector3(cos(a0) * p0.x, p0.y, sin(a0) * p0.x)
+			var v01 := Vector3(cos(a1) * p0.x, p0.y, sin(a1) * p0.x)
+			var v10 := Vector3(cos(a0) * p1.x, p1.y, sin(a0) * p1.x)
+			var v11 := Vector3(cos(a1) * p1.x, p1.y, sin(a1) * p1.x)
+			var n0 := Vector3(cos(a0) * n2.x, n2.y, sin(a0) * n2.x)
+			var n1 := Vector3(cos(a1) * n2.x, n2.y, sin(a1) * n2.x)
+			var fn := Vector3(cos(am) * n2.x, n2.y, sin(am) * n2.x)
+			var u0 := float(s) / seg
+			var u1 := float(s + 1) / seg
+			var w0 := float(k) / (prof.size() - 1)
+			var w1 := float(k + 1) / (prof.size() - 1)
+			_tri_n(st, [v00, v10, v11], [n0, n0, n1], [Vector2(u0, w0), Vector2(u0, w1), Vector2(u1, w1)], fn)
+			_tri_n(st, [v00, v11, v01], [n0, n1, n1], [Vector2(u0, w0), Vector2(u1, w1), Vector2(u1, w0)], fn)
+	st.generate_tangents()
+	var mesh := st.commit()
+	_bev[key] = mesh
+	return mesh
+
+
+static func _tri_n(st: SurfaceTool, ps: Array, ns: Array, uvs: Array, fn: Vector3) -> void:
+	var order := [0, 1, 2]
+	if ((ps[1] as Vector3) - (ps[0] as Vector3)).cross((ps[2] as Vector3) - (ps[0] as Vector3)).dot(fn) > 0.0:
+		order = [0, 2, 1]
+	for j in order:
+		st.set_normal(ns[j])
+		st.set_uv(uvs[j])
+		st.add_vertex(ps[j])
+
+
+## A reflection probe filling a room, so glossy surfaces show the room around them.
+static func probe(parent: Node3D, center: Vector3, size: Vector3) -> ReflectionProbe:
+	var rp := ReflectionProbe.new()
+	rp.size = size
+	rp.position = center
+	rp.box_projection = true
+	rp.interior = true
+	rp.update_mode = ReflectionProbe.UPDATE_ONCE
+	rp.intensity = 0.85
+	parent.add_child(rp)
+	return rp
+
+
 static func cyl(parent: Node3D, r: float, h: float, pos: Vector3, m: Material, rot := Vector3.ZERO, r2 := -1.0, seg := 28) -> MeshInstance3D:
+	var rb := r if r2 < 0.0 else r2
+	var bv := bevel_of(minf(minf(r, rb), h))
+	var sm := m as StandardMaterial3D
+	if bv > 0.0 and (sm == null or sm.albedo_texture == null or sm.uv1_triplanar):
+		return part(parent, bevel_cyl(r, rb, h, minf(bv, 0.008), seg), pos, m, rot)
 	var c := CylinderMesh.new()
 	c.top_radius = r
 	c.bottom_radius = r if r2 < 0.0 else r2

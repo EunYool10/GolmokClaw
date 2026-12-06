@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>골목 뽑기방 로그인</title>
+<style>
+  body { margin: 0; background: #f4efe3; color: #2b2723; font: 17px/1.6 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  main { max-width: 440px; margin: 0 auto; padding: 56px 22px; }
+  .shop { color: #c8323d; font-weight: 700; font-size: 14px; letter-spacing: 0.04em; margin: 0; }
+  h1 { font-size: 24px; margin: 6px 0 10px; }
+  p { margin: 0 0 18px; }
+  hr { border: 0; border-top: 1px solid #d8d0bf; margin: 18px 0 22px; }
+  button { display: block; width: 100%; padding: 14px 16px; font: inherit; font-weight: 700; color: #1f1f1f; background: #fff; border: 1px solid #c9c4b8; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #f6f6f6; }
+  button:focus-visible { outline: 2px solid #2b2723; outline-offset: 2px; }
+  button:disabled { color: #8d877c; cursor: default; }
+  #msg { min-height: 1.6em; margin-top: 16px; }
+  #msg.err { color: #c8323d; }
+  small { color: #6b655a; }
+</style>
+</head>
+<body>
+<main>
+  <p class="shop">골목 뽑기방</p>
+  <h1 id="title">Google 계정으로 로그인</h1>
+  <p id="lead">계정을 고르면 게임으로 바로 돌아가요.</p>
+  <button id="go" type="button" disabled>준비하는 중…</button>
+  <p id="msg" role="status"></p>
+  <hr>
+  <small>게임에는 Google 계정의 이메일 주소와 로그인 유지 정보만 전해져요. 게임 기록은 같은 계정으로 로그인한 기기끼리 맞춰지고, 이 페이지는 아무것도 저장하지 않아요.</small>
+</main>
+<script type="module">
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
+const CONFIG = {
+  apiKey: 'AIzaSyBimoVJqLWAE8o_QkvV-vmI0_ns17qwq5A',
+  authDomain: 'egggame-eunyool.firebaseapp.com',
+  projectId: 'egggame-eunyool',
+  appId: '1:116251064951:web:d6c689bc33d9e85015e472',
+};
+const $ = (id) => document.getElementById(id);
+const say = (t, err = false) => { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; };
+
+// The game opens this page as login.html#p=<port>&s=<state>.
+const h = new URLSearchParams(location.hash.slice(1));
+const port = Number(h.get('p'));
+const state = h.get('s') || '';
+const fromGame = Number.isInteger(port) && port >= 1024 && port <= 65535 && /^[0-9a-f]{32}$/.test(state);
+history.replaceState(null, '', location.pathname);
+
+if (!fromGame) {
+  $('title').textContent = '게임 안에서 로그인해 주세요';
+  $('lead').textContent = '골목 뽑기방을 켜고 로그인 화면에서 “Google 계정으로 로그인”을 누르면 이 페이지가 열려요.';
+  $('go').hidden = true;
+} else {
+  try {
+    const [{ initializeApp }, A] = await Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-auth.js`)]);
+    // A separate app name and memory-only persistence: nothing is kept on this site.
+    const app = initializeApp(CONFIG, 'golmok');
+    const auth = A.initializeAuth(app, { persistence: A.inMemoryPersistence, popupRedirectResolver: A.browserPopupRedirectResolver });
+    const provider = new A.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    $('go').textContent = 'Google 계정으로 로그인';
+    $('go').disabled = false;
+    $('go').focus();
+    $('go').addEventListener('click', async () => {
+      $('go').disabled = true;
+      say('Google 창에서 계정을 골라 주세요.');
+      try {
+        const cred = await A.signInWithPopup(auth, provider);
+        const token = await cred.user.getIdToken();
+        const keep = cred.user.refreshToken || '';
+        say('로그인했어요. 게임으로 돌아가는 중…');
+        location.replace(`http://127.0.0.1:${port}/cb?s=${state}&t=${encodeURIComponent(token)}&r=${encodeURIComponent(keep)}`);
+      } catch (e) {
+        const code = String((e && e.code) || '');
+        if (code.includes('popup-blocked')) say('팝업이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.', true);
+        else if (code.includes('popup-closed') || code.includes('cancelled-popup')) say('로그인 창이 닫혔어요. 다시 눌러 주세요.', true);
+        else if (code.includes('network')) say('인터넷 연결을 확인하고 다시 눌러 주세요.', true);
+        else say('로그인하지 못했어요. 다시 눌러 주세요.', true);
+        $('go').disabled = false;
+      }
+    });
+  } catch (e) {
+    say('로그인 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.', true);
+  }
+}
+</script>
+</body>
+</html>
