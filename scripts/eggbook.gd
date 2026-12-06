@@ -48,13 +48,13 @@ func refresh() -> void:
 		if idx >= eggs.size():
 			break
 		var tp: Dictionary = eggs[idx]
-		var x := -0.45 + (k % COLS) * 0.18
+		var x := -0.4 + (k % COLS) * 0.16
 		var y := 1.8 - int(k / float(COLS)) * 0.168
-		Mk.sph(slots, 0.058, Vector3(x, y - 0.006, 0.042), pocket, Vector3(1, 1.18, 0.18), 20)
+		Mk.sph(slots, 0.054, Vector3(x, y - 0.006, 0.042), pocket, Vector3(1, 1.18, 0.18), 20)
 		var v := Plush.visual(tp)
 		slots.add_child(v)
 		v.position = Vector3(x, y, 0.082)
-		v.scale = Vector3.ONE * 0.6
+		v.scale = Vector3.ONE * 0.54
 		var got := int(owned.get(tp.id, 0)) > 0
 		if not got:
 			Plush.silhouette(v)

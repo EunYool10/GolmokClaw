@@ -233,7 +233,7 @@ static func pick_fresh(rng: RandomNumberGenerator, s: String, owned: Dictionary,
 static func shapes(t: Dictionary) -> Array:
 	var s: float = t.s
 	if set_of(t) == "eggs":
-		return [[0.053 * s, Vector3(0, -0.022 * s, 0)], [0.045 * s, Vector3(0, 0.03 * s, 0)]]
+		return [[0.049 * s, Vector3(0.012 * s, -0.022 * s, 0)], [0.049 * s, Vector3(-0.012 * s, -0.022 * s, 0)], [0.047 * s, Vector3(0, 0.028 * s, 0)], [0.04 * s, Vector3(0, -0.035 * s, 0)]]
 	match t.id:
 		"chick":
 			return [[0.054 * s, Vector3.ZERO], [0.04 * s, Vector3(0, 0.058 * s, 0.004 * s)]]

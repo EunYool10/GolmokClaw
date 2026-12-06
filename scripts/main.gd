@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.6.2"
+const VERSION := "1.6.3"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -47,6 +47,7 @@ const PROMPTS := {
 	"sw_spot": [["E"], "스포트 조명 켜고 끄기"],
 	"sw_room": [["E"], "방 불 켜고 끄기"],
 	"ac": [["E"], "에어컨 조작기"],
+	"frame": [["E"], "액자 사진 바꾸기"],
 	"eps": [["E"], "EPS실 문 열어 보기"],
 	"changer": [["E"], "동전 교환기 쓰기"],
 	"exit": [["E"], "문 열어 보기"],
@@ -223,6 +224,8 @@ func _ready() -> void:
 	add_child(eggbook)
 	eggbook.build()
 	eggbook.refresh()
+	floors.ac_note.connect(func(m: String) -> void: hud.toast_msg(m, 3.5))
+	_frame_load()
 	_build_player()
 	_build_blockers()
 	cam = Camera3D.new()
@@ -484,21 +487,21 @@ func _build_room() -> void:
 	Mk.box(ch, Vector3(0.2, 0.12, 0.05), Vector3(0, 0.88, 0.21), cblack)
 	Mk.box(ch, Vector3(0.15, 0.01, 0.006), Vector3(0, 0.885, 0.236), Mk.mat(Color("#020203"), 0.9))
 	Mk.box(ch, Vector3(0.15, 0.004, 0.004), Vector3(0, 0.898, 0.236), Mk.glow(Color("#4be07c"), 2.0))
-	var bl := Mk.label(ch, "지폐 넣는 곳", Vector3(0, 0.8, 0.1915), 32, Color("#3a3833"), Mk.dot_b, 0.0005)
+	var bl := Mk.label(ch, "지폐 넣는 곳", Vector3(0, 0.8, 0.197), 32, Color("#3a3833"), Mk.dot_b, 0.0005)
 	bl.shaded = true
-	var bl2 := Mk.label(ch, "1,000 · 5,000 · 10,000원", Vector3(0, 0.775, 0.1915), 26, Color("#5a5750"), Mk.dot, 0.0005)
+	var bl2 := Mk.label(ch, "1,000 · 5,000 · 10,000원", Vector3(0, 0.775, 0.197), 26, Color("#5a5750"), Mk.dot, 0.0005)
 	bl2.shaded = true
 	# return button
 	Mk.cyl(ch, 0.022, 0.012, Vector3(0.16, 0.88, 0.196), Mk.chrome(), Vector3(90, 0, 0), -1.0, 16)
 	Mk.cyl(ch, 0.017, 0.012, Vector3(0.16, 0.88, 0.203), Mk.mat(Color("#c8323d"), 0.35), Vector3(90, 0, 0), -1.0, 16)
-	var rl := Mk.label(ch, "반환", Vector3(0.16, 0.84, 0.1915), 26, Color("#3a3833"), Mk.dot_b, 0.0005)
+	var rl := Mk.label(ch, "반환", Vector3(0.16, 0.84, 0.197), 26, Color("#3a3833"), Mk.dot_b, 0.0005)
 	rl.shaded = true
 	# coin cup: chrome surround, dark hollow, a lip to catch the coins
 	Mk.box(ch, Vector3(0.22, 0.15, 0.03), Vector3(0, 0.36, 0.198), Mk.chrome())
 	Mk.box(ch, Vector3(0.18, 0.11, 0.02), Vector3(0, 0.365, 0.207), Mk.mat(Color("#141518"), 0.8))
 	Mk.box(ch, Vector3(0.19, 0.014, 0.06), Vector3(0, 0.29, 0.225), Mk.chrome())
 	Mk.box(ch, Vector3(0.19, 0.03, 0.006), Vector3(0, 0.302, 0.253), Mk.chrome())
-	var cu := Mk.label(ch, "동전 나오는 곳", Vector3(0, 0.455, 0.1915), 28, Color("#3a3833"), Mk.dot_b, 0.0005)
+	var cu := Mk.label(ch, "동전 나오는 곳", Vector3(0, 0.455, 0.197), 28, Color("#3a3833"), Mk.dot_b, 0.0005)
 	cu.shaded = true
 
 	# bench by the right wall
@@ -1322,7 +1325,7 @@ func _keys() -> Array:
 			if inspect == "eggbook":
 				return [[["←", "↑", "↓", "→"], "고르기", ""], [["A"] if pad_mode else ["E"], "자세히 보기", "detail"], [["LB"] if pad_mode else ["PgUp"], "이전 쪽", "prev"], [["RB"] if pad_mode else ["PgDn"], "다음 쪽", "next"], bk]
 			if inspect == "ac":
-				return [[["A"] if pad_mode else ["E"], "전원", "ac_power"], [["↑", "↓"], "온도", ""], [["←", "→"], "운전 모드", ""], [["Y"] if pad_mode else ["C"], "바람 세기", "ac_fan"], bk]
+				return [[["A"] if pad_mode else ["E"], "전원", "ac_power"], [["↑", "↓"], "온도", ""], [["←", "→"], "운전 모드", ""], [["Y"] if pad_mode else ["C"], "바람", "ac_fan"], [["LB"] if pad_mode else ["Space"], "스윙", "ac_swing"], [["RB"] if pad_mode else ["F"], "예약", "ac_timer"], bk]
 			if inspect == "room":
 				return [[["←", "↑", "↓", "→"], "자리 고르기", ""], [["A"] if pad_mode else ["E"], "인형 놓기", "detail"], bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
 			if inspect == "shelf" or inspect == "ltdshelf" or inspect == "keys":
@@ -1352,7 +1355,7 @@ func _touch_buttons() -> Array:
 			if inspect == "eggbook":
 				return [["next", "다음 쪽"], ["prev", "이전 쪽"], ["back", "돌아가기"]]
 			if inspect == "ac":
-				return [["ac_power", "전원"], ["ac_up", "온도 +"], ["ac_down", "온도 -"], ["ac_mode", "모드"], ["ac_fan", "바람"], ["back", "돌아가기"]]
+				return [["ac_power", "전원"], ["ac_up", "온도 +"], ["ac_down", "온도 -"], ["ac_mode", "모드"], ["ac_fan", "바람"], ["ac_swing", "스윙"], ["ac_timer", "예약"], ["back", "돌아가기"]]
 			if inspect == "room":
 				return [["detail", "놓기"], ["back", "돌아가기"]]
 			if inspect == "shelf" or inspect == "ltdshelf" or inspect == "keys":
@@ -1508,7 +1511,7 @@ func _touch_btn(id: String) -> void:
 			_pause()
 		"detail":
 			_detail()
-		"ac_power", "ac_up", "ac_down", "ac_fan":
+		"ac_power", "ac_up", "ac_down", "ac_fan", "ac_swing", "ac_timer":
 			floors.ac_press(id.substr(3))
 		"ac_mode":
 			floors.ac_press("mode+")
@@ -1568,6 +1571,8 @@ func _use(id: String) -> void:
 			Sfx.play("click")
 		"ac":
 			_enter_inspect("ac")
+		"frame":
+			_frame_next()
 		"eps":
 			Sfx.play("click")
 			hud.toast_msg("잠겨 있어요. 전기 배선실이라 들어갈 수 없어요")
@@ -2182,6 +2187,71 @@ func _photo_where() -> String:
 	return _photo_dir()
 
 
+## 내 방 frame: E steps through your photos, newest first, then back to the print.
+func _frame_next() -> void:
+	var list := _photo_list(40)
+	if list.is_empty():
+		hud.toast_msg("아직 찍은 사진이 없어요. %s 사진을 찍으면 여기에 걸 수 있어요" % ("오른쪽 위 [사진]으로" if Save.mobile() else "P를 눌러"), 4.0)
+		return
+	var cf := ConfigFile.new()
+	cf.load("user://frame.cfg")
+	var i := list.find(str(cf.get_value("frame", "photo", "")))
+	var nxt := "" if i == list.size() - 1 else str(list[i + 1])
+	cf.set_value("frame", "photo", nxt)
+	cf.save("user://frame.cfg")
+	floors.show_room_photo(nxt)
+	Sfx.play("rustle", -6.0)
+	hud.toast_msg("액자에 원래 그림을 걸었어요" if nxt == "" else "액자에 사진을 걸었어요 (%d / %d)" % [i + 2, list.size()], 2.5)
+
+
+func _frame_load() -> void:
+	if testing:
+		return
+	var cf := ConfigFile.new()
+	if cf.load("user://frame.cfg") == OK:
+		floors.show_room_photo(str(cf.get_value("frame", "photo", "")))
+
+
+## 선물함: a coin code or a plush code, typed or pasted.
+func _redeem(code: String, from: String) -> void:
+	var cg := Save.parse_coin_gift(code)
+	if cg.has("used"):
+		hud.page_note = "이미 받은 선물이에요."
+		hud.show_menu("giftbox", "", from)
+		return
+	if cg.has("coins"):
+		if not Save.take_coin_gift(cg):
+			hud.page_note = "코인은 %d개까지만 모여요. 코인을 조금 쓰고 다시 받아 주세요." % Save.COIN_CAP
+			hud.show_menu("giftbox", "", from)
+			return
+		Sfx.play("coin")
+		hud.page_note = "선물로 코인 %d개를 받았어요." % int(cg.coins)
+		hud.toast_msg("선물로 코인 %d개를 받았어요" % int(cg.coins), 3.5)
+		hud.show_menu("giftbox", "", from)
+		_card("gift")
+		return
+	var g := Save.parse_gift(code)
+	if g.is_empty():
+		hud.page_note = "선물 코드를 읽지 못했어요. 코드를 처음부터 끝까지 넣었는지 확인해 주세요."
+		hud.show_menu("giftbox", "", from)
+	elif g.has("used"):
+		hud.page_note = "이미 받은 선물이에요."
+		hud.show_menu("giftbox", "", from)
+	else:
+		var gt := Plush.by_id(g.id)
+		var first := int(Save.data.owned.get(gt.id, 0)) == 0
+		var done := Save.take_gift(g)
+		hud.hide_menu()
+		Sfx.play("win")
+		_detail_list = [gt]
+		_detail_i = 0
+		hud.viewer.show_plush(gt, int(Save.data.owned.get(gt.id, 0)), str(Save.data.first.get(gt.id, "")), 0, 1, "선물로 받았어요!" + (" 처음 보는 인형이에요" if first else ""))
+		_card("gift")
+		if first:
+			_card("new_kind")
+		_after_gain(done, 1.0)
+
+
 ## Newest photos first.
 func _photo_list(limit := 6) -> Array:
 	var dir := _photo_dir()
@@ -2261,6 +2331,18 @@ func _notification(what: int) -> void:
 
 
 func _on_act(a: String) -> void:
+	if a.begins_with("coin_gift:"):
+		var cn := int(a.substr(10))
+		var code := Save.coin_gift_code(cn)
+		if code == "":
+			Sfx.play("fail")
+			hud.page_note = "코인이 모자라요. 코인 %d개가 있어야 해요." % cn
+		else:
+			Sfx.play("coin")
+			DisplayServer.clipboard_set(code)
+			hud.page_note = "코드  %s\n복사해 두었어요. 친구가 선물함에 넣으면 코인 %d개를 받아요. 코드 하나는 한 번만 받을 수 있어요." % [code, cn]
+		hud.show_menu("coin_gift", "", a)
+		return
 	if a.begins_with("buy:"):
 		var item := a.substr(4)
 		var price := int(Save.SHOP[item][2])
@@ -2351,6 +2433,8 @@ func _on_act(a: String) -> void:
 			if got > 0:
 				Sfx.play("coin")
 				hud.toast_msg("시간 선물로 코인 %d개를 받았어요" % got, 3.0)
+			else:
+				hud.toast_msg("다음 시간 선물까지 %d분 남았어요" % maxi(1, ceili(Save.hour_left() / 60.0)), 3.0)
 			hud.show_menu("changer", "", "hourly")
 		"frame+", "frame-":
 			_step("frame", 1 if a.ends_with("+") else -1, 0, 3, true)
@@ -2366,6 +2450,9 @@ func _on_act(a: String) -> void:
 		"detail":
 			_detail()
 		"exchange":
+			if int(Save.dupes()[0]) <= 0:
+				hud.toast_msg("겹친 인형이 없어요. 한 종류에 하나씩은 남겨 둬요", 3.0)
+				return
 			var ex := Save.exchange()
 			Sfx.play("coin")
 			var full := " (코인은 %d개까지 모여요)" % Save.COIN_CAP if int(ex[1]) < int(Save.dupes()[1]) else ""
@@ -2383,35 +2470,18 @@ func _on_act(a: String) -> void:
 		"ending":
 			hud.hide_menu()
 			_ending()
-		"gift":
+		"gift", "coin_gift", "giftbox":
 			hud.page_note = ""
-			hud.show_menu("gift")
+			hud.show_menu(a)
+		"gift_redeem":
+			_redeem(hud.gift_edit.text if hud.gift_edit != null and is_instance_valid(hud.gift_edit) else "", "gift_redeem")
 		"gift_pick":
 			hud.hide_menu()
 			_pick_open("gift")
 			if _pick == "":
 				hud.show_menu("gift")
 		"gift_take":
-			var g := Save.parse_gift(DisplayServer.clipboard_get())
-			if g.is_empty():
-				hud.page_note = "선물 코드를 읽지 못했어요. 코드를 처음부터 끝까지 복사했는지 확인해 주세요."
-				hud.show_menu("gift", "", "gift_take")
-			elif g.has("used"):
-				hud.page_note = "이 기기에서 이미 받은 선물이에요."
-				hud.show_menu("gift", "", "gift_take")
-			else:
-				var gt := Plush.by_id(g.id)
-				var first := int(Save.data.owned.get(gt.id, 0)) == 0
-				var done := Save.take_gift(g)
-				hud.hide_menu()
-				Sfx.play("win")
-				_detail_list = [gt]
-				_detail_i = 0
-				hud.viewer.show_plush(gt, int(Save.data.owned.get(gt.id, 0)), str(Save.data.first.get(gt.id, "")), 0, 1, "선물로 받았어요!" + (" 처음 보는 인형이에요" if first else ""))
-				_card("gift")
-				if first:
-					_card("new_kind")
-				_after_gain(done, 1.0)
+			_redeem(DisplayServer.clipboard_get(), "gift_take")
 		"transfer":
 			hud.page_note = ""
 			hud.show_menu("transfer")
@@ -2502,7 +2572,7 @@ func _switch(i: int) -> void:
 
 ## Keys while looking at the air conditioner's controller.
 func _ac_key(e: InputEvent) -> bool:
-	for p in [["use", "power"], ["m_fwd", "up"], ["m_back", "down"], ["m_left", "mode-"], ["m_right", "mode+"], ["view", "fan"]]:
+	for p in [["use", "power"], ["m_fwd", "up"], ["m_back", "down"], ["m_left", "mode-"], ["m_right", "mode+"], ["view", "fan"], ["drop", "swing"], ["page_prev", "swing"], ["take", "timer"], ["page_next", "timer"]]:
 		if e.is_action_pressed(p[0]):
 			floors.ac_press(p[1])
 			return true

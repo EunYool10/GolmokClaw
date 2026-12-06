@@ -334,3 +334,9 @@ func _build() -> void:
 		var t := float(i) / RATE
 		a[i] = 0.2 * sin(TAU * 150.0 * t) * (0.7 + 0.3 * sin(TAU * 8.0 * t)) + 0.1 * _saw(300.0 * t) + 0.04 * _noise()
 	streams["whir"] = _wav(a, true)
+
+	a = _buf(2.0)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = 0.22 * _dark(0.05) + 0.025 * sin(TAU * 60.0 * t)
+	streams["air"] = _wav(a, true)

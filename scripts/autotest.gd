@@ -75,6 +75,18 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await devroom()
 	if args.has("v162"):
 		await v162()
+	if args.has("v163"):
+		await v163()
+	if args.has("eggshot"):
+		main._start_walk()
+		await _wait(3.0)
+		var m2: Node3D = main.machines[2]
+		await _free(m2.global_transform * Vector3(0.0, 1.25, 0.75), m2.global_transform * Vector3(0.0, 1.0, 0.0), "egg_front")
+		await _free(m2.global_transform * Vector3(-0.75, 1.3, 0.45), m2.global_transform * Vector3(-0.1, 0.98, 0.05), "egg_left")
+	if args.has("zfight"):
+		await zfight()
+	if args.has("shapes"):
+		shapes_report()
 	if args.has("feel"):
 		await feel()
 	if args.has("touchtest"):
@@ -1056,3 +1068,122 @@ func v162() -> void:
 	await _wait(0.3)
 	await _shot("menu_records")
 	main._unpause()
+
+
+## Visual size against collision size for every plush type (eggs summarised).
+func shapes_report() -> void:
+	var ks: Array = []
+	for set_id in Plush.SETS.keys():
+		var lst: Array = Plush.in_set(set_id)
+		for t in lst:
+			var ab := Plush.mesh(t).get_aabb()
+			var lo := Vector3(INF, INF, INF)
+			var hi := -lo
+			for e in Plush.shapes(t):
+				var r: float = e[0]
+				var c: Vector3 = e[1]
+				lo = lo.min(c - Vector3.ONE * r)
+				hi = hi.max(c + Vector3.ONE * r)
+			var ext := hi - lo
+			var k := minf(ab.size.x / ext.x, minf(ab.size.y / ext.y, ab.size.z / ext.z))
+			ks.append(k)
+			if set_id != "eggs" or t == lst[0]:
+				print("SHAPE %s %s vis=%s col=%s k=%.2f" % [set_id, t.id, str(ab.size.snapped(Vector3.ONE * 0.001)), str(ext.snapped(Vector3.ONE * 0.001)), k])
+	ks.sort()
+	print("SHAPE k min %.2f median %.2f max %.2f (n=%d)" % [ks[0], ks[ks.size() / 2], ks[-1], ks.size()])
+
+
+## Boxes whose faces lie in the same plane, facing the same way, with different materials: they flicker.
+func zfight() -> void:
+	main._start_walk()
+	await _wait(0.5)
+	var items: Array = []
+	for n in main.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.has_meta("box"):
+			continue
+		var b := mi.global_basis
+		var aligned := true
+		for ax in 3:
+			var v: Vector3 = b[ax].normalized().abs()
+			if maxf(v.x, maxf(v.y, v.z)) < 0.999:
+				aligned = false
+		if aligned:
+			items.append([mi.global_transform * mi.get_aabb(), mi])
+	items.sort_custom(func(p, q): return (p[0] as AABB).position.x < (q[0] as AABB).position.x)
+	var hits := 0
+	for i in items.size():
+		var a: AABB = items[i][0]
+		var ma: Material = (items[i][1] as MeshInstance3D).get_active_material(0)
+		var j := i + 1
+		while j < items.size() and (items[j][0] as AABB).position.x <= a.end.x + 0.001:
+			var c: AABB = items[j][0]
+			var mc: Material = (items[j][1] as MeshInstance3D).get_active_material(0)
+			j += 1
+			if ma == mc:
+				continue
+			for ax in 3:
+				var u := (ax + 1) % 3
+				var w := (ax + 2) % 3
+				var ou := minf(a.end[u], c.end[u]) - maxf(a.position[u], c.position[u])
+				var ow := minf(a.end[w], c.end[w]) - maxf(a.position[w], c.position[w])
+				if ou <= 0.01 or ow <= 0.01:
+					continue
+				for sd in 2:
+					var fa: float = a.end[ax] if sd == 1 else a.position[ax]
+					var fc: float = c.end[ax] if sd == 1 else c.position[ax]
+					if absf(fa - fc) < 0.0008:
+						hits += 1
+						var col := func(m: Material) -> String: return (m as BaseMaterial3D).albedo_color.to_html(false) if m is BaseMaterial3D else "?"
+						print("ZFIGHT ax%d%s plane=%.3f  A %s %s #%s  B %s %s #%s" % [ax, "+" if sd == 1 else "-", fa, str(a.get_center().snapped(Vector3.ONE * 0.001)), str(a.size.snapped(Vector3.ONE * 0.001)), col.call(ma), str(c.get_center().snapped(Vector3.ONE * 0.001)), str(c.size.snapped(Vector3.ONE * 0.001)), col.call(mc)])
+	print("ZFIGHT total %d (boxes %d)" % [hits, items.size()])
+
+
+func v163() -> void:
+	main._start_walk()
+	await _wait(0.5)
+	Save.data.coins = 30
+	var code := Save.coin_gift_code(10)
+	_check(code != "" and int(Save.data.coins) == 20, "coin gift code takes coins " + code)
+	var g := Save.parse_coin_gift(code.to_lower())
+	_check(int(g.get("coins", 0)) == 10, "coin gift code reads (typed lower case)")
+	_check(Save.take_coin_gift(g) and int(Save.data.coins) == 30, "coin gift received")
+	_check(Save.parse_coin_gift(code).has("used"), "coin gift only once")
+	_check(Save.parse_coin_gift("CN-10-ABCDEF-000000").is_empty(), "bad coin code refused")
+	await _free(Vector3(-1.37, 1.45, -3.1), Vector3(-1.37, 1.45, -3.8), "staff_notice")
+	await _free(Vector3(-1.1, 1.6, -2.3), Vector3(-1.5, 0.25, -3.6), "mop")
+	await _free(Vector3(-3.5, 1.1, 3.5), Vector3(-4.42, 0.5, 4.1), "extinguisher")
+	await _free(Vector3(-1.0, 1.5, 2.7), Vector3(-2.0, 2.5, 3.75), "diffuser")
+	await _free(Vector3(3.9, 0.85, 1.6), Vector3(4.6, 0.72, 1.6), "changer_labels")
+	await _free(Vector3(-3.3, 1.45, 1.8), Vector3(-4.52, 1.45, 1.8), "eggbook")
+	var m1: Node3D = main.machines[0]
+	await _free(m1.global_transform * Vector3(-0.6, 0.8, 1.0), m1.global_transform * Vector3(-0.3, 0.6, 0.4), "machine_front")
+	var o := Floors.O2
+	await _free(o + Vector3(-1.0, 1.6, 0.6), o + Vector3(-2.5, 1.4, 0.6), "ltd_shelf")
+	var b := Floors.OB
+	await _free(b + Vector3(-5.2, 0.9, 0.9), b + Vector3(-5.38, 0.25, 1.66), "backpack")
+	main.floors.open_door("room")
+	await _free(Vector3(1.4, 1.6, -2.3), Vector3(3.05, 1.6, -2.95), "window")
+	await _free(Vector3(1.0, 1.7, -1.6), Vector3(2.5, 0.4, -3.1), "bed")
+	await _free(Vector3(1.0, 1.4, -2.2), Vector3(0.05, 1.1, -1.5), "door_jamb")
+	var pd: String = main._photo_dir()
+	DirAccess.make_dir_recursive_absolute(pd)
+	get_viewport().get_texture().get_image().save_png(pd.path_join("t1.png"))
+	main._frame_next()
+	await _free(Vector3(1.9, 1.5, -2.4), Vector3(1.9, 1.5, -1.2), "frame_photo")
+	await _free(Vector3(1.2, 0.8, -3.0), Vector3(1.4, 0.3, -4.0), "outlet")
+	main._set_mode("walk")
+	main._enter_inspect("ac")
+	main.floors.ac_press("power")
+	main.floors.ac_press("timer")
+	main.floors.ac_press("fan")
+	main.floors.ac_press("fan")
+	await _wait(1.0)
+	await _shot("ac163")
+	main._set_mode("walk")
+	await _free(Vector3(0.9, 1.4, 0.6), Vector3(0.9, 2.6, 1.9), "ac_air")
+	for p in ["main", "gift", "coin_gift", "giftbox", "changer"]:
+		main.hud.show_menu(p, "walk")
+		await _wait(0.3)
+		await _shot("menu_" + p)
+	main.hud.hide_menu()

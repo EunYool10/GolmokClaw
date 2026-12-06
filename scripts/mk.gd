@@ -143,11 +143,15 @@ static func part(parent: Node3D, mesh: Mesh, pos: Vector3, m: Material, rot := V
 static func box(parent: Node3D, size: Vector3, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	var bv := bevel_of(minf(size.x, minf(size.y, size.z)))
 	var sm := m as StandardMaterial3D
+	var mi: MeshInstance3D
 	if bv > 0.0 and (sm == null or sm.albedo_texture == null or sm.uv1_triplanar):
-		return part(parent, bevel_box(size, bv), pos, m, rot)
-	var b := BoxMesh.new()
-	b.size = size
-	return part(parent, b, pos, m, rot)
+		mi = part(parent, bevel_box(size, bv), pos, m, rot)
+	else:
+		var b := BoxMesh.new()
+		b.size = size
+		mi = part(parent, b, pos, m, rot)
+	mi.set_meta("box", true)
+	return mi
 
 
 ## Edge size for a part whose thinnest side is t (0: too thin, keep it sharp).

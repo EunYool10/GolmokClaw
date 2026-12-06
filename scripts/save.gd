@@ -796,6 +796,62 @@ func admin_grant() -> void:
 	changed.emit()
 
 
+# --- 코인 선물 -------------------------------------------------------------------------
+
+const CODE_ABC := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+## A short coin gift code like CN-10-K3M9QZ-1A2B3C. The coins leave this account
+## (admins: any amount, nothing leaves). "" when there are not enough coins.
+func coin_gift_code(n: int) -> String:
+	if n <= 0 or n > COIN_CAP:
+		return ""
+	var admin := is_admin()
+	if not admin:
+		tick()
+		if int(data.coins) < n:
+			return ""
+	var nonce := ""
+	for i in 6:
+		nonce += CODE_ABC[randi() % CODE_ABC.length()]
+	var body := "%d-%s" % [n, nonce]
+	if not admin:
+		if int(data.coins) >= MAX_COINS and int(data.coins) - n < MAX_COINS:
+			data.coin_t = now()
+		data.coins = int(data.coins) - n
+		save()
+		changed.emit()
+	return "CN-" + body + "-" + (body + "golmok-coin").sha256_text().substr(0, 6).to_upper()
+
+
+## Reads a coin gift code. {"coins", "n"}, {"used": true}, or {} when it is not one.
+func parse_coin_gift(code: String) -> Dictionary:
+	var c := code.strip_edges().to_upper().replace(" ", "").replace("\n", "").replace("\r", "")
+	var parts := c.split("-")
+	if parts.size() != 4 or parts[0] != "CN" or not parts[1].is_valid_int():
+		return {}
+	var body := parts[1] + "-" + parts[2]
+	if (body + "golmok-coin").sha256_text().substr(0, 6).to_upper() != parts[3]:
+		return {}
+	var n := int(parts[1])
+	if n <= 0 or n > COIN_CAP:
+		return {}
+	if (data.gifts_in as Array).has("c" + parts[2]):
+		return {"used": true}
+	return {"coins": n, "n": "c" + parts[2]}
+
+
+## False when the coins would go over the cap; the code stays unused then.
+func take_coin_gift(g: Dictionary) -> bool:
+	if int(data.coins) + int(g.coins) > COIN_CAP:
+		return false
+	data.gifts_in.append(g.n)
+	if (data.gifts_in as Array).size() > 300:
+		data.gifts_in = (data.gifts_in as Array).slice(-300)
+	give_coins(int(g.coins))
+	return true
+
+
 ## Admin: a gift code for any plush, as many as wanted; nothing leaves the collection.
 func gift_code_admin(id: String) -> String:
 	if not is_admin() or not Plush.has_id(id):

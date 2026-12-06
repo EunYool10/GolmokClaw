@@ -257,7 +257,7 @@ func _build_cabinet() -> void:
 	Mk.box(self, Vector3(0.30, 0.36, 0.92), Vector3(-0.31, 0.20, 0), body)
 	Mk.box(self, Vector3(0.30, 0.50, 0.60), Vector3(-0.31, 0.63, -0.16), body)
 	Mk.box(self, Vector3(0.02, 0.50, 0.32), Vector3(-0.45, 0.63, 0.30), body)
-	Mk.box(self, Vector3(0.02, 0.50, 0.32), Vector3(-0.17, 0.63, 0.30), dark)
+	Mk.box(self, Vector3(0.018, 0.48, 0.3), Vector3(-0.171, 0.63, 0.29), dark)
 	Mk.box(self, Vector3(0.30, 0.26, 0.02), Vector3(-0.31, 0.75, 0.45), body)
 	Mk.box(self, Vector3(0.30, 0.02, 0.02), Vector3(-0.31, 0.39, 0.45), chrome)
 	Mk.box(self, Vector3(0.03, 0.24, 0.02), Vector3(-0.425, 0.51, 0.45), body)
@@ -280,7 +280,7 @@ func _build_cabinet() -> void:
 	# deck under the play floor (open over the chute)
 	Mk.box(self, Vector3(0.66, 0.105, 0.92), Vector3(0.13, 0.9325, 0), body)
 	Mk.box(self, Vector3(0.26, 0.105, 0.64), Vector3(-0.33, 0.9325, -0.14), body)
-	Mk.box(self, Vector3(0.24, 0.105, 0.02), Vector3(-0.32, 0.9325, 0.19), body)
+	Mk.box(self, Vector3(0.23, 0.105, 0.02), Vector3(-0.315, 0.9325, 0.19), body)
 	Mk.box(self, Vector3(0.02, 0.105, 0.28), Vector3(-0.45, 0.9325, 0.32), body)
 
 	# bands, coin box door, kick plate, feet

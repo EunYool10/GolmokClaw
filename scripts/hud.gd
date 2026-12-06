@@ -60,6 +60,12 @@ var frame_art: FrameArt
 ## Set by the game before it opens a page that needs it (기록 옮기기).
 var pending: Dictionary = {}
 var page_note := ""
+var title_l: Label
+var gift_edit: LineEdit
+const TITLES := {"main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
+	"changer": "동전 교환기", "shop": "꾸미기 가게", "gift": "선물", "coin_gift": "코인 선물", "giftbox": "선물함",
+	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
+	"reset": "기록 지우기"}
 var _blink := 0.0
 var _keys_sig := ""
 var _prompt_sig := ""
@@ -534,7 +540,8 @@ func _build_menu() -> void:
 	var head := HBoxContainer.new()
 	vb.add_child(head)
 	var h1 := Label.new()
-	h1.text = "점검 메뉴"
+	title_l = h1
+	h1.text = "메뉴"
 	_style(h1, Mk.ui_b, 33, AMBER)
 	head.add_child(h1)
 	var sp := Control.new()
@@ -651,13 +658,15 @@ func show_menu(p: String, context := "", keep := "") -> void:
 		c.queue_free()
 	var first: Button = null
 	var mob := Save.mobile()
+	if title_l != null:
+		title_l.text = str(TITLES.get(p, "메뉴"))
 	match p:
 		"main":
 			first = _row("계속하기", "resume")
 			if ctx == "machine":
 				_row("기계에서 물러나기", "leave")
 			_row("사진첩", "album")
-			_row("인형 선물", "gift")
+			_row("선물", "gift")
 			_row("설정", "settings")
 			var acc := str(Save.data.account)
 			_row(_pair("계정 · 기록", "로그인 안 함" if acc == "" else acc.get_slice("@", 0)), "records")
@@ -765,20 +774,10 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			var nx := Save.next_coin()
 			_note("내 코인 %d개 · %s" % [int(Save.data.coins), "가득 찼어요" if nx <= 0.0 else "다음 코인까지 %d초" % ceili(nx)])
 			var hl := Save.hour_left()
-			if hl <= 0.0:
-				first = _row("시간 선물 받기 · 코인 %d개" % Save.HOURLY, "hourly")
-			else:
-				_note("다음 시간 선물까지 %d분" % ceili(hl / 60.0))
+			first = _row(_pair("시간 선물 받기", ("코인 %d개" % Save.HOURLY) if hl <= 0.0 else ("%d분 뒤" % ceili(hl / 60.0))), "hourly")
 			var d := Save.dupes()
-			if int(d[0]) > 0:
-				var ex := _row("겹친 인형 바꾸기  %d개 → 코인 %d개" % [d[0], d[1]], "exchange")
-				if first == null:
-					first = ex
-			else:
-				_note("겹친 인형이 생기면 여기서 코인으로 바꿀 수 있어요. 한 종류에 하나씩은 남겨 둬요.")
-			var rc := _row("내 기록 영수증 뽑기", "receipt")
-			if first == null:
-				first = rc
+			_row(_pair("겹친 인형 바꾸기", ("%d개 → 코인 %d개" % [d[0], d[1]]) if int(d[0]) > 0 else "없음"), "exchange")
+			_row("내 기록 영수증 뽑기", "receipt")
 			_row("도장 카드 보기", "card")
 			_row("꾸미기 가게", "shop")
 			_row("닫기", "resume")
@@ -795,12 +794,40 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					first = b4
 			_row("돌아가기", "changer")
 		"gift":
-			_note("겹친 인형 하나를 선물 코드로 만들어 친구에게 보내요. 코드를 만들면 그 인형은 내 기록에서 하나 빠져요. 받은 코드는 아래에서 붙여 넣으면 돼요.")
+			_note("인형이나 코인을 선물 코드로 만들어 친구에게 보내요. 받은 코드는 선물함에 넣어요.")
 			if page_note != "":
 				_note(page_note)
-			first = _row("선물할 인형 고르기", "gift_pick")
-			_row("받은 선물 코드 붙여 넣기", "gift_take")
+			first = _row("인형 선물하기", "gift_pick")
+			_row("코인 선물하기", "coin_gift")
+			_row("선물함", "giftbox")
 			_row("돌아가기", "back")
+		"coin_gift":
+			var admin := Save.is_admin()
+			_note("관리자는 코인이 없어도 얼마든지 만들 수 있어요." if admin else "내 코인 %d개. 고른 만큼 내 코인에서 빠지고, 코드를 넣은 사람이 받아요." % int(Save.data.coins))
+			if page_note != "":
+				_note(page_note)
+			var amounts := [5, 10, 20, 50]
+			if admin:
+				amounts.append(Save.COIN_CAP)
+			for n in amounts:
+				var b5 := _row(_pair("코인 %d개" % n, "" if admin or int(Save.data.coins) >= n else "모자라요"), "coin_gift:%d" % n)
+				if first == null:
+					first = b5
+			_row("돌아가기", "gift")
+		"giftbox":
+			_note("받은 선물 코드를 넣어요. 코인 코드는 직접 쳐도 되고, 인형 코드는 길어서 복사해 붙여 넣는 게 편해요.")
+			if page_note != "":
+				_note(page_note)
+			gift_edit = LineEdit.new()
+			gift_edit.placeholder_text = "예: CN-10-ABCDEF-1A2B3C"
+			gift_edit.custom_minimum_size = Vector2(0, 56)
+			gift_edit.add_theme_font_override("font", Mk.ui)
+			gift_edit.add_theme_font_size_override("font_size", 26)
+			gift_edit.text_submitted.connect(func(_t: String) -> void: act.emit("gift_redeem"))
+			list.add_child(gift_edit)
+			first = _row("넣은 코드로 받기", "gift_redeem")
+			_row("복사한 코드 붙여 넣고 받기", "gift_take")
+			_row("돌아가기", "gift")
 		"update":
 			var up: Updater = get_parent().updater
 			match up.state:
@@ -1216,6 +1243,8 @@ func back_page() -> String:
 			return "transfer"
 		"shop":
 			return "changer"
+		"coin_gift", "giftbox":
+			return "gift"
 	return "main"
 
 
