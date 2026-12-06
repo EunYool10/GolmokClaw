@@ -64,6 +64,13 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v14()
 	if args.has("v16"):
 		await v16()
+	if args.has("layout"):
+		await layout()
+	if args.has("board"):
+		main._start_walk()
+		main._enter_inspect("board")
+		await _wait(1.2)
+		await _shot("board")
 	if args.has("devroom"):
 		await devroom()
 	if args.has("feel"):
@@ -317,10 +324,10 @@ func feel() -> void:
 	_key("leave", false)
 	await _wait(0.9)
 	_check(main.mode == "walk", "Q로 물러나기")
-	main.player.global_position = Vector3(-3.45, 0, 1.6)
-	main.yaw = deg_to_rad(90)
+	main.player.global_position = Vector3(3.6, 0, 1.6)
+	main.yaw = deg_to_rad(-90)
 	await _hold("fwd", 2.5)
-	_check(main.player.global_position.x > -4.15, "동전 교환기에 막힘 x=%.2f" % main.player.global_position.x)
+	_check(main.player.global_position.x < 4.45, "동전 교환기에 막힘 x=%.2f" % main.player.global_position.x)
 	main.player.global_position = Vector3(0.3, 0, 3.0)
 	main.yaw = PI
 	await _hold("fwd", 3.0)
@@ -648,7 +655,7 @@ func v14() -> void:
 	main._start_walk()
 	await _wait(0.4)
 	# capsule
-	_look(Vector3(-4.15, 0, 3.0), 0.0, -0.25)
+	_look(Vector3(-3.45, 0, 0.6), 0.0, -0.25)
 	main.yaw = deg_to_rad(180)
 	await _wait(0.6)
 	await _shot("capsule_machine")
@@ -912,6 +919,42 @@ func v16() -> void:
 	await _wait(0.3)
 	await _shot("login_error")
 	main.hud.hide_login()
+
+
+## Furniture that collides with furniture (or pokes through a wall), from the blockers, and the shop's walls.
+func layout() -> void:
+	main._start_walk()
+	var boxes: Array = []
+	for sb in main.find_children("*", "StaticBody3D", true, false):
+		var b := sb as StaticBody3D
+		if b.collision_layer != 8:
+			continue
+		for cs in b.get_children():
+			if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:
+				var sz: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size
+				if sz.x >= 2.5 or sz.z >= 2.5:
+					continue
+				boxes.append([(cs as CollisionShape3D).global_transform * AABB(-sz / 2.0, sz), b.global_position])
+	var bad := 0
+	for i in boxes.size():
+		for j in range(i + 1, boxes.size()):
+			var a: AABB = boxes[i][0]
+			var c: AABB = boxes[j][0]
+			if a.intersects(c):
+				var v := a.intersection(c).get_volume()
+				if v > 0.002:
+					bad += 1
+					print("OVERLAP %s %s  %.3f" % [str(boxes[i][1]), str(boxes[j][1]), v])
+	_check(bad == 0, "가구끼리 겹치지 않음 (%d곳)" % bad)
+	for sh in [["back", Vector3(0.2, 0, 3.6), 0.0, -0.08], ["left", Vector3(-1.0, 0, 1.7), 90.0, -0.06], ["right", Vector3(1.6, 0, 1.6), -90.0, -0.06],
+			["front", Vector3(0.0, 0, 0.9), 180.0, 0.02], ["clock", Vector3(-1.85, 0, 3.4), 180.0, 0.5]]:
+		_look(sh[1], sh[2], sh[3])
+		await _wait(0.6)
+		await _shot("layout_" + str(sh[0]))
+	main._pause("main")
+	await _wait(0.3)
+	await _shot("menu")
+	main._unpause()
 
 
 func devroom() -> void:

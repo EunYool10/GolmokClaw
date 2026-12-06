@@ -7,6 +7,8 @@ static var _fuzz: NoiseTexture2D
 static var font_b: Font
 static var font_r: Font
 static var font_pen: Font
+## Handwriting (개구체): chalkboards and the developer's room.
+static var font_hand: Font
 ## Pixel font for the machine displays (smooth, for 3D) and for the screen UI (crisp).
 static var dot: Font
 static var dot_b: Font
@@ -20,6 +22,7 @@ static func load_fonts() -> void:
 	font_b = load("res://assets/fonts/NanumGothic-Bold.ttf")
 	font_r = load("res://assets/fonts/NanumGothic-Regular.ttf")
 	font_pen = load("res://assets/fonts/NanumPenScript-Regular.ttf")
+	font_hand = load("res://assets/fonts/Gaegu-Bold.ttf")
 	dot = load("res://assets/fonts/Galmuri11.ttf")
 	dot_b = load("res://assets/fonts/Galmuri11-Bold.ttf")
 	ui = _crisp(dot)
@@ -356,7 +359,8 @@ static func aim_z(n: Node3D, d: Vector3, roll := 0.0) -> void:
 static func label(parent: Node3D, text: String, pos: Vector3, px: int, c: Color, f: Font = null, ps := 0.0005) -> Label3D:
 	load_fonts()
 	var l := Label3D.new()
-	l.text = text
+	# an empty line keeps its height only with something on it
+	l.text = text.replace("\n\n", "\n \n").replace("\n\n", "\n \n")
 	l.font = f if f != null else font_b
 	l.font_size = px
 	l.pixel_size = ps

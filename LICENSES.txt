@@ -36,3 +36,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    Copyright (c) 2019–2024 Lee Minseo (quiple@quiple.dev)
    https://github.com/quiple/galmuri
    전문: assets/fonts/Galmuri-OFL.txt
+4) 글꼴: 개구 Gaegu (SIL Open Font License 1.1)
+   Copyright 2018 The Gaegu Project Authors
+   https://github.com/JAMO-TYPE/gaegu
+   전문: assets/fonts/Gaegu-OFL.txt

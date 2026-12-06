@@ -1,17 +1,17 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "Google 로그인과 기기 사이 기록 맞추기, 매주 바뀌는 한정판 에그, 시간 선물과 바닥 코인, 서울 날씨, 더 넓어진 가게",
+  "notes": "기계 · 선반 배치 정리, 동네 날씨 칠판, 디지털 시계, 에그 뽑기 반복 문제 수정",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.0/GolmokClaw-1.6.0-windows.zip",
-      "sha256": "53221affa14b4afa75b392a4cccb7ae5833025ddad14535cf34b811c0bf7e530",
-      "size": 50914631
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.1/GolmokClaw-1.6.1-windows.zip",
+      "sha256": "fcb8f6857b5b4fdea43f7f5bd5644733cad7c2ff6c7798382cf545295f85741f",
+      "size": 52586243
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.0/GolmokClaw-1.6.0.apk",
-      "sha256": "3beb2e14f0dc860dfb3a88e78c678885482cf52ddac7a160b7556b289896ee9c",
-      "size": 39612173
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.1/GolmokClaw-1.6.1.apk",
+      "sha256": "1a1d1cd1d6f997c5ae7c660dc92c71084a70f712fda6dbd005fceef2935d0c08",
+      "size": 41291745
     }
   }
 }

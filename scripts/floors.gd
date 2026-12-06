@@ -72,6 +72,11 @@ var _coin_t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _bulb: OmniLight3D
 var _time := 0.0
+var _clk_t := 0.0
+var clock_l: Label3D
+var clock_d: Label3D
+var keys_node: Node3D
+const WEEK := ["일", "월", "화", "수", "목", "금", "토"]
 
 
 func _process(dt: float) -> void:
@@ -80,6 +85,10 @@ func _process(dt: float) -> void:
 		var n: Node3D = fc[0]
 		n.rotation.y += dt * 1.2
 		(n.get_child(0) as Node3D).scale = Vector3.ONE * (0.6 + 0.4 * absf(sin(_time * 2.4 + float(fc[1]))))
+	_clk_t -= dt
+	if _clk_t <= 0.0:
+		_clk_t = 1.0
+		_tick_clock()
 	_coin_t -= dt
 	if _coin_t <= 0.0:
 		_coin_t = 30.0
@@ -203,15 +212,15 @@ func build(day: int, hour: int) -> void:
 	_keys_board()
 	_stamp_card()
 	capsule = Capsule.new()
-	capsule.position = Vector3(-4.15, 0, 4.18)
-	capsule.rotation_degrees.y = 180.0
+	capsule.position = Vector3(-3.45, 0, -0.79)
+	capsule.rotation_degrees.y = 0.0
 	add_child(capsule)
 	capsule.build()
 	for k in 2:
 		spawn_floor_coin()
 	_coin_t = 240.0
-	_block(Vector3(0.56, 1.6, 0.5), Vector3(-4.15, 0.8, 4.18))
-	_usable("capsule", Vector3(0.5, 0.9, 0.12), Vector3(-4.15, 0.6, 3.93))
+	_block(Vector3(0.56, 1.6, 0.5), Vector3(-3.45, 0.8, -0.79))
+	_usable("capsule", Vector3(0.5, 0.9, 0.12), Vector3(-3.45, 0.6, -0.57))
 	apply_weather()
 	refresh()
 
@@ -341,7 +350,7 @@ func _corridor() -> void:
 	Mk.box(pv, Vector3(0.03, 0.2, 0.04), Vector3(0.58, 1.0, 0.042), Mk.chrome())
 	_lock(pv, "up", 0.58)
 	_note(pv, "up", Vector3(0.3, 1.33, 0.026), 0.0, 0.32)
-	_block(Vector3(0.9, 2.0, 1.92), Vector3(-0.425, 1.0, -2.89))
+	_block(Vector3(0.86, 2.0, 1.92), Vector3(-0.45, 1.0, -2.89))
 	_usable("up", Vector3(0.65, 2.0, 0.12), Vector3(-0.425, 1.0, -1.92))
 
 	# back wall: staff notices, a mop bucket, the fuse box
@@ -349,16 +358,17 @@ func _corridor() -> void:
 	Mk.box(self, Vector3(0.68, 0.48, 0.01), Vector3(-1.37, 1.45, -3.797), Mk.mat(Color("#c49a66"), 0.95))
 	Mk.box(self, Vector3(0.52, 0.4, 0.003), Vector3(-1.37, 1.44, -3.79), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, -1.5))
 	_text(self, "직원 안내", Vector3(-1.37, 1.6, -3.786), 84, Color("#c8323d"), Mk.font_pen, 0.0006)
-	var rules := "1  인형이 14개보다 적으면 채워 넣기\n2  동전 교환기 화면 매일 보기\n3  2층 문은 STAFF 상위 키로만\n4  지하 창고 불은 꼭 끄고 나오기\n5  창고 안쪽 문은 열지 말 것"
-	var rl := _text(self, rules, Vector3(-1.37, 1.41, -3.786), 34, Color("#2b2723"), Mk.font_b, 0.0005)
+	var rules := "1  인형이 적으면 채워 넣기\n2  교환기 화면 매일 보기\n3  2층 문은 STAFF 상위 키로\n4  창고 불은 끄고 나오기\n5  창고 안쪽 문은 열지 말 것"
+	var rl := _text(self, rules, Vector3(-1.59, 1.41, -3.786), 54, Color("#2b2723"), Mk.font_b, 0.0005)
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	rl.line_spacing = 4
 	Mk.sph(self, 0.012, Vector3(-1.37, 1.64, -3.785), Mk.mat(Color("#c8323d"), 0.4), Vector3(1, 1, 0.5), 10)
 	Mk.cyl(self, 0.13, 0.28, Vector3(-1.05, 0.14, -3.6), Mk.mat(Color("#d9b43a"), 0.5), Vector3.ZERO, 0.11)
 	Mk.cyl(self, 0.012, 1.1, Vector3(-1.12, 0.62, -3.66), Mk.mat(Color("#9b6b43"), 0.7), Vector3(-10, 0, 14))
 	Mk.sph(self, 0.08, Vector3(-1.04, 0.2, -3.6), Mk.fabric(Color("#cfcac0")), Vector3(1, 0.5, 1), 12)
 	_block(Vector3(0.32, 1.0, 0.32), Vector3(-1.05, 0.5, -3.6))
 	Mk.box(self, Vector3(0.03, 0.36, 0.26), Vector3(-0.885, 1.6, -3.2), Mk.mat(Color("#9a9ea5"), 0.5, 0.4))
-	_text(self, "전기", Vector3(-0.9, 1.72, -3.2), 40, Color("#c8323d"), Mk.dot_b, 0.0006, -90.0)
+	_text(self, "전기", Vector3(-0.905, 1.72, -3.2), 40, Color("#c8323d"), Mk.dot_b, 0.0006, -90.0)
 
 	# one bare bulb
 	Mk.cyl(self, 0.006, 0.18, Vector3(-1.35, 2.81, -2.5), Mk.mat(Color("#1b1c1f"), 0.5))
@@ -373,20 +383,74 @@ func _corridor() -> void:
 
 ## Chalkboard by the front door: 오늘의 가게.
 func _shop_board() -> void:
-	var wood := Mk.mat(Color("#8a5f3c"), 0.7)
-	Mk.box(self, Vector3(1.12, 0.78, 0.04), Vector3(0.55, 1.58, 4.43), wood)
-	Mk.box(self, Vector3(1.02, 0.68, 0.01), Vector3(0.55, 1.58, 4.405), Mk.mat(Color("#2b3f36"), 0.95))
-	Mk.box(self, Vector3(1.0, 0.025, 0.05), Vector3(0.55, 1.18, 4.39), wood)
-	for i in 3:
-		Mk.cyl(self, 0.006, 0.06, Vector3(0.3 + i * 0.05, 1.205, 4.385), Mk.mat(Color("#f2efe6"), 0.9), Vector3(0, 0, 90))
-	board_l = _text(self, "", Vector3(0.55, 1.6, 4.398), 84, Color("#f2efe6"), Mk.font_b, 0.00062, 180.0)
-	board_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	board_l.line_spacing = -14
+	board_l = _chalkboard(Vector3(0.55, 1.58, 4.435), 180.0, 1.12, 0.78, 118)
 	_usable("board", Vector3(1.1, 0.78, 0.1), Vector3(0.55, 1.58, 4.38))
 
 
+## A wall chalkboard: wooden frame with screws, smudged slate, a chalk tray with chalk and an eraser.
+## Returns the chalk writing (left-aligned from the frame's inner edge, wraps inside the board).
+func _chalkboard(pos: Vector3, rot_y: float, w: float, h: float, px: int) -> Label3D:
+	var n := Node3D.new()
+	n.position = pos
+	n.rotation_degrees.y = rot_y
+	add_child(n)
+	var fw := 0.045
+	var wood := _surf("wood", 0.8, 0.62, "wood_n", 0.6, "", Color("#a06d45"))
+	Mk.box(n, Vector3(w - 0.02, h - 0.02, 0.012), Vector3(0, 0, -0.014), Mk.mat(Color("#3b2a1c"), 0.9))
+	Mk.box(n, Vector3(w - fw * 2.0 + 0.012, h - fw * 2.0 + 0.012, 0.006), Vector3(0, 0, -0.005), _slate_mat())
+	var screw := Mk.mat(Color("#b9b4aa"), 0.35, 0.8)
+	for sg in [-1.0, 1.0]:
+		Mk.box(n, Vector3(w, fw, 0.03), Vector3(0, sg * (h - fw) / 2.0, 0.0), wood)
+		Mk.box(n, Vector3(fw, h - fw * 2.0, 0.03), Vector3(sg * (w - fw) / 2.0, 0, 0.0), wood)
+		for tg in [-1.0, 1.0]:
+			Mk.cyl(n, 0.0055, 0.004, Vector3(sg * (w - fw) / 2.0, tg * (h - fw) / 2.0, 0.016), screw, Vector3(90, 0, 0), -1.0, 12)
+	# chalk tray along the bottom rail, a little chalk dust, four sticks and an eraser
+	var ty := -h / 2.0 + 0.002
+	Mk.box(n, Vector3(w * 0.9, 0.012, 0.075), Vector3(0, ty - 0.006, 0.02), wood)
+	Mk.box(n, Vector3(w * 0.9, 0.024, 0.008), Vector3(0, ty, 0.054), wood)
+	Mk.box(n, Vector3(w * 0.8, 0.002, 0.05), Vector3(0, ty + 0.001, 0.018), Mk.mat(Color("#cfd1ca"), 0.98))
+	var cols := [Color("#f4f2ea"), Color("#f4f2ea"), Color("#f3d35b"), Color("#f2a7b8")]
+	for i in cols.size():
+		Mk.cyl(n, 0.0055, 0.07 - i * 0.008, Vector3(-w * 0.32 + i * 0.085, ty + 0.0075, 0.022 + (i % 2) * 0.012), Mk.mat(cols[i], 0.95), Vector3(0, 8.0 - i * 7.0, 90), -1.0, 10)
+	Mk.box(n, Vector3(0.12, 0.02, 0.045), Vector3(w * 0.26, ty + 0.01, 0.024), Mk.fabric(Color("#4a4f5c")))
+	Mk.box(n, Vector3(0.12, 0.014, 0.045), Vector3(w * 0.26, ty + 0.027, 0.024), wood)
+	var l := Mk.label(n, "", Vector3(-w / 2.0 + fw + 0.045, 0.01, 0.001), px, Color(0.96, 0.95, 0.9, 0.93), Mk.font_hand, 0.00062)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.line_spacing = 4
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.width = (w - fw * 2.0 - 0.09) / 0.00062
+	return l
+
+
+static var _slate: StandardMaterial3D
+
+
+## Dark green slate with the cloudy marks old chalk leaves behind.
+static func _slate_mat() -> StandardMaterial3D:
+	if _slate != null:
+		return _slate
+	var nz := FastNoiseLite.new()
+	nz.frequency = 0.012
+	nz.fractal_octaves = 4
+	var g := Gradient.new()
+	g.set_color(0, Color("#1f2f28"))
+	g.set_color(1, Color("#41554b"))
+	g.add_point(0.62, Color("#293b33"))
+	var t := NoiseTexture2D.new()
+	t.width = 512
+	t.height = 384
+	t.seamless = true
+	t.noise = nz
+	t.color_ramp = g
+	_slate = StandardMaterial3D.new()
+	_slate.albedo_texture = t
+	_slate.roughness = 0.93
+	_slate.uv1_scale = Vector3(3, 2, 1)
+	return _slate
+
+
 func set_board(text: String) -> void:
-	board_l.text = text
+	board_l.text = text.replace("\n\n", "\n \n")
 
 
 # --- outside ------------------------------------------------------------------------
@@ -613,10 +677,9 @@ func _second_floor() -> void:
 
 	# this turn's board
 	var wood := Mk.mat(Color("#8a5f3c"), 0.7)
-	Mk.box(self, Vector3(0.96, 0.76, 0.04), o + Vector3(0.8, 1.62, -2.38), wood)
-	Mk.box(self, Vector3(0.86, 0.66, 0.01), o + Vector3(0.8, 1.62, -2.355), Mk.mat(Color("#2b3f36"), 0.95))
-	ltd_board_l = _text(self, "", o + Vector3(0.8, 1.64, -2.348), 78, Color("#f2efe6"), Mk.font_b, 0.00062)
-	ltd_board_l.line_spacing = -14
+	ltd_board_l = _chalkboard(o + Vector3(0.8, 1.62, -2.385), 0.0, 0.96, 0.76, 100)
+	ltd_board_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ltd_board_l.position.x = 0.0
 	_usable("ltdboard", Vector3(0.96, 0.76, 0.1), o + Vector3(0.8, 1.62, -2.33))
 
 	# display of every limited plush
@@ -765,13 +828,13 @@ func _storage() -> void:
 	# the inner door: 개발자 방
 	var pv := _door("dev", o + Vector3(-3.05, 0, 0.35), 0.7, 2.02, 90.0, 95.0, Mk.mat(Color("#8a5a3a"), 0.6))
 	Mk.box(pv, Vector3(0.3, 0.14, 0.004), Vector3(0.35, 1.6, 0.025), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, -2))
-	var dl := _text(pv, "개발자 방", Vector3(0.35, 1.6, 0.028), 96, Color("#2b2723"), Mk.font_pen, 0.0006)
+	var dl := _text(pv, "개발자 방", Vector3(0.35, 1.6, 0.028), 96, Color("#2b2723"), Mk.font_hand, 0.0006)
 	dl.rotation_degrees.z = -2
 	Mk.sph(pv, 0.025, Vector3(0.62, 1.0, 0.04), Mk.mat(Color("#d8b25a"), 0.3, 0.7), Vector3.ONE, 12)
 	Mk.sph(pv, 0.025, Vector3(0.62, 1.0, -0.04), Mk.mat(Color("#d8b25a"), 0.3, 0.7), Vector3.ONE, 12)
 	_lock(pv, "dev", 0.62)
 	_note(pv, "dev", Vector3(0.33, 1.34, 0.026), 0.0, 0.32)
-	var blk := _block(Vector3(0.14, 2.1, 0.72), o + Vector3(-3.05, 1.05, 0))
+	var blk := _block(Vector3(0.14, 2.1, 0.69), o + Vector3(-3.05, 1.05, 0))
 	doors.dev.block = blk
 	_usable("dev", Vector3(0.12, 2.0, 0.7), o + Vector3(-2.98, 1.0, 0))
 
@@ -931,7 +994,7 @@ func _dev_desk(o: Vector3) -> void:
 	Mk.box(mn, Vector3(0.708, 0.398, 0.001), Vector3(0, 0.362, -0.0045), Mk.glow(Color("#0f1d28"), 0.6))
 	Mk.box(mn, Vector3(0.712, 0.402, 0.001), Vector3(0, 0.362, -0.0036), _screen_glass())
 	Mk.sph(mn, 0.0022, Vector3(0.31, 0.15, -0.0045), Mk.glow(Color("#8fd0ff"), 2.0), Vector3.ONE, 6)
-	var scr := _text(mn, "골목 뽑기방\n\n> 서울 날씨 연결\n> 한정판 에그 순서 정하기\n> 다음 인형 그리는 중_", Vector3(0, 0.362, -0.0026), 30, Color("#9fe07c"), Mk.dot, 0.00052, 0.0, false)
+	var scr := _text(mn, "골목 뽑기방\n\n> 동네 날씨 연결\n> 한정판 에그 순서 정하기\n> 다음 인형 그리는 중_", Vector3(0, 0.362, -0.0026), 30, Color("#9fe07c"), Mk.dot, 0.00052, 0.0, false)
 	scr.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_light(mn.transform * Vector3(0, 0.36, 0.3), 1.3, 0.25, Color(0.62, 0.78, 1.0))
 	_usable("monitor", Vector3(0.74, 0.46, 0.1), mn.transform * Vector3(0, 0.36, -0.01), rad_to_deg(mn.basis.get_euler().y))
@@ -1030,7 +1093,7 @@ func _dev_desk(o: Vector3) -> void:
 	# the note
 	var note_p := o + Vector3(-4.5, 0.7645, 1.2)
 	Mk.box(self, Vector3(0.16, 0.003, 0.12), note_p, _surf("", 2.0, 0.95, "paper_n", 0.5, "", Color("#fbf3c8")), Vector3(0, 8, 0))
-	var nl := _text(self, "읽어 주세요", note_p + Vector3(0, 0.003, 0), 56, Color("#2b2723"), Mk.font_pen, 0.0005)
+	var nl := _text(self, "읽어 주세요", note_p + Vector3(0, 0.003, 0), 56, Color("#2b2723"), Mk.font_hand, 0.0005)
 	nl.rotation_degrees = Vector3(-90, 188, 0)
 	_usable("note", Vector3(0.3, 0.3, 0.3), note_p + Vector3(0, 0.035, 0))
 
@@ -1059,7 +1122,7 @@ func _dev_desk(o: Vector3) -> void:
 		var py := 1.62 - int(i / 3.0) * 0.2
 		var tilt: float = [-3.0, 2.0, -1.0, 3.0, -2.0, 1.5][i]
 		Mk.box(self, Vector3(0.14, 0.14, 0.003), o + Vector3(px, py, 1.7965), _surf("", 2.0, 0.95, "paper_n", 0.6, "", Color(memo_c[i])), Vector3(-3, 0, -tilt))
-		var ml := _text(self, str(memo[i]), o + Vector3(px, py, 1.792), 40, Color("#2b2723"), Mk.font_pen, 0.0005, 180.0)
+		var ml := _text(self, str(memo[i]), o + Vector3(px, py, 1.792), 40, Color("#2b2723"), Mk.font_hand, 0.0005, 180.0)
 		ml.rotation_degrees.z = tilt
 		ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ml.width = 250
@@ -1137,7 +1200,7 @@ func _dev_desk(o: Vector3) -> void:
 		for sw in [-1.0, 1.0]:
 			Mk.cyl(ch, 0.024, 0.012, dir * (0.285 + sw * 0.013) + Vector3(0, 0.024, 0), Mk.mat(Color("#121314"), 0.55), Vector3(0, -rad_to_deg(a), 90), -1.0, 14)
 	_blob(chair_p, 0.18, 0.18, 0.16, 0.72)
-	_block(Vector3(1.5, 1.0, 0.72), o + Vector3(-3.975, 0.5, 1.47))
+	_block(Vector3(1.44, 1.0, 0.72), o + Vector3(-3.95, 0.5, 1.47))
 	_block(Vector3(0.52, 1.0, 0.52), chair_p + Vector3(0, 0.5, 0))
 
 
@@ -1220,7 +1283,7 @@ func _dev_shelf(o: Vector3) -> void:
 		Mk.box(self, Vector3(0.27, 0.17, 0.1), o + Vector3(px, py, 1.74), Mk.fabric(Color("#cdbd9c")))
 		Mk.box(self, Vector3(0.27, 0.014, 0.102), o + Vector3(px, py + 0.08, 1.74), Mk.fabric(Color("#e6dcc6")))
 	Mk.box(self, Vector3(0.3, 0.07, 0.003), o + Vector3(-5.95, 1.99, 1.797), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, 1.5))
-	var pl := _text(self, "처음 만든 인형들", o + Vector3(-5.95, 1.99, 1.794), 90, Color("#2b2723"), Mk.font_pen, 0.0006, 180.0)
+	var pl := _text(self, "처음 만든 인형들", o + Vector3(-5.95, 1.99, 1.794), 90, Color("#2b2723"), Mk.font_hand, 0.0006, 180.0)
 	pl.rotation_degrees.z = 1.5
 
 
@@ -1986,13 +2049,13 @@ func _my_room() -> void:
 	Mk.box(self, Vector3(0.9, 0.14, 1.88), Vector3(2.5, 0.37, -2.98), Mk.fabric(Color("#f7f6f1")))
 	Mk.box(self, Vector3(0.93, 0.07, 1.2), Vector3(2.5, 0.465, -2.62), Mk.fabric(Color("#8fb3d9")))
 	Mk.sph(self, 0.3, Vector3(2.5, 0.5, -3.74), Mk.fabric(Color("#fbfaf6")), Vector3(1.0, 0.2, 0.42), 18)
-	_block(Vector3(1.0, 1.0, 2.0), Vector3(2.5, 0.5, -2.98))
+	_block(Vector3(0.96, 1.0, 2.0), Vector3(2.52, 0.5, -2.98))
 	# nightstand and lamp
 	Mk.box(self, Vector3(0.32, 0.46, 0.32), Vector3(1.86, 0.23, -3.8), wood)
 	Mk.cyl(self, 0.05, 0.02, Vector3(1.86, 0.47, -3.8), Mk.mat(Color("#3a3d44"), 0.5))
 	Mk.cyl(self, 0.008, 0.18, Vector3(1.86, 0.57, -3.8), Mk.mat(Color("#3a3d44"), 0.5))
 	Mk.cyl(self, 0.09, 0.1, Vector3(1.86, 0.69, -3.8), lamp_mat, Vector3.ZERO, 0.06)
-	_block(Vector3(0.34, 1.0, 0.34), Vector3(1.86, 0.5, -3.8))
+	_block(Vector3(0.34, 0.8, 0.34), Vector3(1.86, 0.4, -3.8))
 	# wall shelf
 	for y in [0.95, 1.38, 1.81]:
 		Mk.box(self, Vector3(1.45, 0.025, 0.24), Vector3(1.05, y, -3.88), wood)
@@ -2001,7 +2064,7 @@ func _my_room() -> void:
 	Mk.box(self, Vector3(0.5, 0.11, 0.01), Vector3(1.05, 2.12, -3.995), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, -1.5))
 	var t := _text(self, "내 방", Vector3(1.05, 2.13, -3.988), 120, Color("#2b2723"), Mk.font_pen, 0.0006)
 	t.rotation_degrees.z = -1.5
-	_block(Vector3(1.5, 2.2, 0.3), Vector3(1.05, 1.1, -3.88))
+	_block(Vector3(1.5, 1.3, 0.3), Vector3(1.05, 1.55, -3.88))
 	# where plushes can go: shelf 3 × 4, three big ones on the floor, three on the bed
 	for y in [0.95, 1.38, 1.81]:
 		for i in 4:
@@ -2081,15 +2144,19 @@ func apply_style() -> void:
 # --- 열쇠고리 걸이 (front wall, above the bench) and the 도장 카드 (left wall) ----------------
 
 func _keys_board() -> void:
-	var c := Vector3(-1.15, 1.45, 4.43)
-	Mk.box(self, Vector3(1.04, 0.6, 0.03), c, Mk.mat(Color("#6c4a2d"), 0.75))
-	Mk.box(self, Vector3(0.98, 0.54, 0.01), c + Vector3(0, 0, -0.02), Mk.tex_mat(Mk.dots(Color("#d9c39a"), Color("#a88d63"), 128), 0.9, Vector3(4, 2, 1)))
-	Mk.box(self, Vector3(0.34, 0.1, 0.004), c + Vector3(0, 0.36, -0.017), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, 1.5))
-	var t := _text(self, "열쇠고리", c + Vector3(0, 0.365, -0.02), 100, Color("#2b2723"), Mk.font_pen, 0.0006, 180.0)
-	t.rotation_degrees.z = 1.5
+	keys_node = Node3D.new()
+	keys_node.position = Vector3(-4.55, 0, 3.22)
+	keys_node.rotation_degrees.y = 90.0
+	add_child(keys_node)
+	var c := Vector3(0, 1.45, 0.02)
+	Mk.box(keys_node, Vector3(1.04, 0.6, 0.03), c, Mk.mat(Color("#6c4a2d"), 0.75))
+	Mk.box(keys_node, Vector3(0.98, 0.54, 0.01), c + Vector3(0, 0, 0.02), Mk.tex_mat(Mk.dots(Color("#d9c39a"), Color("#a88d63"), 128), 0.9, Vector3(4, 2, 1)))
+	Mk.box(keys_node, Vector3(0.34, 0.1, 0.004), c + Vector3(0, 0.36, 0.017), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, -1.5))
+	var t := _text(keys_node, "열쇠고리", c + Vector3(0, 0.365, 0.02), 100, Color("#2b2723"), Mk.font_pen, 0.0006)
+	t.rotation_degrees.z = -1.5
 	keys_root = Node3D.new()
-	add_child(keys_root)
-	_usable("keys", Vector3(1.04, 0.6, 0.1), c + Vector3(0, 0, -0.06))
+	keys_node.add_child(keys_root)
+	_usable("keys", Vector3(1.04, 0.6, 0.1), keys_node.transform * (c + Vector3(0, 0, 0.06)), 90.0)
 
 
 func _refresh_keys() -> void:
@@ -2101,26 +2168,25 @@ func _refresh_keys() -> void:
 	var hook := Mk.mat(Color("#8d9096"), 0.3, 0.8)
 	for i in list.size():
 		var tp: Dictionary = list[i]
-		var hp := Vector3(-1.55 + (i % 6) * 0.16, 1.66 - int(i / 6.0) * 0.27, 4.4)
-		Mk.cyl(keys_root, 0.004, 0.022, hp + Vector3(0, 0, -0.011), hook, Vector3(90, 0, 0), -1.0, 6)
+		var hp := Vector3(-0.4 + (i % 6) * 0.16, 1.66 - int(i / 6.0) * 0.27, 0.05)
+		Mk.cyl(keys_root, 0.004, 0.022, hp + Vector3(0, 0, 0.011), hook, Vector3(90, 0, 0), -1.0, 6)
 		var v := Plush.visual(tp)
 		keys_root.add_child(v)
-		v.rotation_degrees.y = 180.0
-		v.position = hp + Vector3(0, -0.13, -0.045)
+		v.position = hp + Vector3(0, -0.13, 0.045)
 		if int(Save.data.owned.get(tp.id, 0)) <= 0:
 			Plush.silhouette(v)
-		keys_items.append([tp, hp + Vector3(0, -0.08, -0.045)])
+		keys_items.append([tp, keys_node.transform * (hp + Vector3(0, -0.08, 0.045))])
 
 
 func _stamp_card() -> void:
-	var c := Vector3(-4.542, 1.45, 0.95)
+	var c := Vector3(4.842, 1.45, 2.3)
 	Mk.box(self, Vector3(0.004, 0.25, 0.36), c, Mk.mat(Color("#fbf3c8"), 0.95), Vector3(2, 0, 0))
-	var t := _text(self, "도장 카드", c + Vector3(0.004, 0.085, 0), 80, Color("#c8323d"), Mk.font_pen, 0.0006, 90.0)
+	var t := _text(self, "도장 카드", c + Vector3(-0.004, 0.085, 0), 80, Color("#c8323d"), Mk.font_pen, 0.0006, -90.0)
 	t.rotation_degrees.x = 2
-	Mk.sph(self, 0.01, c + Vector3(0.006, 0.12, 0), Mk.mat(Color("#c8323d"), 0.4), Vector3(0.6, 1, 1), 8)
+	Mk.sph(self, 0.01, c + Vector3(-0.006, 0.12, 0), Mk.mat(Color("#c8323d"), 0.4), Vector3(0.6, 1, 1), 8)
 	card_root = Node3D.new()
 	add_child(card_root)
-	_usable("card", Vector3(0.06, 0.3, 0.42), c + Vector3(0.03, 0, 0))
+	_usable("card", Vector3(0.06, 0.3, 0.42), c + Vector3(-0.03, 0, 0))
 
 
 func _refresh_card() -> void:
@@ -2131,10 +2197,10 @@ func _refresh_card() -> void:
 	var box := Mk.mat(Color("#c9bfa2"), 0.9)
 	var ink := Mk.mat(Color("#d8453f"), 0.6)
 	for i in 10:
-		var p := Vector3(-4.538, 1.43 - int(i / 5.0) * 0.07, 0.95 - 0.12 + (i % 5) * 0.06)
+		var p := Vector3(4.838, 1.43 - int(i / 5.0) * 0.07, 2.3 - 0.12 + (i % 5) * 0.06)
 		Mk.box(card_root, Vector3(0.002, 0.05, 0.05), p, box)
 		if Save.goal_done(cd.goals[i]):
-			Mk.sph(card_root, 0.02, p + Vector3(0.002, 0, 0), ink, Vector3(0.15, 1, 1), 12)
+			Mk.sph(card_root, 0.02, p + Vector3(-0.002, 0, 0), ink, Vector3(0.15, 1, 1), 12)
 
 
 func _refresh_limited() -> void:
@@ -2163,16 +2229,20 @@ func _refresh_limited() -> void:
 			var l := _text(ltd_root, (tp.name if n > 0 else "???") + "\n" + (("%d개" % n) if n > 0 else ("드문 인형" if Plush.rare(tp) else "아직 없어요")), p + Vector3(0.1395, -0.06, 0), 34, Color("#2b2723"), Mk.font_b, 0.0005, 90.0)
 			l.line_spacing = -2
 			ltd_items.append([tp, p + Vector3(0, 0.06, 0)])
-		var tagp := o + Vector3(-2.575, y + 0.33, 0.6 - 0.62)
-		Mk.box(ltd_root, Vector3(0.002, 0.05, 0.22), tagp, Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, 0))
-		_text(ltd_root, Plush.SETS[s], tagp + Vector3(0.003, 0.002, 0), 64, Color("#2b2723"), Mk.font_pen, 0.0005, 90.0)
+		# the row's name on the wall beside the shelf, level with its plushes
+		var tagp := o + Vector3(-2.597, y + 0.15, -0.5)
+		Mk.box(ltd_root, Vector3(0.003, 0.12, 0.34), tagp, Mk.mat(Color("#fbfaf6"), 0.95))
+		_text(ltd_root, Plush.SETS[s], tagp + Vector3(0.003, 0.022, 0), 72, Color("#2b2723"), Mk.font_pen, 0.0005, 90.0)
+		var st := PackedStringArray()
 		if s == limited[0]:
-			_text(ltd_root, "지금 기계에 있어요", tagp + Vector3(0.004, -0.045, 0.0), 36, Color("#c8323d"), Mk.dot_b, 0.0005, 90.0)
+			st.append("지금 기계에 있어요")
 		if Save.data.done.has(s):
-			_text(ltd_root, "다 모았어요", tagp + Vector3(0.004, -0.04, 0.0), 40, Color("#c8323d"), Mk.dot_b, 0.0005, 90.0)
+			st.append("다 모았어요")
+		if not st.is_empty():
+			_text(ltd_root, " · ".join(st), tagp + Vector3(0.003, -0.033, 0), 36, Color("#c8323d"), Mk.dot_b, 0.0005, 90.0)
 	var until := Save.date_of(int(limited[2]))
 	var parts := until.split(".")
-	ltd_board_l.text = "이번 한정 기계\n%s\n%d월 %d일까지\n\n다음은 %s" % [Plush.SETS[limited[0]], int(parts[1]), int(parts[2]), Plush.SETS[limited[1]]]
+	ltd_board_l.text = "이번 한정 기계\n%s\n%d월 %d일까지\n \n다음은 %s" % [Plush.SETS[limited[0]], int(parts[1]), int(parts[2]), Plush.SETS[limited[1]]]
 
 
 # --- detail: the shop's ceiling, walls and small things ----------------------------------------
@@ -2200,21 +2270,12 @@ func _shop_details() -> void:
 	Mk.box(self, Vector3(0.36, 0.11, 0.005), Vector3(1.9, 2.42, 4.393), Mk.glow(Color("#2fbf71"), 1.6))
 	var ex := Mk.label(self, "비상구", Vector3(1.9, 2.42, 4.389), 70, Color("#f4fff8"), Mk.dot_b, 0.0006)
 	ex.rotation_degrees.y = 180.0
+	# a digital wall clock (red LED digits, the date under them)
 	var cc := Vector3(-1.85, 2.35, 4.43)
-	Mk.cyl(self, 0.15, 0.035, cc, Mk.mat(Color("#2b2d33"), 0.4), Vector3(90, 0, 0), -1.0, 32)
-	Mk.cyl(self, 0.135, 0.036, cc + Vector3(0, 0, -0.002), Mk.mat(Color("#f6f3ec"), 0.7), Vector3(90, 0, 0), -1.0, 32)
-	for i in 12:
-		var a := TAU * i / 12.0
-		Mk.box(self, Vector3(0.006, 0.02 if i % 3 == 0 else 0.012, 0.004), cc + Vector3(sin(a) * 0.115, cos(a) * 0.115, -0.02), dark, Vector3(0, 0, -rad_to_deg(a)))
-	clock_h = Node3D.new()
-	clock_h.position = cc + Vector3(0, 0, -0.024)
-	add_child(clock_h)
-	Mk.box(clock_h, Vector3(0.012, 0.07, 0.004), Vector3(0, 0.03, 0), dark)
-	clock_m = Node3D.new()
-	clock_m.position = cc + Vector3(0, 0, -0.027)
-	add_child(clock_m)
-	Mk.box(clock_m, Vector3(0.008, 0.1, 0.004), Vector3(0, 0.045, 0), dark)
-	Mk.sph(self, 0.01, cc + Vector3(0, 0, -0.03), Mk.mat(Color("#c8323d"), 0.4), Vector3.ONE, 8)
+	Mk.box(self, Vector3(0.4, 0.17, 0.04), cc, Mk.mat(Color("#1d1f24"), 0.35))
+	Mk.box(self, Vector3(0.36, 0.135, 0.004), cc + Vector3(0, 0, -0.021), Mk.mat(Color("#07080a"), 0.08))
+	clock_l = _text(self, "", cc + Vector3(0, 0.016, -0.0235), 120, Color("#ff5a3c"), Mk.dot_b, 0.0006, 180.0, false)
+	clock_d = _text(self, "", cc + Vector3(0, -0.05, -0.0235), 50, Color("#ff8a6a"), Mk.dot, 0.0006, 180.0, false)
 	_tick_clock()
 	Mk.box(self, Vector3(0.08, 0.12, 0.01), Vector3(1.28, 1.25, 4.44), white)
 	for sx in [-0.017, 0.017]:
@@ -2228,44 +2289,42 @@ func _shop_details() -> void:
 	Mk.cyl(self, 0.155, 0.03, Vector3(0.12, 0.455, 4.18), dark)
 	_block(Vector3(0.34, 1.0, 0.34), Vector3(0.12, 0.5, 4.18))
 	var red := Mk.mat(Color("#c8323d"), 0.35)
-	Mk.cyl(self, 0.07, 0.42, Vector3(-4.47, 0.25, 3.62), red, Vector3.ZERO, -1.0, 18)
-	Mk.sph(self, 0.07, Vector3(-4.47, 0.46, 3.62), red, Vector3(1, 0.5, 1), 14)
-	Mk.box(self, Vector3(0.05, 0.06, 0.04), Vector3(-4.47, 0.51, 3.62), dark)
-	Mk.cap(self, 0.008, 0.18, Vector3(-4.41, 0.42, 3.62), dark, Vector3(0, 0, 25))
-	Mk.box(self, Vector3(0.004, 0.1, 0.2), Vector3(-4.548, 0.95, 3.62), red)
-	var fx := Mk.label(self, "소화기", Vector3(-4.544, 0.95, 3.62), 64, Color("#fbfaf6"), Mk.dot_b, 0.0006)
+	Mk.cyl(self, 0.07, 0.42, Vector3(-4.47, 0.25, 4.1), red, Vector3.ZERO, -1.0, 18)
+	Mk.sph(self, 0.07, Vector3(-4.47, 0.46, 4.1), red, Vector3(1, 0.5, 1), 14)
+	Mk.box(self, Vector3(0.05, 0.06, 0.04), Vector3(-4.47, 0.51, 4.1), dark)
+	Mk.cap(self, 0.008, 0.18, Vector3(-4.41, 0.42, 4.1), dark, Vector3(0, 0, 25))
+	Mk.box(self, Vector3(0.004, 0.1, 0.2), Vector3(-4.548, 0.95, 4.1), red)
+	var fx := Mk.label(self, "소화기", Vector3(-4.544, 0.95, 4.1), 64, Color("#fbfaf6"), Mk.dot_b, 0.0006)
 	fx.rotation_degrees.y = 90.0
-	_block(Vector3(0.18, 1.0, 0.18), Vector3(-4.47, 0.5, 3.62))
+	_block(Vector3(0.18, 1.0, 0.18), Vector3(-4.47, 0.5, 4.1))
 	_plant(Vector3(2.72, 0, 4.12))
 	_block(Vector3(0.36, 1.0, 0.36), Vector3(2.72, 0.5, 4.12))
-	for pp in [Vector3(-4.25, 0, -0.78), Vector3(4.55, 0, -0.78)]:
-		_plant(pp)
-		_block(Vector3(0.36, 1.0, 0.36), pp + Vector3(0, 0.5, 0))
 	var cam_n := Node3D.new()
-	cam_n.position = Vector3(4.75, 2.85, 4.3)
-	cam_n.rotation_degrees = Vector3(-24, -135, 0)
+	cam_n.position = Vector3(4.6, 2.8, 4.25)
+	cam_n.basis = Basis.looking_at(-(Vector3(0.6, 1.0, 1.4) - cam_n.position).normalized(), Vector3.UP)
 	add_child(cam_n)
-	Mk.box(cam_n, Vector3(0.08, 0.07, 0.18), Vector3.ZERO, white)
+	Mk.box(cam_n, Vector3(0.075, 0.07, 0.17), Vector3.ZERO, white)
+	Mk.box(cam_n, Vector3(0.09, 0.008, 0.2), Vector3(0, 0.043, 0.012), white)
+	Mk.box(self, Vector3(0.08, 0.11, 0.012), Vector3(4.6, 2.8, 4.444), white)
+	Mk.box(self, Vector3(0.026, 0.026, 0.16), Vector3(4.6, 2.8, 4.36), white)
 	Mk.cyl(cam_n, 0.025, 0.02, Vector3(0, 0, 0.095), dark, Vector3(90, 0, 0), -1.0, 12)
 	Mk.sph(cam_n, 0.006, Vector3(0.025, 0.025, 0.09), Mk.glow(Color("#ff3b30"), 3.0), Vector3.ONE, 6)
-	Mk.box(self, Vector3(0.03, 0.12, 0.03), Vector3(4.83, 2.9, 4.4), white)
 	# a tip poster between 3번 기계 and the egg book
-	Mk.box(self, Vector3(0.004, 0.46, 0.42), Vector3(4.847, 1.5, 1.88), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, -1.5))
-	var tp := Mk.label(self, "뽑기 꿀팁", Vector3(4.843, 1.66, 1.88), 84, Color("#c8323d"), Mk.font_pen, 0.0006)
-	tp.rotation_degrees.y = -90.0
+	Mk.box(self, Vector3(0.42, 0.46, 0.004), Vector3(3.0, 1.5, -1.066), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, -1.5))
+	var tp := Mk.label(self, "뽑기 꿀팁", Vector3(3.0, 1.66, -1.062), 84, Color("#c8323d"), Mk.font_pen, 0.0006)
 	tp.shaded = true
-	var tb := Mk.label(self, "1  옆에서 보고 앞뒤를 맞춰요\n2  인형 한가운데를 노려요\n3  큰 인형은 머리 쪽을 잡아요\n4  다섯 번 놓치면 행운 램프!", Vector3(4.843, 1.45, 1.88), 28, Color("#2b2723"), Mk.font_b, 0.0005)
-	tb.rotation_degrees.y = -90.0
+	var tb := Mk.label(self, "1  옆에서 보고 앞뒤를 맞춰요\n2  인형 한가운데를 노려요\n3  큰 인형은 머리 쪽을 잡아요\n4  다섯 번 놓치면 행운 램프!", Vector3(2.82, 1.45, -1.062), 28, Color("#2b2723"), Mk.font_b, 0.0005)
+	tb.line_spacing = 3
 	tb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tb.shaded = true
 
 
 func _tick_clock() -> void:
-	if clock_h == null:
+	if clock_l == null:
 		return
-	var t := Time.get_time_dict_from_system()
-	clock_m.rotation.z = -TAU * (int(t.minute) / 60.0)
-	clock_h.rotation.z = -TAU * ((int(t.hour) % 12 + int(t.minute) / 60.0) / 12.0)
+	var t := Time.get_datetime_dict_from_system()
+	clock_l.text = "%02d:%02d" % [int(t.hour), int(t.minute)]
+	clock_d.text = "%d.%02d (%s)" % [int(t.month), int(t.day), WEEK[int(t.weekday)]]
 
 
 ## The front of the shop as seen from the street: tiles, a lit sign, an awning, a lamp, a drinks machine.

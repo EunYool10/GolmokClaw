@@ -612,17 +612,27 @@ func fill(n: int) -> void:
 	bottom.shuffle()
 	top.shuffle()
 	var order := bottom + top
-	var pool := Plush.in_set(pset())
+	var pool := Plush.drop_pool(pset())
 	var rares: Array = pool.filter(func(x: Dictionary) -> bool: return Plush.rare(x))
-	var common: Dictionary = pool[0]
+	var commons: Array = pool.filter(func(x: Dictionary) -> bool: return not Plush.rare(x))
+	var eggs := pset() == "eggs"
 	for i in mini(n, order.size()):
 		var t := Plush.pick_fresh(rng, pset(), Save.data.owned, fresh_p())
-		if i == 22 and rares.size() > 0:
-			t = rares[0]
-		elif i == 23 and rares.size() > 0:
-			t = rares[rares.size() - 1]
-		elif i >= 21 and Plush.rare(t):
-			t = common
+		if (i == 22 or i == 23) and rares.size() > 0:
+			if eggs:
+				# a different 한정판 egg on top each time, one you do not have yet when there is one
+				var fresh: Array = rares.filter(func(x: Dictionary) -> bool: return int(Save.data.owned.get(x.id, 0)) <= 0)
+				var from: Array = fresh if not fresh.is_empty() else rares
+				t = from[rng.randi() % from.size()]
+			else:
+				t = rares[0] if i == 22 else rares[rares.size() - 1]
+		elif i >= 21 and Plush.rare(t) and not commons.is_empty():
+			for k in 6:
+				t = Plush.pick_fresh(rng, pset(), Save.data.owned, fresh_p())
+				if not Plush.rare(t):
+					break
+			if Plush.rare(t):
+				t = commons[rng.randi() % commons.size()]
 		spawn(t, order[i], _yaw())
 
 

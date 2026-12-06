@@ -1,12 +1,12 @@
 ; 골목 뽑기방 설치 프로그램 (NSIS 3, Modern UI 2)
-; makensis -INPUTCHARSET UTF8 -DVERSION=1.6.0 installer\GolmokClaw.nsi
+; makensis -INPUTCHARSET UTF8 -DVERSION=1.6.1 installer\GolmokClaw.nsi
 Unicode true
 !include "MUI2.nsh"
 
 !define APPNAME "골목 뽑기방"
 !define APPID "GolmokClaw"
 !ifndef VERSION
-  !define VERSION "1.6.0"
+  !define VERSION "1.6.1"
 !endif
 !define PUBLISHER "은율"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPID}"
@@ -94,6 +94,7 @@ Section "install"
   !insertmacro InstallFile "..\LICENSES.txt" "LICENSES.txt"
   !insertmacro InstallFile "..\assets\fonts\OFL.txt" "OFL-나눔글꼴.txt"
   !insertmacro InstallFile "..\assets\fonts\Galmuri-OFL.txt" "OFL-갈무리.txt"
+  !insertmacro InstallFile "..\assets\fonts\Gaegu-OFL.txt" "OFL-개구.txt"
   DetailPrint "제거 프로그램 생성: $INSTDIR\Uninstall.exe"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
@@ -116,6 +117,7 @@ Section "Uninstall"
   Delete "$INSTDIR\LICENSES.txt"
   Delete "$INSTDIR\OFL-나눔글꼴.txt"
   Delete "$INSTDIR\OFL-갈무리.txt"
+  Delete "$INSTDIR\OFL-개구.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"

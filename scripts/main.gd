@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.6.0"
+const VERSION := "1.6.1"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -15,13 +15,13 @@ const MVIEWS := {
 	"prize": [Vector3(-0.27, 0.76, 1.12), Vector3(-0.31, 0.50, 0.44)],
 }
 const VIEWS := {
-	"shelf": [Vector3(1.74, 1.44, 0.74), Vector3(1.76, 1.37, -0.95)],
-	"poster": [Vector3(0.76, 1.52, -0.42), Vector3(0.76, 1.5, -1.07)],
-	"eggbook": [Vector3(3.35, 1.47, 2.75), Vector3(4.83, 1.4, 2.75)],
+	"shelf": [Vector3(-2.74, 1.44, 0.1), Vector3(-4.43, 1.37, 0.08)],
+	"poster": [Vector3(1.07, 1.52, -0.42), Vector3(1.07, 1.5, -1.07)],
+	"eggbook": [Vector3(-3.05, 1.47, 1.8), Vector3(-4.53, 1.4, 1.8)],
 	"board": [Vector3(0.55, 1.56, 3.15), Vector3(0.55, 1.58, 4.43)],
 	"ltdboard": [Vector3(40.8, 1.6, -1.25), Vector3(40.8, 1.62, -2.4)],
 	"ltdshelf": [Vector3(39.25, 1.25, 0.6), Vector3(37.4, 1.22, 0.6)],
-	"keys": [Vector3(-1.15, 1.43, 3.62), Vector3(-1.15, 1.44, 4.43)],
+	"keys": [Vector3(-3.72, 1.43, 3.22), Vector3(-4.53, 1.44, 3.22)],
 	"room": [Vector3(1.5, 1.45, -1.5), Vector3(1.6, 0.85, -3.95)],
 }
 ## Field of view for the close looks that need more than the default 50°.
@@ -29,7 +29,9 @@ const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
-const MPOS := {1: [Vector3(0, 0, 0), 0.0], 2: [Vector3(-1.15, 0, -0.05), 0.0], 3: [Vector3(4.32, 0, 1.05), -90.0], 4: [Vector3(-4.07, 0, 2.75), 90.0], 5: [Vector3(39.4, 0, -1.3), 0.0]}
+## Machines in a row share the back wall, so 3번 and 4번 look from their left side (where the gap is).
+const MSIDE := {3: Vector3(-1.12, 1.62, 0.14), 4: Vector3(-1.12, 1.62, 0.14)}
+const MPOS := {1: [Vector3(0, 0, 0), 0.0], 2: [Vector3(-1.15, 0, -0.05), 0.0], 3: [Vector3(2.15, 0, 0), 0.0], 4: [Vector3(3.85, 0, 0), 0.0], 5: [Vector3(39.4, 0, -1.3), 0.0]}
 const PROMPTS := {
 	"machine": [["E"], "뽑기 하기"],
 	"shelf": [["E"], "선반 가까이 보기"],
@@ -73,7 +75,10 @@ const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1":
 const WEATHER_NAME := {"clear": "맑음", "cloudy": "흐림", "rain": "비", "snow": "눈"}
 const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
 ## Seoul's weather now (no key needed); only fixed coordinates are sent.
-const WEATHER_URL := "https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978&current=temperature_2m,weather_code&timezone=Asia%2FSeoul"
+## The weather where the player is: a rough place from the network address (not stored), then its weather.
+const GEO_URL := "https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=ko"
+const WEATHER_URL := "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,weather_code&timezone=auto"
+var place := ""
 
 var machines: Array = []
 var machine: Machine
@@ -170,7 +175,11 @@ func _ready() -> void:
 		m.position = MPOS[int(th.no)][0]
 		m.rotation_degrees.y = MPOS[int(th.no)][1]
 		add_child(m)
-		m.setup(th, false, int(th.no) == 1)
+		var mt: Dictionary = th
+		if MSIDE.has(int(th.no)):
+			mt = th.duplicate()
+			mt.side = MSIDE[int(th.no)]
+		m.setup(mt, false, int(th.no) == 1)
 		m.won.connect(_on_won.bind(m))
 		m.landed.connect(_on_landed)
 		m.play_done.connect(_on_done.bind(m))
@@ -180,13 +189,14 @@ func _ready() -> void:
 		machines.append(m)
 	machine = machines[0]
 	shelf = Shelf.new()
-	shelf.position = Vector3(1.78, 0, -1.04)
+	shelf.position = Vector3(-4.52, 0, 0.06)
+	shelf.rotation_degrees.y = 90.0
 	add_child(shelf)
 	shelf.build()
 	shelf.refresh()
 	eggbook = EggBook.new()
-	eggbook.position = Vector3(4.82, 0, 2.75)
-	eggbook.rotation_degrees.y = -90.0
+	eggbook.position = Vector3(-4.52, 0, 1.8)
+	eggbook.rotation_degrees.y = 90.0
 	add_child(eggbook)
 	eggbook.build()
 	eggbook.refresh()
@@ -393,16 +403,17 @@ func _build_room() -> void:
 	Mk.box(self, Vector3(1.4, 0.32, 0.03), Vector3(0.05, 2.56, -1.055), Mk.mat(Color("#2f5d50"), 0.8))
 	var sg := Mk.label(self, "골목 뽑기방", Vector3(0.05, 2.56, -1.038), 180, Color("#f5efe2"), Mk.font_pen, 0.0011)
 	sg.shaded = true
-	Mk.box(self, Vector3(0.38, 0.52, 0.004), Vector3(0.76, 1.5, -1.066), Mk.mat(Color("#f4f2ec"), 0.95), Vector3(0, 0, 1.5))
-	var pt := Mk.label(self, "이용 안내", Vector3(0.76, 1.69, -1.062), 110, Color("#c8323d"), Mk.font_pen, 0.0007)
+	Mk.box(self, Vector3(0.38, 0.52, 0.004), Vector3(1.07, 1.5, -1.066), Mk.mat(Color("#f4f2ec"), 0.95), Vector3(0, 0, 1.5))
+	var pt := Mk.label(self, "이용 안내", Vector3(1.07, 1.69, -1.062), 110, Color("#c8323d"), Mk.font_pen, 0.0007)
 	pt.shaded = true
 	var body := "1  코인을 넣어요\n2  집게를 옮겨요\n3  내리기 버튼을 눌러요\n4  꺼내는 곳에서 가져가요\n\n코인은 20초마다 1개씩 생겨요\n한 기계를 다 모으면 코인 선물!
 도감 8종이면 STAFF 문이 열려요"
-	var pb := Mk.label(self, body, Vector3(0.6, 1.46, -1.062), 40, Color("#2b2723"), Mk.font_b, 0.00055)
+	var pb := Mk.label(self, body, Vector3(0.91, 1.46, -1.062), 40, Color("#2b2723"), Mk.font_b, 0.00055)
 	pb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	pb.line_spacing = 4
 	pb.shaded = true
 	for sx in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.07, 0.022, 0.001), Vector3(0.76 + sx * 0.16, 1.755, -1.062), Mk.glass(Color(0.95, 0.92, 0.8, 0.75)), Vector3(0, 0, sx * -30))
+		Mk.box(self, Vector3(0.07, 0.022, 0.001), Vector3(1.07 + sx * 0.16, 1.755, -1.062), Mk.glass(Color(0.95, 0.92, 0.8, 0.75)), Vector3(0, 0, sx * -30))
 
 	# front door (night outside)
 	var frame := Mk.mat(Color("#5d6168"), 0.4, 0.6)
@@ -422,8 +433,8 @@ func _build_room() -> void:
 
 	# coin changer on the left wall
 	var ch := Node3D.new()
-	ch.position = Vector3(-4.3, 0, 1.6)
-	ch.rotation_degrees = Vector3(0, 90, 0)
+	ch.position = Vector3(4.6, 0, 1.6)
+	ch.rotation_degrees = Vector3(0, -90, 0)
 	add_child(ch)
 	Mk.box(ch, Vector3(0.52, 1.3, 0.36), Vector3(0, 0.65, 0), Mk.mat(Color("#d9d6cf"), 0.5))
 	Mk.box(ch, Vector3(0.53, 0.1, 0.37), Vector3(0, 1.35, 0), Mk.mat(Color("#2f5d50"), 0.6))
@@ -468,14 +479,14 @@ func _build_blockers() -> void:
 		_block(Vector3(0.98, 2.1, 1.18), mx * Vector3(0, 1.05, 0.09), ry)
 		_usable("machine:%d" % i, Vector3(0.94, 1.15, 0.2), mx * Vector3(0, 1.35, 0.62), ry)
 		_usable("door:%d" % i, Vector3(0.26, 0.26, 0.12), mx * Vector3(-0.31, 0.51, 0.5), ry)
-	_block(Vector3(1.62, 2.4, 0.34), Vector3(1.78, 1.2, -0.87))
-	_block(Vector3(0.38, 1.4, 0.54), Vector3(-4.3, 0.7, 1.6))
+	_block(Vector3(0.34, 2.4, 1.62), Vector3(-4.35, 1.2, 0.06))
+	_block(Vector3(0.38, 1.4, 0.54), Vector3(4.6, 0.7, 1.6))
 	_block(Vector3(1.32, 0.5, 0.42), Vector3(-0.9, 0.25, 4.18))
 	_block(Vector3(1.32, 0.5, 0.42), Vector3(3.85, 0.25, 4.18))
-	_usable("eggbook", Vector3(0.1, 1.0, 1.1), Vector3(4.77, 1.45, 2.75))
-	_usable("shelf", Vector3(1.55, 1.9, 0.3), Vector3(1.78, 1.4, -0.86))
-	_usable("poster", Vector3(0.4, 0.55, 0.06), Vector3(0.76, 1.5, -1.04))
-	_usable("changer", Vector3(0.1, 0.8, 0.5), Vector3(-4.09, 0.95, 1.6))
+	_usable("eggbook", Vector3(0.1, 1.0, 1.1), Vector3(-4.47, 1.45, 1.8))
+	_usable("shelf", Vector3(0.3, 1.9, 1.55), Vector3(-4.34, 1.4, 0.06))
+	_usable("poster", Vector3(0.4, 0.55, 0.06), Vector3(1.07, 1.5, -1.04))
+	_usable("changer", Vector3(0.1, 0.8, 0.5), Vector3(4.39, 0.95, 1.6))
 	_usable("exit", Vector3(0.9, 2.0, 0.1), Vector3(1.9, 1.05, 4.36))
 
 
@@ -898,30 +909,59 @@ func _set_board() -> void:
 func _outside_text() -> String:
 	var t := WEATHER_NAME.get(floors.weather, "맑음") as String
 	if floors.live:
-		t += " %d°" % roundi(floors.temp)
-	return t + " · 서울 " + str(PHASE_NAME[floors.phase])
+		t += " %d° · %s" % [roundi(floors.temp), place]
+	return t + " · " + str(PHASE_NAME[floors.phase])
 
 
 func _fetch_weather() -> void:
 	if testing:
 		return
+	_get_json(GEO_URL, func(g: Variant) -> void:
+		var lat := 37.5665
+		var lon := 126.978
+		var nm := "서울"
+		if g is Dictionary and (g as Dictionary).has("latitude") and (g as Dictionary).has("longitude"):
+			lat = float(g.latitude)
+			lon = float(g.longitude)
+			nm = _short_place(g)
+		_get_json(WEATHER_URL % [lat, lon], func(j: Variant) -> void:
+			if not (j is Dictionary) or not ((j as Dictionary).get("current") is Dictionary):
+				return
+			var cur: Dictionary = j.current
+			place = nm
+			floors.weather = Floors.weather_of(int(cur.get("weather_code", 0)))
+			floors.temp = float(cur.get("temperature_2m", 0.0))
+			floors.live = true
+			floors.apply_weather()))
+
+
+func _get_json(url: String, cb: Callable) -> void:
 	var http := HTTPRequest.new()
 	http.timeout = 10.0
 	add_child(http)
 	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
 		http.queue_free()
-		if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-			return
-		var j: Variant = JSON.parse_string(body.get_string_from_utf8())
-		if not (j is Dictionary) or not ((j as Dictionary).get("current") is Dictionary):
-			return
-		var cur: Dictionary = j.current
-		floors.weather = Floors.weather_of(int(cur.get("weather_code", 0)))
-		floors.temp = float(cur.get("temperature_2m", 0.0))
-		floors.live = true
-		floors.apply_weather())
-	if http.request(WEATHER_URL) != OK:
+		var j: Variant = null
+		if result == HTTPRequest.RESULT_SUCCESS and code == 200:
+			j = JSON.parse_string(body.get_string_from_utf8())
+		cb.call(j))
+	if http.request(url) != OK:
 		http.queue_free()
+		cb.call(null)
+
+
+## "춘천시" → "춘천", "서울특별시" → "서울"; a district or province when there is no city.
+static func _short_place(g: Dictionary) -> String:
+	var n := str(g.get("city", ""))
+	if n == "":
+		n = str(g.get("locality", ""))
+	if n == "":
+		n = str(g.get("principalSubdivision", ""))
+	for suf in ["특별자치시", "특별자치도", "특별시", "광역시", "시", "군"]:
+		if n.ends_with(suf) and n.length() > suf.length() + 1:
+			n = n.substr(0, n.length() - suf.length())
+			break
+	return n if n != "" else "서울"
 
 
 func _outside_changed() -> void:

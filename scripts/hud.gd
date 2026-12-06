@@ -16,7 +16,8 @@ const KEY_INK := Color("#1d1c1a")
 const TXT := Color("#f3f1ec")
 const FRAMES := ["없음", "폴라로이드", "필름", "영수증"]
 const DEVNOTE := [
-	["1.6.0", "Google 로그인과 게스트 시작, 폰 · PC 기록 맞추기, 매주 바뀌는 한정판 에그, 시간 선물과 바닥 코인, 서울 날씨와 시간, 더 넓어진 가게, 새로 꾸민 개발자 방, 더 사실적인 기계와 방"],
+	["1.6.1", "기계는 기계끼리 · 선반은 선반끼리, 새 칠판과 동네 날씨, 디지털 시계, 메뉴 정리, 에그 뽑기 위쪽 계란 고침"],
+	["1.6.0", "Google 로그인과 게스트 시작, 폰 · PC 기록 맞추기, 매주 바뀌는 한정판 에그, 시간 선물과 바닥 코인, 동네 날씨와 시간, 더 넓어진 가게, 새로 꾸민 개발자 방, 더 사실적인 기계와 방"],
 	["1.5.0", "게임 안에서 바로 업데이트"],
 	["1.4.0", "도장 카드, 캡슐 뽑기와 열쇠고리, 봄 · 여름 한정 인형, 내 방, 인형 선물, 꾸미기 가게, 도감 완성 보상, 그래픽 자동 맞춤"],
 	["1.3.0", "STAFF 문 너머: 2층 한정 기계, 지하 창고, 개발자 방. 인형 자세히 보기, 연습 모드, 기록 옮기기, 겹친 인형 바꾸기, 영수증, 오늘의 기계, 날씨, 사진 테두리"],
@@ -413,7 +414,19 @@ func set_prompt(keys: Array, text: String) -> void:
 		prompt.remove_child(c)
 		c.queue_free()
 	if text != "":
-		prompt.add_child(_hint_item(keys, text, ""))
+		# a dark backing so the hint stays readable over machine displays and posters
+		var pc := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.04, 0.05, 0.07, 0.78)
+		sb.set_corner_radius_all(4)
+		sb.content_margin_left = 10
+		sb.content_margin_right = 12
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+		pc.add_theme_stylebox_override("panel", sb)
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pc.add_child(_hint_item(keys, text, ""))
+		prompt.add_child(pc)
 
 
 func set_coins(n: int, next_s: float) -> void:
@@ -443,6 +456,7 @@ func toast_msg(text: String, dur := 3.0) -> void:
 	toast_l.custom_minimum_size = Vector2(minf(780.0, 22.0 * text.length() + 10.0), 0)
 	toast.visible = true
 	toast.reset_size()
+	toast.call_deferred("reset_size")
 	toast_t = dur
 
 
@@ -642,17 +656,18 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			first = _row("계속하기", "resume")
 			if ctx == "machine":
 				_row("기계에서 물러나기", "leave")
-			_row("연습 모드  " + ("켜짐" if bool(Save.data.practice) else "꺼짐"), "practice", false, true)
-			_row("설정", "settings")
-			_row("조작 방법", "help")
+			_row(_pair("연습 모드", "켜짐" if bool(Save.data.practice) else "꺼짐"), "practice", false, true)
 			_row("사진첩", "album")
 			_row("인형 선물", "gift")
+			_row("설정", "settings")
+			_row("조작 방법", "help")
+			_section("계정 · 기록")
 			var acc := str(Save.data.account)
-			_row(_pair("계정", ("로그인 안 함" if acc == "" else (acc.get_slice("@", 0) + ("  · 관리자" if Save.is_admin() else "")))), "account")
+			_row(_pair("계정", ("로그인 안 함" if acc == "" else (acc.get_slice("@", 0) + (" · 관리자" if Save.is_admin() else "")))), "account")
 			_row("기록 옮기기", "transfer")
 			if update_ver != "":
-				_row("새 버전 받기  " + update_ver, "update_page")
-			_row("기록 지우기", "reset")
+				_row(_pair("새 버전 받기", update_ver), "update_page")
+			_row("기록 지우기", "reset", true)
 			if not OS.has_feature("web") and not mob:
 				_row("게임 끝내기", "quit")
 		"settings":
@@ -856,7 +871,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 	menu.visible = true
 	if keep != "":
 		for c in list.get_children():
-			var bc: Node = c.get_child(0) if c is HBoxContainer and c.get_child_count() > 0 else c
+			var bc: Node = c if c is Button else c.find_child("RowButton", true, false)
 			if bc is Button and bc.get_meta("action", "") == keep:
 				first = bc
 	if first != null:
@@ -1072,51 +1087,42 @@ func _row(text: String, action: String, danger := false, adjust := false) -> But
 	if text.contains("\t"):
 		value = text.get_slice("\t", 1)
 		text = text.get_slice("\t", 0)
+	var col := RED if danger else AMBER
+	var row := PanelContainer.new()
+	var off := StyleBoxEmpty.new()
+	off.content_margin_left = 10
+	off.content_margin_right = 8
+	var on := StyleBoxFlat.new()
+	on.bg_color = Color(col, 0.12)
+	on.border_color = col
+	on.border_width_left = 4
+	on.set_corner_radius_all(2)
+	on.content_margin_left = 10
+	on.content_margin_right = 8
+	row.add_theme_stylebox_override("panel", off)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	row.add_child(hb)
 	var b := Button.new()
-	b.text = "   " + text
+	b.name = "RowButton"
+	b.text = text
 	b.flat = true
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.set_meta("action", action)
-	var col := RED if danger else AMBER
-	_style(b, Mk.ui, 33, Color(col, 0.62))
+	_style(b, Mk.ui, 29, Color(col, 0.66))
 	for st in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(st, col)
 	for sbn in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		b.add_theme_stylebox_override(sbn, StyleBoxEmpty.new())
-	b.mouse_entered.connect(b.grab_focus)
-	b.focus_entered.connect(func() -> void: b.text = "▶ " + text)
-	b.focus_exited.connect(func() -> void: b.text = "   " + text)
-	b.pressed.connect(func() -> void:
-		Sfx.play("click")
-		act.emit(action + "+" if adjust else action))
-	if not adjust:
-		if value != "":
-			text = text + "    " + value
-			b.text = "   " + text
-		list.add_child(b)
-		return b
-	b.gui_input.connect(func(e: InputEvent) -> void:
-		if e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"):
-			b.accept_event()
-			Sfx.play("click")
-			act.emit(action + ("-" if e.is_action_pressed("ui_left") else "+")))
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 6)
-	b.custom_minimum_size = Vector2(270, 0)
 	hb.add_child(b)
-	var vl := Label.new()
-	vl.text = value
-	vl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style(vl, Mk.ui, 30, AMBER)
-	vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(vl)
-	for arrow in [["◀", "-"], ["▶", "+"]]:
+	var arrows: Array = []
+	var make_arrow := func(sym: String, sign: String) -> void:
 		var ab := Button.new()
-		ab.text = arrow[0]
+		ab.text = sym
 		ab.focus_mode = Control.FOCUS_NONE
-		ab.custom_minimum_size = Vector2(56, 0)
-		_style(ab, Mk.ui_b, 30, AMBER_DIM)
+		ab.custom_minimum_size = Vector2(40, 0)
+		_style(ab, Mk.ui_b, 24, AMBER_DIM)
 		ab.add_theme_color_override("font_hover_color", AMBER)
 		ab.add_theme_color_override("font_pressed_color", AMBER)
 		var abox := StyleBoxFlat.new()
@@ -1126,12 +1132,47 @@ func _row(text: String, action: String, danger := false, adjust := false) -> But
 		abox.set_corner_radius_all(3)
 		for sbn in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 			ab.add_theme_stylebox_override(sbn, abox)
-		var sign: String = arrow[1]
 		ab.pressed.connect(func() -> void:
 			Sfx.play("click")
 			act.emit(action + sign))
+		# shown only on the chosen row
+		ab.modulate.a = 0.0
+		ab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_child(ab)
-	list.add_child(hb)
+		arrows.append(ab)
+	if adjust:
+		make_arrow.call("◀", "-")
+	if value != "":
+		var vl := Label.new()
+		vl.text = value
+		vl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_style(vl, Mk.ui, 25, Color(AMBER, 0.9) if not danger else RED)
+		vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(vl)
+	if adjust:
+		make_arrow.call("▶", "+")
+	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(func() -> void:
+		row.add_theme_stylebox_override("panel", on)
+		for ab in arrows:
+			(ab as Control).modulate.a = 1.0
+			(ab as Control).mouse_filter = Control.MOUSE_FILTER_STOP)
+	b.focus_exited.connect(func() -> void:
+		row.add_theme_stylebox_override("panel", off)
+		for ab in arrows:
+			(ab as Control).modulate.a = 0.0
+			(ab as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		act.emit(action + "+" if adjust else action))
+	if adjust:
+		b.gui_input.connect(func(e: InputEvent) -> void:
+			if e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"):
+				b.accept_event()
+				Sfx.play("click")
+				act.emit(action + ("-" if e.is_action_pressed("ui_left") else "+")))
+	list.add_child(row)
 	return b
 
 
