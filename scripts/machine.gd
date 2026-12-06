@@ -362,10 +362,10 @@ func _build_cabinet() -> void:
 	Mk.box(self, Vector3(0.24, 0.015, 0.64), Vector3(-0.32, 0.9925, -0.12), mat)
 	# acrylic barrier around the chute
 	var acr := Mk.glass(Color(0.9, 0.96, 1.0, 0.18))
-	Mk.box(self, Vector3(0.006, 0.10, 0.25), Vector3(-0.197, 1.05, 0.325), acr)
-	Mk.box(self, Vector3(0.25, 0.10, 0.006), Vector3(-0.322, 1.05, 0.197), acr)
-	Mk.box(self, Vector3(0.012, 0.008, 0.25), Vector3(-0.197, 1.104, 0.325), panel)
-	Mk.box(self, Vector3(0.256, 0.008, 0.012), Vector3(-0.322, 1.104, 0.197), panel)
+	Mk.box(self, Vector3(0.006, 0.16, 0.25), Vector3(-0.197, 1.08, 0.325), acr)
+	Mk.box(self, Vector3(0.25, 0.16, 0.006), Vector3(-0.322, 1.08, 0.197), acr)
+	Mk.box(self, Vector3(0.012, 0.008, 0.25), Vector3(-0.197, 1.164, 0.325), panel)
+	Mk.box(self, Vector3(0.256, 0.008, 0.012), Vector3(-0.322, 1.164, 0.197), panel)
 
 	# header, light strip, sign
 	Mk.box(self, Vector3(0.92, 0.10, 0.92), Vector3(0, 1.73, 0), body)
@@ -548,8 +548,8 @@ func _build_colliders() -> void:
 	Mk.solid(self, Vector3(0.64, 0.04, 0.88), Vector3(0.12, 0.98, 0))
 	Mk.solid(self, Vector3(0.24, 0.04, 0.64), Vector3(-0.32, 0.98, -0.12))
 	# barrier
-	Mk.solid(self, Vector3(0.008, 0.10, 0.25), Vector3(-0.197, 1.05, 0.325))
-	Mk.solid(self, Vector3(0.25, 0.10, 0.008), Vector3(-0.322, 1.05, 0.197))
+	Mk.solid(self, Vector3(0.03, 0.16, 0.27), Vector3(-0.185, 1.08, 0.325))
+	Mk.solid(self, Vector3(0.27, 0.16, 0.03), Vector3(-0.322, 1.08, 0.185))
 	# chute shaft and prize bin
 	Mk.solid(self, Vector3(0.01, 0.62, 0.33), Vector3(-0.445, 0.69, 0.30))
 	Mk.solid(self, Vector3(0.01, 0.62, 0.33), Vector3(-0.195, 0.69, 0.30))
@@ -589,7 +589,7 @@ func _spots() -> Array:
 				var z := -0.33 + gz * 0.165 + off
 				if absf(x) > 0.36 or absf(z) > 0.36:
 					continue
-				if (x < CX + 0.07 and z > CZ - 0.07) or (yool != null and layer == 0 and absf(x) < 0.15 and absf(z) < 0.12):
+				if (x < CX + 0.1 and z > CZ - 0.1) or (yool != null and layer == 0 and absf(x) < 0.15 and absf(z) < 0.12):
 					continue
 				out.append(Vector3(x + rng.randf_range(-0.02, 0.02), FLOOR_Y + 0.07 + layer * 0.2, z + rng.randf_range(-0.02, 0.02)))
 	return out
@@ -681,7 +681,7 @@ func restock() -> void:
 	for i in need:
 		var x := rng.randf_range(-0.3, 0.33)
 		var z := rng.randf_range(-0.33, 0.3)
-		if x < CX + 0.06 and z > CZ - 0.06:
+		if x < CX + 0.1 and z > CZ - 0.1:
 			x = rng.randf_range(0.0, 0.33)
 		spawn(Plush.pick_fresh(rng, pset(), Save.data.owned, fresh_p()), Vector3(x, 1.42 + (i % 3) * 0.06, z), _yaw())
 		await get_tree().create_timer(0.18, false, true).timeout

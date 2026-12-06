@@ -1,17 +1,17 @@
 {
-  "version": "1.6.1",
+  "version": "1.6.2",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "기계 · 선반 배치 정리, 동네 날씨 칠판, 디지털 시계, 에그 뽑기 반복 문제 수정",
+  "notes": "게시판 · 열린 천장 · 작동하는 스위치와 에어컨 조작기 · 동네 날씨 · 여러 시점 · 내 방과 골목 새 단장",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.1/GolmokClaw-1.6.1-windows.zip",
-      "sha256": "fcb8f6857b5b4fdea43f7f5bd5644733cad7c2ff6c7798382cf545295f85741f",
-      "size": 52586243
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.2/GolmokClaw-1.6.2-windows.zip",
+      "sha256": "f2c67ba86d4ac1ca4ba2a9a8df1be5893522c31de37dbbee1efcb240b5f6ca0e",
+      "size": 52632101
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.1/GolmokClaw-1.6.1.apk",
-      "sha256": "1a1d1cd1d6f997c5ae7c660dc92c71084a70f712fda6dbd005fceef2935d0c08",
-      "size": 41291745
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.6.2/GolmokClaw-1.6.2.apk",
+      "sha256": "f31b9100046d1d27deb8d3f12ca109bc29e2da66d26270b666e24c1c976f6a45",
+      "size": 41336801
     }
   }
 }

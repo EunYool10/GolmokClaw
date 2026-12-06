@@ -18,7 +18,15 @@ const FLOOR_GOLD := 3
 const DEV_GIFT := 20
 ## How many kinds you need in your collection to get past each door behind the STAFF door.
 const GATES := {"staff": 8, "down": 15, "up": 25, "dev": 40}
-const SETTINGS := ["sens", "sens10", "bgm", "sfx", "full", "quality", "frame", "q_user", "q_auto"]
+const SETTINGS := ["sens", "sens10", "bgm", "sfx", "full", "quality", "frame", "q_user", "q_auto", "region"]
+## Places one can pick in 설정 when the automatic location is wrong: name, latitude, longitude.
+const REGIONS := [["서울", 37.5665, 126.978], ["부산", 35.1796, 129.0756], ["대구", 35.8714, 128.6014], ["인천", 37.4563, 126.7052],
+	["광주", 35.1595, 126.8526], ["대전", 36.3504, 127.3845], ["울산", 35.5384, 129.3114], ["세종", 36.48, 127.289],
+	["수원", 37.2636, 127.0286], ["고양", 37.6584, 126.832], ["성남", 37.42, 127.1265], ["용인", 37.2411, 127.1776],
+	["춘천", 37.8813, 127.7298], ["원주", 37.3422, 127.9202], ["강릉", 37.7519, 128.8761], ["청주", 36.6424, 127.489],
+	["천안", 36.8151, 127.1139], ["전주", 35.8242, 127.148], ["목포", 34.8118, 126.3922], ["여수", 34.7604, 127.6622],
+	["포항", 36.019, 129.3435], ["경주", 35.8562, 129.2247], ["안동", 36.5684, 128.7294], ["창원", 35.228, 128.6811],
+	["진주", 35.18, 128.1076], ["제주", 33.4996, 126.5312], ["서귀포", 33.2541, 126.56]]
 const CODE_HEAD := "GOLMOK-"
 ## Only a salted hash of the admin's e-mail is kept in the game.
 const ADMIN_HASH := "1594ab5b0574128363869f57dadb72c8f64e5a2b56b9232949aad3e69bd66f34"
@@ -107,7 +115,7 @@ func defaults() -> Dictionary:
 	return {
 		"v": 3, "coins": MAX_COINS, "coin_t": now(), "owned": {}, "plays": 0, "wins": 0,
 		"miss": miss, "done": [], "sens": 1, "bgm": 6, "sfx": 8,
-		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "sens10": 5, "hour_t": 0.0,
+		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
 		"gifts_in": [], "mile": [], "complete": false, "q_user": false, "q_auto": false, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0,
@@ -159,6 +167,9 @@ func _read(d: Dictionary) -> void:
 	data.quality = clampi(int(_num(d.get("quality"), data.quality)), 0, 2)
 	data.frame = clampi(int(_num(d.get("frame"), 0)), 0, 3)
 	data.practice = bool(d.get("practice", false))
+	data.region = str(d.get("region", ""))
+	if data.region != "" and not REGIONS.any(func(r: Array) -> bool: return str(r[0]) == data.region):
+		data.region = ""
 	var o: Variant = d.get("owned", {})
 	if o is Dictionary:
 		for k in (o as Dictionary):

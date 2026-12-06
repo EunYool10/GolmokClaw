@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.6.1"
+const VERSION := "1.6.2"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -12,30 +12,42 @@ const TOUCH_SENS := [0.0035, 0.0055, 0.008]
 ## Camera spots relative to the machine in use (side comes from the machine's theme).
 const MVIEWS := {
 	"front": [Vector3(0.0, 1.66, 1.62), Vector3(0.0, 1.12, 0.06)],
+	"top": [Vector3(0.0, 1.58, 0.40), Vector3(0.0, 0.98, -0.12)],
+	"left": [Vector3(-0.66, 1.6, 1.28), Vector3(0.0, 1.1, 0.02)],
+	"right": [Vector3(0.66, 1.6, 1.28), Vector3(0.0, 1.1, 0.02)],
 	"prize": [Vector3(-0.27, 0.76, 1.12), Vector3(-0.31, 0.50, 0.44)],
 }
+## The views C (or [시점]) goes through while playing, in order, and what the toast calls them.
+const PLAY_VIEWS := ["front", "side", "top", "left", "right"]
+const VIEW_NAMES := {"front": "앞에서 보기", "side": "옆에서 보기", "top": "위에서 보기", "left": "왼쪽 대각선", "right": "오른쪽 대각선"}
 const VIEWS := {
 	"shelf": [Vector3(-2.74, 1.44, 0.1), Vector3(-4.43, 1.37, 0.08)],
-	"poster": [Vector3(1.07, 1.52, -0.42), Vector3(1.07, 1.5, -1.07)],
+	"poster": [Vector3(-0.95, 1.5, 3.2), Vector3(-0.95, 1.5, 4.4)],
 	"eggbook": [Vector3(-3.05, 1.47, 1.8), Vector3(-4.53, 1.4, 1.8)],
 	"board": [Vector3(0.55, 1.56, 3.15), Vector3(0.55, 1.58, 4.43)],
 	"ltdboard": [Vector3(40.8, 1.6, -1.25), Vector3(40.8, 1.62, -2.4)],
 	"ltdshelf": [Vector3(39.25, 1.25, 0.6), Vector3(37.4, 1.22, 0.6)],
 	"keys": [Vector3(-3.72, 1.43, 3.22), Vector3(-4.53, 1.44, 3.22)],
 	"room": [Vector3(1.5, 1.45, -1.5), Vector3(1.6, 0.85, -3.95)],
+	"ac": [Vector3(1.27, 1.53, 4.1), Vector3(1.27, 1.53, 4.44)],
 }
 ## Field of view for the close looks that need more than the default 50°.
-const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0}
+const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
 ## Machines in a row share the back wall, so 3번 and 4번 look from their left side (where the gap is).
 const MSIDE := {3: Vector3(-1.12, 1.62, 0.14), 4: Vector3(-1.12, 1.62, 0.14)}
-const MPOS := {1: [Vector3(0, 0, 0), 0.0], 2: [Vector3(-1.15, 0, -0.05), 0.0], 3: [Vector3(2.15, 0, 0), 0.0], 4: [Vector3(3.85, 0, 0), 0.0], 5: [Vector3(39.4, 0, -1.3), 0.0]}
+const MPOS := {1: [Vector3(0, 0, -0.52), 0.0], 2: [Vector3(-1.15, 0, -0.55), 0.0], 3: [Vector3(2.15, 0, -0.52), 0.0], 4: [Vector3(3.85, 0, -0.52), 0.0], 5: [Vector3(39.4, 0, -1.3), 0.0]}
 const PROMPTS := {
 	"machine": [["E"], "뽑기 하기"],
 	"shelf": [["E"], "선반 가까이 보기"],
-	"poster": [["E"], "안내문 읽기"],
+	"poster": [["E"], "게시판 보기"],
+	"sw_ceil": [["E"], "천장 등 켜고 끄기"],
+	"sw_spot": [["E"], "스포트 조명 켜고 끄기"],
+	"sw_room": [["E"], "방 불 켜고 끄기"],
+	"ac": [["E"], "에어컨 조작기"],
+	"eps": [["E"], "EPS실 문 열어 보기"],
 	"changer": [["E"], "동전 교환기 쓰기"],
 	"exit": [["E"], "문 열어 보기"],
 	"eggbook": [["E"], "에그 도감 보기"],
@@ -76,9 +88,20 @@ const WEATHER_NAME := {"clear": "맑음", "cloudy": "흐림", "rain": "비", "sn
 const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
 ## Seoul's weather now (no key needed); only fixed coordinates are sent.
 ## The weather where the player is: a rough place from the network address (not stored), then its weather.
-const GEO_URL := "https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=ko"
-const WEATHER_URL := "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,weather_code&timezone=auto"
+## Where the weather comes from: the device's own location when it has one (Windows location service,
+## the phone's network location if allowed), otherwise a rough guess from the internet connection.
+## Coordinates are rounded to about 1 km before they leave the device, and nothing is kept.
+const GEO_IP := "https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=ko"
+const GEO_AT := "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.2f&longitude=%.2f&localityLanguage=ko"
+const WEATHER_URL := "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code&timezone=auto"
+const LOC_PERM := "android.permission.ACCESS_COARSE_LOCATION"
 var place := ""
+var _loc_thread: Thread
+## The shop's two light circuits on the switch by the door: [천장 등, 스포트 조명].
+var lights := [true, true]
+var ceil_glow: StandardMaterial3D
+var ceil_omni: Array = []
+var spot_omni: Array = []
 
 var machines: Array = []
 var machine: Machine
@@ -371,14 +394,24 @@ func _build_room() -> void:
 	Mk.box(self, Vector3(6.4, 0.9, 0.02), Vector3(-1.8, 0.45, 4.44), low)
 	Mk.box(self, Vector3(2.6, 0.9, 0.02), Vector3(3.7, 0.45, 4.44), low)
 	Mk.box(self, Vector3(9.5, 0.1, 5.67), Vector3(0.15, 3.05, 1.715), Mk.mat(Color("#1b1e24"), 0.9))
+	ceil_glow = Mk.glow(Color("#f4f7ff"), 2.4).duplicate() as StandardMaterial3D
 	for p in [Vector3(0, 2.98, 0.7), Vector3(1.8, 2.98, 0.2), Vector3(-1.4, 2.98, 0.9), Vector3(0.4, 2.98, 2.9), Vector3(-1.6, 2.98, 2.8),
 			Vector3(-3.4, 2.98, 0.9), Vector3(-3.4, 2.98, 3.1), Vector3(3.6, 2.98, 0.9), Vector3(3.6, 2.98, 3.1)]:
-		Mk.box(self, Vector3(1.24, 0.03, 0.14), p + Vector3(0, 0.02, 0), Mk.mat(Color("#cfd2d6"), 0.5))
-		Mk.box(self, Vector3(1.2, 0.03, 0.06), p, Mk.glow(Color("#f4f7ff"), 2.4))
+		# linear LED pendants on two wires (the ceiling is open, painted dark)
+		var hp: Vector3 = p + Vector3(0, -0.36, 0)
+		Mk.box(self, Vector3(1.2, 0.05, 0.07), hp, Mk.mat(Color("#1c1d20"), 0.45, 0.5))
+		Mk.box(self, Vector3(1.16, 0.006, 0.05), hp + Vector3(0, -0.027, 0), ceil_glow)
+		for sx in [-0.5, 0.5]:
+			Mk.cyl(self, 0.0025, 0.39, hp + Vector3(sx, 0.22, 0), Mk.mat(Color("#2a2c31"), 0.5, 0.5), Vector3.ZERO, -1.0, 6)
+			Mk.cyl(self, 0.022, 0.012, Vector3(p.x + sx, 2.994, p.z), Mk.mat(Color("#1c1d20"), 0.45, 0.5), Vector3.ZERO, -1.0, 12)
 	for l in [[Vector3(0, 2.6, 1.1), 6.0, 0.8, Color(1.0, 0.97, 0.92)], [Vector3(1.8, 2.45, 0.1), 3.2, 0.75, Color.WHITE],
 			[Vector3(-2.0, 2.0, 1.6), 4.0, 0.3, Color("#86a7ff")], [Vector3(0.4, 2.6, 2.9), 5.0, 0.55, Color(1.0, 0.97, 0.92)], [Vector3(-1.5, 2.6, 2.8), 3.5, 0.5, Color(1.0, 0.97, 0.92)]]:
 		var om := OmniLight3D.new()
 		om.position = l[0]
+		if (l[0] as Vector3).is_equal_approx(Vector3(1.8, 2.45, 0.1)):
+			spot_omni.append(om)
+		elif (l[3] as Color) != Color("#86a7ff"):
+			ceil_omni.append(om)
 		om.omni_range = l[1]
 		om.light_energy = l[2]
 		om.light_color = l[3]
@@ -403,17 +436,6 @@ func _build_room() -> void:
 	Mk.box(self, Vector3(1.4, 0.32, 0.03), Vector3(0.05, 2.56, -1.055), Mk.mat(Color("#2f5d50"), 0.8))
 	var sg := Mk.label(self, "골목 뽑기방", Vector3(0.05, 2.56, -1.038), 180, Color("#f5efe2"), Mk.font_pen, 0.0011)
 	sg.shaded = true
-	Mk.box(self, Vector3(0.38, 0.52, 0.004), Vector3(1.07, 1.5, -1.066), Mk.mat(Color("#f4f2ec"), 0.95), Vector3(0, 0, 1.5))
-	var pt := Mk.label(self, "이용 안내", Vector3(1.07, 1.69, -1.062), 110, Color("#c8323d"), Mk.font_pen, 0.0007)
-	pt.shaded = true
-	var body := "1  코인을 넣어요\n2  집게를 옮겨요\n3  내리기 버튼을 눌러요\n4  꺼내는 곳에서 가져가요\n\n코인은 20초마다 1개씩 생겨요\n한 기계를 다 모으면 코인 선물!
-도감 8종이면 STAFF 문이 열려요"
-	var pb := Mk.label(self, body, Vector3(0.91, 1.46, -1.062), 40, Color("#2b2723"), Mk.font_b, 0.00055)
-	pb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	pb.line_spacing = 4
-	pb.shaded = true
-	for sx in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.07, 0.022, 0.001), Vector3(1.07 + sx * 0.16, 1.755, -1.062), Mk.glass(Color(0.95, 0.92, 0.8, 0.75)), Vector3(0, 0, sx * -30))
 
 	# front door (night outside)
 	var frame := Mk.mat(Color("#5d6168"), 0.4, 0.6)
@@ -431,29 +453,57 @@ func _build_room() -> void:
 	ol.rotation_degrees = Vector3(0, 180, -2)
 	ol.shaded = true
 
-	# coin changer on the left wall
+	# coin changer on the right wall: a steel cabinet on a plinth, lit header, screen, bill acceptor, coin cup
 	var ch := Node3D.new()
 	ch.position = Vector3(4.6, 0, 1.6)
 	ch.rotation_degrees = Vector3(0, -90, 0)
 	add_child(ch)
-	Mk.box(ch, Vector3(0.52, 1.3, 0.36), Vector3(0, 0.65, 0), Mk.mat(Color("#d9d6cf"), 0.5))
-	Mk.box(ch, Vector3(0.53, 0.1, 0.37), Vector3(0, 1.35, 0), Mk.mat(Color("#2f5d50"), 0.6))
-	var cl := Mk.label(ch, "동전 교환기", Vector3(0, 1.35, 0.1865), 52, Color("#f5efe2"), Mk.dot_b, 0.0006)
+	var csteel := Mk.mat(Color("#cfd2d5"), 0.3, 0.5)
+	var ctrim := Mk.mat(Color("#2a2c31"), 0.5, 0.3)
+	var cblack := Mk.mat(Color("#0d0e10"), 0.35)
+	Mk.box(ch, Vector3(0.5, 0.07, 0.34), Vector3(0, 0.035, 0), ctrim)
+	Mk.box(ch, Vector3(0.52, 1.2, 0.36), Vector3(0, 0.67, 0), csteel)
+	# the front door: a lighter panel with a seam round it, a key lock, side vents
+	Mk.box(ch, Vector3(0.47, 0.98, 0.012), Vector3(0, 0.66, 0.184), Mk.mat(Color("#e6e7e5"), 0.38, 0.25))
+	Mk.cyl(ch, 0.014, 0.012, Vector3(0.19, 0.78, 0.192), Mk.chrome(), Vector3(90, 0, 0), -1.0, 14)
+	Mk.box(ch, Vector3(0.003, 0.014, 0.004), Vector3(0.19, 0.78, 0.199), ctrim)
+	for i in 6:
+		Mk.box(ch, Vector3(0.004, 0.008, 0.18), Vector3(0.261, 0.22 + i * 0.03, 0), cblack)
+	# lit header
+	Mk.box(ch, Vector3(0.53, 0.2, 0.37), Vector3(0, 1.37, 0), Mk.mat(Color("#2f5d50"), 0.5))
+	Mk.box(ch, Vector3(0.47, 0.15, 0.006), Vector3(0, 1.37, 0.185), Mk.glow(Color("#eef5ea"), 0.8))
+	var cl := Mk.label(ch, "동전 교환기", Vector3(0, 1.39, 0.1895), 60, Color("#1f4d40"), Mk.dot_b, 0.0006)
 	cl.shaded = true
-	Mk.box(ch, Vector3(0.34, 0.16, 0.01), Vector3(0, 1.1, 0.181), Mk.mat(Color("#0a0b0d"), 0.3))
-	changer_lcd = Mk.label(ch, "", Vector3(0, 1.1, 0.1875), 40, Color("#9fe07c"), Mk.dot, 0.00045)
-	Mk.box(ch, Vector3(0.18, 0.014, 0.012), Vector3(0, 0.9, 0.182), Mk.mat(Color("#111214"), 0.8))
-	var bl := Mk.label(ch, "지폐 넣는 곳", Vector3(0, 0.86, 0.1815), 30, Color("#4a4741"), Mk.dot, 0.0005)
+	var cl2 := Mk.label(ch, "지폐 → 500원 동전", Vector3(0, 1.335, 0.1895), 30, Color("#3d6b5d"), Mk.dot, 0.0006)
+	cl2.shaded = true
+	# screen in a bezel
+	Mk.box(ch, Vector3(0.37, 0.19, 0.012), Vector3(0, 1.1, 0.192), ctrim)
+	Mk.box(ch, Vector3(0.33, 0.15, 0.004), Vector3(0, 1.1, 0.199), Mk.mat(Color("#07080a"), 0.08))
+	changer_lcd = Mk.label(ch, "", Vector3(0, 1.1, 0.2015), 40, Color("#9fe07c"), Mk.dot, 0.00045)
+	# bill acceptor: black bezel, slot with a green light, what it takes
+	Mk.box(ch, Vector3(0.2, 0.12, 0.05), Vector3(0, 0.88, 0.21), cblack)
+	Mk.box(ch, Vector3(0.15, 0.01, 0.006), Vector3(0, 0.885, 0.236), Mk.mat(Color("#020203"), 0.9))
+	Mk.box(ch, Vector3(0.15, 0.004, 0.004), Vector3(0, 0.898, 0.236), Mk.glow(Color("#4be07c"), 2.0))
+	var bl := Mk.label(ch, "지폐 넣는 곳", Vector3(0, 0.8, 0.1915), 32, Color("#3a3833"), Mk.dot_b, 0.0005)
 	bl.shaded = true
-	Mk.box(ch, Vector3(0.2, 0.11, 0.07), Vector3(0, 0.34, 0.2), Mk.chrome())
-	Mk.box(ch, Vector3(0.17, 0.08, 0.05), Vector3(0, 0.35, 0.215), Mk.mat(Color("#111214"), 0.8))
+	var bl2 := Mk.label(ch, "1,000 · 5,000 · 10,000원", Vector3(0, 0.775, 0.1915), 26, Color("#5a5750"), Mk.dot, 0.0005)
+	bl2.shaded = true
+	# return button
+	Mk.cyl(ch, 0.022, 0.012, Vector3(0.16, 0.88, 0.196), Mk.chrome(), Vector3(90, 0, 0), -1.0, 16)
+	Mk.cyl(ch, 0.017, 0.012, Vector3(0.16, 0.88, 0.203), Mk.mat(Color("#c8323d"), 0.35), Vector3(90, 0, 0), -1.0, 16)
+	var rl := Mk.label(ch, "반환", Vector3(0.16, 0.84, 0.1915), 26, Color("#3a3833"), Mk.dot_b, 0.0005)
+	rl.shaded = true
+	# coin cup: chrome surround, dark hollow, a lip to catch the coins
+	Mk.box(ch, Vector3(0.22, 0.15, 0.03), Vector3(0, 0.36, 0.198), Mk.chrome())
+	Mk.box(ch, Vector3(0.18, 0.11, 0.02), Vector3(0, 0.365, 0.207), Mk.mat(Color("#141518"), 0.8))
+	Mk.box(ch, Vector3(0.19, 0.014, 0.06), Vector3(0, 0.29, 0.225), Mk.chrome())
+	Mk.box(ch, Vector3(0.19, 0.03, 0.006), Vector3(0, 0.302, 0.253), Mk.chrome())
+	var cu := Mk.label(ch, "동전 나오는 곳", Vector3(0, 0.455, 0.1915), 28, Color("#3a3833"), Mk.dot_b, 0.0005)
+	cu.shaded = true
 
 	# bench by the right wall
-	var wood := Mk.mat(Color("#9b6b43"), 0.7)
 	for cx in [-0.9, 3.85]:
-		Mk.box(self, Vector3(1.3, 0.05, 0.38), Vector3(cx, 0.44, 4.18), wood)
-		for bx in [-0.55, 0.55]:
-			Mk.box(self, Vector3(0.05, 0.42, 0.34), Vector3(cx + bx, 0.21, 4.18), Mk.mat(Color("#3a3d44"), 0.5))
+		Floors.make_bench(self, Vector3(cx, 0, 4.18), 1.3)
 
 
 func _block(size: Vector3, pos: Vector3, rot := 0.0) -> void:
@@ -485,7 +535,7 @@ func _build_blockers() -> void:
 	_block(Vector3(1.32, 0.5, 0.42), Vector3(3.85, 0.25, 4.18))
 	_usable("eggbook", Vector3(0.1, 1.0, 1.1), Vector3(-4.47, 1.45, 1.8))
 	_usable("shelf", Vector3(0.3, 1.9, 1.55), Vector3(-4.34, 1.4, 0.06))
-	_usable("poster", Vector3(0.4, 0.55, 0.06), Vector3(1.07, 1.5, -1.04))
+	_usable("poster", Vector3(1.25, 0.82, 0.1), Vector3(-0.95, 1.5, 4.34))
 	_usable("changer", Vector3(0.1, 0.8, 0.5), Vector3(4.39, 0.95, 1.6))
 	_usable("exit", Vector3(0.9, 2.0, 0.1), Vector3(1.9, 1.05, 4.36))
 
@@ -916,23 +966,106 @@ func _outside_text() -> String:
 func _fetch_weather() -> void:
 	if testing:
 		return
-	_get_json(GEO_URL, func(g: Variant) -> void:
-		var lat := 37.5665
-		var lon := 126.978
-		var nm := "서울"
+	var pick := str(Save.data.get("region", ""))
+	for r in Save.REGIONS:
+		if str(r[0]) == pick:
+			_weather_at(float(r[1]), float(r[2]), pick)
+			return
+	if OS.get_name() == "Windows":
+		if _loc_thread == null:
+			_loc_thread = Thread.new()
+			_loc_thread.start(_windows_location)
+		return
+	if OS.get_name() == "Android" and _android_location_ok():
+		var p := _android_location()
+		if p != Vector2.INF:
+			_place_at(p.x, p.y)
+			return
+	_place_by_ip()
+
+
+## Windows' own location service (Wi-Fi based when the player allows apps to use location). Runs on a thread.
+func _windows_location() -> void:
+	var ps := "Add-Type -AssemblyName System.Device; $w = New-Object System.Device.Location.GeoCoordinateWatcher; $null = $w.TryStart($false, [TimeSpan]::FromSeconds(6)); $i = 0; while ($w.Status -ne 'Ready' -and $i -lt 30) { Start-Sleep -Milliseconds 200; $i++ }; $l = $w.Position.Location; if (-not $l.IsUnknown) { [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0:F3} {1:F3}', $l.Latitude, $l.Longitude) }; $w.Stop()"
+	var out := []
+	OS.execute("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps], out)
+	call_deferred("_windows_location_done", (str(out[0]) if out.size() > 0 else "").strip_edges())
+
+
+func _windows_location_done(s: String) -> void:
+	if _loc_thread != null:
+		_loc_thread.wait_to_finish()
+		_loc_thread = null
+	var parts := s.split(" ", false)
+	if parts.size() == 2 and parts[0].is_valid_float() and parts[1].is_valid_float():
+		_place_at(parts[0].to_float(), parts[1].to_float())
+	else:
+		_place_by_ip()
+
+
+## On a phone the location permission is asked once; the answer comes back through _on_loc_perm.
+func _android_location_ok() -> bool:
+	if OS.get_granted_permissions().has(LOC_PERM):
+		return true
+	var cf := ConfigFile.new()
+	cf.load("user://device.cfg")
+	if not bool(cf.get_value("loc", "asked", false)):
+		cf.set_value("loc", "asked", true)
+		cf.save("user://device.cfg")
+		if not get_tree().on_request_permissions_result.is_connected(_on_loc_perm):
+			get_tree().on_request_permissions_result.connect(_on_loc_perm)
+		OS.request_permission(LOC_PERM)
+	return false
+
+
+func _on_loc_perm(perm: String, granted: bool) -> void:
+	if perm == LOC_PERM and granted:
+		_fetch_weather()
+
+
+## The phone's last known network location, through the Android runtime. Vector2.INF when there is none.
+func _android_location() -> Vector2:
+	if not Engine.has_singleton("AndroidRuntime"):
+		return Vector2.INF
+	var rt: Object = Engine.get_singleton("AndroidRuntime")
+	var ctx: Variant = rt.call("getApplicationContext")
+	if not (ctx is Object):
+		ctx = rt.call("getActivity")
+	if not (ctx is Object):
+		return Vector2.INF
+	var lm: Variant = (ctx as Object).call("getSystemService", "location")
+	if not (lm is Object):
+		return Vector2.INF
+	for prov in ["network", "passive", "gps"]:
+		var l: Variant = (lm as Object).call("getLastKnownLocation", prov)
+		if l is Object:
+			return Vector2(float((l as Object).call("getLatitude")), float((l as Object).call("getLongitude")))
+	return Vector2.INF
+
+
+func _place_at(lat: float, lon: float) -> void:
+	_get_json(GEO_AT % [lat, lon], func(g: Variant) -> void:
+		_weather_at(lat, lon, _short_place(g)))
+
+
+func _place_by_ip() -> void:
+	_get_json(GEO_IP, func(g: Variant) -> void:
 		if g is Dictionary and (g as Dictionary).has("latitude") and (g as Dictionary).has("longitude"):
-			lat = float(g.latitude)
-			lon = float(g.longitude)
-			nm = _short_place(g)
-		_get_json(WEATHER_URL % [lat, lon], func(j: Variant) -> void:
-			if not (j is Dictionary) or not ((j as Dictionary).get("current") is Dictionary):
-				return
-			var cur: Dictionary = j.current
-			place = nm
-			floors.weather = Floors.weather_of(int(cur.get("weather_code", 0)))
-			floors.temp = float(cur.get("temperature_2m", 0.0))
-			floors.live = true
-			floors.apply_weather()))
+			_weather_at(float(g.latitude), float(g.longitude), _short_place(g))
+		else:
+			_weather_at(37.5665, 126.978, "서울"))
+
+
+func _weather_at(lat: float, lon: float, nm: String) -> void:
+	_get_json(WEATHER_URL % [lat, lon], func(j: Variant) -> void:
+		if not (j is Dictionary) or not ((j as Dictionary).get("current") is Dictionary):
+			return
+		var cur: Dictionary = j.current
+		place = nm if nm != "" else "우리 동네"
+		floors.weather = Floors.weather_of(int(cur.get("weather_code", 0)))
+		floors.temp = float(cur.get("temperature_2m", 0.0))
+		floors.live = true
+		floors.apply_weather())
 
 
 func _get_json(url: String, cb: Callable) -> void:
@@ -950,19 +1083,27 @@ func _get_json(url: String, cb: Callable) -> void:
 		cb.call(null)
 
 
-## "춘천시" → "춘천", "서울특별시" → "서울"; a district or province when there is no city.
-static func _short_place(g: Dictionary) -> String:
-	var n := str(g.get("city", ""))
-	if n == "":
-		n = str(g.get("locality", ""))
-	if n == "":
-		n = str(g.get("principalSubdivision", ""))
+## "서울특별시" + "관악구" → "서울 관악구", "춘천시" → "춘천"; the province when there is no city.
+static func _short_place(g: Variant) -> String:
+	if not (g is Dictionary):
+		return ""
+	var d: Dictionary = g
+	var city := str(d.get("city", ""))
+	if city == "":
+		city = str(d.get("principalSubdivision", ""))
 	for suf in ["특별자치시", "특별자치도", "특별시", "광역시", "시", "군"]:
-		if n.ends_with(suf) and n.length() > suf.length() + 1:
-			n = n.substr(0, n.length() - suf.length())
+		if city.ends_with(suf) and city.length() > suf.length() + 1:
+			city = city.substr(0, city.length() - suf.length())
 			break
-	return n if n != "" else "서울"
-
+	var gu := ""
+	var info: Variant = d.get("localityInfo")
+	if info is Dictionary and (info as Dictionary).get("administrative") is Array:
+		for a in (info as Dictionary).administrative:
+			if a is Dictionary and int(a.get("adminLevel", 0)) in [6, 7]:
+				var n := str(a.get("name", ""))
+				if n.ends_with("구") and gu == "":
+					gu = n
+	return (city + " " + gu).strip_edges()
 
 func _outside_changed() -> void:
 	_set_board()
@@ -993,7 +1134,7 @@ func _set_view(v: String) -> void:
 	view = v
 	cam_from = cam.global_transform
 	cam_k = 0.0
-	if v == "front" or v == "side":
+	if v in PLAY_VIEWS:
 		play_view = v
 
 
@@ -1100,7 +1241,7 @@ func _process(dt: float) -> void:
 		area = ar
 		_area_changed()
 	var w := Vector2.ZERO
-	if mode == "machine" and machine.state == Machine.S.PLAY and (view == "front" or view == "side"):
+	if mode == "machine" and machine.state == Machine.S.PLAY and view in PLAY_VIEWS:
 		var v := Input.get_vector("m_left", "m_right", "m_back", "m_fwd")
 		if joy_drag:
 			v = joy_v
@@ -1180,6 +1321,8 @@ func _keys() -> Array:
 			var bk: Array = [["B"] if pad_mode else ["Q"], "돌아가기", "back"]
 			if inspect == "eggbook":
 				return [[["←", "↑", "↓", "→"], "고르기", ""], [["A"] if pad_mode else ["E"], "자세히 보기", "detail"], [["LB"] if pad_mode else ["PgUp"], "이전 쪽", "prev"], [["RB"] if pad_mode else ["PgDn"], "다음 쪽", "next"], bk]
+			if inspect == "ac":
+				return [[["A"] if pad_mode else ["E"], "전원", "ac_power"], [["↑", "↓"], "온도", ""], [["←", "→"], "운전 모드", ""], [["Y"] if pad_mode else ["C"], "바람 세기", "ac_fan"], bk]
 			if inspect == "room":
 				return [[["←", "↑", "↓", "→"], "자리 고르기", ""], [["A"] if pad_mode else ["E"], "인형 놓기", "detail"], bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
 			if inspect == "shelf" or inspect == "ltdshelf" or inspect == "keys":
@@ -1208,6 +1351,8 @@ func _touch_buttons() -> Array:
 		"inspect":
 			if inspect == "eggbook":
 				return [["next", "다음 쪽"], ["prev", "이전 쪽"], ["back", "돌아가기"]]
+			if inspect == "ac":
+				return [["ac_power", "전원"], ["ac_up", "온도 +"], ["ac_down", "온도 -"], ["ac_mode", "모드"], ["ac_fan", "바람"], ["back", "돌아가기"]]
 			if inspect == "room":
 				return [["detail", "놓기"], ["back", "돌아가기"]]
 			if inspect == "shelf" or inspect == "ltdshelf" or inspect == "keys":
@@ -1260,6 +1405,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		"walk":
 			_walk_input(e)
 		"inspect":
+			if inspect == "ac" and _ac_key(e):
+				return
 			var pick := not _items().is_empty()
 			if e.is_action_pressed("menu"):
 				_pause()
@@ -1361,6 +1508,10 @@ func _touch_btn(id: String) -> void:
 			_pause()
 		"detail":
 			_detail()
+		"ac_power", "ac_up", "ac_down", "ac_fan":
+			floors.ac_press(id.substr(3))
+		"ac_mode":
+			floors.ac_press("mode+")
 
 
 func _touch_look(rel: Vector2) -> void:
@@ -1405,6 +1556,21 @@ func _use(id: String) -> void:
 			_enter_inspect("shelf")
 		"poster":
 			_enter_inspect("poster")
+		"sw_ceil":
+			_switch(0)
+		"sw_spot":
+			_switch(1)
+		"sw_room":
+			var on := not floors.room_light.visible
+			floors.room_light.visible = on
+			floors.lamp_mat.emission_enabled = on
+			(floors.room_sw[0] as Node3D).rotation_degrees.x = 0.0 if on else 5.0
+			Sfx.play("click")
+		"ac":
+			_enter_inspect("ac")
+		"eps":
+			Sfx.play("click")
+			hud.toast_msg("잠겨 있어요. 전기 배선실이라 들어갈 수 없어요")
 		"eggbook":
 			_enter_inspect("eggbook")
 		"changer":
@@ -1988,13 +2154,12 @@ func _receipt() -> void:
 
 
 func _toggle_view() -> void:
-	match view:
-		"front":
-			_set_view("side")
-		"side":
-			_set_view("front")
-		"prize":
-			_set_view(play_view)
+	if view == "prize":
+		_set_view(play_view)
+		return
+	var nv: String = PLAY_VIEWS[(PLAY_VIEWS.find(view) + 1) % PLAY_VIEWS.size()]
+	_set_view(nv)
+	hud.toast_msg(VIEW_NAMES[nv], 1.2)
 
 
 # --- photos ----------------------------------------------------------------------
@@ -2078,6 +2243,11 @@ func _unpause() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+func _exit_tree() -> void:
+	if _loc_thread != null and _loc_thread.is_started():
+		_loc_thread.wait_to_finish()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if cloud != null:
@@ -2122,7 +2292,7 @@ func _on_act(a: String) -> void:
 			_leave_machine()
 		"back":
 			if hud.menu_open():
-				hud.show_menu("main")
+				hud.show_menu(hud.back_page())
 			elif mode == "inspect":
 				_set_mode("walk")
 		"resume":
@@ -2133,6 +2303,20 @@ func _on_act(a: String) -> void:
 			_turn(1)
 		"settings":
 			hud.show_menu("settings")
+		"records":
+			hud.show_menu("records")
+		"region+", "region-":
+			var names: Array = [""]
+			for r in Save.REGIONS:
+				names.append(str(r[0]))
+			var ri := names.find(str(Save.data.region))
+			ri = posmod(ri + (1 if a.ends_with("+") else -1), names.size())
+			Save.data.region = names[ri]
+			Save.save()
+			floors.live = false
+			_set_board()
+			_fetch_weather()
+			hud.show_menu("settings", "", "region")
 		"bgm+", "bgm-":
 			_step("bgm", 1 if a.ends_with("+") else -1, 0, 10)
 			Sfx.apply_sound()
@@ -2178,7 +2362,7 @@ func _on_act(a: String) -> void:
 				var mc: Machine = m
 				if mc.state == Machine.S.IDLE:
 					mc.practice = bool(Save.data.practice)
-			hud.show_menu("main", "", "practice")
+			hud.show_menu("settings", "", "practice")
 		"detail":
 			_detail()
 		"exchange":
@@ -2301,6 +2485,29 @@ func _on_act(a: String) -> void:
 
 
 # --- machine events ----------------------------------------------------------------
+
+## The light switch by the door: 0 = 천장 등 (pendants and their lamps), 1 = 스포트 조명.
+func _switch(i: int) -> void:
+	lights[i] = not lights[i]
+	var on: bool = lights[i]
+	Sfx.play("click")
+	var m: StandardMaterial3D = ceil_glow if i == 0 else floors.spot_glow
+	m.emission_energy_multiplier = (2.4 if i == 0 else 2.0) if on else 0.0
+	m.albedo_color = (Color("#f4f7ff") if i == 0 else Color("#fff2dc")) if on else Color("#5d6066")
+	for om in (ceil_omni if i == 0 else spot_omni):
+		(om as OmniLight3D).visible = on
+	(floors.sw_keys[i] as Node3D).rotation_degrees.x = 0.0 if on else 5.0
+	hud.toast_msg(("천장 등을 " if i == 0 else "스포트 조명을 ") + ("켰어요" if on else "껐어요"), 1.4)
+
+
+## Keys while looking at the air conditioner's controller.
+func _ac_key(e: InputEvent) -> bool:
+	for p in [["use", "power"], ["m_fwd", "up"], ["m_back", "down"], ["m_left", "mode-"], ["m_right", "mode+"], ["view", "fan"]]:
+		if e.is_action_pressed(p[0]):
+			floors.ac_press(p[1])
+			return true
+	return false
+
 
 func _josa(word: String, a := "을", b := "를") -> String:
 	var c := word.unicode_at(word.length() - 1)

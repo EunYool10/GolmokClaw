@@ -656,23 +656,27 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			first = _row("계속하기", "resume")
 			if ctx == "machine":
 				_row("기계에서 물러나기", "leave")
-			_row(_pair("연습 모드", "켜짐" if bool(Save.data.practice) else "꺼짐"), "practice", false, true)
 			_row("사진첩", "album")
 			_row("인형 선물", "gift")
 			_row("설정", "settings")
-			_row("조작 방법", "help")
-			_section("계정 · 기록")
 			var acc := str(Save.data.account)
-			_row(_pair("계정", ("로그인 안 함" if acc == "" else (acc.get_slice("@", 0) + (" · 관리자" if Save.is_admin() else "")))), "account")
-			_row("기록 옮기기", "transfer")
+			_row(_pair("계정 · 기록", "로그인 안 함" if acc == "" else acc.get_slice("@", 0)), "records")
 			if update_ver != "":
 				_row(_pair("새 버전 받기", update_ver), "update_page")
-			_row("기록 지우기", "reset", true)
 			if not OS.has_feature("web") and not mob:
 				_row("게임 끝내기", "quit")
+		"records":
+			var acc2 := str(Save.data.account)
+			first = _row(_pair("계정", ("로그인 안 함" if acc2 == "" else (acc2.get_slice("@", 0) + (" · 관리자" if Save.is_admin() else "")))), "account")
+			_row("기록 옮기기", "transfer")
+			_row("기록 지우기", "reset", true)
+			_row("돌아가기", "back")
 		"settings":
+			_section("놀이")
+			first = _row(_pair("연습 모드", "켜짐" if bool(Save.data.practice) else "꺼짐"), "practice", false, true)
+			_row(_pair("날씨 지역", str(Save.data.region) if str(Save.data.region) != "" else "자동 (지금 위치)"), "region", false, true)
 			_section("소리")
-			first = _row(_pair("배경음", _bar(int(Save.data.bgm)) + " %2d" % int(Save.data.bgm)), "bgm", false, true)
+			_row(_pair("배경음", _bar(int(Save.data.bgm)) + " %2d" % int(Save.data.bgm)), "bgm", false, true)
 			_row(_pair("효과음", _bar(int(Save.data.sfx)) + " %2d" % int(Save.data.sfx)), "sfx", false, true)
 			_section("화면")
 			if not mob:
@@ -685,6 +689,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if page_note != "":
 				_note(page_note)
 				page_note = ""
+			_row("조작 방법", "help")
 			_row("처음 설정으로 되돌리기", "settings_reset")
 			_row("돌아가기", "back")
 		"help":
@@ -1196,12 +1201,22 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if page == "changer" or page == "devnote" or page == "note" or page == "main":
 			act.emit("resume")
-		elif page == "transfer_check":
-			show_menu("transfer")
-		elif page == "shop":
-			show_menu("changer")
 		else:
-			show_menu("main")
+			show_menu(back_page())
+
+
+## Where 돌아가기 / Esc leads from the page that is open.
+func back_page() -> String:
+	match page:
+		"transfer", "reset":
+			return "records"
+		"help":
+			return "settings"
+		"transfer_check":
+			return "transfer"
+		"shop":
+			return "changer"
+	return "main"
 
 
 ## A small heading between groups of rows.

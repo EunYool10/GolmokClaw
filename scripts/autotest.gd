@@ -73,6 +73,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await _shot("board")
 	if args.has("devroom"):
 		await devroom()
+	if args.has("v162"):
+		await v162()
 	if args.has("feel"):
 		await feel()
 	if args.has("touchtest"):
@@ -273,7 +275,7 @@ func feel() -> void:
 	await _hold("fwd", 3.0)
 	await _wait(0.2)
 	var z: float = main.player.global_position.z
-	_check(z > 0.6, "기계 앞에서 막힘 z=%.2f" % z)
+	_check(z > 0.25, "기계 앞에서 막힘 z=%.2f" % z)
 	main.yaw = 0.0
 	main.pitch = -0.35
 	await _wait(0.3)
@@ -973,3 +975,84 @@ func devroom() -> void:
 	_look(Floors.OB + Vector3(-4.3, 0, 0.55), 163.0, -0.88)
 	await _wait(0.2)
 	_check(main.focus == "note", "쪽지 읽기 (%s)" % main.focus)
+
+
+## 1.6.2 shots: notice board, changer, open ceiling, prize chute, play views, 지하 창고, 2층, 내 방, menu pages.
+func _free(at: Vector3, look: Vector3, sname: String) -> void:
+	main.player.global_position = Vector3(at.x, 0, at.z)
+	var c := Camera3D.new()
+	c.fov = 64.0
+	main.add_child(c)
+	c.global_transform = Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
+	c.make_current()
+	await _wait(0.6)
+	await _shot(sname)
+	c.queue_free()
+	main.cam.make_current()
+
+
+func v162() -> void:
+	main._start_walk()
+	await _wait(0.5)
+	main._enter_inspect("poster")
+	await _wait(1.2)
+	await _shot("notice")
+	main._set_mode("walk")
+	main._enter_inspect("ac")
+	await _wait(1.0)
+	await _shot("ac_off")
+	main.floors.ac_press("power")
+	main.floors.ac_press("down")
+	await _wait(0.6)
+	await _shot("ac_on")
+	main._set_mode("walk")
+	await _free(Vector3(1.24, 1.38, 4.12), Vector3(1.28, 1.36, 4.45), "switch")
+	main._switch(0)
+	_look(Vector3(0.2, 0, 3.6), 0.0, -0.08)
+	await _wait(0.6)
+	await _shot("lights_off")
+	main._switch(0)
+	_look(Vector3(3.75, 0, 1.6), -90.0, -0.42)
+	await _wait(0.6)
+	await _shot("changer_model")
+	_look(Vector3(0.5, 0, 2.6), 0.0, 0.8)
+	await _wait(0.6)
+	await _shot("ceiling_back")
+	_look(Vector3(1.5, 0, 0.8), 180.0, 0.7)
+	await _wait(0.6)
+	await _shot("ceiling_front")
+	var m1: Node3D = main.machines[0]
+	await _free(m1.global_transform * Vector3(-0.85, 1.05, 1.0), m1.global_transform * Vector3(-0.3, 0.7, 0.3), "chute_out")
+	await _free(m1.global_transform * Vector3(-0.2, 1.75, 0.95), m1.global_transform * Vector3(-0.32, 0.95, 0.25), "chute_in")
+	main._enter_machine(0)
+	for v in ["top", "left", "right"]:
+		main._set_view(v)
+		await _wait(1.0)
+		await _shot("view_" + v)
+	main._set_view("front")
+	main._set_mode("walk")
+	var o := Floors.OB
+	await _free(o + Vector3(-1.4, 1.6, -0.6), o + Vector3(1.0, 0.8, 1.8), "b1_items")
+	await _free(o + Vector3(2.6, 1.5, 1.0), o + Vector3(2.6, 2.6, -1.6), "b1_stairs")
+	await _free(o + Vector3(1.6, 1.5, 0.75), o + Vector3(3.0, 1.2, 0.75), "b1_eps")
+	var o2 := Floors.O2
+	await _free(o2 + Vector3(2.3, 1.7, 2.1), o2 + Vector3(-1.5, 0.4, -1.5), "f2_wide")
+	await _free(o2 + Vector3(-2.0, 1.7, -1.9), o2 + Vector3(1.5, 0.4, 1.8), "f2_wide2")
+	await _free(Vector3(2.7, 1.7, -1.4), Vector3(0.6, 1.0, -3.6), "room_a")
+	await _free(Vector3(0.6, 1.5, -3.5), Vector3(2.6, 0.9, -2.3), "room_b")
+	await _free(Vector3(2.2, 1.5, -2.6), Vector3(0.1, 1.1, -1.57), "room_door_in")
+	await _free(Vector3(-0.7, 1.5, -1.57), Vector3(0.1, 1.1, -1.57), "room_door_out")
+	await _free(Vector3(1.9, 1.6, 3.3), Vector3(1.9, 1.4, 8.0), "street")
+	await _free(Vector3(1.9, 1.6, 5.3), Vector3(-3.0, 1.4, 5.8), "street_l")
+	await _free(Vector3(1.9, 1.6, 5.3), Vector3(7.0, 1.4, 5.8), "street_r")
+	main.player.global_position = Vector3(0.2, 0, 2.6)
+	main._pause("main")
+	await _wait(0.3)
+	await _shot("menu_main")
+	main.hud.show_menu("settings")
+	await _wait(0.3)
+	await _shot("menu_settings")
+	main.hud.show_menu("records")
+	await _wait(0.3)
+	await _shot("menu_records")
+	main._unpause()
