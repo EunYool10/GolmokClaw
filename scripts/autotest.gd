@@ -460,6 +460,8 @@ func sim(count: int, mi: int) -> void:
 			slips[sl] = int(slips.get(sl, 0)) + 1
 		if r.get("win", false):
 			wins += 1
+			var landed := await _until(func() -> bool: return not mc.bin.is_empty(), 4.0)
+			print("win %d reached the prize bin: %s" % [i, landed])
 		print("play %d  %s" % [i, r])
 		main._take(false)
 		await _wait(0.2)
