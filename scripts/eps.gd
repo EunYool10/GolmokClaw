@@ -25,6 +25,8 @@ var sel := 0
 var ins := false
 var alarm_btn := false
 var alarm_valve := false
+## Where the alarm was pressed: -1 here (or the remote panel), otherwise a FireSys cabinet.
+var alarm_at := -1
 var hyd_open := false
 var valve_open := false
 var kwh := 4821.7
@@ -302,16 +304,22 @@ func hydrant() -> void:
 		note.emit("소화전 문을 열었어요. 호스와 밸브가 있어요")
 
 
-func alarm_press(remote := false) -> void:
+func alarm_press(remote := false, at := -1) -> void:
 	alarm_btn = not alarm_btn
-	var tw := create_tween()
-	tw.tween_property(_btn, "position:x", _btn.position.x + (0.006 if alarm_btn else -0.006), 0.08)
+	if alarm_btn:
+		alarm_at = at
+	# the button that went in comes back out on reset
+	if alarm_at >= 0:
+		fl.fire.press_btn(alarm_at, alarm_btn)
+	else:
+		var tw := create_tween()
+		tw.tween_property(_btn, "position:z", _btn.position.z + (0.006 if alarm_btn else -0.006), 0.08)
 	Sfx.play("click", 0.0, 0.8)
 	_ring()
 	if remote:
 		note.emit("원격으로 화재 경보를 울렸어요" if alarm_btn else "원격으로 경보를 멈췄어요")
 	else:
-		note.emit("발신기를 눌렀어요. 경종이 울려요 (다시 누르면 복구돼요)" if alarm_btn else "발신기를 복구했어요")
+		note.emit("발신기를 눌렀어요. 경종과 사이렌이 울리고 스프링클러가 물을 뿌려요 (다시 누르면 복구돼요)" if alarm_btn else "발신기를 복구했어요")
 
 
 func _ring() -> void:
@@ -323,10 +331,12 @@ func _ring() -> void:
 		_lamp.emission_energy_multiplier = 2.2
 	var msg := ""
 	if alarm_btn:
-		msg = "화재 경보   ·   지하 EPS실 발신기 작동   ·   현장을 확인하세요"
+		msg = "화재 경보   ·   %s 발신기 작동   ·   현장을 확인하세요" % ("지하 EPS실" if alarm_at < 0 else fl.fire.where(alarm_at))
 	elif alarm_valve:
 		msg = "소방 설비   ·   지하 EPS실 알람 밸브 작동   ·   현장을 확인하세요"
 	fl.ctrl.set_alarm(ring, msg)
+	if fl.fire != null:
+		fl.fire.set_ring(ring, alarm_btn)
 
 
 # --- sprinkler riser: test drain valve, pressure gauge ----------------------------------------

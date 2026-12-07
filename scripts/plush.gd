@@ -205,6 +205,36 @@ static var _cache: Dictionary = {}
 static var _pm: PhysicsMaterial
 
 
+## 운영진 인형: 뽑기에서 나오지 않고, 운영진 계정에는 처음부터 있다. 도감 종 수와 기록(owned)에는 넣지 않는다.
+const STAFF: Array = [
+	{"id": "staff_bear", "name": "운영진 곰", "base": "bear", "s": 1.0, "w": 0, "c": Color("#3d5583"), "c2": Color("#efe3cc"), "set": "staff"},
+	{"id": "staff_cat", "name": "운영진 고양이", "base": "cat", "s": 1.0, "w": 0, "c": Color("#33313a"), "c2": Color("#f6f2ea"), "set": "staff"},
+	{"id": "staff_dog", "name": "운영진 강아지", "base": "dog", "s": 1.0, "w": 0, "c": Color("#f1ebe0"), "c2": Color("#fffaf2"), "set": "staff"},
+	{"id": "staff_rabbit", "name": "운영진 토끼", "base": "rabbit", "s": 1.0, "w": 0, "c": Color("#e8edf4"), "c2": Color("#7d9dd4"), "set": "staff"},
+	{"id": "staff_penguin", "name": "운영진 펭귄", "base": "penguin", "s": 1.0, "w": 0, "c": Color("#223152"), "c2": Color("#f7f6f1"), "set": "staff"},
+]
+
+
+static func is_staff(id: String) -> bool:
+	return id.begins_with("staff_") and not staff_by(id).is_empty()
+
+
+static func staff_by(id: String) -> Dictionary:
+	for t in STAFF:
+		if t.id == id:
+			return t
+	return {}
+
+
+## 이름 (운영진 인형 · 캐릭터 전용 강아지 포함).
+static func name_of(id: String) -> String:
+	if id == "dog":
+		return "강아지"
+	if is_staff(id):
+		return str(staff_by(id).name)
+	return str(by_id(id).name) if has_id(id) else ""
+
+
 static func has_id(id: String) -> bool:
 	for t in TYPES:
 		if t.id == id:
@@ -371,7 +401,13 @@ static func mesh(t: Dictionary) -> ArrayMesh:
 		_cache[t.id] = _skin_egg(int(t.atlas))
 		return _cache[t.id]
 	var root := Node3D.new()
-	if t.has("of"):
+	if set_of(t) == "staff":
+		if str(t.base) == "dog":
+			_dog(root, float(t.s), t.c, t.c2)
+		else:
+			_build_into(root, {"id": t.base, "s": t.s, "c": t.c, "c2": t.c2})
+		_staff_card(root, 0.046 * float(t.s), float(t.s))
+	elif t.has("of"):
 		if set_of(t) == "badges":
 			_badge(root, t)
 		else:
@@ -566,8 +602,25 @@ static func _dog(r: Node3D, s: float, c: Color, c2: Color) -> void:
 	_tag(r, rb, s)
 
 
+## 운영진 인형의 목줄과 가슴의 출입증.
+static func _staff_card(r: Node3D, rb: float, s: float) -> void:
+	var navy := Mk.fabric(Color("#1f2d4d"))
+	Mk.cyl(r, rb * 0.66, 0.006 * s, Vector3(0, rb * 0.8, 0), navy)
+	for sx in [-1.0, 1.0]:
+		Mk.box(r, Vector3(0.0035 * s, rb * 0.62, 0.0025 * s), Vector3(sx * rb * 0.2, rb * 0.5, rb * 0.86), navy, Vector3(-18, 0, sx * 14))
+	var d := Vector3(0, 0.12, 1).normalized()
+	var card := Mk.box(r, Vector3(0.024 * s, 0.03 * s, 0.002 * s), Vector3(0, rb * 0.12, rb * 1.04), Mk.mat(Color("#fbfaf6"), 0.6))
+	Mk.aim_z(card, d)
+	var band := Mk.box(r, Vector3(0.024 * s, 0.008 * s, 0.0022 * s), Vector3(0, rb * 0.12 + 0.011 * s, rb * 1.045), Mk.mat(Color("#2f5fb3"), 0.5))
+	Mk.aim_z(band, d)
+	var ph := Mk.box(r, Vector3(0.008 * s, 0.01 * s, 0.0024 * s), Vector3(-0.006 * s, rb * 0.12 - 0.002 * s, rb * 1.046), Mk.mat(Color("#c9d3df"), 0.6))
+	Mk.aim_z(ph, d)
+
+
 ## 같이 놀기 캐릭터 모양. "dog"는 캐릭터 전용, 나머지는 인형 그대로.
 static func avatar_mesh(id: String) -> ArrayMesh:
+	if is_staff(id):
+		return mesh(staff_by(id))
 	if id == "dog":
 		if not _cache.has("@dog"):
 			var root := Node3D.new()

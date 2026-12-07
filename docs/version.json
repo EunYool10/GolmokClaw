@@ -1,17 +1,17 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "문 닫기, CCTV 15대, 상황실 방재 · 전기 원격 제어반, 서버 랙 4대, 사진 부스 · 캡슐 수거함 · 지하 난간 새로 만들기",
+  "notes": "전체 도감 (Tab), 같이 놀기 채팅 · 음성 채팅, 거울에 내 캐릭터, 스프링클러 · 사이렌 · 옥내 소화전, 소방시설 일일점검표, 상황실 서버 화면",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.10.0/GolmokClaw-1.10.0-windows.zip",
-      "sha256": "c40af252dd7e30a2b8ad5aa1a8b74d8c53f6518e329868494ff51132b615fb38",
-      "size": 52853380
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.0/GolmokClaw-1.11.0-windows.zip",
+      "sha256": "0dc409abbe9068a4c97fd59c792bd7f240aa36d700674908a845457857d8e527",
+      "size": 52910586
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.10.0/GolmokClaw-1.10.0.apk",
-      "sha256": "d4233e244054313c21a82d9a7c8be58efae9e1ae7d40d6e90c5c30fdfac8af39",
-      "size": 41562820
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.0/GolmokClaw-1.11.0.apk",
+      "sha256": "0b79fc05d7067b4fce922a85fd871401cb42d3cd0670205ae9f50816731b49f1",
+      "size": 41620746
     }
   }
 }

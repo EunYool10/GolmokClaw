@@ -87,8 +87,12 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v180()
 	if args.has("v191"):
 		await v191()
+	if args.has("v1110"):
+		await v1110()
 	if args.has("mp"):
 		await mp(str(args.mp))
+	if args.has("mp2"):
+		await mp2(str(args.mp2))
 	if args.has("v181b"):
 		await v181b()
 	if args.has("v181"):
@@ -1770,6 +1774,69 @@ func v181() -> void:
 	await _shot("street_back")
 
 
+## 1.11.0: 도감, 거울, 점검표, 서버 화면, 소방 설비.
+func v1110() -> void:
+	var fl: Floors = main.floors
+	var o2 := Floors.O2
+	var ob := Floors.OB
+	var o3 := ControlRoom.O3
+	var fs: FireSys = fl.fire
+	main._start_walk()
+	await _wait(1.0)
+	# 거울: 내 방 전신 거울에 내 캐릭터가 비친다
+	_look(Vector3(1.0, 0, -2.45), 180.0, -0.12)
+	await _wait(1.2)
+	await _shot("mirror_myroom")
+	# 전체 도감 (Tab): 운영진 칸, 첫 칸
+	main.dex.cat = "staff"
+	main.dex.open()
+	await _wait(1.5)
+	await _shot("dex_staff")
+	main.dex._show_cat(str(Dex.cats()[0][0]))
+	await _wait(1.5)
+	await _shot("dex_first")
+	main.dex.close_dex()
+	await _wait(0.3)
+	# 소방시설 일일점검표, 상황실 서버 화면
+	fl.eps_open()
+	await _wait(0.5)
+	await _cam_shot(ob + Vector3(3.66, 1.5, -0.02), ob + Vector3(3.66, 1.5, -0.45), "fire_sheet", 50.0)
+	fl.ctrl.set_active(true)
+	await _cam_shot(o3 + Vector3(1.25, 1.6, 2.3), o3 + Vector3(1.25, 1.6, 3.47), "server_tv", 60.0)
+	# 소방 설비: 1층 소화전 발신기 → 경종, 사이렌, 스프링클러
+	_look(Vector3(-1.0, 0, 2.0), 0.0)
+	main._use("fire_btn:0")
+	await _wait(1.5)
+	_check(fl.eps.alarm_btn and fs.ringing and fs.spraying, "1층 소화전 발신기로 화재 경보")
+	var loud := 0
+	for p in fs._snd:
+		if (p as AudioStreamPlayer3D).playing:
+			loud += 1
+	_check(loud == fs._snd.size(), "사이렌 %d곳 모두 울림" % loud)
+	var wet := 0
+	for p in fs._sprays:
+		if (p as CPUParticles3D).emitting:
+			wet += 1
+	_check(wet > 0, "가까운 스프링클러 %d개에서 물이 나옴" % wet)
+	_check(fl.ctrl._ticker_l.text.contains("1층 가게"), "상황실 전광판에 1층 가게 발신기라고 나옴")
+	await _cam_shot(Vector3(-1.6, 1.6, 3.4), Vector3(0.2, 1.5, 0.6), "fire_1f_spray", 70.0)
+	main._use("fire_cab:0")
+	await _wait(0.8)
+	await _cam_shot(Vector3(-3.2, 1.5, 2.7), Vector3(-3.2, 1.3, 4.4), "fire_1f_cab", 70.0)
+	await _cam_shot(Vector3(-2.3, 1.2, 4.05), Vector3(-3.2, 1.0, 4.4), "fire_1f_side", 70.0)
+	await _cam_shot(o2 + Vector3(0.3, 1.5, -4.4), o2 + Vector3(0.3, 1.3, -2.5), "fire_2f_cab", 70.0)
+	await _cam_shot(o3 + Vector3(-1.5, 1.5, 1.7), o3 + Vector3(-1.5, 1.3, 3.5), "fire_3f_cab", 70.0)
+	await _cam_shot(ob + Vector3(-0.8, 1.5, 0.3), ob + Vector3(-0.8, 1.3, 2.2), "fire_b1_cab", 70.0)
+	await _cam_shot(ob + Vector3(3.6, 1.5, 0.4), ob + Vector3(4.5, 1.6, 1.95), "fire_eps", 74.0)
+	main._use("fire_btn:0")
+	await _wait(0.5)
+	wet = 0
+	for p in fs._sprays:
+		if (p as CPUParticles3D).emitting:
+			wet += 1
+	_check(not fl.eps.alarm_btn and not fs.ringing and wet == 0, "다시 누르면 경보·물 멈춤")
+
+
 func v191() -> void:
 	var fl: Floors = main.floors
 	var cr: ControlRoom = fl.ctrl
@@ -1832,6 +1899,51 @@ func v191() -> void:
 
 
 ## 같이 놀기: 가짜 친구(노드 스크립트)가 만든 방에 들어가 캐릭터 · 차례 · 반장을 확인한다.
+## 1.11.0: 친구 방 채팅과 음성, 상황실 서버 화면 (로컬 서버와 가짜 친구로).
+func mp2(code_file: String) -> void:
+	var tg: Together = main.together
+	main._start_walk()
+	await _wait(0.5)
+	Save.data.look = "cat"
+	Save.data.nick = "테스트"
+	var code := FileAccess.get_file_as_string(code_file).strip_edges()
+	tg.start({"t": "join", "c": code, "n": "테스트"})
+	var ok := await _until(func() -> bool: return tg.in_room(), 15.0)
+	_check(ok and tg.chat_ok and tg.voice_ok, "방 들어가기, 채팅·음성 켜짐")
+	_look(Vector3(1.0, 0, 3.6), 0.0, -0.12)
+	var fid := tg.leader
+	var heard := await _until(func() -> bool: return tg._voices.has(fid), 8.0)
+	_check(heard, "친구 목소리 받음")
+	_check(tg._lines.size() > 0, "친구 채팅이 기록에 뜸 (%d줄)" % tg._lines.size())
+	var txt := ""
+	for l in tg._lines:
+		txt += (l[0] as Label).text + " | "
+	print("LOG: ", txt)
+	_check(not txt.contains("시발"), "욕설은 가려짐")
+	await _wait(0.4)
+	await _shot("mp2_chat")
+	tg.toggle_box(true)
+	tg._edit.text = "반가워요"
+	await _wait(0.3)
+	await _shot("mp2_box")
+	tg._send_chat()
+	var mine := await _until(func() -> bool: return tg._lines.size() >= 2, 5.0)
+	_check(mine, "내 채팅도 기록에 뜸")
+	main.hud.show_menu("tg_mem:%d" % fid)
+	main._pause()
+	main.hud.show_menu("tg_mem:%d" % fid)
+	await _wait(0.4)
+	await _shot("mp2_member")
+	main.hud.hide_menu()
+	main._unpause()
+	# 상황실 서버 화면
+	var fl: Floors = main.floors
+	fl.ctrl.set_active(true)
+	await _wait(3.0)
+	await _cam_shot(ControlRoom.O3 + Vector3(1.25, 1.6, 2.3), ControlRoom.O3 + Vector3(1.25, 1.6, 3.47), "mp2_server_tv", 60.0)
+	tg.leave()
+
+
 func mp(code_file: String) -> void:
 	var tg: Together = main.together
 	main._start_walk()

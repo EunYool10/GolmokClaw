@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.10.0"
+const VERSION := "1.11.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -84,6 +84,8 @@ const PROMPTS := {
 	"eps_alarm": [["E"], "발신기 누르기"],
 	"eps_hydrant": [["E"], "소화전 문 열고 닫기"],
 	"eps_valve": [["E"], "시험 밸브 열고 잠그기"],
+	"fire_btn": [["E"], "발신기 누르기"],
+	"fire_cab": [["E"], "소화전 문 열고 닫기"],
 	"fuse": [["E"], "전기 분전함 열고 닫기"],
 	"changer": [["E"], "동전 교환기 쓰기"],
 	"exit": [["E"], "문 열어 보기"],
@@ -152,6 +154,7 @@ var spot_omni: Array = []
 
 var machines: Array = []
 var together: Together
+var dex: Dex
 var machine: Machine
 var shelf: Shelf
 var eggbook: EggBook
@@ -287,6 +290,7 @@ func _ready() -> void:
 	cam.fov = 70.0
 	cam.near = 0.03
 	cam.far = 30.0
+	cam.cull_mask = 0xFFFFF & ~Mirror.LAYER_SELF  # 내 캐릭터는 거울에만 보인다
 	add_child(cam)
 	cam.current = true
 	hud = Hud.new()
@@ -299,6 +303,9 @@ func _ready() -> void:
 	together = Together.new()
 	together.main = self
 	add_child(together)
+	dex = Dex.new()
+	dex.main = self
+	hud.add_child(dex)
 	if hud.touch != null:
 		hud.touch.pressed.connect(_touch_btn)
 		hud.touch.look.connect(_touch_look)
@@ -1011,6 +1018,8 @@ func _end_intro(fast := false) -> void:
 func _start_walk() -> void:
 	Sfx.play("click")
 	_set_mode("walk")
+	if not testing and str(Save.data.get("look", "")) == "":
+		get_tree().create_timer(0.5).timeout.connect(_ask_look)
 	if _welcomed:
 		return
 	_welcomed = true
@@ -1024,6 +1033,14 @@ func _start_walk() -> void:
 		get_tree().create_timer(0.6 + i * 4.2).timeout.connect(func() -> void:
 			Sfx.play("coin" if i == 0 and m.begins_with("오늘") else "chime")
 			hud.toast_msg(m, 4.0))
+
+
+## 처음 오면 내 캐릭터(고양이 · 강아지)를 고른다. 거울에 비치고, 같이 놀기에서 이 모습으로 보인다.
+func _ask_look() -> void:
+	if mode != "walk" or hud.menu_open() or str(Save.data.get("look", "")) != "":
+		return
+	hud.looks_back = "close"
+	_pause("tg_looks")
 
 
 ## 오늘의 가게 chalkboard by the door.
@@ -1291,7 +1308,7 @@ func _update_cam(dt: float) -> void:
 # --- frame -----------------------------------------------------------------------
 
 func _physics_process(dt: float) -> void:
-	if mode != "walk" or _moving or hud.menu_open():
+	if mode != "walk" or _moving or hud.menu_open() or together.typing():
 		player.velocity = Vector3.ZERO
 		return
 	var v := Input.get_vector("left", "right", "fwd", "back")
@@ -1326,7 +1343,7 @@ func _process(dt: float) -> void:
 		area = ar
 		_area_changed()
 	var w := Vector2.ZERO
-	if mode == "machine" and machine.state == Machine.S.PLAY and view in PLAY_VIEWS:
+	if mode == "machine" and machine.state == Machine.S.PLAY and view in PLAY_VIEWS and not together.typing():
 		var v := Input.get_vector("m_left", "m_right", "m_back", "m_fwd")
 		if joy_drag:
 			v = joy_v
@@ -1748,6 +1765,10 @@ func _use(id: String) -> void:
 			floors.eps.hydrant()
 		"eps_valve":
 			floors.eps.valve()
+		"fire_btn":
+			floors.eps.alarm_press(false, int(id.split(":")[1]))
+		"fire_cab":
+			floors.fire.toggle_cab(int(id.split(":")[1]))
 		"enter":
 			Sfx.play("door")
 			_go("shop_in")
@@ -2756,6 +2777,13 @@ func _on_act(a: String) -> void:
 		"together":
 			hud.page_note = ""
 			hud.show_menu("together")
+		"dex":
+			hud.hide_menu()
+			dex.open(true)
+		"my_look":
+			hud.page_note = ""
+			hud.looks_back = "main"
+			hud.show_menu("tg_looks")
 		"gift", "coin_gift", "giftbox":
 			hud.page_note = ""
 			hud.show_menu(a)

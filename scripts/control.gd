@@ -79,6 +79,15 @@ var _frame := 0
 var _sec := 0.0
 var _blink_t := 0.0
 var bsel := 0
+# 앞 벽 모니터: 같이 놀기 서버의 실제 상태 (서버 상태 화면과 같은 내용)
+var _srv_vp: SubViewport
+var _srv_cv: Control
+var _srv_http: HTTPRequest
+var _srv: Dictionary = {}
+var _srv_got := 0
+var _srv_fail := 0
+var _srv_t := 0.0
+var _srv_d := 0.0
 static var _sh: Shader
 
 
@@ -98,6 +107,7 @@ func build() -> void:
 	_room()
 	_wall()
 	_consoles()
+	_server_tv()
 	_rack()
 	_stair_doors()
 	_pole_box()
@@ -442,6 +452,7 @@ func door_go(id: String) -> void:
 func _process(dt: float) -> void:
 	if not active:
 		return
+	_srv_tick(dt)
 	_frame += 1
 	if not ins or _frame % 2 == 0:
 		var k := _next % feeds.size()
@@ -666,6 +677,145 @@ func _mat_for(k: int) -> Material:
 	if k == -1:
 		return sel_mat
 	return _panel_mats[-k - 2]
+
+
+## 앞 벽(문 오른쪽)의 큰 모니터. 3층에 있는 동안 15초마다 서버 상태를 받아 그린다.
+func _server_tv() -> void:
+	var n := Node3D.new()
+	n.position = P(Vector3(1.25, 1.66, 3.47))
+	n.rotation_degrees.y = 180.0
+	add_child(n)
+	var blk := Mk.mat(Color("#141518"), 0.4, 0.2)
+	Mk.box(n, Vector3(1.02, 0.6, 0.035), Vector3.ZERO, blk)
+	Mk.box(n, Vector3(0.3, 0.2, 0.012), Vector3(0, 0, -0.022), Mk.mat(Color("#2a2c30"), 0.5, 0.4))
+	_srv_vp = SubViewport.new()
+	_srv_vp.size = Vector2i(960, 540)
+	_srv_vp.disable_3d = true
+	_srv_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_srv_vp)
+	_srv_cv = Control.new()
+	_srv_cv.size = Vector2(960, 540)
+	_srv_vp.add_child(_srv_cv)
+	_srv_cv.draw.connect(_draw_server)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = _srv_vp.get_texture()
+	_panel_mats.append(m)
+	_screen(n, Vector2(0.98, 0.555), Vector3(0, 0.004, 0.0181), m)
+	Mk.sph(n, 0.004, Vector3(0.47, -0.282, 0.018), Mk.glow(Color("#4aa3ff"), 2.0), Vector3.ONE, 6)
+	Mk.box(self, Vector3(0.42, 0.075, 0.004), P(Vector3(1.25, 1.25, 3.498)), Mk.mat(Color("#2a2d33"), 0.5))
+	var lb := Mk.label(self, "같이 놀기 서버", P(Vector3(1.25, 1.25, 3.4955)), 46, Color("#eef2f6"), Mk.font_b, 0.0007)
+	lb.rotation_degrees.y = 180.0
+	_srv_http = HTTPRequest.new()
+	_srv_http.timeout = 12.0
+	add_child(_srv_http)
+	_srv_http.request_completed.connect(_srv_done)
+
+
+func _srv_tick(dt: float) -> void:
+	_srv_t -= dt
+	if _srv_t <= 0.0:
+		_srv_t = 15.0
+		if _srv_http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+			if _srv_http.request(Together.cur_url + "/status.json") != OK:
+				_srv_fail += 1
+	_srv_d -= dt
+	if _srv_d <= 0.0:
+		_srv_d = 1.0
+		_srv_cv.queue_redraw()
+		_srv_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _srv_done(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+	var j: Variant = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS and code == 200 else null
+	if j is Dictionary:
+		_srv = j
+		_srv_got = Time.get_ticks_msec()
+		_srv_fail = 0
+	else:
+		_srv_fail += 1
+	_srv_d = 0.0
+
+
+static func _dur(s: float) -> String:
+	var t := maxi(0, int(s))
+	var d := t / 86400
+	var h := (t % 86400) / 3600
+	var m := (t % 3600) / 60
+	var p: Array = []
+	if d > 0:
+		p.append("%d일" % d)
+	if d > 0 or h > 0:
+		p.append("%d시간" % h)
+	if d > 0 or h > 0 or m > 0:
+		p.append("%d분" % m)
+	p.append("%d초" % (t % 60))
+	return " ".join(p)
+
+
+## 서버 상태 화면과 같은 모양: 색 점 · 켜진 시간 · 최근 24시간 막대 · 표.
+func _draw_server() -> void:
+	var cv := _srv_cv
+	var f: Font = Mk.font_b if Mk.font_b != null else Mk.ui
+	var fr: Font = Mk.font_r if Mk.font_r != null else f
+	var ink := Color("#16202a")
+	var muted := Color("#6b7682")
+	var line := Color("#e3e7eb")
+	var on := Color("#1f9d55")
+	var off := Color("#d64545")
+	var none := Color("#e6eaee")
+	cv.draw_rect(Rect2(0, 0, 960, 540), Color.WHITE)
+	cv.draw_string(fr, Vector2(48, 50), "골목 뽑기방 · 같이 놀기 서버", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)
+	cv.draw_string(fr, Vector2(48, 50), _now().substr(11), HORIZONTAL_ALIGNMENT_RIGHT, 864, 20, muted)
+	var skew := (Time.get_ticks_msec() - _srv_got) / 1000.0
+	var up := float(_srv.get("up", 0)) + skew
+	var lamp := Color("#b8c1ca")
+	var title := "확인하는 중…"
+	var sub := ""
+	if _srv_fail >= 2 or (_srv.is_empty() and _srv_fail > 0):
+		lamp = off
+		title = "응답이 없어요"
+		sub = "잠들었거나 다시 켜지는 중일 수 있어요"
+	elif not _srv.is_empty():
+		lamp = Color("#d9a21b") if up < 120.0 else on
+		title = "방금 깨어났어요" if up < 120.0 else "깨어 있어요"
+		sub = "%s째 켜져 있어요" % _dur(up)
+	var pulse := 0.25 + 0.15 * sin(Time.get_ticks_msec() / 400.0)
+	cv.draw_arc(Vector2(96, 128), 40, 0, TAU, 48, Color(lamp, pulse), 8.0)
+	cv.draw_circle(Vector2(96, 128), 29, lamp)
+	cv.draw_string(f, Vector2(162, 126), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, ink)
+	cv.draw_string(fr, Vector2(164, 162), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, muted)
+	cv.draw_line(Vector2(48, 196), Vector2(912, 196), line, 2.0)
+	cv.draw_string(f, Vector2(48, 232), "최근 24시간", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
+	var started := float(_srv.get("started", 0))
+	var now := float(_srv.get("now", 0)) + skew * 1000.0
+	var pings: Array = _srv.get("pings", []) if _srv.get("pings") is Array else []
+	for i in 144:
+		var a := now - (144 - i) * 600000.0
+		var b := a + 600000.0
+		var c := on
+		if _srv.is_empty() or b <= started:
+			c = none
+		else:
+			for pg in pings:
+				if pg is Dictionary and not bool(pg.get("ok", true)) and float(pg.get("t", 0)) >= a and float(pg.get("t", 0)) < b:
+					c = off
+		cv.draw_rect(Rect2(48 + i * 6.0, 246, 5.0, 44), c)
+	cv.draw_string(fr, Vector2(48, 312), "24시간 전", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	cv.draw_string(fr, Vector2(48, 312), "지금", HORIZONTAL_ALIGNMENT_RIGHT, 864, 16, muted)
+	var rows: Array = [
+		["지금 열린 방", ("%d개" % int(_srv.get("rooms", 0))) if not _srv.is_empty() else "-"],
+		["같이 노는 사람", ("%d명" % int(_srv.get("players", 0))) if not _srv.is_empty() else "-"],
+		["채팅 · 음성 채팅", ("채팅 %s · 음성 %s" % ["켜짐" if _srv.get("chat", true) != false else "꺼짐", "켜짐" if _srv.get("voice", true) != false else "꺼짐"]) if not _srv.is_empty() else "-"],
+		["서버 버전", str(_srv.get("version", "-"))],
+		["마지막 확인", ("%d초 전" % int(skew)) if not _srv.is_empty() else "-"],
+	]
+	for k in rows.size():
+		var y := 336.0 + k * 38.0
+		cv.draw_line(Vector2(48, y), Vector2(912, y), line, 1.0)
+		cv.draw_string(fr, Vector2(48, y + 27), str(rows[k][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)
+		cv.draw_string(fr, Vector2(400, y + 27), str(rows[k][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
+	cv.draw_line(Vector2(48, 526), Vector2(912, 526), line, 1.0)
 
 
 func _screen(par: Node3D, size: Vector2, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:

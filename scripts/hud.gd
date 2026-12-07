@@ -64,6 +64,7 @@ var title_l: Label
 var gift_edit: LineEdit
 var nick_edit: LineEdit
 var code_edit: LineEdit
+var looks_back := "together"  # 내 캐릭터 고르기를 연 곳: together, main, close(처음 고르기)
 const TITLES := {"together": "같이 놀기", "tg_looks": "내 캐릭터", "tg_mem": "같이 있는 사람", "main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
 	"changer": "동전 교환기", "shop": "꾸미기 가게", "gift": "선물", "coin_gift": "코인 선물", "giftbox": "선물함",
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
@@ -575,7 +576,8 @@ func _rule() -> ColorRect:
 
 
 func menu_open() -> bool:
-	return menu.visible or viewer.visible or paper.visible or ending.visible or login.visible
+	var dx = get_parent().get("dex")
+	return menu.visible or viewer.visible or paper.visible or ending.visible or login.visible or (dx != null and (dx as Control).visible)
 
 
 # --- 도감 완성 엔딩 ---------------------------------------------------------------------
@@ -677,6 +679,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_row("선물", "gift")
 			var tg: Together = get_parent().together
 			_row(_pair("같이 놀기", ("방 %s · %d/%d명" % [tg.code, tg.head_count(), Together.MAX_PLAYERS]) if tg.in_room() else ("연결하는 중" if tg.state != "off" else "")), "together")
+			_row("전체 도감", "dex")
+			_row(_pair("내 캐릭터", Together.look_name(tg.look()) if tg.look() != "" else "고르기"), "my_look")
 			_row("설정", "settings")
 			var acc := str(Save.data.account)
 			_row(_pair("계정 · 기록", "로그인 안 함" if acc == "" else acc.get_slice("@", 0)), "records")
@@ -820,7 +824,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			var tg2: Together = get_parent().together
 			if tg2.in_room():
 				_note("방 코드  %s   ·   %d/%d명%s" % [tg2.code, tg2.head_count(), Together.MAX_PLAYERS, "   ·   잠김" if tg2.closed else ""])
-				_note("친구에게 코드를 알려 주세요. 짧은 인사는 " + ("오른쪽 [말] 버튼으로 해요." if mob else "T를 누르고 1~6으로 해요."))
+				_note("친구에게 코드를 알려 주세요. " + ("채팅 · 짧은 인사 · 마이크는 오른쪽 [말] 버튼으로 해요." if mob else "채팅은 Enter, 짧은 인사는 T를 누르고 1~6, 마이크는 M이에요."))
 				if tg2.is_leader():
 					_note("내가 반장이에요. 멤버를 고르면 잠긴 곳 출입 권한 주기 · 반장 넘기기 · 내보내기를 할 수 있어요. 반장은 잠긴 곳에도 들어갈 수 있어요.")
 				elif tg2.has_pass():
@@ -829,6 +833,9 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					_note(page_note)
 					page_note = ""
 				first = _row(_pair("내 캐릭터", Together.look_name(tg2.look())), "tg_looks")
+				if tg2.voice_ok:
+					_row(_pair("마이크", "켜짐" if tg2.mic else "꺼짐"), "tg_mic")
+					_row(_pair("다른 사람 목소리 듣기", "켜짐" if bool(Save.data.get("voice_listen", true)) else "꺼짐"), "tg_listen")
 				_section("같이 있는 사람")
 				var mems: Array = tg2.members()
 				if mems.is_empty():
@@ -842,6 +849,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 						tags.append("반장")
 					elif bool(pm.pass):
 						tags.append("권한 받음")
+					if tg2.blocked.has(id):
+						tags.append("차단함")
 					_row(_pair(str(pm.n), " · ".join(tags)), "tg_mem:%d" % id)
 				_section("방")
 				_row("코드 복사", "tg_copy")
@@ -866,17 +875,19 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_row("돌아가기", "back")
 		"tg_looks":
 			var tg4: Together = get_parent().together
+			if looks_back == "close":
+				_note("처음 오셨네요. 내 캐릭터를 골라 주세요. 거울에 비치고, 같이 놀기에서 친구에게 이 모습으로 보여요. 인형을 뽑으면 그 인형으로도 바꿀 수 있어요.")
 			if page_note != "":
 				_note(page_note)
 				page_note = ""
-			else:
-				_note("인형 뽑기로 모은 인형 중에서 골라요. 같이 놀기에서 이 모습으로 보여요.")
+			elif looks_back != "close":
+				_note("고양이 · 강아지나 뽑은 인형 중에서 골라요. 거울에 비치고, 같이 놀기에서 이 모습으로 보여요.")
 			var cur := tg4.look()
 			for id in tg4.look_choices():
-				var lb := _row(_pair(Together.look_name(id), "지금 모습" if id == cur else ""), "tg_look:" + str(id))
+				var lb := _row(_pair(Together.look_name(id), "지금 모습" if id == cur else ("운영진" if Plush.is_staff(str(id)) else "")), "tg_look:" + str(id))
 				if first == null:
 					first = lb
-			_row("돌아가기", "tg_back")
+			_row("나중에 고르기" if looks_back == "close" else "돌아가기", "tg_back")
 		"tg_mem":
 			var tg3: Together = get_parent().together
 			var pm3: Dictionary = tg3.peers.get(mem, {})
@@ -885,11 +896,18 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if page_note != "":
 				_note(page_note)
 				page_note = ""
-			if tg3.is_leader():
-				first = _row(_pair("잠긴 곳 출입 권한", "줬어요" if bool(pm3.get("pass", false)) else "안 줬어요"), "tg_perm:%d" % mem)
-				_row("반장 넘기기", "tg_give:%d" % mem)
-				if not bool(pm3.get("adm", false)):
+			if bool(pm3.get("adm", false)):
+				_note("운영자는 방에서 내보내거나 차단할 수 없어요. 잠긴 곳에도 늘 들어갈 수 있어요.")
+				if tg3.is_leader():
+					first = _row("반장 넘기기", "tg_give:%d" % mem)
+			else:
+				if tg3.is_leader():
+					first = _row(_pair("잠긴 곳 출입 권한", "줬어요" if bool(pm3.get("pass", false)) else "안 줬어요"), "tg_perm:%d" % mem)
+					_row("반장 넘기기", "tg_give:%d" % mem)
 					_row("방에서 내보내기", "tg_kick:%d" % mem, true)
+				var bl := _row(_pair("차단 풀기", "차단함") if tg3.blocked.has(mem) else _pair("차단하기", "채팅 · 인사 · 목소리 안 보기"), "tg_block:%d" % mem)
+				if first == null:
+					first = bl
 			var mb := _row("돌아가기", "together")
 			if first == null:
 				first = mb
@@ -1354,6 +1372,9 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Where 돌아가기 / Esc leads from the page that is open.
 func back_page() -> String:
+	if page == "tg_looks" and looks_back != "together":
+		looks_back = "together"
+		return "main"
 	if str(page).begins_with("tg_"):
 		return "together"
 	match page:

@@ -56,6 +56,9 @@ var fuse_open := false
 var eps_led: StandardMaterial3D
 ## The working parts of EPS실 (1.8.1): breakers, meter, fire alarm, hydrant door, test valve.
 var eps: EpsRoom
+## 소방 설비 (1.11.0): sirens, sprinkler spray, hydrant cabinets. heads: every sprinkler head.
+var fire: FireSys
+var heads: Array = []
 var _ac_cutting := false
 var keys_root: Node3D
 var keys_items: Array = []
@@ -328,6 +331,10 @@ func build(day: int, hour: int) -> void:
 	_my_room()
 	_keys_board()
 	_stamp_card()
+	fire = FireSys.new()
+	fire.fl = self
+	add_child(fire)
+	fire.build()
 	capsule = Capsule.new()
 	capsule.position = Vector3(-3.45, 0, -0.79)
 	capsule.rotation_degrees.y = 0.0
@@ -2416,6 +2423,11 @@ func _my_room() -> void:
 			Mk.sph(self, 0.013, Vector3(0.53, 0.165 + i * 0.235, dz + kz), brass, Vector3.ONE, 10)
 	Mk.box(self, Vector3(0.02, 0.7, 0.5), Vector3(0.122, 1.45, dz), dkwood)
 	Mk.box(self, Vector3(0.006, 0.64, 0.44), Vector3(0.134, 1.45, dz), Mk.mat(Color("#c3ced6"), 0.12, 0.45))
+	Mirror.make(self, Vector2(0.44, 0.64), Vector3(0.1375, 1.45, dz), 90.0)
+	# a full-length mirror on the wall by the door, so you can see your whole character
+	Mk.box(self, Vector3(0.46, 1.36, 0.025), Vector3(1.0, 0.82, -1.2025), dkwood)
+	Mk.box(self, Vector3(0.41, 1.31, 0.004), Vector3(1.0, 0.82, -1.2155), Mk.mat(Color("#c3ced6"), 0.12, 0.45))
+	Mirror.make(self, Vector2(0.41, 1.31), Vector3(1.0, 0.82, -1.218), 180.0)
 	Mk.box(self, Vector3(0.015, 0.14, 0.11), Vector3(0.28, 0.9, dz + 0.26), dkwood, Vector3(0, 0, -10))
 	Mk.box(self, Vector3(0.004, 0.11, 0.08), Vector3(0.289, 0.9, dz + 0.26), Mk.mat(Color("#9cc3e0"), 0.6), Vector3(0, 0, -10))
 	_block(Vector3(0.32, 0.85, 0.82), Vector3(0.37, 0.42, dz))
@@ -2858,6 +2870,7 @@ func _open_ceiling() -> void:
 
 ## A pendant sprinkler head: brass body, frame arms, red glass bulb, deflector.
 func _sprinkler(p: Vector3, brass: Material) -> void:
+	heads.append(p)
 	Mk.cyl(self, 0.011, 0.025, p, brass, Vector3.ZERO, 0.009, 10)
 	for sx in [-1.0, 1.0]:
 		Mk.box(self, Vector3(0.004, 0.035, 0.004), p + Vector3(sx * 0.012, -0.028, 0), brass)
@@ -4033,9 +4046,15 @@ func _eps_room(o: Vector3) -> void:
 	_sprinkler(c + Vector3(0.4, 2.6, -0.5), Mk.mat(Color("#c9a24a"), 0.3, 0.8))
 	Mk.box(self, Vector3(0.03, 0.14, 0.34), o + Vector3(3.125, 2.25, 0.75), Mk.glow(Color("#1fbf5a"), 1.6))
 	_text(self, "비상구", o + Vector3(3.142, 2.25, 0.75), 70, Color("#f4fff6"), Mk.dot_b, 0.0006, 90.0)
-	Mk.box(self, Vector3(0.26, 0.3, 0.003), o + Vector3(3.66, 1.5, -0.448), Mk.mat(Color("#fbfaf6"), 0.95))
-	var ck := _text(self, "소방 시설 점검표\n\n소화기 압력   정상\n소화전 표시등   정상\n알람 밸브   열림\n감지기   정상\n\n매월 1일 점검", o + Vector3(3.555, 1.5, -0.4455), 40, Color("#2b2723"), Mk.font_pen, 0.0006)
-	ck.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# the daily fire safety check sheet: a printed form for this month, ticked in pen up to yesterday
+	Mk.box(self, Vector3(0.38, 0.27, 0.003), o + Vector3(3.66, 1.5, -0.448), Mk.mat(Color("#fbfaf6"), 0.95))
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.374, 0.2644)
+	var sheet := MeshInstance3D.new()
+	sheet.mesh = sq
+	sheet.material_override = Forms.fire_check(self)
+	sheet.position = o + Vector3(3.66, 1.5, -0.4462)
+	add_child(sheet)
 	eps = EpsRoom.new()
 	eps.fl = self
 	add_child(eps)

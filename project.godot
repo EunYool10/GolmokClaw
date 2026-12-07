@@ -18,6 +18,10 @@ config/icon="res://assets/icon/icon.png"
 boot_splash/bg_color=Color(0.055, 0.067, 0.086, 1)
 boot_splash/show_image=false
 
+[audio]
+
+driver/enable_input=true
+
 [autoload]
 
 Save="*res://scripts/save.gd"

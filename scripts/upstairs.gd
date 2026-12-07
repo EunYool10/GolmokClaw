@@ -174,6 +174,7 @@ func _capsule_corner() -> void:
 	cl.light_color = Color(1.0, 0.95, 0.88)
 	add_child(cl)
 	Mk.box(self, Vector3(0.76, 0.94, 0.004), c + Vector3(0, 1.225, -0.188), Mk.mat(Color("#c9d6dc"), 0.05, 0.9))
+	Mirror.make(self, Vector2(0.76, 0.94), c + Vector3(0, 1.225, -0.1855))
 	Mk.box(self, Vector3(0.74, 0.01, 0.34), c + Vector3(0, 1.2, 0), Mk.glass(Color(0.85, 0.93, 1.0, 0.25)))
 	Mk.box(self, Vector3(0.74, 0.012, 0.006), c + Vector3(0, 1.2, 0.17), alu)
 	for sx in [-1.0, 1.0]:
@@ -292,6 +293,7 @@ func _booth() -> void:
 	# a mirror and a rail of props on the back wall
 	Mk.box(self, Vector3(0.3, 0.42, 0.004), c + Vector3(-0.1, 1.45, -0.599), Mk.mat(Color("#f4efe4"), 0.6))
 	Mk.box(self, Vector3(0.27, 0.39, 0.004), c + Vector3(-0.1, 1.45, -0.596), Mk.mat(Color("#d7dde2"), 0.04, 0.95))
+	Mirror.make(self, Vector2(0.27, 0.39), c + Vector3(-0.1, 1.45, -0.5935))
 	Mk.cyl(self, 0.008, 0.4, c + Vector3(0.33, 1.64, -0.57), Mk.chrome(), Vector3(0, 0, 90), -1.0, 10)
 	for hx in [0.2, 0.33, 0.46]:
 		Mk.cyl(self, 0.004, 0.03, c + Vector3(hx, 1.625, -0.57), Mk.chrome(), Vector3.ZERO, -1.0, 6)

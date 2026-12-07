@@ -37,6 +37,35 @@ var _cl_t := 0.0
 var _busy := false
 var _claw_to := {}  # 기계 번호 -> [car, cable, angle]
 var _box: PanelContainer
+var chat_ok := true  # 서버가 글자 채팅을 켜 두었는지
+var voice_ok := true  # 서버가 음성 채팅을 켜 두었는지
+var blocked := {}  # 차단한 사람 id -> true (이 방에 있는 동안). 운영자는 차단할 수 없다.
+var _log: VBoxContainer
+var _lines: Array = []  # [Label, 남은 시간]
+var _edit: LineEdit
+var _send_btn: Button
+var _mic_btn: Button
+# 음성 채팅: 8000Hz 한 줄 소리를 0.1초씩 4비트(IMA ADPCM)로 줄여 보낸다. 서버는 넘겨주기만 한다.
+const VOICE_RATE := 8000
+const VOICE_FRAME := 800
+const IMA_STEP := [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
+	130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411,
+	1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487,
+	12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767]
+const IMA_IDX := [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8]
+var mic := false
+var _mic_player: AudioStreamPlayer
+var _cap: AudioEffectCapture
+var _vbuf := PackedFloat32Array()
+var _vpos := 0.0
+var _gate := 0.0
+var _enc_pred := 0
+var _enc_idx := 0
+var _voices := {}  # id -> [AudioStreamPlayer3D, AudioStreamGeneratorPlayback, 마지막으로 받은 시각(ms)]
+# 거울 · CCTV에만 보이는 내 캐릭터
+var _me: Node3D
+var _me_look := ""
+static var cur_url := DEFAULT_URL
 
 
 func _ready() -> void:
@@ -44,12 +73,14 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--net="):
 			url = a.substr(6)
+	cur_url = url
 
 
 ## version.json의 "net" 칸으로 서버 주소를 바꿀 수 있다 (정해진 곳만).
 func set_url(u: String) -> void:
 	if u.begins_with("https://") and u.ends_with(".onrender.com"):
 		url = u
+		cur_url = u
 
 
 func in_room() -> bool:
@@ -113,23 +144,25 @@ func look() -> String:
 
 
 static func look_name(id: String) -> String:
-	if id == "dog":
-		return "강아지"
-	return str(Plush.by_id(id).name) if Plush.has_id(id) else "고르기"
+	var n := Plush.name_of(id)
+	return n if n != "" else "고르기"
 
 
-## 뽑은 인형 중에서 고른다. 아직 인형이 없으면 고양이와 강아지 중에서 고른다.
+## 고양이 · 강아지는 늘 고를 수 있고, 뽑은 인형으로도 바꿀 수 있다. 운영진은 운영진 인형도.
 func look_choices() -> Array:
-	var out: Array = []
-	for t in Plush.TYPES:
-		if int(Save.data.owned.get(t.id, 0)) > 0 and Plush.avatar_ok(t):
+	var out: Array = ["cat", "dog"]
+	if Save.is_admin():
+		for t in Plush.STAFF:
 			out.append(str(t.id))
-	if out.is_empty():
-		return ["cat", "dog"]
-	var cur := look()
-	if cur != "" and not out.has(cur):
-		out.push_front(cur)
+	for t in Plush.TYPES:
+		if int(Save.data.owned.get(t.id, 0)) > 0 and Plush.avatar_ok(t) and not out.has(str(t.id)):
+			out.append(str(t.id))
 	return out
+
+
+## 지금 채팅을 쓰는 중인지 (걷기 · 집게 조작을 멈춘다).
+func typing() -> bool:
+	return _edit != null and is_instance_valid(_edit) and _edit.has_focus()
 
 
 # --- 연결 --------------------------------------------------------------------------
@@ -226,6 +259,15 @@ func _cleanup() -> void:
 	locks.clear()
 	_claw_to.clear()
 	_ws = null
+	blocked.clear()
+	for id in _voices.keys():
+		_drop_voice(int(id))
+	set_mic(false, true)
+	if _edit != null:
+		_edit.release_focus()
+	for ln in _lines:
+		(ln[0] as Label).queue_free()
+	_lines.clear()
 	if _box != null:
 		_box.visible = false
 
@@ -250,7 +292,7 @@ func act(a: String) -> void:
 	var hud = main.hud
 	if a.begins_with("tg_look:"):
 		var id := a.substr(8)
-		if id == "dog" or Plush.has_id(id):
+		if id == "dog" or Plush.has_id(id) or (Plush.is_staff(id) and Save.is_admin()):
 			Save.data["look"] = id
 			Save.save()
 			Sfx.play("click")
@@ -264,7 +306,31 @@ func act(a: String) -> void:
 				start(m)
 				return
 			hud.page_note = "캐릭터를 %s(으)로 바꿨어요" % look_name(id)
-			hud.show_menu("together")
+			match str(hud.looks_back):
+				"close":
+					hud.looks_back = "together"
+					main._unpause()
+					hud.toast_msg("%s(으)로 골랐어요. 거울에 비춰 볼 수 있고, 메뉴의 내 캐릭터에서 바꿀 수 있어요" % look_name(id), 5.0)
+				"main":
+					hud.show_menu("tg_looks", "", "tg_look:" + id)
+				_:
+					hud.show_menu("together")
+		return
+	if a.begins_with("tg_block:"):
+		var bid := int(a.substr(9))
+		if peers.has(bid):
+			if bool(peers[bid].adm):
+				hud.page_note = "운영자는 차단할 수 없어요"
+			elif blocked.has(bid):
+				blocked.erase(bid)
+				hud.page_note = "%s님 차단을 풀었어요" % who(bid)
+			else:
+				blocked[bid] = true
+				_drop_voice(bid)
+				if avatars.has(bid):
+					((avatars[bid] as Node3D).get_node("bubble") as Label3D).visible = false
+				hud.page_note = "%s님을 차단했어요. 이 방에 있는 동안 채팅 · 인사 · 목소리를 보거나 듣지 않아요" % who(bid)
+			hud.show_menu("tg_mem:%d" % bid, "", a)
 		return
 	if a.begins_with("tg_mem:"):
 		hud.page_note = ""
@@ -327,7 +393,22 @@ func act(a: String) -> void:
 		"tg_back":
 			_after = {}
 			hud.page_note = ""
-			hud.show_menu("together")
+			match str(hud.looks_back):
+				"close", "main":
+					hud.looks_back = "together"
+					hud.show_menu("main")
+				_:
+					hud.show_menu("together")
+		"tg_mic":
+			set_mic(not mic)
+			_refresh("tg_mic")
+		"tg_listen":
+			Save.data["voice_listen"] = not bool(Save.data.get("voice_listen", true))
+			Save.save()
+			if not bool(Save.data.voice_listen):
+				for id in _voices.keys():
+					_drop_voice(int(id))
+			_refresh("tg_listen")
 		"tg_close":
 			if is_leader():
 				_send({"t": "close", "on": not closed})
@@ -362,6 +443,8 @@ func _send_me() -> void:
 # --- 매 프레임 ----------------------------------------------------------------------
 
 func _process(dt: float) -> void:
+	_move_me(dt)
+	_fade_log(dt)
 	if _ws == null:
 		return
 	_ws.poll()
@@ -371,7 +454,11 @@ func _process(dt: float) -> void:
 			_send(_pending)
 			_pending = {}
 		while _ws != null and _ws.get_available_packet_count() > 0:
-			var j: Variant = JSON.parse_string(_ws.get_packet().get_string_from_utf8())
+			var pk := _ws.get_packet()
+			if _ws != null and not _ws.was_string_packet():
+				_voice_in(pk)
+				continue
+			var j: Variant = JSON.parse_string(pk.get_string_from_utf8())
 			if j is Dictionary:
 				_msg(j)
 	elif rs == WebSocketPeer.STATE_CLOSED:
@@ -397,6 +484,7 @@ func _process(dt: float) -> void:
 	_send_claw(dt)
 	_move_avatars(dt)
 	_move_claws(dt)
+	_mic_step()
 
 
 func _mode_word() -> String:
@@ -453,6 +541,8 @@ func _msg(d: Dictionary) -> void:
 			my_adm = d.get("adm", false) == true
 			leader = int(d.get("ld", 0))
 			closed = d.get("rc", false) == true
+			chat_ok = d.get("ch", false) == true
+			voice_ok = d.get("vo", false) == true
 			peers[my_id] = {"n": str(Save.data.nick), "a": look(), "adm": my_adm, "tf": 0, "tc": 0, "pass": false, "col": int(d.get("col", 0))}
 			for p in d.ps:
 				if p is Dictionary:
@@ -479,6 +569,8 @@ func _msg(d: Dictionary) -> void:
 		"pl":
 			var id := int(d.id)
 			hud.toast_msg("%s님이 나갔어요" % who(id), 3.0)
+			_drop_voice(id)
+			blocked.erase(id)
 			if avatars.has(id):
 				(avatars[id] as Node3D).queue_free()
 				avatars.erase(id)
@@ -514,7 +606,22 @@ func _msg(d: Dictionary) -> void:
 			_refresh()
 		"st":
 			_place(int(d.id), d, false)
+		"chat":
+			var cid := int(d.id)
+			var s := str(d.get("s", "")).left(80)
+			if blocked.has(cid) or s == "":
+				return
+			var nm := "나" if cid == my_id else who(cid)
+			if cid != my_id and peers.has(cid) and bool(peers[cid].adm):
+				nm = "[운영자] " + nm
+			_log_line(nm, s, cid == my_id)
+			if cid != my_id:
+				_bubble(cid, s, clampf(3.0 + s.length() * 0.12, 3.5, 9.0))
+		"chatwait":
+			hud.toast_msg("채팅은 조금 천천히 보내 주세요", 2.5)
 		"em":
+			if blocked.has(int(d.id)):
+				return
 			var i := clampi(int(d.i), 0, EMOTES.size() - 1)
 			_bubble(int(d.id), EMOTES[i])
 			hud.toast_msg("%s: %s" % [who(int(d.id)), EMOTES[i]], 2.5)
@@ -652,9 +759,25 @@ func _build(id: int) -> void:
 	bub.outline_size = 14
 	bub.outline_modulate = Color(0, 0, 0, 0.85)
 	bub.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	bub.position = Vector3(0, top + 0.32, 0)
+	bub.position = Vector3(0, top + 0.27, 0)
+	bub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	bub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bub.width = 560.0
 	bub.visible = false
 	a.add_child(bub)
+	var spk := Label3D.new()
+	spk.name = "spk"
+	spk.text = "말하는 중"
+	spk.font = Mk.ui_b
+	spk.font_size = 28
+	spk.pixel_size = 0.0024
+	spk.modulate = Color("#7dff9a")
+	spk.outline_size = 12
+	spk.outline_modulate = Color(0, 0, 0, 0.85)
+	spk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	spk.position = Vector3(0, top + 0.07, 0)
+	spk.visible = false
+	a.add_child(spk)
 	avatars[id] = a
 	_tags(id)
 
@@ -743,6 +866,10 @@ func _move_avatars(dt: float) -> void:
 		a.set_meta("ph", ph)
 		if a.visible:
 			(a.get_node("tags") as Node3D).global_basis = cam.global_basis
+		var vv: Array = _voices.get(id, [])
+		(a.get_node("spk") as Label3D).visible = a.visible and not vv.is_empty() and Time.get_ticks_msec() - int(vv[2]) < 350
+		if not vv.is_empty():
+			(vv[0] as Node3D).global_position = a.global_position + Vector3(0, 0.5, 0)
 		var bub: Label3D = a.get_node("bubble")
 		if bub.visible:
 			var left := float(bub.get_meta("left", 0.0)) - dt
@@ -751,13 +878,13 @@ func _move_avatars(dt: float) -> void:
 				bub.visible = false
 
 
-func _bubble(id: int, t: String) -> void:
-	if not avatars.has(id):
+func _bubble(id: int, t: String, secs := 3.5) -> void:
+	if not avatars.has(id) or blocked.has(id):
 		return
 	var bub: Label3D = (avatars[id] as Node3D).get_node("bubble")
 	bub.text = t
 	bub.visible = true
-	bub.set_meta("left", 3.5)
+	bub.set_meta("left", secs)
 
 
 # --- 짧은 인사 ----------------------------------------------------------------------
@@ -771,12 +898,37 @@ func emote(i: int) -> void:
 		_box.visible = false
 
 
-func toggle_box() -> void:
+## T: 인사 · 채팅 상자를 열고 닫는다. Enter(chat): 열고 바로 채팅을 쓴다.
+func toggle_box(chat := false) -> void:
 	if not in_room():
 		return
 	if _box == null:
 		_build_box()
-	_box.visible = not _box.visible
+	_update_box()
+	_box.visible = chat or not _box.visible
+	if _box.visible and chat and chat_ok:
+		_edit.grab_focus()
+	elif not _box.visible:
+		_edit.release_focus()
+
+
+func _update_box() -> void:
+	if _box == null:
+		return
+	_edit.visible = chat_ok
+	_send_btn.visible = chat_ok
+	_mic_btn.visible = voice_ok
+	_mic_btn.text = "마이크 끄기" if mic else "마이크 켜기"
+
+
+func _button(t: String, size := 22) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", Mk.ui)
+	b.add_theme_font_size_override("font_size", size)
+	b.custom_minimum_size = Vector2(0, 52)
+	return b
 
 
 func _build_box() -> void:
@@ -789,16 +941,37 @@ func _build_box() -> void:
 	sb.content_margin_top = 8
 	sb.content_margin_bottom = 8
 	_box.add_theme_stylebox_override("panel", sb)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	_box.add_child(col)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	col.add_child(top)
+	_edit = LineEdit.new()
+	_edit.placeholder_text = "채팅 쓰기 (80자까지)" if Save.mobile() else "채팅 쓰기 · Enter 보내기 · Esc 닫기"
+	_edit.max_length = 80
+	_edit.custom_minimum_size = Vector2(520, 52)
+	_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_edit.add_theme_font_override("font", Mk.ui)
+	_edit.add_theme_font_size_override("font_size", 22)
+	_edit.text_submitted.connect(_send_chat)
+	_edit.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventKey and e.pressed and (e as InputEventKey).keycode == KEY_ESCAPE:
+			_edit.release_focus()
+			_box.visible = false
+			_edit.accept_event())
+	top.add_child(_edit)
+	_send_btn = _button("보내기")
+	_send_btn.pressed.connect(func() -> void: _send_chat(_edit.text))
+	top.add_child(_send_btn)
+	_mic_btn = _button("마이크 켜기")
+	_mic_btn.pressed.connect(func() -> void: set_mic(not mic))
+	top.add_child(_mic_btn)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	_box.add_child(row)
+	col.add_child(row)
 	for i in EMOTES.size():
-		var b := Button.new()
-		b.text = ("%d  %s" % [i + 1, EMOTES[i]]) if not Save.mobile() else EMOTES[i]
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_override("font", Mk.ui)
-		b.add_theme_font_size_override("font_size", 22)
-		b.custom_minimum_size = Vector2(0, 52)
+		var b := _button(("%d  %s" % [i + 1, EMOTES[i]]) if not Save.mobile() else EMOTES[i])
 		b.pressed.connect(emote.bind(i))
 		row.add_child(b)
 	_box.anchor_left = 0.5
@@ -812,6 +985,278 @@ func _build_box() -> void:
 	main.hud.add_child(_box)
 
 
+func _send_chat(_t := "") -> void:
+	var s := _edit.text.strip_edges().left(80)
+	_edit.text = ""
+	_edit.release_focus()
+	_box.visible = false
+	if s == "" or not chat_ok or not in_room():
+		return
+	_send({"t": "chat", "s": s})
+
+
+# --- 채팅 기록 (화면 왼쪽 아래) --------------------------------------------------------
+
+func _log_line(nm: String, s: String, mine: bool) -> void:
+	if _log == null:
+		_log = VBoxContainer.new()
+		_log.anchor_top = 1.0
+		_log.anchor_bottom = 1.0
+		_log.offset_left = 24
+		_log.offset_bottom = -300 if Save.mobile() else -230
+		_log.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_log.add_theme_constant_override("separation", 2)
+		main.hud.add_child(_log)
+	var l := Label.new()
+	l.text = "%s: %s" % [nm, s]
+	l.add_theme_font_override("font", Mk.ui)
+	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_color_override("font_color", Color("#ffe9a8") if mine else Color(1, 1, 1))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	l.add_theme_constant_override("outline_size", 8)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(520, 0)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_log.add_child(l)
+	_lines.append([l, 12.0])
+	while _lines.size() > 8:
+		(_lines[0][0] as Label).queue_free()
+		_lines.pop_front()
+
+
+func _fade_log(dt: float) -> void:
+	if _lines.is_empty():
+		return
+	var open := _box != null and _box.visible
+	for ln in _lines:
+		ln[1] = float(ln[1]) - dt
+		(ln[0] as Label).modulate.a = 1.0 if open else clampf(float(ln[1]), 0.0, 1.0)
+
+
+# --- 음성 채팅 ---------------------------------------------------------------------------
+
+func set_mic(on: bool, quiet := false) -> void:
+	var hud = main.hud
+	if on and not (in_room() and voice_ok):
+		hud.toast_msg("같이 놀기 방에서만 마이크를 켤 수 있어요" if not in_room() else "이 서버는 음성 채팅이 꺼져 있어요", 3.0)
+		return
+	if on and OS.get_name() == "Android" and not OS.get_granted_permissions().has("android.permission.RECORD_AUDIO"):
+		OS.request_permission("android.permission.RECORD_AUDIO")
+		hud.toast_msg("마이크 권한을 허용한 뒤 한 번 더 눌러 주세요", 4.0)
+		return
+	if on == mic:
+		return
+	mic = on
+	if on:
+		_mic_setup()
+		_vbuf.clear()
+		_vpos = 0.0
+		_gate = 0.0
+		_cap.clear_buffer()
+		_mic_player.play()
+		hud.toast_msg("마이크를 켰어요. 이어폰을 쓰면 소리가 울리지 않아요" + ("" if Save.mobile() else " (M으로 끄기)"), 4.0)
+	else:
+		if _mic_player != null:
+			_mic_player.stop()
+		if not quiet:
+			hud.toast_msg("마이크를 껐어요", 2.0)
+	_update_box()
+
+
+func _mic_setup() -> void:
+	if _mic_player != null:
+		return
+	var bi := AudioServer.bus_count
+	AudioServer.add_bus(bi)
+	AudioServer.set_bus_name(bi, "VoiceMic")
+	AudioServer.set_bus_mute(bi, true)  # 내 목소리가 내 스피커로 나오지 않게. 효과(잡기)는 그래도 돈다.
+	var lp := AudioEffectLowPassFilter.new()
+	lp.cutoff_hz = 3400.0
+	AudioServer.add_bus_effect(bi, lp)
+	_cap = AudioEffectCapture.new()
+	_cap.buffer_length = 0.5
+	AudioServer.add_bus_effect(bi, _cap)
+	_mic_player = AudioStreamPlayer.new()
+	_mic_player.stream = AudioStreamMicrophone.new()
+	_mic_player.bus = "VoiceMic"
+	add_child(_mic_player)
+
+
+func _mic_step() -> void:
+	if not mic or _cap == null:
+		return
+	var n := _cap.get_frames_available()
+	if n <= 0:
+		return
+	var buf := _cap.get_buffer(n)
+	var ratio := AudioServer.get_mix_rate() / float(VOICE_RATE)
+	while _vpos < buf.size():
+		var f := buf[int(_vpos)]
+		_vbuf.append((f.x + f.y) * 0.5)
+		_vpos += ratio
+	_vpos -= buf.size()
+	while _vbuf.size() >= VOICE_FRAME:
+		var fr := _vbuf.slice(0, VOICE_FRAME)
+		_vbuf = _vbuf.slice(VOICE_FRAME)
+		_voice_out(fr)
+
+
+## 조용할 때는 보내지 않는다 (말이 끝나고 0.6초 뒤까지는 보낸다).
+func _voice_out(fr: PackedFloat32Array) -> void:
+	var e := 0.0
+	for v in fr:
+		e += v * v
+	if sqrt(e / fr.size()) > 0.012:
+		_gate = 0.6
+	else:
+		_gate -= float(VOICE_FRAME) / VOICE_RATE
+	if _gate <= 0.0:
+		return
+	var pk := PackedByteArray([1, 0, 0, 0])
+	pk.encode_s16(1, _enc_pred)
+	pk[3] = _enc_idx
+	pk.append_array(_encode(fr))
+	if _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_ws.send(pk, WebSocketPeer.WRITE_MODE_BINARY)
+
+
+func _encode(fr: PackedFloat32Array) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(fr.size() / 2)
+	var pred := _enc_pred
+	var idx := _enc_idx
+	var step: int = IMA_STEP[idx]
+	for i in fr.size():
+		var diff := clampi(int(fr[i] * 32767.0), -32768, 32767) - pred
+		var code := 0
+		if diff < 0:
+			code = 8
+			diff = -diff
+		var dq := step >> 3
+		if diff >= step:
+			code |= 4
+			diff -= step
+			dq += step
+		if diff >= (step >> 1):
+			code |= 2
+			diff -= step >> 1
+			dq += step >> 1
+		if diff >= (step >> 2):
+			code |= 1
+			dq += step >> 2
+		pred = clampi(pred - dq if (code & 8) != 0 else pred + dq, -32768, 32767)
+		idx = clampi(idx + int(IMA_IDX[code]), 0, 88)
+		step = IMA_STEP[idx]
+		if (i & 1) == 0:
+			out[i >> 1] = code
+		else:
+			out[i >> 1] = out[i >> 1] | (code << 4)
+	_enc_pred = pred
+	_enc_idx = idx
+	return out
+
+
+func _voice_in(pk: PackedByteArray) -> void:
+	if pk.size() < 10 or pk[0] != 1 or not bool(Save.data.get("voice_listen", true)):
+		return
+	var id := int(pk.decode_u32(1))
+	if id == my_id or blocked.has(id) or not peers.has(id):
+		return
+	var v: Array = _voices.get(id, [])
+	if v.is_empty():
+		var p := AudioStreamPlayer3D.new()
+		var g := AudioStreamGenerator.new()
+		g.mix_rate = VOICE_RATE
+		g.buffer_length = 0.6
+		p.stream = g
+		p.unit_size = 6.0
+		p.max_db = 4.0
+		p.panning_strength = 0.6
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		main.add_child(p)
+		if avatars.has(id):
+			p.global_position = (avatars[id] as Node3D).global_position + Vector3(0, 0.5, 0)
+		p.play()
+		v = [p, p.get_stream_playback(), 0]
+		_voices[id] = v
+	v[2] = Time.get_ticks_msec()
+	var pred := pk.decode_s16(5)
+	var idx := clampi(pk[7], 0, 88)
+	var step: int = IMA_STEP[idx]
+	var n := (pk.size() - 8) * 2
+	var out := PackedVector2Array()
+	out.resize(n)
+	for i in n:
+		var b := pk[8 + (i >> 1)]
+		var code := (b & 15) if (i & 1) == 0 else (b >> 4)
+		var dq := step >> 3
+		if (code & 4) != 0:
+			dq += step
+		if (code & 2) != 0:
+			dq += step >> 1
+		if (code & 1) != 0:
+			dq += step >> 2
+		pred = clampi(pred - dq if (code & 8) != 0 else pred + dq, -32768, 32767)
+		idx = clampi(idx + int(IMA_IDX[code]), 0, 88)
+		step = IMA_STEP[idx]
+		var s := pred / 32768.0
+		out[i] = Vector2(s, s)
+	var pb: AudioStreamGeneratorPlayback = v[1]
+	if pb.get_frames_available() >= n:
+		pb.push_buffer(out)
+
+
+func _drop_voice(id: int) -> void:
+	var v: Array = _voices.get(id, [])
+	if not v.is_empty():
+		(v[0] as Node).queue_free()
+	_voices.erase(id)
+
+
+# --- 거울에 비치는 내 캐릭터 ---------------------------------------------------------------
+
+## 내 눈(카메라)에는 보이지 않고 거울 · CCTV에만 보인다. 다른 사람이 보는 모습과 같다.
+func _move_me(dt: float) -> void:
+	if main.player == null:
+		return
+	var lk := look() if look() != "" else "cat"
+	if Plush.is_staff(lk) and not Save.is_admin():
+		lk = "cat"
+	if _me == null or lk != _me_look:
+		if _me != null:
+			_me.queue_free()
+		_me_look = lk
+		_me = Node3D.new()
+		main.add_child(_me)
+		var mi := MeshInstance3D.new()
+		mi.name = "body"
+		mi.mesh = Plush.avatar_mesh(lk)
+		var bb := mi.mesh.get_aabb()
+		mi.scale = Vector3.ONE * AV_SCALE
+		mi.rotation.y = PI
+		mi.position.y = -bb.position.y * AV_SCALE
+		mi.layers = Mirror.LAYER_SELF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_me.add_child(mi)
+		_me.set_meta("y0", mi.position.y)
+	var before := _me.global_position
+	_me.global_position = (main.player as Node3D).global_position
+	_me.rotation.y = float(main.yaw)
+	var body: MeshInstance3D = _me.get_node("body")
+	var y0 := float(_me.get_meta("y0"))
+	var speed := Vector2(_me.global_position.x - before.x, _me.global_position.z - before.z).length() / maxf(dt, 0.001)
+	var ph := float(_me.get_meta("ph", 0.0))
+	if speed > 0.25 and speed < 20.0:
+		ph += dt * 11.0
+		body.position.y = y0 + absf(sin(ph)) * 0.06
+		body.rotation.z = sin(ph) * 0.09
+	else:
+		body.position.y = lerpf(body.position.y, y0, 0.2)
+		body.rotation.z = lerpf(body.rotation.z, 0.0, 0.2)
+	_me.set_meta("ph", ph)
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if not in_room() or main.hud.menu_open() or not (main.mode in ["walk", "machine"]):
 		return
@@ -820,6 +1265,12 @@ func _unhandled_input(e: InputEvent) -> void:
 	var kc := (e as InputEventKey).physical_keycode
 	if kc == KEY_T:
 		toggle_box()
+		get_viewport().set_input_as_handled()
+	elif (kc == KEY_ENTER or kc == KEY_KP_ENTER) and main.mode == "walk" and chat_ok:
+		toggle_box(true)
+		get_viewport().set_input_as_handled()
+	elif kc == KEY_M and voice_ok:
+		set_mic(not mic)
 		get_viewport().set_input_as_handled()
 	elif _box != null and _box.visible and kc >= KEY_1 and kc < KEY_1 + EMOTES.size():
 		emote(kc - KEY_1)
