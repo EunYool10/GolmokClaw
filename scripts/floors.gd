@@ -203,7 +203,11 @@ func _door(id: String, hinge: Vector3, w: float, h: float, rot_y: float, swing: 
 	pv.rotation_degrees.y = rot_y
 	add_child(pv)
 	Mk.box(pv, Vector3(w - 0.01, h, 0.045), Vector3(w / 2.0, h / 2.0, zoff), m)
-	doors[id] = {"pivot": pv, "rot": rot_y, "swing": swing, "open": false, "block": null}
+	# while the door stands open its leaf can be used to shut it again
+	var shut := Mk.solid(pv, Vector3(w, h, 0.1), Vector3(w / 2.0, h / 2.0, zoff))
+	shut.collision_layer = 0
+	shut.set_meta("use", "shut:" + id)
+	doors[id] = {"pivot": pv, "rot": rot_y, "swing": swing, "open": false, "block": null, "shut": shut, "w": w}
 	return pv
 
 
@@ -216,13 +220,55 @@ func open_door(id: String) -> void:
 		return
 	var d: Dictionary = doors[id]
 	d.open = true
+	d.was = true
 	var tw := create_tween()
 	tw.tween_property(d.pivot, "rotation_degrees:y", float(d.rot) + float(d.swing), 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	if d.block != null:
+		d.block_layer = (d.block as StaticBody3D).collision_layer
 		(d.block as StaticBody3D).collision_layer = 0
 	if id != "up" and usables.has(id):
+		d.use_layer = (usables[id] as StaticBody3D).collision_layer
 		(usables[id] as StaticBody3D).collision_layer = 0
+	(d.shut as StaticBody3D).collision_layer = 16
 	Sfx.play("door")
+
+
+## True once the door has been opened this time round (it can be opened again after shutting it).
+func unlocked(id: String) -> bool:
+	return doors.has(id) and bool(doors[id].get("was", false))
+
+
+## Swings an open door shut and makes it solid again.
+func close_door(id: String) -> void:
+	if not doors.has(id) or not bool(doors[id].open):
+		return
+	var d: Dictionary = doors[id]
+	d.open = false
+	var tw := create_tween()
+	tw.tween_property(d.pivot, "rotation_degrees:y", float(d.rot), 0.7).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	if d.block != null:
+		(d.block as StaticBody3D).collision_layer = int(d.get("block_layer", 8))
+	if usables.has(id) and d.has("use_layer"):
+		(usables[id] as StaticBody3D).collision_layer = int(d.use_layer)
+	(d.shut as StaticBody3D).collision_layer = 0
+	if id == "eps":
+		eps_led.albedo_color = Color("#ff4a3d")
+		eps_led.emission = Color("#ff4a3d")
+	Sfx.play("door", -2.0, 0.85)
+
+
+## False while someone stands where the shut door would swing to.
+func door_clear(id: String, p: Vector3) -> bool:
+	if not doors.has(id):
+		return true
+	var d: Dictionary = doors[id]
+	var pv: Node3D = d.pivot
+	var a := Vector2(pv.global_position.x, pv.global_position.z)
+	var dir := Basis(Vector3.UP, deg_to_rad(float(d.rot))) * Vector3.RIGHT
+	var b := a + Vector2(dir.x, dir.z) * float(d.w)
+	var q := Vector2(p.x, p.z)
+	var t := clampf((q - a).dot(b - a) / maxf((b - a).length_squared(), 0.0001), 0.0, 1.0)
+	return q.distance_to(a.lerp(b, t)) > 0.34
 
 
 ## A small lock box with a status light, on a door.
@@ -944,9 +990,34 @@ func _storage() -> void:
 	Mk.box(self, Vector3(0.26, 0.09, 0.004), o + Vector3(2.6, 3.55, -2.171), Mk.mat(Color("#fbfaf6"), 0.8))
 	_text(self, "1층 통로", o + Vector3(2.6, 3.55, -2.168), 60, Color("#2b2723"), Mk.dot_b, 0.0006)
 	_light(o + Vector3(2.6, 3.3, -1.6), 2.2, 0.5, Color(1.0, 0.86, 0.65))
+	# handrails that follow the pitch of the nosings (0.2 up for every 0.17 along): on the open side a
+	# newel post at the foot, posts on the treads, a top rail and a knee rail; on the wall a rail on
+	# brackets
 	var rail := Mk.mat(Color("#3a3d44"), 0.4, 0.5)
-	Mk.cyl(self, 0.02, 1.0, o + Vector3(2.2, 0.5, -0.48), rail)
-	Mk.cyl(self, 0.018, 2.0, o + Vector3(2.2, 1.55, -1.3), rail, Vector3(-60, 0, 0))
+	var pitch := func(z: float) -> float: return 0.2 + (-0.5 - z) / 0.17 * 0.2
+	var za := -0.42
+	var zb := -2.03
+	var ya: float = pitch.call(za) + 0.9
+	var yb: float = pitch.call(zb) + 0.9
+	var rx := 2.245
+	Mk.box(self, Vector3(0.05, ya, 0.05), o + Vector3(rx, ya / 2.0, za), rail)
+	Mk.box(self, Vector3(0.06, 0.02, 0.06), o + Vector3(rx, ya + 0.01, za), rail)
+	Mk.cyl(self, 0.02, 0.9, o + Vector3(rx, 2.0 + 0.45, zb), rail, Vector3.ZERO, -1.0, 12)
+	for i in [3, 6]:
+		var zc: float = -0.5 - 0.17 * i - 0.085
+		var y0: float = 0.2 * (i + 1)
+		var y1: float = pitch.call(zc) + 0.9
+		Mk.cyl(self, 0.016, y1 - y0, o + Vector3(rx, (y0 + y1) / 2.0, zc), rail, Vector3.ZERO, -1.0, 12)
+	Mk.tube(self, [o + Vector3(rx, ya + 0.02, za), o + Vector3(rx, yb, zb)], 0.021, rail)
+	Mk.tube(self, [o + Vector3(rx, ya - 0.45, za), o + Vector3(rx, yb - 0.45, zb)], 0.013, rail)
+	Mk.sph(self, 0.021, o + Vector3(rx, yb, zb), rail, Vector3.ONE, 12)
+	var wx := 2.93
+	Mk.tube(self, [o + Vector3(wx, ya - 0.05, za - 0.05), o + Vector3(wx, yb - 0.05, zb)], 0.018, rail)
+	for k in 4:
+		var bz := lerpf(za - 0.15, zb + 0.1, k / 3.0)
+		var by: float = pitch.call(bz) + 0.85
+		Mk.cyl(self, 0.007, 0.07, o + Vector3(wx + 0.035, by - 0.03, bz), rail, Vector3(0, 0, 90), -1.0, 8)
+		Mk.cyl(self, 0.022, 0.008, o + Vector3(2.996, by - 0.03, bz), rail, Vector3(0, 0, 90), -1.0, 14)
 	Mk.box(self, Vector3(0.4, 0.16, 0.006), o + Vector3(2.6, 2.32, -0.44), Mk.mat(Color("#fbfaf6"), 0.8))
 	_text(self, "1층 ↑", o + Vector3(2.6, 2.32, -0.435), 80, Color("#2b2723"), Mk.dot_b, 0.0006)
 	for sx in [-0.16, 0.16]:

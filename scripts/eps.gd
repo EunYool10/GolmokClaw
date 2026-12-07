@@ -302,13 +302,16 @@ func hydrant() -> void:
 		note.emit("소화전 문을 열었어요. 호스와 밸브가 있어요")
 
 
-func alarm_press() -> void:
+func alarm_press(remote := false) -> void:
 	alarm_btn = not alarm_btn
 	var tw := create_tween()
 	tw.tween_property(_btn, "position:x", _btn.position.x + (0.006 if alarm_btn else -0.006), 0.08)
 	Sfx.play("click", 0.0, 0.8)
 	_ring()
-	note.emit("발신기를 눌렀어요. 경종이 울려요 (다시 누르면 복구돼요)" if alarm_btn else "발신기를 복구했어요")
+	if remote:
+		note.emit("원격으로 화재 경보를 울렸어요" if alarm_btn else "원격으로 경보를 멈췄어요")
+	else:
+		note.emit("발신기를 눌렀어요. 경종이 울려요 (다시 누르면 복구돼요)" if alarm_btn else "발신기를 복구했어요")
 
 
 func _ring() -> void:
@@ -356,7 +359,7 @@ func _valve(rp: Vector3) -> void:
 	add_child(_water)
 
 
-func valve() -> void:
+func valve(remote := false) -> void:
 	valve_open = not valve_open
 	var tw := create_tween()
 	tw.tween_property(_handle, "rotation_degrees:y", 90.0 if valve_open else 0.0, 0.4)
@@ -366,13 +369,13 @@ func valve() -> void:
 	if valve_open:
 		_water.play()
 		_trip = 1.6
-		note.emit("시험 밸브를 열었어요. 물이 빠지면서 압력이 내려가요")
+		note.emit(("원격으로 " if remote else "") + "시험 밸브를 열었어요. 물이 빠지면서 압력이 내려가요")
 	else:
 		_water.stop()
 		_trip = -1.0
 		alarm_valve = false
 		_ring()
-		note.emit("시험 밸브를 잠갔어요. 압력이 돌아와요")
+		note.emit(("원격으로 " if remote else "") + "시험 밸브를 잠갔어요. 압력이 돌아와요")
 
 
 func _process(dt: float) -> void:

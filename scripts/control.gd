@@ -19,13 +19,20 @@ const CAMS := [
 	["직원 통로", "dome", Vector3(-1.5, 2.9, -3.55), Vector3(0, -1, 0), Vector3(-1.1, 0.9, -1.3), 170.0],
 	["지하 창고", "bullet", Vector3(-42.998, 2.3, -1.95), Vector3(1, 0, 0), Vector3(-38.6, 0.6, 1.2), 60.0],
 	["2층 쉼터", "turret", Vector3(42.3, 2.8, 2.1), Vector3(0, -1, 0), Vector3(39.0, 0.8, -1.6), 170.0],
-	["2층 놀이방", "dome", Vector3(38.4, 2.8, -8.15), Vector3(0, -1, 0), Vector3(41.0, 0.8, -4.0), 170.0],
+	["2층 놀이방", "dome", Vector3(39.3, 2.8, -8.15), Vector3(0, -1, 0), Vector3(41.0, 0.8, -4.0), 170.0],
 	["경품 카운터", "pinhole", Vector3(41.55, 2.3, -8.448), Vector3(0, 0, 1), Vector3(40.0, 1.0, -6.6), 0.0],
 	["가게 앞 골목", "housing", Vector3(4.3, 2.95, 4.578), Vector3(0, 0, 1), Vector3(-2.5, 0.6, 7.2), 70.0],
 	["골목 전봇대", "bullet", Vector3(-0.045, 2.95, 5.6), Vector3(-1, 0, 0), Vector3(-6.5, 0.5, 6.6), 60.0],
 	["EPS실", "dome", Vector3(-35.3, 2.6, 0.0), Vector3(0, -1, 0), Vector3(-36.8, 0.8, 1.3), 170.0],
 	["3층 상황실", "dome", Vector3(83.4, 3.0, 2.9), Vector3(0, -1, 0), Vector3(80.0, 1.0, -2.0), 170.0],
+	["지하 계단", "dome", Vector3(-38.1, 2.6, 0.3), Vector3(0, -1, 0), Vector3(-37.4, 1.0, -1.3), 170.0],
+	["지하 창고 안쪽", "bullet", Vector3(-38.0, 2.3, 2.198), Vector3(0, 0, -1), Vector3(-41.5, 0.6, -0.8), 60.0],
+	["2층 계단", "dome", Vector3(41.3, 2.8, -2.1), Vector3(0, -1, 0), Vector3(42.2, 0.5, -1.4), 170.0],
+	["골목 오른쪽", "bullet", Vector3(0.045, 2.95, 5.6), Vector3(1, 0, 0), Vector3(6.5, 0.5, 6.6), 60.0],
 ]
+## The remote panel at the fifth desk: rows 0-10 are the breakers of EPS실, then the fire alarm and the
+## alarm valve test.
+const BMS_ROWS := 13
 const TICKER := "골목 뽑기방 통합 관제 상황실   ·   카메라 %d대 실시간 녹화 중   ·   이상 없음   ·   오늘도 안전한 하루 되세요"
 const FEED_SHADER := """
 shader_type spatial;
@@ -71,6 +78,7 @@ var _next := 0
 var _frame := 0
 var _sec := 0.0
 var _blink_t := 0.0
+var bsel := 0
 static var _sh: Shader
 
 
@@ -85,7 +93,7 @@ func build() -> void:
 		_camera(i)
 		_bars.append(_rng.randf_range(0.3, 0.9))
 	sel_mat = _feed_mat((feeds[0].vp as SubViewport).get_texture(), 99.0)
-	for k in ["status", "map", "rec"]:
+	for k in ["status", "map", "rec", "bms_e", "bms_m", "bms_f"]:
 		_panel_mats.append(_panel(k))
 	_room()
 	_wall()
@@ -510,16 +518,19 @@ func _draw_panel(cv: Control, kind: String) -> void:
 	var hi := Color("#ffd65a")
 	cv.draw_rect(Rect2(0, 0, 320, 180), Color("#0c1520"))
 	cv.draw_rect(Rect2(0, 0, 320, 20), Color("#17324a"))
-	var title: String = {"status": "관제 현황", "map": "건물 배치도", "rec": "녹화 · 저장 공간"}[kind]
+	var title: String = {"status": "관제 현황", "map": "건물 배치도", "rec": "녹화 · 저장 공간", "bms_e": "전기 · 분전반 원격 제어", "bms_m": "통합 감시", "bms_f": "소방 · 방재 원격 제어"}[kind]
 	cv.draw_string(f, Vector2(8, 15), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e8f1fa"))
 	cv.draw_string(f, Vector2(8, 15), _now().substr(11), HORIZONTAL_ALIGNMENT_RIGHT, 304, 12, Color("#9cc3e6"))
 	match kind:
 		"status":
+			var per := ceili(CAMS.size() / 2.0)
 			for i in CAMS.size():
-				var y := 33.0 + i * 13.0
-				cv.draw_circle(Vector2(13, y - 4), 3.0, ok)
-				cv.draw_string(f, Vector2(21, y), "CAM %02d  %s" % [i + 1, CAMS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, hi if i == sel else txt)
-				cv.draw_string(f, Vector2(8, y), "녹화 중", HORIZONTAL_ALIGNMENT_RIGHT, 304, 11, ok)
+				var x0 := 8.0 + int(i / per) * 156.0
+				var y := 33.0 + (i % per) * 18.0
+				cv.draw_circle(Vector2(x0 + 4, y - 4), 3.0, ok)
+				cv.draw_string(f, Vector2(x0 + 11, y), "%02d %s" % [i + 1, CAMS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, 142, 11, hi if i == sel else txt)
+		"bms_e", "bms_m", "bms_f":
+			_draw_bms(cv, kind, f)
 		"map":
 			var names := ["3층", "2층", "1층", "지하"]
 			for b in 4:
@@ -541,14 +552,112 @@ func _draw_panel(cv: Control, kind: String) -> void:
 				cv.draw_circle(pt, 4.0 if i == sel else 3.0, hi if i == sel else ok)
 				cv.draw_string(f, pt + Vector2(5, 4), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, txt)
 		"rec":
+			var step := 296.0 / maxf(_bars.size(), 1.0)
 			for i in _bars.size():
-				var x := 14.0 + i * 27.0
+				var x := 14.0 + i * step
 				var h := float(_bars[i]) * 92.0
-				cv.draw_rect(Rect2(x, 128.0 - h, 16, h), hi if i == sel else Color("#e0b84a"))
+				cv.draw_rect(Rect2(x, 128.0 - h, minf(16.0, step - 4.0), h), hi if i == sel else Color("#e0b84a"))
 				cv.draw_string(f, Vector2(x, 142), "%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, txt)
 			cv.draw_rect(Rect2(10, 152, 300, 12), Color("#1d3a55"))
 			cv.draw_rect(Rect2(10, 152, 300 * 0.63, 12), Color("#4aa3ff"))
 			cv.draw_string(f, Vector2(10, 176), "저장 공간 63%  ·  30일 보관", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
+
+
+## The remote fire and power panel (three monitors at the fifth desk).
+func _draw_bms(cv: Control, kind: String, f: Font) -> void:
+	var e: EpsRoom = fl.eps
+	var txt := Color("#d6e2ee")
+	var ok := Color("#3ddc84")
+	var off := Color("#ff5a4e")
+	var hi := Color("#ffd65a")
+	match kind:
+		"bms_e":
+			for i in EpsRoom.CIRCUITS.size():
+				var y := 34.0 + i * 13.4
+				if i == bsel:
+					cv.draw_rect(Rect2(4, y - 11, 312, 13), Color("#23415e"))
+				var up := bool(e.on[i])
+				cv.draw_circle(Vector2(12, y - 4), 3.0, ok if up else off)
+				cv.draw_string(f, Vector2(20, y), EpsRoom.CIRCUITS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, hi if i == bsel else txt)
+				var st := "켜짐" if up else "꺼짐"
+				if up and i > 0 and not e.powered(i):
+					st = "주 차단기 꺼짐"
+				cv.draw_string(f, Vector2(8, y), st, HORIZONTAL_ALIGNMENT_RIGHT, 304, 11, ok if e.powered(i) or (i == 0 and up) else off)
+		"bms_f":
+			var ring := e.alarm_btn or e.alarm_valve
+			var rows := [["화재 경보", "울리는 중" if ring else "정상", ring], ["알람 밸브 시험", "열림" if e.valve_open else "닫힘", e.valve_open]]
+			for r in 2:
+				var y := 40.0 + r * 22.0
+				if bsel == 11 + r:
+					cv.draw_rect(Rect2(4, y - 15, 312, 20), Color("#23415e"))
+				cv.draw_string(f, Vector2(12, y), rows[r][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, hi if bsel == 11 + r else txt)
+				cv.draw_string(f, Vector2(8, y), rows[r][1], HORIZONTAL_ALIGNMENT_RIGHT, 300, 13, off if rows[r][2] else ok)
+			cv.draw_line(Vector2(8, 92), Vector2(312, 92), Color("#2a5a80"), 1.0)
+			var info := [["발신기", "작동" if e.alarm_btn else "정상"], ["경종", "울림" if ring else "꺼짐"], ["압력계", "내려감" if e.valve_open else "정상"],
+				["소화전 문", "열림" if e.hyd_open else "닫힘"], ["감지기", "정상"]]
+			for i in info.size():
+				var y2 := 108.0 + i * 14.0
+				cv.draw_string(f, Vector2(12, y2), info[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
+				cv.draw_string(f, Vector2(8, y2), info[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 300, 11, Color("#9cc3e6"))
+		"bms_m":
+			cv.draw_string(f, Vector2(12, 46), "전력량계", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9cc3e6"))
+			cv.draw_string(f, Vector2(12, 74), "%07.1f kWh" % e.kwh, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#ff9a2a"))
+			var load := e._load()
+			cv.draw_string(f, Vector2(12, 96), "켜진 회로 %d개" % load, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
+			cv.draw_rect(Rect2(12, 102, 296, 8), Color("#1d3a55"))
+			cv.draw_rect(Rect2(12, 102, 296.0 * load / 10.0, 8), Color("#4aa3ff"))
+			var cur: String = EpsRoom.CIRCUITS[bsel] if bsel < 11 else ("화재 경보" if bsel == 11 else "알람 밸브 시험")
+			cv.draw_string(f, Vector2(12, 132), "고른 것  " + cur, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, hi)
+			cv.draw_string(f, Vector2(12, 156), "↑ ↓ 고르기   ·   E 켜기 · 끄기", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
+			cv.draw_string(f, Vector2(12, 172), "EPS실에 가지 않아도 여기서 바꿀 수 있어요", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#9cc3e6"))
+
+
+func bms_keys(pad: bool) -> Array:
+	return [[["↑", "↓"], "고르기", ""], [["A"] if pad else ["E"], "켜기 · 끄기", ""], [["B"] if pad else ["Q"], "돌아가기", "back"]]
+
+
+func bms_touch() -> Array:
+	return [["bm_prev", "▲"], ["bm_next", "▼"], ["bm_flip", "켜기 · 끄기"], ["back", "돌아가기"]]
+
+
+func bms_input(e: InputEvent) -> bool:
+	if e.is_action_pressed("m_fwd") or e.is_action_pressed("m_left"):
+		bms_press("prev")
+		return true
+	if e.is_action_pressed("m_back") or e.is_action_pressed("m_right"):
+		bms_press("next")
+		return true
+	if e.is_action_pressed("use"):
+		bms_press("flip")
+		return true
+	return false
+
+
+func bms_press(k: String) -> void:
+	var e: EpsRoom = fl.eps
+	match k:
+		"prev":
+			bsel = wrapi(bsel - 1, 0, BMS_ROWS)
+			Sfx.play("click", -8.0, 1.3)
+		"next":
+			bsel = wrapi(bsel + 1, 0, BMS_ROWS)
+			Sfx.play("click", -8.0, 1.3)
+		"flip":
+			if bsel < EpsRoom.CIRCUITS.size():
+				e._flip(bsel, not bool(e.on[bsel]))
+			elif bsel == 11:
+				if e.alarm_btn or e.alarm_valve:
+					if e.alarm_btn:
+						e.alarm_press(true)
+					if e.alarm_valve:
+						e.alarm_valve = false
+						e._ring()
+						note.emit("원격으로 경보를 멈췄어요")
+				else:
+					e.alarm_press(true)
+			else:
+				e.valve(true)
+	_redraw_panels()
 
 
 func _mat_for(k: int) -> Material:
@@ -734,12 +843,12 @@ func _wall() -> void:
 func _consoles() -> void:
 	for c in [[Vector3(-1.66, 0, -0.46), -10.0, [3, 4, 5], false], [Vector3(0, 0, -0.6), 0.0, [0, -1, 1], true],
 			[Vector3(1.66, 0, -0.46), 10.0, [7, 8, 9], false], [Vector3(-0.85, 0, 1.75), -5.0, [10, 2, 6], false],
-			[Vector3(0.85, 0, 1.75), 5.0, [-2, -3, -4], false]]:
-		_console(c[0], c[1], c[2], c[3])
+			[Vector3(0.85, 0, 1.75), 5.0, [-5, -6, -7], false, true]]:
+		_console(c[0], c[1], c[2], c[3], c.size() > 4)
 	fl._usable("cctv", Vector3(1.0, 0.5, 0.4), P(Vector3(0, 1.12, -0.86)))
 
 
-func _console(pos: Vector3, rot: float, mons: Array, main_desk: bool) -> void:
+func _console(pos: Vector3, rot: float, mons: Array, main_desk: bool, bms := false) -> void:
 	var n := Node3D.new()
 	n.position = P(pos)
 	n.rotation_degrees.y = rot
@@ -803,6 +912,10 @@ func _console(pos: Vector3, rot: float, mons: Array, main_desk: bool) -> void:
 	var cp := n.position + q * Vector3(0, 0.55, 0.72)
 	if main_desk:
 		fl._usable("cctv", Vector3(0.6, 1.1, 0.6), cp, rot)
+	elif bms:
+		fl._usable("bms", Vector3(0.6, 1.1, 0.6), cp, rot)
+		Mk.box(n, Vector3(0.46, 0.06, 0.012), Vector3(0, 1.37, -0.29), Mk.mat(Color("#b8322e"), 0.5))
+		Mk.label(n, "방재 · 전기 원격 제어", Vector3(0, 1.37, -0.2835), 48, Color("#ffffff"), Mk.font_b, 0.0007)
 	else:
 		fl._usable("seat_" + "abcd"[_seat], Vector3(0.6, 1.1, 0.6), cp, rot)
 		_seat += 1
@@ -835,13 +948,22 @@ func _chair(par: Node3D, pos: Vector3) -> void:
 
 ## The recorder rack in the corner: patch panel, switch, three recorders, a console drawer and a UPS.
 func _rack() -> void:
+	# four racks side by side on the right wall: recorders and network, two of servers, one of storage
+	_rack_at(2.6, "녹화기 · 네트워크", [[1.82, 0.044, "patch"], [1.765, 0.044, "switch"], [1.64, 0.088, "nvr"], [1.53, 0.088, "nvr"], [1.42, 0.088, "nvr"], [1.2, 0.04, "drawer"], [0.34, 0.26, "ups"]])
+	_rack_at(1.98, "서버 1", [[1.82, 0.044, "patch"], [1.765, 0.044, "switch"], [1.7, 0.044, "srv1"], [1.65, 0.044, "srv1"], [1.56, 0.088, "srv2"], [1.46, 0.088, "srv2"], [1.36, 0.088, "srv2"], [1.2, 0.044, "kvm"], [1.06, 0.088, "srv2"], [0.96, 0.088, "srv2"], [0.86, 0.088, "srv2"], [0.34, 0.26, "ups"]])
+	_rack_at(1.36, "서버 2", [[1.82, 0.044, "switch"], [1.75, 0.044, "srv1"], [1.7, 0.044, "srv1"], [1.65, 0.044, "srv1"], [1.56, 0.088, "srv2"], [1.46, 0.088, "srv2"], [1.36, 0.088, "srv2"], [1.26, 0.088, "srv2"], [1.06, 0.088, "srv2"], [0.96, 0.088, "srv2"], [0.34, 0.26, "ups"]])
+	_rack_at(0.74, "저장 장치", [[1.82, 0.044, "switch"], [1.72, 0.088, "disk"], [1.62, 0.088, "disk"], [1.52, 0.088, "disk"], [1.42, 0.088, "disk"], [1.3, 0.044, "srv1"], [1.25, 0.044, "srv1"], [1.06, 0.088, "disk"], [0.96, 0.088, "disk"], [0.86, 0.088, "disk"], [0.34, 0.26, "ups"]])
+
+
+func _rack_at(z: float, label: String, units: Array) -> void:
 	var n := Node3D.new()
-	n.position = P(Vector3(3.55, 0, 2.6))
+	n.position = P(Vector3(3.55, 0, z))
 	n.rotation_degrees.y = -90.0
 	add_child(n)
 	var blk := Mk.mat(Color("#16171a"), 0.5, 0.4)
 	var silver := Mk.mat(Color("#a7abb0"), 0.35, 0.6)
 	var dk := Mk.mat(Color("#232529"), 0.5, 0.3)
+	var hole := Mk.mat(Color("#0b0c0e"), 0.8)
 	Mk.box(n, Vector3(0.6, 0.04, 0.8), Vector3(0, 1.98, 0), blk)
 	Mk.box(n, Vector3(0.6, 0.08, 0.8), Vector3(0, 0.04, 0), blk)
 	for sx in [-0.285, 0.285]:
@@ -849,19 +971,18 @@ func _rack() -> void:
 	Mk.box(n, Vector3(0.54, 1.9, 0.02), Vector3(0, 1.0, -0.39), dk)
 	for sx in [-0.235, 0.235]:
 		Mk.box(n, Vector3(0.02, 1.86, 0.02), Vector3(sx, 1.0, 0.33), Mk.mat(Color("#55585d"), 0.4, 0.5))
-	var units := [[1.82, 0.044, "patch"], [1.765, 0.044, "switch"], [1.64, 0.088, "nvr"], [1.53, 0.088, "nvr"], [1.42, 0.088, "nvr"], [1.2, 0.04, "drawer"], [0.34, 0.26, "ups"]]
+	var fz := 0.337
 	for u in units:
 		var y: float = u[0]
 		var h: float = u[1]
 		var kind: String = u[2]
-		Mk.box(n, Vector3(0.48, h - 0.004, 0.55), Vector3(0, y, 0.06), silver if kind == "nvr" else dk)
-		var fz := 0.337
+		Mk.box(n, Vector3(0.46, h - 0.004, 0.55), Vector3(0, y, 0.06), silver if kind in ["nvr", "srv2"] else dk)
 		match kind:
 			"patch", "switch":
 				for k in 24:
 					var px := -0.2 + (k % 12) * 0.031
 					var py := y + (0.009 if k < 12 else -0.009)
-					Mk.box(n, Vector3(0.02, 0.012, 0.004), Vector3(px, py, fz), Mk.mat(Color("#0b0c0e"), 0.8))
+					Mk.box(n, Vector3(0.02, 0.012, 0.004), Vector3(px, py, fz), hole)
 					if kind == "switch":
 						var g: StandardMaterial3D = Mk.glow(Color("#3ddc84"), 2.6).duplicate()
 						_blink.append(g)
@@ -870,25 +991,54 @@ func _rack() -> void:
 						Mk.tube(n, [Vector3(px, py, fz + 0.004), Vector3(px, py - 0.01, fz + 0.04), Vector3(px + 0.01, y - 0.05, fz + 0.06)], 0.0025, Mk.mat([Color("#2f6fd6"), Color("#e0b84a"), Color("#d6331d")][int(k / 4.0) % 3], 0.6))
 			"nvr":
 				for k in 4:
-					Mk.box(n, Vector3(0.09, 0.05, 0.003), Vector3(0.02 + k * 0.1, y, fz), Mk.mat(Color("#7d8187"), 0.4, 0.5))
+					Mk.box(n, Vector3(0.075, 0.05, 0.003), Vector3(-0.08 + k * 0.085, y, fz), Mk.mat(Color("#7d8187"), 0.4, 0.5))
 				Mk.sph(n, 0.004, Vector3(-0.2, y + 0.015, fz), Mk.glow(Color("#3ddc84"), 2.6), Vector3.ONE, 6)
 				var hdd: StandardMaterial3D = Mk.glow(Color("#4aa3ff"), 2.6).duplicate()
 				_blink.append(hdd)
 				Mk.sph(n, 0.004, Vector3(-0.2, y - 0.008, fz), hdd, Vector3.ONE, 6)
 				Mk.box(n, Vector3(0.08, 0.004, 0.002), Vector3(-0.13, y + 0.025, fz), Mk.mat(Color("#2a2c30"), 0.5))
+			"srv1", "srv2":
+				# a server: drive bays with a light each, a vent strip, the power light and pull handles
+				var bays := 8 if kind == "srv1" else 12
+				var rows := 1 if kind == "srv1" else 2
+				for k in bays:
+					var r := int(k / (bays / rows))
+					var cix := k % (bays / rows)
+					var bxp := -0.17 + cix * (0.3 / (bays / rows - 1))
+					var byp := y + (0.0 if rows == 1 else (0.019 if r == 0 else -0.019))
+					Mk.box(n, Vector3(0.034, 0.03, 0.003), Vector3(bxp, byp, fz), Mk.mat(Color("#2c2e33"), 0.5))
+					var lg: StandardMaterial3D = Mk.glow(Color("#3ddc84") if k % 5 != 3 else Color("#4aa3ff"), 2.4).duplicate()
+					if k % 3 == 0:
+						_blink.append(lg)
+					Mk.box(n, Vector3(0.005, 0.003, 0.002), Vector3(bxp + 0.011, byp - 0.01, fz + 0.002), lg)
+				Mk.box(n, Vector3(0.012, h - 0.016, 0.006), Vector3(-0.212, y, fz + 0.002), Mk.chrome())
+				Mk.box(n, Vector3(0.012, h - 0.016, 0.006), Vector3(0.212, y, fz + 0.002), Mk.chrome())
+				Mk.sph(n, 0.004, Vector3(0.19, y + h / 2.0 - 0.012, fz), Mk.glow(Color("#7fd0ff"), 2.4), Vector3.ONE, 6)
+			"disk":
+				# a storage shelf: twelve upright drive trays with lights
+				for k in 12:
+					var dxp := -0.185 + k * 0.0336
+					Mk.box(n, Vector3(0.028, h - 0.02, 0.003), Vector3(dxp, y, fz), Mk.mat(Color("#34373d"), 0.5))
+					Mk.box(n, Vector3(0.016, 0.003, 0.002), Vector3(dxp, y - h / 2.0 + 0.018, fz + 0.002), Mk.mat(Color("#8d9196"), 0.4, 0.5))
+					var dg: StandardMaterial3D = Mk.glow(Color("#4aa3ff") if k % 4 else Color("#3ddc84"), 2.4).duplicate()
+					if k % 2 == 0:
+						_blink.append(dg)
+					Mk.box(n, Vector3(0.004, 0.004, 0.002), Vector3(dxp, y + h / 2.0 - 0.016, fz + 0.002), dg)
+			"kvm":
+				Mk.box(n, Vector3(0.3, 0.012, 0.01), Vector3(0, y - 0.01, fz + 0.004), silver)
+				Mk.box(n, Vector3(0.08, 0.01, 0.006), Vector3(0, y + 0.01, fz + 0.002), Mk.mat(Color("#2a2c30"), 0.5))
 			"drawer":
 				Mk.box(n, Vector3(0.1, 0.012, 0.01), Vector3(0, y, fz + 0.004), silver)
 			"ups":
 				Mk.box(n, Vector3(0.09, 0.05, 0.003), Vector3(0.12, y + 0.06, fz), Mk.glow(Color("#6fd08a"), 1.2))
 				Mk.cyl(n, 0.012, 0.006, Vector3(0.12, y - 0.02, fz), Mk.mat(Color("#3a3c41"), 0.5), Vector3(90, 0, 0), -1.0, 12)
 				for k in 8:
-					Mk.box(n, Vector3(0.3, 0.006, 0.003), Vector3(-0.08, y - 0.1 + k * 0.025, fz), Mk.mat(Color("#0b0c0e"), 0.8))
+					Mk.box(n, Vector3(0.3, 0.006, 0.003), Vector3(-0.08, y - 0.1 + k * 0.025, fz), hole)
 	Mk.box(n, Vector3(0.56, 1.92, 0.01), Vector3(0, 1.0, 0.405), Mk.glass(Color(0.12, 0.14, 0.16, 0.35)))
 	Mk.box(n, Vector3(0.02, 0.2, 0.02), Vector3(0.24, 1.1, 0.42), Mk.chrome())
 	Mk.box(n, Vector3(0.24, 0.07, 0.002), Vector3(-0.1, 1.88, 0.411), Mk.mat(Color("#f4f1e6"), 0.6))
-	Mk.label(n, "녹화기 · 네트워크", Vector3(-0.1, 1.88, 0.413), 40, Color("#2b2723"), Mk.font_b, 0.0008)
-	fl._block(Vector3(0.82, 2.0, 0.62), P(Vector3(3.55, 1.0, 2.6)))
-
+	Mk.label(n, label, Vector3(-0.1, 1.88, 0.413), 40, Color("#2b2723"), Mk.font_b, 0.0008)
+	fl._block(Vector3(0.82, 2.0, 0.62), P(Vector3(3.55, 1.0, z)))
 
 # --- the stairs between 2층 and 3층 ------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.9.0"
+const VERSION := "1.10.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -43,11 +43,12 @@ const VIEWS := {
 	"seat_b": [Vector3(81.785, 1.24, 0.249), Vector3(81.617, 1.12, -0.706)],
 	"seat_c": [Vector3(79.087, 1.24, 2.467), Vector3(79.172, 1.12, 1.501)],
 	"seat_d": [Vector3(80.913, 1.24, 2.467), Vector3(80.828, 1.12, 1.501)],
+	"bms": [Vector3(80.92, 1.28, 2.62), Vector3(80.828, 1.13, 1.501)],
 	# EPS실 lighting and power panel, at its top row of breakers
 	"eps_panel": [Vector3(-35.5, 1.62, 1.22), Vector3(-34.9, 1.62, 1.22)],
 }
 ## Field of view for the close looks that need more than the default 50°.
-const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "seat_d": 56.0, "eps_panel": 45.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
+const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "seat_d": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
@@ -78,6 +79,8 @@ const PROMPTS := {
 	"seat_d": [["E"], "의자에 앉기"],
 	"enter": [["E"], "가게로 들어가기"],
 	"eps_panel": [["E"], "분전반 차단기 보기"],
+	"bms": [["E"], "방재 · 전기 원격 제어반 앉기"],
+	"shut": [["E"], "문 닫기"],
 	"eps_alarm": [["E"], "발신기 누르기"],
 	"eps_hydrant": [["E"], "소화전 문 열고 닫기"],
 	"eps_valve": [["E"], "시험 밸브 열고 잠그기"],
@@ -1439,6 +1442,8 @@ func _keys() -> Array:
 				return floors.ctrl.keys(pad_mode)
 			if inspect == "eps_panel":
 				return floors.eps.keys(pad_mode)
+			if inspect == "bms":
+				return floors.ctrl.bms_keys(pad_mode)
 			if inspect in ["ac", "ac2"]:
 				return [[["A"] if pad_mode else ["E"], "전원", "ac_power"], [["↑", "↓"], "온도", ""], [["←", "→"], "운전 모드", ""], [["Y"] if pad_mode else ["C"], "바람", "ac_fan"], [["LB"] if pad_mode else ["Space"], "스윙", "ac_swing"], [["RB"] if pad_mode else ["F"], "예약", "ac_timer"], bk]
 			if inspect == "room":
@@ -1475,6 +1480,8 @@ func _touch_buttons() -> Array:
 				return floors.ctrl.touch_buttons()
 			if inspect == "eps_panel":
 				return floors.eps.touch_buttons()
+			if inspect == "bms":
+				return floors.ctrl.bms_touch()
 			if inspect in ["ac", "ac2"]:
 				return [["ac_power", "전원"], ["ac_up", "온도 +"], ["ac_down", "온도 -"], ["ac_mode", "모드"], ["ac_fan", "바람"], ["ac_swing", "스윙"], ["ac_timer", "예약"], ["back", "돌아가기"]]
 			if inspect == "room":
@@ -1538,6 +1545,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			if inspect == "cctv" and floors.ctrl.input(e):
 				return
 			if inspect == "eps_panel" and floors.eps.input(e):
+				return
+			if inspect == "bms" and floors.ctrl.bms_input(e):
 				return
 			var pick := not _items().is_empty()
 			if e.is_action_pressed("menu"):
@@ -1654,6 +1663,8 @@ func _touch_btn(id: String) -> void:
 			floors.ctrl.press(id.substr(3))
 		"eps_prev", "eps_next", "eps_flip":
 			floors.eps.press(id.substr(4))
+		"bm_prev", "bm_next", "bm_flip":
+			floors.ctrl.bms_press(id.substr(3))
 
 
 func _touch_look(rel: Vector2) -> void:
@@ -1723,8 +1734,14 @@ func _use(id: String) -> void:
 				hud.toast_msg("스위치를 켰지만 차단기가 내려가 있어요", 1.6)
 		"cctv":
 			_enter_inspect("cctv")
-		"seat_a", "seat_b", "seat_c", "seat_d", "eps_panel":
+		"seat_a", "seat_b", "seat_c", "seat_d", "eps_panel", "bms":
 			_enter_inspect(kind)
+		"shut":
+			var did := id.substr(5)
+			if not floors.door_clear(did, player.global_position):
+				hud.toast_msg("문이 닫히는 자리에서 조금 비켜 주세요", 2.5)
+			else:
+				floors.close_door(did)
 		"eps_alarm":
 			floors.eps.alarm_press()
 		"eps_hydrant":
@@ -1745,9 +1762,10 @@ func _use(id: String) -> void:
 		"frame":
 			_frame_next()
 		"eps":
-			if Save.is_admin() or together.has_pass():
+			if Save.is_admin() or together.has_pass() or floors.unlocked("eps"):
+				var again := floors.unlocked("eps") and not Save.is_admin()
 				floors.eps_open()
-				hud.toast_msg("관리자 계정이라 EPS실 문이 열렸어요" if Save.is_admin() else _pass_why() + " EPS실 문이 열렸어요", 3.0)
+				hud.toast_msg("EPS실 문을 다시 열었어요" if again else ("관리자 계정이라 EPS실 문이 열렸어요" if Save.is_admin() else _pass_why() + " EPS실 문이 열렸어요"), 3.0)
 			else:
 				Sfx.play("click")
 				hud.toast_msg("잠겨 있어요. 관리자 계정만 들어갈 수 있어요")
@@ -1806,7 +1824,7 @@ func _use(id: String) -> void:
 		"locker_door":
 			floors.open_door("locker_door")
 		"staff", "dev":
-			if not _gate(kind):
+			if not _gate(kind) and not floors.unlocked(kind):
 				_locked(kind)
 			else:
 				floors.open_door(kind)

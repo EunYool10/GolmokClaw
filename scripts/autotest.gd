@@ -85,6 +85,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v170()
 	if args.has("v180"):
 		await v180()
+	if args.has("v191"):
+		await v191()
 	if args.has("mp"):
 		await mp(str(args.mp))
 	if args.has("v181b"):
@@ -1766,6 +1768,67 @@ func v181() -> void:
 	main._update_focus()
 	_check(main.focus == "enter", "골목에서 가게로 들어가기 안내 (%s)" % main.focus)
 	await _shot("street_back")
+
+
+func v191() -> void:
+	var fl: Floors = main.floors
+	var cr: ControlRoom = fl.ctrl
+	var e: EpsRoom = fl.eps
+	var o2 := Floors.O2
+	var ob := Floors.OB
+	var o3 := ControlRoom.O3
+	main._start_walk()
+	await _wait(0.5)
+	# doors shut again
+	main.player.global_position = Vector3(-1.0, 0, 0.5)
+	fl.open_door("staff")
+	await _wait(1.0)
+	var sh: StaticBody3D = fl.doors.staff.shut
+	var was_open := fl.is_open("staff") and sh.collision_layer == 16
+	main._use("shut:staff")
+	await _wait(1.0)
+	var blk: StaticBody3D = fl.doors.staff.block
+	_check(was_open and not fl.is_open("staff") and sh.collision_layer == 0 and blk.collision_layer != 0, "STAFF 문 열고 다시 닫기")
+	_check(fl.unlocked("staff"), "닫은 문 다시 열 수 있음")
+	# remote panel
+	cr.bsel = 1
+	cr.bms_press("flip")
+	var off1: bool = not (main.ceil_omni[0] as OmniLight3D).visible
+	cr.bms_press("flip")
+	_check(off1 and (main.ceil_omni[0] as OmniLight3D).visible, "상황실 제어반으로 1층 조명 끄고 켜기")
+	cr.bsel = 11
+	cr.bms_press("flip")
+	var ring := e.alarm_btn
+	cr.bms_press("flip")
+	_check(ring and not e.alarm_btn, "상황실 제어반으로 화재 경보 울리고 멈추기")
+	cr.bsel = 12
+	cr.bms_press("flip")
+	var vo := e.valve_open
+	cr.bms_press("flip")
+	_check(vo and not e.valve_open, "상황실 제어반으로 시험 밸브 열고 닫기")
+	_check(ControlRoom.CAMS.size() == 15, "카메라 15대")
+	# shots
+	await _cam_shot(o2 + Vector3(-1.4, 1.5, -5.4), o2 + Vector3(-1.9, 2.35, -7.1), "booth_sign", 60.0)
+	await _cam_shot(o2 + Vector3(-2.2, 1.25, -7.15), o2 + Vector3(-1.35, 0.95, -7.7), "booth_unit", 70.0)
+	await _cam_shot(o2 + Vector3(-1.75, 1.35, -7.15), o2 + Vector3(-1.75, 1.45, -8.3), "booth_back", 70.0)
+	await _cam_shot(o2 + Vector3(-1.7, 1.0, -4.5), o2 + Vector3(-2.4, 0.35, -5.02), "bin", 55.0)
+	await _cam_shot(ob + Vector3(1.0, 1.5, 0.9), ob + Vector3(2.5, 1.3, -1.2), "b1_rail", 65.0)
+	main._go("f3")
+	await _wait(1.6)
+	await _cam_shot(o3 + Vector3(1.4, 1.5, 1.6), o3 + Vector3(3.4, 1.1, 1.6), "racks", 70.0)
+	await _cam_shot(o3 + Vector3(2.7, 1.2, 2.55), o3 + Vector3(3.3, 1.5, 2.6), "rack_nvr", 50.0)
+	main._enter_inspect("bms")
+	cr.bsel = 3
+	cr._redraw_panels()
+	await _wait(1.2)
+	await _shot("bms")
+	main._set_mode("walk")
+	main._enter_inspect("cctv")
+	for i in [11, 12, 13, 14]:
+		cr.select(i)
+		await _wait(0.8)
+		await _shot("cam_%d" % i)
+	main._set_mode("walk")
 
 
 ## 같이 놀기: 가짜 친구(노드 스크립트)가 만든 방에 들어가 캐릭터 · 차례 · 반장을 확인한다.

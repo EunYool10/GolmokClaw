@@ -111,14 +111,35 @@ func _capsule_corner() -> void:
 	Mk.box(self, Vector3(0.02, 0.26, 1.7), P(Vector3(-2.59, 2.08, -3.9)), Mk.mat(Color("#d8453f"), 0.5))
 	var t := fl._text(self, "캡슐 뽑기 코너", P(Vector3(-2.578, 2.08, -3.9)), 150, Color("#fff7ea"), Mk.font_pen, 0.0006, 90.0)
 	t.modulate = Color("#fff7ea")
-	# a bin for empty capsules
-	var blue := Mk.mat(Color("#3a78c9"), 0.5)
-	Mk.cyl(self, 0.15, 0.5, P(Vector3(-2.38, 0.25, -5.02)), blue, Vector3.ZERO, 0.13, 24)
-	Mk.cyl(self, 0.156, 0.03, P(Vector3(-2.38, 0.515, -5.02)), Mk.mat(Color("#f4f1ea"), 0.5), Vector3.ZERO, -1.0, 24)
-	Mk.cyl(self, 0.09, 0.006, P(Vector3(-2.38, 0.532, -5.02)), Mk.mat(Color("#141518"), 0.9), Vector3.ZERO, -1.0, 20)
+	# a bin for empty capsules: a white body on a dark plinth, a window in front showing the empty
+	# halves inside, a blue lid with a round mouth, and its label
+	var bx := P(Vector3(-2.4, 0, -5.02))
+	var bw := Mk.mat(Color("#eeece6"), 0.45)
+	var blue := Mk.mat(Color("#3a78c9"), 0.45)
+	Mk.box(self, Vector3(0.3, 0.03, 0.38), bx + Vector3(0, 0.015, 0), Mk.mat(Color("#2a2c31"), 0.7))
+	Mk.soft(self, Vector3(0.22, 0.6, 0.4), bx + Vector3(-0.06, 0.33, 0), bw, 0.02)
+	Mk.box(self, Vector3(0.1, 0.23, 0.4), bx + Vector3(0.1, 0.515, 0), bw)
+	Mk.box(self, Vector3(0.1, 0.06, 0.4), bx + Vector3(0.1, 0.06, 0), bw)
+	for sz in [-1.0, 1.0]:
+		Mk.box(self, Vector3(0.1, 0.31, 0.06), bx + Vector3(0.1, 0.245, sz * 0.17), bw)
+	Mk.box(self, Vector3(0.004, 0.31, 0.28), bx + Vector3(0.048, 0.245, 0), Mk.mat(Color("#c9cdd1"), 0.7))
+	var crng := RandomNumberGenerator.new()
+	crng.seed = 77
+	var pastel := ["#f6c3d1", "#a9d8f5", "#bfe8d6", "#fff1a8", "#d9c8f2", "#ffd0a8"]
+	for k in 14:
+		var cp2 := bx + Vector3(crng.randf_range(0.075, 0.125), 0.11 + crng.randf_range(0.0, 0.07) + (0.04 if k > 8 else 0.0), crng.randf_range(-0.11, 0.11))
+		var half := Mk.sph(self, 0.028, cp2, Mk.mat(Color(pastel[k % pastel.size()]), 0.35), Vector3(1, 0.55, 1), 14)
+		half.rotation_degrees = Vector3(crng.randf_range(-60, 60), crng.randf_range(0, 180), crng.randf_range(-60, 60))
+	Mk.box(self, Vector3(0.004, 0.31, 0.28), bx + Vector3(0.152, 0.245, 0), Mk.glass(Color(0.85, 0.92, 1.0, 0.22)))
+	Mk.soft(self, Vector3(0.36, 0.05, 0.43), bx + Vector3(0, 0.655, 0), blue, 0.02)
+	Mk.cyl(self, 0.08, 0.012, bx + Vector3(0.02, 0.684, 0), Mk.mat(Color("#2f62a8"), 0.4), Vector3.ZERO, -1.0, 28)
+	Mk.cyl(self, 0.064, 0.004, bx + Vector3(0.02, 0.6905, 0), Mk.mat(Color("#0e0f11"), 0.9), Vector3.ZERO, -1.0, 24)
+	Mk.box(self, Vector3(0.003, 0.09, 0.32), bx + Vector3(0.1515, 0.53, 0), Mk.mat(Color("#3a78c9"), 0.5))
+	var bl := fl._text(self, "빈 캡슐 수거함", bx + Vector3(0.154, 0.53, 0), 56, Color("#ffffff"), Mk.font_b, 0.0006, 90.0, false)
+	bl.modulate = Color("#ffffff")
 	Mk.box(self, Vector3(0.01, 0.1, 0.32), P(Vector3(-2.585, 0.95, -5.02)), Mk.mat(Color("#fbfaf6"), 0.9))
 	fl._text(self, "빈 캡슐은 여기에", P(Vector3(-2.579, 0.95, -5.02)), 48, Color("#2b2723"), Mk.font_b, 0.0005, 90.0)
-	fl._block(Vector3(0.34, 0.6, 0.34), P(Vector3(-2.38, 0.3, -5.02)))
+	fl._block(Vector3(0.36, 0.7, 0.43), P(Vector3(-2.4, 0.35, -5.02)))
 	# cork board of badges
 	Mk.box(self, Vector3(0.03, 0.62, 0.9), P(Vector3(-2.585, 1.45, -5.62)), Mk.mat(Color("#6c4a2d"), 0.75))
 	Mk.box(self, Vector3(0.01, 0.56, 0.84), P(Vector3(-2.565, 1.45, -5.62)), Mk.tex_mat(Mk.dots(Color("#c9a675"), Color("#bb9663"), 128), 0.95, Vector3(7, 5, 1)))
@@ -239,15 +260,62 @@ func _booth() -> void:
 	set_backdrop(0)
 	Mk.box(self, Vector3(0.01, 1.4, 1.2), c + Vector3(-0.595, 1.0, 0), booth_bg_mat)
 	booth_date = fl._text(self, "", c + Vector3(-0.588, 0.86, -0.1), 34, Color("#2b2723"), Mk.font_b, 0.0005, 90.0)
+	# floor mat and a padded bench in front of the backdrop
+	Mk.box(self, Vector3(1.16, 0.008, 1.16), c + Vector3(0, 0.004, 0), Mk.mat(Color("#2a2c31"), 0.9))
 	var wood := Mk.mat(Color("#6b4a33"), 0.6)
-	Mk.cyl(self, 0.16, 0.05, c + Vector3(-0.15, 0.475, 0), wood, Vector3.ZERO, -1.0, 28)
-	Mk.cyl(self, 0.025, 0.42, c + Vector3(-0.15, 0.24, 0), Mk.chrome(), Vector3.ZERO, -1.0, 12)
-	Mk.cyl(self, 0.15, 0.03, c + Vector3(-0.15, 0.015, 0), dark, Vector3.ZERO, -1.0, 24)
+	Mk.box(self, Vector3(0.34, 0.43, 0.88), c + Vector3(-0.32, 0.215, 0), wood)
+	Mk.soft(self, Vector3(0.4, 0.07, 0.92), c + Vector3(-0.3, 0.465, 0), Mk.fabric(Color("#2e3442")), 0.03)
 	stool_top = c + Vector3(-0.15, 0.5, 0)
-	Mk.box(self, Vector3(0.04, 0.6, 0.5), c + Vector3(0.58, 0.85, 0), dark)
-	Mk.box(self, Vector3(0.004, 0.16, 0.22), c + Vector3(0.558, 1.0, 0), Mk.glow(Color("#9fd6ff"), 0.8))
-	Mk.cyl(self, 0.03, 0.03, c + Vector3(0.548, 0.66, 0), Mk.mat(Color("#0b0c0e"), 0.2), Vector3(0, 0, 90), -1.0, 20)
-	Mk.box(self, Vector3(0.02, 0.3, 0.9), c + Vector3(0.585, 1.62, 0), Mk.glow(Color("#fff6ea"), 1.2))
+	# the camera unit facing the bench: a touch screen, the lens in a ring light at the sitter's eye
+	# height, a speaker grille and the shutter button, and a soft light on either side
+	var unit := Mk.mat(Color("#24262b"), 0.45, 0.2)
+	Mk.soft(self, Vector3(0.05, 0.98, 0.62), c + Vector3(0.575, 0.97, 0), unit, 0.02)
+	Mk.box(self, Vector3(0.004, 0.25, 0.4), c + Vector3(0.549, 1.2, 0), Mk.glow(Color("#cfe6ff"), 0.6))
+	Mk.box(self, Vector3(0.003, 0.02, 0.4), c + Vector3(0.549, 1.06, 0), Mk.mat(Color("#3a3d44"), 0.4))
+	Mk.cyl(self, 0.042, 0.014, c + Vector3(0.547, 0.66, 0), Mk.mat(Color("#0b0c0e"), 0.15, 0.3), Vector3(0, 0, 90), -1.0, 24)
+	var ring: Array = []
+	for k in 24:
+		var ra := TAU * k / 24.0
+		ring.append(c + Vector3(0.545, 0.66 + sin(ra) * 0.08, cos(ra) * 0.08))
+	Mk.tube(self, ring, 0.009, Mk.glow(Color("#fff8ee"), 1.6), true)
+	Mk.box(self, Vector3(0.003, 0.05, 0.18), c + Vector3(0.549, 0.5, 0), Mk.tex_mat(Mk.dots(Color("#2a2c31"), Color("#0b0c0e"), 64), 0.8, Vector3(6, 2, 1)))
+	Mk.cyl(self, 0.03, 0.012, c + Vector3(0.546, 0.56, 0.22), Mk.glow(Color("#ff5a4e"), 0.8), Vector3(0, 0, 90), -1.0, 20)
+	Mk.cyl(self, 0.036, 0.006, c + Vector3(0.549, 0.56, 0.22), Mk.chrome(), Vector3(0, 0, 90), -1.0, 20)
+	for sz in [-1.0, 1.0]:
+		var sb := Node3D.new()
+		sb.position = c + Vector3(0.52, 1.15, sz * 0.44)
+		sb.rotation_degrees.y = -sz * 30.0
+		add_child(sb)
+		Mk.soft(sb, Vector3(0.06, 0.62, 0.18), Vector3.ZERO, Mk.mat(Color("#e9e6df"), 0.5), 0.02)
+		Mk.box(sb, Vector3(0.004, 0.56, 0.14), Vector3(-0.031, 0, 0), Mk.glow(Color("#fff6ea"), 1.1))
+	Mk.box(self, Vector3(1.0, 0.02, 1.0), c + Vector3(0, 2.14, 0), Mk.glow(Color("#fff6ea"), 0.9))
+	# a mirror and a rail of props on the back wall
+	Mk.box(self, Vector3(0.3, 0.42, 0.004), c + Vector3(-0.1, 1.45, -0.599), Mk.mat(Color("#f4efe4"), 0.6))
+	Mk.box(self, Vector3(0.27, 0.39, 0.004), c + Vector3(-0.1, 1.45, -0.596), Mk.mat(Color("#d7dde2"), 0.04, 0.95))
+	Mk.cyl(self, 0.008, 0.4, c + Vector3(0.33, 1.64, -0.57), Mk.chrome(), Vector3(0, 0, 90), -1.0, 10)
+	for hx in [0.2, 0.33, 0.46]:
+		Mk.cyl(self, 0.004, 0.03, c + Vector3(hx, 1.625, -0.57), Mk.chrome(), Vector3.ZERO, -1.0, 6)
+	var band: Array = []
+	for k in 13:
+		var ba := PI * k / 12.0
+		band.append(c + Vector3(0.2 + cos(ba) * 0.06, 1.55 + sin(ba) * 0.06, -0.565))
+	Mk.tube(self, band, 0.006, Mk.mat(Color("#f29bb4"), 0.5))
+	for ex in [-0.028, 0.028]:
+		Mk.sph(self, 0.032, c + Vector3(0.2 + ex, 1.64, -0.567), Mk.fabric(Color("#f6f2ee")), Vector3(0.45, 1.0, 0.3), 12)
+	for gx in [-0.032, 0.032]:
+		var lensr: Array = []
+		for k in 16:
+			var ga := TAU * k / 16.0
+			lensr.append(c + Vector3(0.33 + gx + cos(ga) * 0.027, 1.53 + sin(ga) * 0.027, -0.566))
+		Mk.tube(self, lensr, 0.005, Mk.mat(Color("#141518"), 0.4), true)
+	Mk.box(self, Vector3(0.012, 0.006, 0.006), c + Vector3(0.33, 1.535, -0.566), Mk.mat(Color("#141518"), 0.4))
+	Mk.tube(self, [c + Vector3(0.33, 1.56, -0.566), c + Vector3(0.33, 1.625, -0.568)], 0.002, Mk.mat(Color("#141518"), 0.4))
+	var crown: Array = []
+	for k in 9:
+		crown.append(c + Vector3(0.42 + k * 0.01, 1.52 + (0.035 if k % 2 == 0 else 0.0), -0.566))
+	Mk.tube(self, crown, 0.005, Mk.mat(Color("#e8c34a"), 0.3, 0.7))
+	Mk.box(self, Vector3(0.09, 0.015, 0.008), c + Vector3(0.46, 1.515, -0.566), Mk.mat(Color("#e8c34a"), 0.3, 0.7))
+	Mk.tube(self, [c + Vector3(0.46, 1.555, -0.566), c + Vector3(0.46, 1.625, -0.568)], 0.002, Mk.mat(Color("#e8c34a"), 0.3, 0.7))
 	fl._light(c + Vector3(0.2, 1.6, 0), 2.2, 0.9, Color(1.0, 0.97, 0.94))
 	# outside, facing the room: sample photos, price and the slot the photo comes out of
 	var cols := ["#f6c3d1", "#a9d8f5", "#bfe8d6", "#26325a"]
@@ -889,7 +957,7 @@ func _ceiling() -> void:
 		Mk.box(self, Vector3(0.27, 0.006, 0.03), P(Vector3(-2.2, 2.497, z)), black)
 		for sx in [-0.132, 0.132]:
 			Mk.box(self, Vector3(0.006, 0.31, 0.03), P(Vector3(-2.2 + sx, 2.65, z)), black)
-	for z in [1.2, -0.9, -4.2, -7.0]:
+	for z in [1.2, -0.9, -4.2, -6.75]:
 		Mk.cyl(self, 0.05, 0.08, P(Vector3(-2.2, 2.47, z)), galv, Vector3.ZERO, -1.0, 16)
 		Mk.cyl(self, 0.16, 0.025, P(Vector3(-2.2, 2.42, z)), white, Vector3.ZERO, -1.0, 28)
 		Mk.cyl(self, 0.11, 0.028, P(Vector3(-2.2, 2.418, z)), Mk.mat(Color("#55595e"), 0.6), Vector3.ZERO, -1.0, 24)

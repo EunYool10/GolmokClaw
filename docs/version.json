@@ -1,17 +1,17 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "같이 놀기: 방 코드로 친구와 같은 가게에서 놀아요. 인형 캐릭터, 반장, 짧은 인사.",
+  "notes": "문 닫기, CCTV 15대, 상황실 방재 · 전기 원격 제어반, 서버 랙 4대, 사진 부스 · 캡슐 수거함 · 지하 난간 새로 만들기",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.9.0/GolmokClaw-1.9.0-windows.zip",
-      "sha256": "7a10ac26937f612db74caf4f3f9875861c6fd8cb3a544fc9676f634876c0d43a",
-      "size": 52840115
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.10.0/GolmokClaw-1.10.0-windows.zip",
+      "sha256": "c40af252dd7e30a2b8ad5aa1a8b74d8c53f6518e329868494ff51132b615fb38",
+      "size": 52853380
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.9.0/GolmokClaw-1.9.0.apk",
-      "sha256": "b79123e1fbc6861a0ef10de427b00a79b0b973e67e26ccb2988669d8d8b947a2",
-      "size": 41546436
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.10.0/GolmokClaw-1.10.0.apk",
+      "sha256": "d4233e244054313c21a82d9a7c8be58efae9e1ae7d40d6e90c5c30fdfac8af39",
+      "size": 41562820
     }
   }
 }
