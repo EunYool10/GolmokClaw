@@ -70,7 +70,10 @@ var looks_back := "together"  # 내 캐릭터 고르기를 연 곳: together, ma
 const TITLES := {"voice": "마이크 · 스피커", "start": "시작하기", "together": "같이 놀기", "tg_looks": "내 캐릭터", "tg_mem": "같이 있는 사람", "main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
 	"changer": "동전 교환기", "shop": "꾸미기 가게", "gift": "선물", "coin_gift": "코인 선물", "giftbox": "선물함",
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
-	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "음료 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기"}
+	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "음료 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
+	"su_snack": "골목 슈퍼 · 과자 진열대", "su_fridge": "골목 슈퍼 · 음료 냉장고", "su_case": "골목 슈퍼 · 삼각김밥 칸",
+	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일"}
+const FOOD_PAGES := ["cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]
 var _blink := 0.0
 var _keys_sig := ""
 var _prompt_sig := ""
@@ -691,6 +694,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_section("놀이")
 			_row(_pair("같이 놀기", ("방 %s · %d/%d명" % [tg.code, tg.head_count(), Together.MAX_PLAYERS]) if tg.in_room() else ("연결하는 중" if tg.state != "off" else "친구와 방 코드로")), "together")
 			_row(_pair("전체 도감", "%d종" % Save.kinds()), "dex")
+			_row(_pair("오늘의 할 일", "다 했어요" if Save.todo_left() == 0 else "%d개 남았어요" % Save.todo_left()), "todo")
 			_row(_pair("내 캐릭터", Together.look_name(tg.look()) if tg.look() != "" else "고르기"), "my_look")
 			_section("내 것")
 			_row(_pair("사진첩", "%d장" % album_count()), "album")
@@ -1125,7 +1129,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			first = _row(_pair("처음 보는 인형 받기", "겹친 인형 %d개" % Arcade.NEW_COST), "prize_new")
 			_row(_pair("큰 인형 받기", "겹친 인형 %d개" % Arcade.BIG_COST), "prize_big")
 			_row("닫기", "resume")
-		"cart", "svend":
+		"cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice":
 			var list := Food.sold_at(page)
 			var had := 0
 			for t in list:
@@ -1135,14 +1139,40 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if page_note != "":
 				_note(page_note)
 				page_note = ""
+			var tg2: Together = get_parent().together
+			var fr := tg2.eat_friends()
+			var later: Array = []
 			for t in list:
+				if not Food.open_now(t):
+					later.append("%s(%s)" % [str(t.name), Food.when(t).trim_suffix("에만")])
+					continue
 				var price := int(t.price)
 				var right := ("코인 %d개" % price) if price > 0 else "그냥 줘요"
 				if Food.count(str(t.id)) > 0:
 					right += "  · 먹어 봤어요"
-				var bf := _row(_pair(str(t.name), right), "eat:" + str(t.id))
+				var label: String = str(t.name) + ("  · " + (Food.SEASON_NAME[str(t.season)] + " 메뉴" if t.has("season") else ("아침 메뉴" if str(t.time) == "morning" else "밤 메뉴")) if t.has("season") or t.has("time") else "")
+				var bf := _row(_pair(label, right), "eat:" + str(t.id))
 				if first == null:
 					first = bf
+				if fr > 0 and price > 0:
+					_row(_pair("   · 방 사람 모두에게 한턱 (%d명)" % (fr + 1), "코인 %d개" % (price * (fr + 1))), "treat:" + str(t.id))
+			if later.size() > 0:
+				_note("다른 때 나오는 메뉴: " + " · ".join(later))
+			var nx := Save.food_next()
+			if not nx.is_empty():
+				_note("음식 도감 보상: %d가지를 먹어 보면 코인 %d개 (지금 %d가지)" % [int(nx[0]), int(nx[1]), Food.tried()])
+			_row("닫기", "resume")
+		"todo":
+			var td := Save.todo()
+			_note("하루에 세 가지예요. 하나 끝낼 때마다 코인 %d개, 셋 다 끝내면 %d개를 더 드려요. 내일이 되면 새로 바뀌어요." % [Save.TODO_GIFT, Save.TODO_ALL])
+			for id in td.ids:
+				var gd: Array = Save.TODO[id]
+				var dn := Save.todo_done(id)
+				var r := _row(_pair(str(gd[2]), "끝났어요" if dn else "%d / %d" % [int((td.prog as Dictionary).get(id, 0)), int(gd[1])]), "resume")
+				if first == null:
+					first = r
+			if bool(td.all):
+				_note("오늘 할 일을 다 했어요. 내일 또 만나요!")
 			_row("닫기", "resume")
 		"vend":
 			var tried: Array = Save.data.get("drinks", [])
@@ -1662,7 +1692,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
-		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "cart", "svend"]:
+		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo"] or page in FOOD_PAGES:
 			act.emit("resume")
 		else:
 			show_menu(back_page())

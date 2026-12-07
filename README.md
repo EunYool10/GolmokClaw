@@ -10,9 +10,9 @@
 
 | 기기 | 파일 |
 |---|---|
-| Windows 설치 프로그램 | `GolmokClaw-Setup-1.13.0.exe` |
-| Windows 압축 파일 (설치 없이) | `GolmokClaw-1.13.0-windows.zip` |
-| 안드로이드 앱 | `GolmokClaw-1.13.0.apk` |
+| Windows 설치 프로그램 | `GolmokClaw-Setup-1.14.0.exe` |
+| Windows 압축 파일 (설치 없이) | `GolmokClaw-1.14.0-windows.zip` |
+| 안드로이드 앱 | `GolmokClaw-1.14.0.apk` |
 
 1.5.0부터는 새 버전이 나오면 메뉴의 **새 버전 받기**에서 게임 안에서 바로 업데이트할 수 있어요.
 

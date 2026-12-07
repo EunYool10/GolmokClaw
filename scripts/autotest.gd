@@ -101,6 +101,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1121()
 	if args.has("v1130"):
 		await v1130()
+	if args.has("v1140"):
+		await v1140()
 	if args.has("mp"):
 		await mp(str(args.mp))
 	if args.has("mp2"):
@@ -971,6 +973,43 @@ func v16() -> void:
 	main.hud.hide_login()
 
 
+## Turned blockers: their world boxes are bigger than they are, so check the turned boxes themselves (separating axes).
+func _obb_hit(p: Array, q: Array) -> bool:
+	var ta: Transform3D = p[2]
+	var tb: Transform3D = q[2]
+	var ca: Array = _corners(ta, p[3])
+	var cb: Array = _corners(tb, q[3])
+	var axes: Array = [ta.basis.x, ta.basis.y, ta.basis.z, tb.basis.x, tb.basis.y, tb.basis.z]
+	for u in [ta.basis.x, ta.basis.y, ta.basis.z]:
+		for w in [tb.basis.x, tb.basis.y, tb.basis.z]:
+			var cr: Vector3 = (u as Vector3).cross(w)
+			if cr.length_squared() > 0.000001:
+				axes.append(cr)
+	for ax in axes:
+		var n: Vector3 = (ax as Vector3).normalized()
+		var a0 := INF
+		var a1 := -INF
+		var b0 := INF
+		var b1 := -INF
+		for k in 8:
+			var da: float = n.dot(ca[k])
+			var db: float = n.dot(cb[k])
+			a0 = minf(a0, da)
+			a1 = maxf(a1, da)
+			b0 = minf(b0, db)
+			b1 = maxf(b1, db)
+		if a1 <= b0 + 0.005 or b1 <= a0 + 0.005:
+			return false
+	return true
+
+
+func _corners(t: Transform3D, sz: Vector3) -> Array:
+	var out: Array = []
+	for k in 8:
+		out.append(t * Vector3((k & 1) - 0.5, ((k >> 1) & 1) - 0.5, ((k >> 2) & 1) - 0.5) * sz)
+	return out
+
+
 ## Furniture that collides with furniture (or pokes through a wall), from the blockers, and the shop's walls.
 func layout() -> void:
 	main._start_walk()
@@ -984,13 +1023,13 @@ func layout() -> void:
 				var sz: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size
 				if sz.x >= 2.5 or sz.z >= 2.5:
 					continue
-				boxes.append([(cs as CollisionShape3D).global_transform * AABB(-sz / 2.0, sz), b.global_position])
+				boxes.append([(cs as CollisionShape3D).global_transform * AABB(-sz / 2.0, sz), b.global_position, (cs as CollisionShape3D).global_transform, sz])
 	var bad := 0
 	for i in boxes.size():
 		for j in range(i + 1, boxes.size()):
 			var a: AABB = boxes[i][0]
 			var c: AABB = boxes[j][0]
-			if a.intersects(c):
+			if a.intersects(c) and _obb_hit(boxes[i], boxes[j]):
 				var v := a.intersection(c).get_volume()
 				if v > 0.002:
 					bad += 1
@@ -1857,7 +1896,7 @@ func v1130() -> void:
 	main._start_walk()
 	await _wait(1.0)
 	_check(fl.usables.has("cart") and fl.usables.has("svend"), "포장마차 · 자판기에서 살 수 있음")
-	_check(ControlRoom.CAMS.size() == 18, "카메라 18대")
+	_check(ControlRoom.CAMS.size() >= 18, "카메라 18대 이상")
 	main._use("exit")
 	await _wait(1.6)
 	_check(fl.area_of(main.player.global_position) == "street", "누구나 밖으로 나가기 (골목)")
@@ -2291,3 +2330,150 @@ func v181b() -> void:
 	await _cam_shot(Vector3(-2.0, 1.45, -0.75), Vector3(-2.5, 1.45, -1.9), "staff_edge", 60.0)
 	await _cam_shot(Vector3(-2.15, 1.5, -2.35), Vector3(-2.52, 1.5, -1.55), "staff_edge2", 60.0)
 	await _cam_shot(Vector3(-2.0, 0.9, 0.6), Vector3(-2.3, 1.6, -1.6), "staff_low", 64.0)
+
+
+## 1.14.0: 음식 도감 보상, 계절 · 시간 메뉴, 골목 슈퍼 들어가기, 같이 먹기, 오늘의 할 일, 녹화 다시 보기.
+func v1140() -> void:
+	var fl: Floors = main.floors
+	var o3 := ControlRoom.O3
+	main._start_walk()
+	await _wait(1.0)
+	Save.data.free = false
+	Save.data.coins = 60
+	_check(Food.ITEMS.size() == 36, "음식 36가지 (%d)" % Food.ITEMS.size())
+	_check(Food.sold_at("su_snack").size() == 2 and Food.sold_at("su_ice").size() == 3 and Food.sold_at("cart").size() == 13, "자리마다 메뉴")
+	# 계절 · 시간 메뉴
+	Food.force_month = 1
+	Food.force_hour = 21
+	_check(Food.open_now(Food.by_id("food_bungeo")) and not Food.open_now(Food.by_id("food_slush")), "1월: 붕어빵 O · 슬러시 X")
+	_check(Food.open_now(Food.by_id("food_udon")) and not Food.open_now(Food.by_id("food_toast")), "밤 9시: 우동 O · 토스트 X")
+	Food.force_hour = 7
+	_check(Food.open_now(Food.by_id("food_toast")) and not Food.open_now(Food.by_id("food_udon")), "아침 7시: 토스트 O · 우동 X")
+	Food.force_month = 7
+	var nb := Food.count("food_bungeo")
+	main._eat("food_bungeo")
+	await _wait(0.2)
+	_check(Food.count("food_bungeo") == nb and main.hud.page == "cart", "철 지난 메뉴는 못 삼")
+	main._unpause()
+	Food.force_month = 12
+	Food.force_hour = 21
+	fl.refresh_special()
+	# 음식 도감 보상
+	Save.data.food = {}
+	Save.data.drinks = []
+	Save.data.food_mile = []
+	for id in ["food_odeng", "food_spicy", "food_tteok", "food_sundae"]:
+		Food.eat(id)
+	var c0 := int(Save.data.coins)
+	main._eat("food_gimmari")
+	await _wait(0.3)
+	_check((Save.data.food_mile as Array).has(5) and int(Save.data.coins) == c0 - 1 + 5, "음식 5가지 보상 코인 5개")
+	_check(Save.food_next() == [10, 10], "다음 보상 10가지")
+	# 오늘의 할 일
+	Save.data.todo = {"day": Save.today(), "ids": ["t_eat", "t_super", "t_dex"], "prog": {}, "all": false}
+	fl.refresh_todo()
+	var c1 := int(Save.data.coins)
+	main._eat("food_soup")
+	await _wait(0.2)
+	_check(not Save.todo_done("t_eat") and int(Save.data.todo.prog.get("t_eat", 0)) == 1, "할 일: 1/2")
+	main._eat("food_soup")
+	await _wait(0.2)
+	_check(Save.todo_done("t_eat") and int(Save.data.coins) == c1 + Save.TODO_GIFT, "할 일 끝: 코인 3개")
+	# 골목 슈퍼: 자동문으로 걸어 들어가기
+	main._use("exit")
+	await _wait(1.6)
+	_look(Vector3(6.95, 0, 6.2), 0.0)
+	await _wait(0.4)
+	Input.action_press("fwd")
+	await _wait(3.0)
+	Input.action_release("fwd")
+	await _wait(0.5)
+	var pz: float = main.player.global_position.z
+	_check(pz < 4.2 and main.area == "super", "자동문으로 슈퍼 안에 들어감 (z %.2f, %s)" % [pz, main.area])
+	await _wait(1.5)
+	_check(fl._su_open < 0.05 and fl._su_block.collision_layer == 8, "들어가면 문이 닫힘")
+	var nk := Food.count("food_kimbap")
+	main._eat("food_kimbap")
+	await _wait(0.3)
+	_check(Food.count("food_kimbap") == nk + 1 and Save.todo_done("t_super"), "삼각김밥 사 먹기 · 할 일 끝")
+	await _wait(0.25)
+	await _shot("hold_food")
+	for k in ["su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]:
+		_check(fl.usables.has(k), "슈퍼 자리: " + k)
+	# 같이 먹기: 친구가 한턱 쏘면 내 도감에도 들어간다
+	var nc := Food.count("food_cone")
+	main.together._got_eat(77, "food_cone", true)
+	await _wait(0.3)
+	_check(Food.count("food_cone") == nc + 1, "친구가 한턱: 콘 아이스크림이 내 도감에")
+	_check(main.together.eat_friends() == 0, "방이 없으면 한턱 칸이 없음")
+	# 메뉴 화면
+	main._pause("su_fridge")
+	await _wait(0.6)
+	await _shot("menu_fridge")
+	main._unpause()
+	main._pause("cart")
+	await _wait(0.6)
+	await _shot("menu_cart")
+	main._unpause()
+	main._pause("todo")
+	await _wait(0.6)
+	await _shot("menu_todo")
+	main._unpause()
+	await _wait(0.3)
+	# 모습: 슈퍼 안 · 밖, 문 열림, 포장마차 특별 메뉴 판, 할 일 종이
+	for ph in ["night", "day"]:
+		fl.phase = ph
+		fl.apply_weather()
+		await _wait(0.5)
+		await _cam_shot(Vector3(6.9, 1.6, 7.8), Vector3(6.95, 1.2, 4.0), "super_" + ph, 66.0)
+	fl.super_door_tick([Vector3(6.95, 0, 5.0)], 2.0)
+	await _cam_shot(Vector3(6.95, 1.5, 6.6), Vector3(6.95, 1.0, 3.0), "super_door_open", 62.0)
+	fl.super_door_tick([], 5.0)
+	await _cam_shot(Vector3(7.2, 1.6, 4.3), Vector3(6.6, 1.1, 0.4), "super_in_back", 74.0)
+	await _cam_shot(Vector3(7.4, 1.6, 3.9), Vector3(5.2, 1.0, 2.0), "super_in_left", 74.0)
+	await _cam_shot(Vector3(6.0, 1.6, 2.6), Vector3(8.7, 1.1, 2.2), "super_in_right", 74.0)
+	await _cam_shot(Vector3(6.6, 1.6, 1.3), Vector3(7.0, 1.0, 4.6), "super_in_front", 74.0)
+	await _cam_shot(Vector3(7.6, 1.4, 1.9), Vector3(7.6, 1.0, 0.5), "super_fridge", 60.0)
+	await _cam_shot(Vector3(7.5, 1.4, 2.05), Vector3(8.7, 1.1, 2.05), "super_case", 60.0)
+	await _cam_shot(Vector3(7.2, 1.4, 3.8), Vector3(8.1, 1.0, 3.8), "super_counter", 60.0)
+	await _cam_shot(Vector3(5.75, 1.45, 3.6), Vector3(5.6, 1.0, 4.7), "super_bar", 64.0)
+	await _cam_shot(Vector3(6.0, 1.4, 2.2), Vector3(5.2, 1.0, 2.2), "super_snacks", 62.0)
+	await _cam_shot(Vector3(-0.6, 1.4, 7.4), Vector3(-1.75, 0.6, 8.55), "special_board", 50.0)
+	await _cam_shot(Vector3(4.1, 1.25, 2.3), Vector3(4.84, 1.2, 2.3), "todo_paper", 48.0)
+	# 녹화 다시 보기
+	var rec: Recorder = main.rec
+	_check(rec.times.size() > 20, "녹화 %d칸" % rec.times.size())
+	main._go("f3")
+	await _wait(1.2)
+	main._enter_inspect("cctv")
+	await _wait(0.8)
+	fl.ctrl.press("rec")
+	await _wait(0.6)
+	_check(fl.ctrl.rp and rec.playing and rec._ghosts.has("me"), "녹화 다시 보기 켜짐 · 녹화 속 내 모습")
+	_check((main.cam.cull_mask & Mirror.LAYER_REC) == 0, "녹화 속 모습은 내 눈에 안 보임")
+	rec.at = rec.span_start() + 3.0
+	rec.speed = 4
+	await _wait(1.5)
+	await _shot("replay_console")
+	var ti := 0
+	for i in rec.frames.size():
+		if fl.area_of(rec.frames[i][0][2]) == "super":
+			ti = i
+	rec.at = float(rec.times[ti])
+	rec.speed = 0
+	await _wait(1.4)
+	await _shot("replay_super")
+	_check(fl.ctrl.sel == ControlRoom.CAMS.size() - 1, "따라가기: 슈퍼 안 카메라 (%d)" % (fl.ctrl.sel + 1))
+	await _cam_shot(o3 + Vector3(2.55, 1.5, -0.4), o3 + Vector3(3.99, 1.5, -0.4), "map_board", 62.0)
+	fl.ctrl.press("rec")
+	await _wait(0.3)
+	_check(not fl.ctrl.rp and not rec.playing, "실시간으로 돌아옴")
+	main._set_mode("walk")
+	Food.force_month = 0
+	Food.force_hour = -1
+	main.dex.cat = "food"
+	main.dex.open()
+	await _wait(1.5)
+	await _shot("dex_food")
+	main.dex.close_dex()
+	await _wait(0.3)

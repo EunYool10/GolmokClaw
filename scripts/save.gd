@@ -36,6 +36,26 @@ const CARD_GIFT := 15
 const ENDING_GIFT := 100
 ## 도감 milestones: [kinds, coins].
 const MILES := [[50, 10], [100, 15], [150, 20], [200, 25], [250, 30], [300, 40]]
+## 음식 도감 보상 (1.14.0): [먹어 본 가짓수, 코인]. 0 = 다 모았을 때.
+const FOOD_MILES := [[5, 5], [10, 10], [15, 15], [20, 20], [25, 25], [30, 30], [0, 50]]
+## 오늘의 할 일 (1.14.0): id → [kind, 몇 번, 글, 열려 있어야 하는 문]. 하루에 셋을 고른다.
+const TODO := {
+	"t_play": ["play", 3, "인형 뽑기 3판 하기", ""],
+	"t_win": ["win", 1, "인형 1개 뽑기", ""],
+	"t_eat": ["eat", 2, "골목에서 2번 사 먹기", ""],
+	"t_super": ["super", 1, "골목 슈퍼에서 하나 사 먹기", ""],
+	"t_photo": ["photo", 1, "사진 1장 찍기", ""],
+	"t_capsule": ["capsule", 1, "캡슐 뽑기 1번 하기", ""],
+	"t_street": ["street", 1, "골목에 나가 보기", ""],
+	"t_detail": ["detail", 2, "인형 자세히 보기 2번", ""],
+	"t_dex": ["dex", 1, "전체 도감 펴 보기", ""],
+	"t_cctv": ["cctv", 1, "상황실 카메라 보기", "up"],
+	"t_replay": ["replay", 1, "상황실 녹화 다시 보기", "up"],
+	"t_punch": ["punch", 1, "2층 펀치 세기 1번", "up"],
+	"t_rhythm": ["rhythm", 1, "2층 박자 맞추기 1번", "up"],
+}
+const TODO_GIFT := 3
+const TODO_ALL := 5
 ## 도장 카드 goals: id → [kind, how many, text]. A card takes 10 of them.
 const GOALS := {
 	"win3": ["win", 3, "인형 3개 뽑기"],
@@ -118,7 +138,7 @@ func defaults() -> Dictionary:
 		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "staff_got": {}, "food": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 5, "voice_vol": 7, "tag_font": 0, "tag_col": 0, "voice_listen": true,
+		"gifts_in": [], "staff_got": {}, "food": {}, "food_mile": [], "todo": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 5, "voice_vol": 7, "tag_font": 0, "tag_col": 0, "voice_listen": true,
 	}
 
 
@@ -288,6 +308,23 @@ func _read(d: Dictionary) -> void:
 		for k in (ml as Array):
 			if (k is int or k is float) and not data.mile.has(int(k)):
 				data.mile.append(int(k))
+	var fm: Variant = d.get("food_mile", [])
+	if fm is Array:
+		for k in (fm as Array):
+			if (k is int or k is float) and not data.food_mile.has(int(k)):
+				data.food_mile.append(int(k))
+	var td: Variant = d.get("todo", {})
+	if td is Dictionary and td.get("ids") is Array and td.get("prog") is Dictionary:
+		var ids: Array = []
+		for k in (td.ids as Array):
+			if k is String and TODO.has(k) and not ids.has(k):
+				ids.append(k)
+		if ids.size() == 3:
+			var prog := {}
+			for k in (td.prog as Dictionary):
+				if k is String and TODO.has(k):
+					prog[k] = clampi(int(_num(td.prog[k], 0)), 0, 99)
+			data.todo = {"day": int(_num(td.get("day"), 0)), "ids": ids, "prog": prog, "all": td.get("all", false) == true}
 
 
 func save() -> void:
@@ -626,6 +663,89 @@ func new_miles() -> Array:
 		save()
 		changed.emit()
 	return out
+
+
+## 음식 도감 보상이 새로 생긴 것: [[가짓수, 코인], ...]. 코인은 여기서 준다.
+func food_miles() -> Array:
+	var out: Array = []
+	var k := Food.tried()
+	var total := Food.ITEMS.size()
+	for m in FOOD_MILES:
+		var need := int(m[0]) if int(m[0]) > 0 else total
+		if k >= need and not data.food_mile.has(int(m[0])):
+			data.food_mile.append(int(m[0]))
+			data.coins = mini(COIN_CAP, int(data.coins) + int(m[1]))
+			out.append([need, int(m[1])])
+	if out.size() > 0:
+		save()
+		changed.emit()
+	return out
+
+
+## 다음 음식 도감 보상: [가짓수, 코인], 다 받았으면 [].
+func food_next() -> Array:
+	for m in FOOD_MILES:
+		if not data.food_mile.has(int(m[0])):
+			return [int(m[0]) if int(m[0]) > 0 else Food.ITEMS.size(), int(m[1])]
+	return []
+
+
+# --- 오늘의 할 일 (1.14.0) -------------------------------------------------------------------
+
+## 오늘의 할 일 셋. 날이 바뀌면 새로 고른다 (같은 날에는 어느 기기에서나 같은 셋).
+func todo() -> Dictionary:
+	var t := today()
+	var td: Dictionary = data.todo
+	if int(td.get("day", -1)) != t or (td.get("ids", []) as Array).size() != 3:
+		var pool: Array = []
+		for k in TODO:
+			var g := str(TODO[k][3])
+			if g == "" or gate_open(g):
+				pool.append(k)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = t * 92821 + 7
+		for i in range(pool.size() - 1, 0, -1):
+			var j := rng.randi() % (i + 1)
+			var tmp: Variant = pool[i]
+			pool[i] = pool[j]
+			pool[j] = tmp
+		data.todo = {"day": t, "ids": pool.slice(0, 3), "prog": {}, "all": false}
+		save()
+	return data.todo
+
+
+func todo_done(id: String) -> bool:
+	return int((todo().prog as Dictionary).get(id, 0)) >= int(TODO[id][1])
+
+
+func todo_left() -> int:
+	var n := 0
+	for id in todo().ids:
+		if not todo_done(id):
+			n += 1
+	return n
+
+
+## Something happened that a 할 일 may count. Returns {"done": [글], "all": bool}; coins given here.
+func todo_event(kind: String, n := 1) -> Dictionary:
+	var td := todo()
+	var done: Array = []
+	for id in td.ids:
+		if str(TODO[id][0]) != kind or todo_done(id):
+			continue
+		td.prog[id] = mini(int(td.prog.get(id, 0)) + n, int(TODO[id][1]))
+		if todo_done(id):
+			done.append(str(TODO[id][2]))
+			data.coins = mini(COIN_CAP, int(data.coins) + TODO_GIFT)
+	var all := false
+	if done.size() > 0 and not bool(td.all) and todo_left() == 0:
+		all = true
+		td.all = true
+		data.coins = mini(COIN_CAP, int(data.coins) + TODO_ALL)
+	if done.size() > 0:
+		save()
+		changed.emit()
+	return {"done": done, "all": all}
 
 
 ## True once, the first time every plush in the game has been collected.

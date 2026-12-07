@@ -39,6 +39,7 @@ var _claw_to := {}  # 기계 번호 -> [car, cable, angle]
 var _box: PanelContainer
 var chat_ok := true  # 서버가 글자 채팅을 켜 두었는지
 var voice_ok := true  # 서버가 음성 채팅을 켜 두었는지
+var eat_ok := false  # 서버가 같이 먹기(1.4.0)를 아는지
 var blocked := {}  # 차단한 사람 id -> true (이 방에 있는 동안). 운영자는 차단할 수 없다.
 var _log: VBoxContainer
 var _lines: Array = []  # [Label, 남은 시간]
@@ -580,6 +581,7 @@ func _msg(d: Dictionary) -> void:
 			closed = d.get("rc", false) == true
 			chat_ok = d.get("ch", false) == true
 			voice_ok = d.get("vo", false) == true
+			eat_ok = d.get("ea", false) == true
 			peers[my_id] = {"n": str(Save.data.nick), "a": look(), "adm": my_adm, "tf": 0, "tc": 0, "pass": false, "col": int(d.get("col", 0))}
 			for p in d.ps:
 				if p is Dictionary:
@@ -683,6 +685,8 @@ func _msg(d: Dictionary) -> void:
 			var n := str(d.get("n", "인형"))
 			hud.toast_msg("%s님이 %s 뽑았어요!" % [who(int(d.id)), main._josa(n)], 4.0)
 			_bubble(int(d.id), "뽑았어요!")
+		"eat":
+			_got_eat(int(d.get("id", 0)), str(d.get("f", "")), d.get("tr", false) == true)
 
 
 # --- 기계 차례 ----------------------------------------------------------------------
@@ -932,6 +936,67 @@ func _bubble(id: int, t: String, secs := 3.5) -> void:
 	bub.text = t
 	bub.visible = true
 	bub.set_meta("left", secs)
+
+
+# --- 같이 먹기 (1.14.0) ---------------------------------------------------------------
+
+## 한턱 쏘면 같이 받을 사람 수 (나와 운영자를 뺀 방 사람). 서버가 모르면 0.
+func eat_friends() -> int:
+	if not in_room() or not eat_ok:
+		return 0
+	var n := 0
+	for id in peers:
+		if id != my_id and not blocked.has(id):
+			n += 1
+	return n
+
+
+## 내가 먹은 것: 친구들 화면에서 내 캐릭터가 들고 먹는다. treat 이면 친구들 도감에도 하나씩.
+func on_eat(food: String, treat: bool) -> void:
+	if _me != null:
+		_hold(_me, food, Mirror.LAYER_SELF)
+	if in_room() and eat_ok:
+		_send({"t": "eat", "f": food, "tr": treat})
+
+
+func _got_eat(id: int, food: String, treat: bool) -> void:
+	if id == my_id or blocked.has(id) or not Food.has(food):
+		return
+	var t := Food.by_id(food)
+	var nm := str(t.name)
+	if avatars.has(id):
+		_hold(avatars[id], food, 1)
+	_bubble(id, "냠냠, %s!" % nm if not Food.is_drink(t) else "꿀꺽, %s!" % nm)
+	if treat:
+		var first := Food.eat(food)
+		Sfx.play("coin", -6.0, 1.2)
+		main.hud.toast_msg("%s님이 한턱 쐈어요! %s 같이 %s" % [who(id), main._josa(nm), "마셨어요" if Food.is_drink(t) else "먹었어요"]
+			+ (" · 음식 도감에 새로 들어갔어요" if first else ""), 4.5)
+		main._after_eat(food)
+	else:
+		main.hud.toast_msg("%s님이 %s %s" % [who(id), main._josa(nm), "마셔요" if Food.is_drink(t) else "먹어요"], 3.0)
+
+
+## The food in an avatar's paw for a few seconds (the avatar looks along its -Z).
+func _hold(a: Node3D, food: String, layer: int) -> void:
+	var old := a.get_node_or_null("held")
+	if old != null:
+		old.free()
+	var mi := MeshInstance3D.new()
+	mi.name = "held"
+	mi.mesh = Food.mesh(food)
+	mi.layers = layer
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.scale = Vector3.ONE * 1.3
+	mi.position = Vector3(0.1, 0.28, -0.2)
+	a.add_child(mi)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "position:y", 0.4, 0.8).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(mi, "position:y", 0.3, 0.8).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(mi, "position:y", 0.42, 0.8).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(1.6)
+	tw.tween_property(mi, "scale", Vector3.ONE * 0.05, 0.4)
+	tw.tween_callback(mi.queue_free)
 
 
 # --- 짧은 인사 ----------------------------------------------------------------------

@@ -332,7 +332,7 @@ func _draw_map(cv: Control) -> void:
 	var cw := float(MAP_W) - 40.0 - cx
 	cv.draw_string(fb, Vector2(cx, 168), "카메라 설치 현황", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
 	cv.draw_rect(Rect2(cx, 182, cw, 3), ink)
-	var rh := 37.0
+	var rh := 35.0
 	for i in ControlRoom.CAMS.size():
 		var cm: Array = ControlRoom.CAMS[i]
 		var y := 186.0 + i * rh

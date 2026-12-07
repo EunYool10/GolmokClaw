@@ -80,6 +80,18 @@ var lamp_mat: StandardMaterial3D
 var room_light: OmniLight3D
 var stars: Node3D
 var card_root: Node3D
+## 1.14.0: 골목 슈퍼 안 (render layer SU_LAYER), 자동문, 오늘의 할 일 종이, 포장마차 계절 메뉴 판.
+const SU_LAYER := 4
+var _su_in: Node3D
+var _su_lights: Array = []
+var _su_leaves: Array = []
+var _su_open := 0.0
+var _su_hold := 0.0
+var _su_block: StaticBody3D
+var todo_root: Node3D
+var _todo_day := -1
+var _special_l: Label3D
+var _special_h := -1
 var particles: Array = []
 var clock_h: Node3D
 var clock_m: Node3D
@@ -173,6 +185,9 @@ func _process(dt: float) -> void:
 			tick_phase()
 		if floor_coins.size() < 3:
 			spawn_floor_coin()
+		refresh_special()
+		if Save.today() != _todo_day:
+			refresh_todo()
 	if _bulb != null:
 		_bulb.light_energy = 0.72 + 0.05 * sin(_time * 1.7) + (0.0 if fmod(_time, 9.0) > 0.12 else -0.35)
 
@@ -328,6 +343,7 @@ func build(day: int, hour: int) -> void:
 	_street()
 	_facade_front()
 	_outside_only(first_out)
+	_super_layers()
 	_shop_details()
 	_second_floor()
 	up = Upstairs.new()
@@ -343,6 +359,7 @@ func build(day: int, hour: int) -> void:
 	_my_room()
 	_keys_board()
 	_stamp_card()
+	_todo_paper()
 	fire = FireSys.new()
 	fire.fl = self
 	add_child(fire)
@@ -2317,6 +2334,8 @@ func area_of(p: Vector3) -> String:
 		return "f2"
 	if p.x < -20.0:
 		return "dev" if in_dev_room(p) else "b1"
+	if p.x > 5.1 and p.x < 8.8 and p.z > 0.3 and p.z < 4.72:
+		return "super"
 	if p.z > 4.5:
 		return "street"
 	if p.z < -1.17:
@@ -4131,6 +4150,100 @@ func _cart() -> void:
 	for st in [Vector3(1.9, 0.25, 8.5), Vector3(-1.1, 0.25, 8.35)]:
 		_block(Vector3(0.36, 0.5, 0.36), st)
 	_usable("cart", Vector3(2.2, 1.0, 0.12), Vector3(0.4, 1.0, 8.24))
+	_special_board()
+
+
+## 1.14.0: an A-frame chalk board by the cart with what is on only now (계절 메뉴 · 시간 메뉴).
+func _special_board() -> void:
+	var ab := Node3D.new()
+	ab.position = Vector3(-1.75, 0.08, 8.55)
+	ab.rotation_degrees.y = 160.0
+	add_child(ab)
+	var wood := Mk.mat(Color("#8a5a32"), 0.7)
+	var slate := _slate_mat()
+	for sg in [1.0, -1.0]:
+		var pn := Node3D.new()
+		pn.position = Vector3(0, 0, sg * 0.2)
+		pn.rotation_degrees.x = -sg * 14.0
+		ab.add_child(pn)
+		Mk.box(pn, Vector3(0.5, 0.66, 0.016), Vector3(0, 0.46, 0), slate)
+		for fy in [0.12, 0.8]:
+			Mk.box(pn, Vector3(0.56, 0.04, 0.03), Vector3(0, fy, 0), wood)
+		for fx in [-0.27, 0.27]:
+			Mk.box(pn, Vector3(0.03, 0.86, 0.03), Vector3(fx, 0.43, 0), wood)
+		var face: float = sg * 0.0095
+		var rot := 0.0 if sg > 0 else 180.0
+		if sg > 0:
+			_text(pn, "오늘의 특별 메뉴", Vector3(0, 0.72, face), 64, Color("#f6e27a"), Mk.font_hand, 0.0008, rot)
+			_special_l = _text(pn, "", Vector3(0, 0.45, face), 52, Color("#f4f1ea"), Mk.font_hand, 0.0008, rot)
+		else:
+			_text(pn, "골목 포장마차\n \n오뎅 국물은\n그냥 드려요", Vector3(0, 0.46, face), 56, Color("#f4f1ea"), Mk.font_hand, 0.0008, rot)
+	Mk.cyl(ab, 0.014, 0.58, Vector3(0, 0.84, 0), Mk.mat(Color("#5a5d62"), 0.4, 0.6), Vector3(0, 0, 90), -1.0, 10)
+	Mk.merge(ab)
+	_block(Vector3(0.6, 0.9, 0.5), ab.position + Vector3(0, 0.45, 0))
+	refresh_special()
+
+
+## The board's lines for this hour ("겨울 메뉴 / 붕어빵 · 1코인 …").
+func refresh_special() -> void:
+	if _special_l == null:
+		return
+	var h := Food.hour_now() * 100 + Food.month_now()
+	if h == _special_h:
+		return
+	_special_h = h
+	var lines: Array = []
+	var head := ""
+	for t in Food.special_now():
+		var hd: String = (str(Food.SEASON_NAME[str(t.season)]) + " 메뉴") if t.has("season") else ("아침 메뉴" if str(t.time) == "morning" else "밤 메뉴")
+		if hd != head:
+			if head != "":
+				lines.append(" ")
+			lines.append("- " + hd + " -")
+			head = hd
+		lines.append("%s · %d코인" % [str(t.name), int(t.price)])
+	_special_l.text = "\n".join(lines) if lines.size() > 0 else "곧 나와요"
+
+
+## 오늘의 할 일 종이 (1.14.0), under the 도장 카드 on the right wall.
+func _todo_paper() -> void:
+	var c := Vector3(4.842, 1.06, 2.3)
+	Mk.box(self, Vector3(0.004, 0.28, 0.46), c, Mk.mat(Color("#f4f6fb"), 0.95), Vector3(-1, 0, 0))
+	Mk.box(self, Vector3(0.002, 0.012, 0.44), c + Vector3(-0.003, 0.085, 0), Mk.mat(Color("#9fb4d8"), 0.8))
+	var t := _text(self, "오늘의 할 일", c + Vector3(-0.004, 0.11, 0), 64, Color("#2f5fa8"), Mk.font_pen, 0.0006, -90.0)
+	t.rotation_degrees.x = -1
+	for k in 2:
+		Mk.box(self, Vector3(0.002, 0.03, 0.07), c + Vector3(-0.003, 0.14, -0.17 + k * 0.34), Mk.mat(Color("#e9e2c8"), 0.6, 0.0), Vector3(0, 0, 0))
+	todo_root = Node3D.new()
+	add_child(todo_root)
+	_usable("todo", Vector3(0.06, 0.3, 0.48), c + Vector3(-0.03, 0, 0))
+	refresh_todo()
+
+
+func refresh_todo() -> void:
+	if todo_root == null:
+		return
+	for ch in todo_root.get_children():
+		ch.queue_free()
+	var td := Save.todo()
+	_todo_day = int(td.day)
+	var c := Vector3(4.838, 1.06, 2.3)
+	var i := 0
+	for id in td.ids:
+		var gd: Array = Save.TODO[id]
+		var dn := Save.todo_done(id)
+		var p := c + Vector3(0, 0.04 - i * 0.055, -0.21)
+		var line := "%d. %s" % [i + 1, str(gd[2])]
+		var l := _text(todo_root, line, p, 44, Color("#8a8f98") if dn else Color("#2b2723"), Mk.font_hand, 0.00045, -90.0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var r := _text(todo_root, "끝!" if dn else "%d/%d" % [int((td.prog as Dictionary).get(id, 0)), int(gd[1])], p + Vector3(0, 0, 0.4), 44, Color("#c8323d") if dn else Color("#2f5fa8"), Mk.font_hand, 0.00045, -90.0)
+		r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		if dn:
+			var w := Mk.font_hand.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x * 0.00045
+			Mk.box(todo_root, Vector3(0.002, 0.003, w), p + Vector3(-0.001, 0.0, w / 2.0), Mk.mat(Color("#c8323d"), 0.6))
+		i += 1
+	if bool(td.all):
+		_text(todo_root, "오늘 다 했어요!", c + Vector3(0, -0.12, 0), 48, Color("#c8323d"), Mk.font_hand, 0.00045, -90.0)
 
 
 ## 골목 슈퍼 (1.13): an aluminium shop front of big panes round a two-leaf sliding door, a lit sign,
@@ -4150,93 +4263,52 @@ func _super() -> void:
 	Mk.box(su, Vector3(4.0, 4.4, 0.3), Vector3(6.95, 4.4, 4.7), wall)
 	for px in [5.05, 8.85]:
 		Mk.box(su, Vector3(0.2, 2.2, 0.3), Vector3(px, 1.1, 4.7), wall)
-	# inside: floor, ceiling with two lamps, walls
-	var cream := Mk.mat(Color("#e6dfcf"), 0.85)
-	Mk.box(su, Vector3(3.6, 0.02, 1.5), Vector3(6.95, 0.07, 4.03), Mk.mat(Color("#cfc8b8"), 0.6))
-	Mk.box(su, Vector3(3.6, 0.02, 1.5), Vector3(6.95, 2.19, 4.03), Mk.mat(Color("#ecebe6"), 0.8))
-	Mk.box(su, Vector3(3.6, 2.12, 0.02), Vector3(6.95, 1.13, 3.29), cream)
-	for wx in [5.16, 8.74]:
-		Mk.box(su, Vector3(0.02, 2.12, 1.5), Vector3(wx, 1.13, 4.03), cream)
-	for lx in [6.1, 7.8]:
-		Mk.box(su, Vector3(1.2, 0.025, 0.07), Vector3(lx, 2.165, 4.0), Mk.glow(Color("#f6fbff"), 2.2))
-	# shelves of snacks, noodles and boxes along the back wall, and a low island
-	var shelf := Mk.mat(Color("#e9e9e6"), 0.5, 0.2)
 	var goods := [Mk.mat(Color("#d8453f"), 0.5), Mk.mat(Color("#f2c04a"), 0.5), Mk.mat(Color("#3f8fd0"), 0.5),
 		Mk.mat(Color("#5fb36b"), 0.5), Mk.mat(Color("#f28a3a"), 0.5), Mk.mat(Color("#8a5ab8"), 0.5),
 		Mk.mat(Color("#f4f1ea"), 0.5), Mk.mat(Color("#2f3a5a"), 0.5), Mk.mat(Color("#e85a8a"), 0.5)]
-	Mk.box(su, Vector3(2.0, 1.72, 0.03), Vector3(6.25, 0.94, 3.315), shelf)
-	for sx in [5.25, 7.25]:
-		Mk.box(su, Vector3(0.03, 1.72, 0.36), Vector3(sx, 0.94, 3.48), shelf)
-	for k in 5:
-		var y := 0.14 + k * 0.36
-		Mk.box(su, Vector3(2.0, 0.02, 0.34), Vector3(6.25, y, 3.48), shelf)
-		Mk.box(su, Vector3(2.0, 0.035, 0.01), Vector3(6.25, y - 0.005, 3.655), Mk.mat(Color("#f6e27a"), 0.6))
-		_goods(su, rng, goods, 5.28, 7.22, y + 0.01, 3.5, 0.27)
-	Mk.box(su, Vector3(1.1, 0.9, 0.03), Vector3(6.3, 0.53, 4.05), shelf)
-	for sx in [5.75, 6.85]:
-		Mk.box(su, Vector3(0.03, 0.9, 0.3), Vector3(sx, 0.53, 4.2), shelf)
-	for y in [0.12, 0.52, 0.96]:
-		Mk.box(su, Vector3(1.1, 0.02, 0.3), Vector3(6.3, y, 4.2), shelf)
-		_goods(su, rng, goods, 5.78, 6.82, y + 0.01, 4.2, 0.32 if y < 0.9 else 0.18)
-	# a glass-door drinks fridge, lit inside
-	var fx := 8.03
-	Mk.box(su, Vector3(1.36, 0.26, 0.46), Vector3(fx, 1.92, 3.53), dark)
-	Mk.box(su, Vector3(1.36, 0.1, 0.46), Vector3(fx, 0.13, 3.53), dark)
-	for sg in [-1.0, 1.0]:
-		Mk.box(su, Vector3(0.035, 1.62, 0.46), Vector3(fx + sg * 0.6625, 0.99, 3.53), dark)
-	Mk.box(su, Vector3(1.29, 1.62, 0.01), Vector3(fx, 0.99, 3.31), Mk.glow(Color("#eef5ff"), 0.8))
-	Mk.box(su, Vector3(1.2, 0.12, 0.004), Vector3(fx, 1.92, 3.762), Mk.glow(Color("#2f62a3"), 1.2))
-	var drinks := [Mk.mat(Color("#c8262b"), 0.3, 0.3), Mk.mat(Color("#3f9a52"), 0.3, 0.3), Mk.mat(Color("#f29a2a"), 0.3),
-		Mk.mat(Color("#2f6fd0"), 0.3), Mk.mat(Color("#f3d34a"), 0.4), Mk.mat(Color("#7a4a2a"), 0.3, 0.3), Mk.glass(Color(0.8, 0.9, 1.0, 0.7))]
-	for k in 4:
-		var y := 0.2 + k * 0.4
-		Mk.box(su, Vector3(1.29, 0.012, 0.4), Vector3(fx, y, 3.53), Mk.mat(Color("#9aa0a6"), 0.4, 0.6))
-		var tall := k % 2 == 0
-		for i in 17:
-			var bx := fx - 0.6 + i * 0.075
-			var m: Material = drinks[(int(i / 3.0) + k * 2) % drinks.size()]
-			Mk.cyl(su, 0.03, 0.22 if tall else 0.13, Vector3(bx, y + (0.116 if tall else 0.071), 3.66), m, Vector3.ZERO, -1.0, 12)
-			if tall:
-				Mk.cyl(su, 0.012, 0.03, Vector3(bx, y + 0.241, 3.66), m, Vector3.ZERO, -1.0, 8)
-		Mk.box(su, Vector3(1.27, 0.035, 0.008), Vector3(fx, y - 0.005, 3.75), Mk.mat(Color("#f4f3ee"), 0.6))
-	for i in 4:
-		Mk.box(su, Vector3(0.03, 1.62, 0.03), Vector3(fx - 0.645 + i * 0.43, 0.99, 3.765), alu)
-	for i in 3:
-		Mk.box(su, Vector3(0.016, 0.34, 0.02), Vector3(fx - 0.25 + i * 0.43, 1.05, 3.79), Mk.chrome())
-	Mk.box(su, Vector3(1.29, 1.62, 0.006), Vector3(fx, 0.99, 3.765), Mk.glass(Color(0.8, 0.88, 0.95, 0.12)))
-	_text(su, "시원한 음료", Vector3(fx, 1.92, 3.766), 80, Color.WHITE, Mk.font_b, 0.0011, 0.0, false)
-	# the counter with its till, on the right by the glass
-	Mk.box(su, Vector3(0.55, 0.85, 0.45), Vector3(8.42, 0.505, 4.3), Mk.mat(Color("#8a6a4a"), 0.7))
-	Mk.box(su, Vector3(0.6, 0.03, 0.5), Vector3(8.42, 0.945, 4.3), Mk.mat(Color("#d9d4c8"), 0.5))
-	Mk.box(su, Vector3(0.26, 0.09, 0.22), Vector3(8.48, 1.005, 4.22), dark)
-	Mk.box(su, Vector3(0.18, 0.12, 0.012), Vector3(8.48, 1.12, 4.28), dark, Vector3(-18, 0, 0))
-	Mk.box(su, Vector3(0.16, 0.1, 0.004), Vector3(8.48, 1.12, 4.287), Mk.glow(Color("#7fd0c0"), 0.8), Vector3(-18, 0, 0))
-	Mk.box(su, Vector3(0.22, 0.1, 0.12), Vector3(8.26, 1.01, 4.46), Mk.mat(Color("#f4f3ee"), 0.6))
-	for i in 6:
-		Mk.box(su, Vector3(0.03, 0.05, 0.08), Vector3(8.17 + i * 0.035, 1.075, 4.46), goods[i % goods.size()])
-	# the shop front: glass in an aluminium frame, two sliding leaves in the middle, stickers
+	_super_inside(goods)
+	# the shop front: glass in an aluminium frame, an automatic sliding door in the middle, stickers
 	var gz := 4.8
-	Mk.box(su, Vector3(3.6, 2.08, 0.008), Vector3(6.95, 1.14, gz - 0.01), Mk.glass(Color(0.78, 0.86, 0.92, 0.12)))
-	for x in [5.175, 6.35, 6.95, 7.55, 8.725]:
+	for g in [[5.175, 6.35], [7.55, 8.725]]:
+		var gw: float = g[1] - g[0]
+		Mk.box(su, Vector3(gw, 2.08, 0.008), Vector3((g[0] + g[1]) / 2.0, 1.14, gz - 0.01), Mk.glass(Color(0.78, 0.86, 0.92, 0.12)))
+	for x in [5.175, 6.35, 7.55, 8.725]:
 		Mk.box(su, Vector3(0.05, 2.12, 0.07), Vector3(x, 1.14, gz), alu)
 	for y in [0.105, 1.95, 2.17]:
 		Mk.box(su, Vector3(3.6, 0.05, 0.07), Vector3(6.95, y, gz), alu)
 	for x in [5.76, 8.14]:
 		Mk.box(su, Vector3(1.14, 0.3, 0.02), Vector3(x, 0.28, gz), alu)
-	for x in [6.65, 7.25]:
-		Mk.box(su, Vector3(0.55, 0.12, 0.05), Vector3(x, 0.19, gz + 0.012), alu)
-		Mk.box(su, Vector3(0.55, 0.04, 0.05), Vector3(x, 1.93, gz + 0.012), alu)
-	for x in [6.89, 7.01]:
-		Mk.box(su, Vector3(0.018, 0.42, 0.018), Vector3(x, 1.05, gz + 0.06), Mk.chrome())
-		for y in [0.86, 1.24]:
-			Mk.box(su, Vector3(0.012, 0.012, 0.04), Vector3(x, y, gz + 0.04), Mk.chrome())
-	Mk.box(su, Vector3(0.4, 0.085, 0.003), Vector3(6.65, 1.45, gz + 0.006), Mk.mat(Color("#c8323d"), 0.6))
-	_text(su, "어서 오세요", Vector3(6.65, 1.45, gz + 0.0085), 64, Color.WHITE, Mk.font_b, 0.0009)
-	Mk.box(su, Vector3(0.24, 0.1, 0.008), Vector3(7.25, 1.6, gz + 0.04), Mk.mat(Color("#fbfaf4"), 0.7))
-	_text(su, "영업 중", Vector3(7.25, 1.6, gz + 0.045), 70, Color("#2f7d3a"), Mk.font_b, 0.0009)
-	Mk.tube(su, [Vector3(7.15, 1.65, gz + 0.04), Vector3(7.25, 1.76, gz + 0.04), Vector3(7.35, 1.65, gz + 0.04)], 0.002, Mk.mat(Color("#3a3a3a"), 0.6))
+	# door header with the motion sensor, and the floor guide the leaves run in
+	Mk.box(su, Vector3(1.3, 0.16, 0.12), Vector3(6.95, 2.05, gz - 0.06), alu)
+	Mk.box(su, Vector3(0.16, 0.05, 0.05), Vector3(6.95, 1.95, gz + 0.02), dark)
+	Mk.sph(su, 0.006, Vector3(6.99, 1.945, gz + 0.046), Mk.glow(Color("#ff4a3d"), 2.0), Vector3.ONE, 8)
+	Mk.box(su, Vector3(2.4, 0.012, 0.05), Vector3(6.95, 0.086, gz - 0.1), dark)
+	_su_leaves.clear()
+	for k in 2:
+		var lx := 6.65 + k * 0.6
+		var lf := Node3D.new()
+		lf.position = Vector3(lx, 0, gz - 0.1)
+		add_child(lf)
+		Mk.box(lf, Vector3(0.56, 1.72, 0.008), Vector3(0, 1.06, 0), Mk.glass(Color(0.78, 0.86, 0.92, 0.14)))
+		for sx in [-0.285, 0.285]:
+			Mk.box(lf, Vector3(0.03, 1.86, 0.04), Vector3(sx, 1.04, 0), alu)
+		Mk.box(lf, Vector3(0.6, 0.11, 0.04), Vector3(0, 0.165, 0), alu)
+		Mk.box(lf, Vector3(0.6, 0.05, 0.04), Vector3(0, 1.94, 0), alu)
+		Mk.box(lf, Vector3(0.36, 0.06, 0.003), Vector3(0, 1.2, 0.0055), Mk.mat(Color("#2f6fd0"), 0.5))
+		_text(lf, "자동문", Vector3(0, 1.2, 0.0075), 56, Color.WHITE, Mk.font_b, 0.0009)
+		if k == 0:
+			Mk.box(lf, Vector3(0.4, 0.085, 0.003), Vector3(0, 1.45, 0.0055), Mk.mat(Color("#c8323d"), 0.6))
+			_text(lf, "어서 오세요", Vector3(0, 1.45, 0.0075), 64, Color.WHITE, Mk.font_b, 0.0009)
+		else:
+			Mk.box(lf, Vector3(0.24, 0.1, 0.008), Vector3(0, 1.6, 0.03), Mk.mat(Color("#fbfaf4"), 0.7))
+			_text(lf, "영업 중", Vector3(0, 1.6, 0.035), 70, Color("#2f7d3a"), Mk.font_b, 0.0009)
+			Mk.tube(lf, [Vector3(-0.1, 1.65, 0.03), Vector3(0, 1.76, 0.03), Vector3(0.1, 1.65, 0.03)], 0.002, Mk.mat(Color("#3a3a3a"), 0.6))
+		Mk.merge(lf)
+		_su_leaves.append([lf, lx, lx + (-0.58 if k == 0 else 0.58)])
 	Mk.box(su, Vector3(0.44, 0.26, 0.003), Vector3(8.14, 1.42, gz + 0.006), Mk.mat(Color("#fff3b0"), 0.85))
 	_text(su, "얼음 · 생수\n있어요", Vector3(8.14, 1.42, gz + 0.0085), 64, Color("#2b4a8a"), Mk.font_hand, 0.0011)
+	Mk.box(su, Vector3(0.5, 0.2, 0.003), Vector3(5.76, 1.5, gz + 0.006), Mk.mat(Color("#f4f1ea"), 0.85))
+	_text(su, "24시간 · 언제나 열려 있어요", Vector3(5.76, 1.5, gz + 0.0085), 46, Color("#c8323d"), Mk.font_b, 0.0009)
 	# the lit sign and the awning
 	Mk.box(su, Vector3(3.5, 0.6, 0.14), Vector3(6.95, 2.56, 4.92), Mk.glow(Color("#d8453f"), 1.2))
 	for y in [2.245, 2.875]:
@@ -4251,8 +4323,8 @@ func _super() -> void:
 	for x in [5.3, 8.6]:
 		Mk.tube(su, [Vector3(x, 1.72, 4.86), Vector3(x, 1.98, 5.48)], 0.012, Mk.chrome())
 	Mk.tube(su, [Vector3(5.2, 1.99, 5.49), Vector3(8.7, 1.99, 5.49)], 0.016, Mk.chrome())
-	# an ice-cream chest freezer out front
-	var fz := Vector3(5.75, 0.08, 5.17)
+	# an ice-cream chest freezer out front (sold from: su_ice)
+	var fz := Vector3(5.75, 0.08, 5.2)
 	Mk.soft(su, Vector3(1.1, 0.74, 0.62), fz + Vector3(0, 0.38, 0), white, 0.03)
 	var rim := Mk.mat(Color("#9aa3ad"), 0.4)
 	for sg in [-1.0, 1.0]:
@@ -4286,9 +4358,251 @@ func _super() -> void:
 			Mk.cyl(su, 0.015, 0.018, bp + Vector3(0, 0.318, 0), cap, Vector3.ZERO, -1.0, 10)
 	Mk.box(su, Vector3(0.27, 0.08, 0.2), Vector3(8.475, 0.79, 5.08), Mk.mat(Color("#5aa8e0"), 0.3))
 	Mk.merge(su)
-	_light(Vector3(6.95, 1.9, 4.1), 2.8, 0.8, Color(1.0, 0.97, 0.92))
-	_block(Vector3(1.15, 0.9, 0.66), Vector3(5.75, 0.45, 5.17))
+	_block(Vector3(1.15, 0.9, 0.66), Vector3(5.75, 0.45, 5.2))
 	_block(Vector3(0.95, 1.0, 0.4), Vector3(8.3, 0.5, 5.09))
+	_usable("su_ice", Vector3(1.1, 0.5, 0.1), Vector3(5.75, 0.95, 5.56))
+	# the front wall either side of the door, and the door itself (open while someone stands near)
+	_block(Vector3(1.3, 3.0, 0.18), Vector3(5.7, 1.5, 4.77))
+	_block(Vector3(1.3, 3.0, 0.18), Vector3(8.2, 1.5, 4.77))
+	_su_block = _block(Vector3(1.2, 3.0, 0.2), Vector3(6.95, 1.5, 4.72))
+
+
+## 1.14.0: 골목 슈퍼 안 (x 5.16..8.74, z 0.4..4.78). Everything in here is on render layer SU_LAYER only,
+## lit by the shop's own two lamps (cull mask SU_LAYER): the street lamps and the sun do not reach in.
+func _super_inside(goods: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1414
+	var n := Node3D.new()
+	add_child(n)
+	_su_in = n
+	var x0 := 5.16
+	var x1 := 8.74
+	var z0 := 0.4
+	var z1 := 4.78
+	var cx := (x0 + x1) / 2.0
+	var cz := (z0 + z1) / 2.0
+	var w := x1 - x0
+	var d := z1 - z0
+	var cream := Mk.mat(Color("#ece6d8"), 0.85)
+	var shelf := Mk.mat(Color("#e9e9e6"), 0.5, 0.2)
+	var dark := Mk.mat(Color("#2a2c31"), 0.5, 0.2)
+	var alu := Mk.mat(Color("#c3c8cd"), 0.3, 0.7)
+	var wood := Mk.mat(Color("#b08a5a"), 0.7)
+	# floor tiles, ceiling with lamp panels, walls with a dark skirting
+	var ft := Mk.tiles(Color("#e6e3db"), Color("#dedad0"), Color("#c2bdb2"), 128)
+	Mk.box(n, Vector3(w, 0.02, d), Vector3(cx, 0.07, cz), Mk.tex_mat(ft, 0.5, Vector3(w * 1.6, d * 1.6, 1)))
+	Mk.box(n, Vector3(w, 0.02, d), Vector3(cx, 2.2, cz), Mk.mat(Color("#f0efea"), 0.8))
+	for lx in [5.95, 7.95]:
+		for lz in [1.45, 3.6]:
+			Mk.box(n, Vector3(0.3, 0.025, 1.3), Vector3(lx, 2.18, lz), Mk.glow(Color("#f6fbff"), 2.2))
+			Mk.box(n, Vector3(0.34, 0.02, 1.34), Vector3(lx, 2.188, lz), alu)
+	for wl in [[Vector3(0.02, 2.12, d), Vector3(x0, 1.13, cz)], [Vector3(0.02, 2.12, d), Vector3(x1, 1.13, cz)], [Vector3(w, 2.12, 0.02), Vector3(cx, 1.13, z0)]]:
+		Mk.box(n, wl[0], wl[1], cream)
+	Mk.box(n, Vector3(0.012, 0.08, d), Vector3(x0 + 0.016, 0.12, cz), dark)
+	Mk.box(n, Vector3(0.012, 0.08, d), Vector3(x1 - 0.016, 0.12, cz), dark)
+	# racks: back-left (cup noodles and boxes), along the left wall (snacks: su_snack), the island
+	_su_rack(n, rng, goods, Vector3(5.2, 0.08, z0 + 0.02), 0.0, 1.3, 0.4, 1.72, 5, "라면 · 즉석식품")
+	_su_rack(n, rng, goods, Vector3(x0 + 0.02, 0.08, 3.3), 90.0, 2.4, 0.4, 1.72, 5, "과자")
+	_su_rack(n, rng, goods, Vector3(6.55, 0.08, 1.55), -90.0, 1.5, 0.3, 1.3, 4, "")
+	_su_rack(n, rng, goods, Vector3(6.55, 0.08, 3.05), 90.0, 1.5, 0.3, 1.3, 4, "")
+	for ez in [1.47, 3.13]:
+		var s := 1.0 if ez > 2.0 else -1.0
+		Mk.box(n, Vector3(0.6, 0.62, 0.12), Vector3(6.55, 0.39, ez + s * 0.02), Mk.mat(Color("#d8453f"), 0.6))
+		for k in 6:
+			Mk.box(n, Vector3(0.16, 0.12, 0.1), Vector3(6.37 + (k % 3) * 0.18, 0.77 + int(k / 3.0) * 0.13, ez + s * 0.02), goods[(k + 2) % goods.size()])
+		Mk.box(n, Vector3(0.5, 0.12, 0.004), Vector3(6.55, 0.45, ez + s * 0.082), Mk.mat(Color("#fff3b0"), 0.7))
+		_text(n, "1 + 1 행사", Vector3(6.55, 0.45, ez + s * 0.085), 60, Color("#c8323d"), Mk.font_b, 0.0009, 0.0 if s > 0 else 180.0)
+	# the drinks fridge along the back wall, glass doors, lit inside (su_fridge)
+	var fx := 7.67
+	var fw := 2.1
+	var fz := z0 + 0.33
+	Mk.box(n, Vector3(fw, 0.26, 0.62), Vector3(fx, 1.95, fz), dark)
+	Mk.box(n, Vector3(fw, 0.12, 0.62), Vector3(fx, 0.14, fz), dark)
+	for sg in [-1.0, 1.0]:
+		Mk.box(n, Vector3(0.04, 1.62, 0.62), Vector3(fx + sg * (fw / 2.0 - 0.02), 1.01, fz), dark)
+	Mk.box(n, Vector3(fw - 0.08, 1.62, 0.01), Vector3(fx, 1.01, fz - 0.3), Mk.glow(Color("#eef5ff"), 0.8))
+	Mk.box(n, Vector3(fw - 0.1, 0.14, 0.004), Vector3(fx, 1.95, fz + 0.312), Mk.glow(Color("#2f62a3"), 1.2))
+	_text(n, "시원한 음료 · 우유 · 요구르트", Vector3(fx, 1.95, fz + 0.316), 80, Color.WHITE, Mk.font_b, 0.0011, 0.0, false)
+	var drinks := [Mk.mat(Color("#c8262b"), 0.3, 0.3), Mk.mat(Color("#3f9a52"), 0.3, 0.3), Mk.mat(Color("#f29a2a"), 0.3),
+		Mk.mat(Color("#2f6fd0"), 0.3), Mk.mat(Color("#f3d34a"), 0.4), Mk.mat(Color("#f6f6f2"), 0.4), Mk.glass(Color(0.8, 0.9, 1.0, 0.7))]
+	for k in 4:
+		var y := 0.24 + k * 0.4
+		Mk.box(n, Vector3(fw - 0.08, 0.012, 0.52), Vector3(fx, y, fz), Mk.mat(Color("#9aa0a6"), 0.4, 0.6))
+		var tall := k % 2 == 0
+		for i in 26:
+			var bx := fx - fw / 2.0 + 0.09 + i * 0.074
+			var m: Material = drinks[(int(i / 3.0) + k * 2) % drinks.size()]
+			Mk.cyl(n, 0.03, 0.22 if tall else 0.13, Vector3(bx, y + (0.116 if tall else 0.071), fz + 0.12), m, Vector3.ZERO, -1.0, 10)
+			if tall:
+				Mk.cyl(n, 0.012, 0.03, Vector3(bx, y + 0.241, fz + 0.12), m, Vector3.ZERO, -1.0, 8)
+		Mk.box(n, Vector3(fw - 0.1, 0.035, 0.008), Vector3(fx, y - 0.005, fz + 0.27), Mk.mat(Color("#f4f3ee"), 0.6))
+	for i in 4:
+		Mk.box(n, Vector3(0.03, 1.62, 0.03), Vector3(fx - fw / 2.0 + 0.035 + i * (fw - 0.07) / 3.0, 1.01, fz + 0.3), alu)
+	for i in 3:
+		Mk.box(n, Vector3(0.016, 0.34, 0.02), Vector3(fx - fw / 2.0 + 0.62 + i * (fw - 0.07) / 3.0, 1.07, fz + 0.33), Mk.chrome())
+	Mk.box(n, Vector3(fw - 0.08, 1.62, 0.006), Vector3(fx, 1.01, fz + 0.3), Mk.glass(Color(0.8, 0.88, 0.95, 0.12)))
+	# an open chilled case on the right wall: 삼각김밥, sandwiches, lunch boxes (su_case)
+	var cs := Node3D.new()
+	cs.position = Vector3(x1 - 0.02, 0.08, 2.05)
+	cs.rotation_degrees.y = -90.0
+	n.add_child(cs)
+	Mk.box(cs, Vector3(1.5, 0.62, 0.52), Vector3(0, 0.31, 0.26), Mk.mat(Color("#f2f3f4"), 0.4))
+	Mk.box(cs, Vector3(1.5, 1.2, 0.04), Vector3(0, 1.22, 0.02), Mk.mat(Color("#f2f3f4"), 0.4))
+	Mk.box(cs, Vector3(1.5, 0.08, 0.4), Vector3(0, 1.8, 0.2), Mk.mat(Color("#f2f3f4"), 0.4))
+	Mk.box(cs, Vector3(1.4, 0.02, 0.3), Vector3(0, 1.755, 0.22), Mk.glow(Color("#f6fbff"), 1.8))
+	Mk.box(cs, Vector3(1.5, 0.12, 0.004), Vector3(0, 1.8, 0.402), Mk.mat(Color("#2f7d3a"), 0.5))
+	_text(cs, "삼각김밥 · 샌드위치 · 도시락", Vector3(0, 1.8, 0.405), 64, Color.WHITE, Mk.font_b, 0.0011)
+	for sg in [-1.0, 1.0]:
+		Mk.box(cs, Vector3(0.03, 1.2, 0.5), Vector3(sg * 0.735, 1.22, 0.25), Mk.mat(Color("#dfe2e5"), 0.4))
+	var rice := Mk.mat(Color("#f6f4ee"), 0.6)
+	var nori := Mk.mat(Color("#1d2a20"), 0.5)
+	for k in 3:
+		var y := 0.66 + k * 0.36
+		var sz := 0.42 - k * 0.07
+		Mk.box(cs, Vector3(1.42, 0.015, sz), Vector3(0, y, 0.05 + sz / 2.0), Mk.mat(Color("#c9ced3"), 0.4, 0.5), Vector3(-8, 0, 0))
+		Mk.box(cs, Vector3(1.42, 0.03, 0.006), Vector3(0, y + 0.01, 0.05 + sz), Mk.mat(Color("#f6e27a"), 0.6))
+		for i in 12:
+			var ix := -0.64 + i * 0.116
+			var iz := 0.05 + sz * 0.55
+			match k:
+				0:
+					Mk.box(cs, Vector3(0.1, 0.045, 0.14), Vector3(ix, y + 0.03, iz), Mk.mat(Color("#2b2b30"), 0.5))
+					Mk.box(cs, Vector3(0.1, 0.012, 0.14), Vector3(ix, y + 0.058, iz), Mk.glass(Color(0.95, 0.97, 1.0, 0.4)))
+					Mk.box(cs, Vector3(0.04, 0.02, 0.05), Vector3(ix - 0.02, y + 0.045, iz), goods[i % goods.size()])
+				1:
+					Mk.cyl(cs, 0.05, 0.07, Vector3(ix, y + 0.045, iz), Mk.mat(Color("#f1e6c8"), 0.6), Vector3(0, 0, 90), -1.0, 3)
+					Mk.box(cs, Vector3(0.07, 0.04, 0.072), Vector3(ix, y + 0.03, iz), Mk.mat(Color("#7fb86a"), 0.6))
+				_:
+					Mk.cyl(cs, 0.045, 0.035, Vector3(ix, y + 0.042, iz), rice, Vector3(0, 90, 90), -1.0, 3)
+					Mk.box(cs, Vector3(0.04, 0.03, 0.037), Vector3(ix, y + 0.028, iz), nori)
+					Mk.box(cs, Vector3(0.025, 0.01, 0.002), Vector3(ix, y + 0.058, iz + 0.019), goods[i % goods.size()])
+	# the counter by the door: till, coin box (self pay), a sweets rack; a shelf behind it
+	var ct := Vector3(8.08, 0.08, 3.78)
+	Mk.box(n, Vector3(0.45, 0.85, 1.4), ct + Vector3(0, 0.425, 0), Mk.mat(Color("#8a6a4a"), 0.7))
+	Mk.box(n, Vector3(0.52, 0.03, 1.46), ct + Vector3(0, 0.865, 0), Mk.mat(Color("#d9d4c8"), 0.5))
+	Mk.box(n, Vector3(0.22, 0.09, 0.26), ct + Vector3(0.06, 0.925, -0.3), dark)
+	Mk.box(n, Vector3(0.012, 0.14, 0.2), ct + Vector3(-0.02, 1.05, -0.3), dark, Vector3(0, 0, -15))
+	Mk.box(n, Vector3(0.004, 0.12, 0.18), ct + Vector3(-0.028, 1.05, -0.3), Mk.glow(Color("#7fd0c0"), 0.8), Vector3(0, 0, -15))
+	Mk.box(n, Vector3(0.2, 0.26, 0.24), ct + Vector3(0.0, 1.01, 0.2), Mk.mat(Color("#e8b923"), 0.5))
+	Mk.box(n, Vector3(0.004, 0.012, 0.07), ct + Vector3(-0.101, 1.09, 0.2), dark)
+	Mk.box(n, Vector3(0.004, 0.08, 0.16), ct + Vector3(-0.101, 0.98, 0.2), Mk.mat(Color("#fff6d8"), 0.6))
+	_text(n, "셀프 계산\n코인 넣는 곳", ct + Vector3(-0.104, 0.98, 0.2), 44, Color("#2b2723"), Mk.font_b, 0.0008, -90.0)
+	for i in 5:
+		for j in 2:
+			Mk.box(n, Vector3(0.05, 0.08, 0.1), ct + Vector3(-0.27, 0.62 - j * 0.2, -0.45 + i * 0.22), goods[(i + j) % goods.size()])
+	Mk.box(n, Vector3(0.02, 0.5, 1.2), ct + Vector3(-0.235, 0.45, 0.0), Mk.mat(Color("#c9a36a"), 0.6))
+	_su_rack(n, rng, goods, Vector3(x1 - 0.02, 0.08, 3.1), -90.0, 1.5, 0.25, 1.6, 4, "")
+	# eat-in bar along the front glass with two stools, and the hot-water dispenser for cup noodles (su_ramen)
+	var bar := Vector3(5.72, 0.08, 4.49)
+	Mk.box(n, Vector3(1.0, 0.04, 0.32), bar + Vector3(0, 0.98, 0), wood)
+	for sx in [-0.46, 0.46]:
+		Mk.box(n, Vector3(0.04, 0.96, 0.28), bar + Vector3(sx, 0.48, 0), Mk.mat(Color("#8a8e94"), 0.4, 0.5))
+	for sx in [-0.2, 0.25]:
+		var sp := Vector3(bar.x + sx, 0.08, 4.1)
+		Mk.cyl(n, 0.02, 0.66, sp + Vector3(0, 0.33, 0), Mk.chrome(), Vector3.ZERO, -1.0, 10)
+		Mk.cyl(n, 0.16, 0.02, sp + Vector3(0, 0.01, 0), Mk.chrome(), Vector3.ZERO, -1.0, 20)
+		Mk.cyl(n, 0.17, 0.06, sp + Vector3(0, 0.69, 0), Mk.mat(Color("#c8323d"), 0.6), Vector3.ZERO, -1.0, 22)
+	var hw := bar + Vector3(-0.33, 1.0, 0.02)
+	Mk.box(n, Vector3(0.26, 0.42, 0.26), hw + Vector3(0, 0.21, 0), Mk.mat(Color("#f2f3f4"), 0.4))
+	Mk.box(n, Vector3(0.2, 0.08, 0.004), hw + Vector3(0, 0.33, -0.132), Mk.mat(Color("#2b2c30"), 0.4))
+	_text(n, "뜨거운 물", hw + Vector3(0, 0.33, -0.135), 40, Color("#ffb05a"), Mk.font_b, 0.0008, 180.0, false)
+	for k in 2:
+		Mk.cyl(n, 0.018, 0.012, hw + Vector3(-0.05 + k * 0.1, 0.22, -0.134), Mk.mat(Color("#d8453f") if k == 0 else Color("#3f8fd0"), 0.4), Vector3(90, 0, 0), -1.0, 14)
+	Mk.box(n, Vector3(0.12, 0.012, 0.1), hw + Vector3(0, 0.03, -0.08), Mk.mat(Color("#8a8e94"), 0.4, 0.5))
+	for k in 3:
+		Mk.cyl(n, 0.045, 0.1, bar + Vector3(-0.02 + k * 0.12, 1.05, 0.06), Mk.mat(Color("#d8453f") if k != 1 else Color("#f2c04a"), 0.5), Vector3.ZERO, 0.035, 18)
+	Mk.box(n, Vector3(0.16, 0.06, 0.1), bar + Vector3(0.38, 1.03, 0.05), Mk.mat(Color("#f4f1ea"), 0.6))
+	Mk.merge(n)
+	_su_lights = [_light(Vector3(6.2, 1.95, 1.6), 3.4, 0.95, Color(1.0, 0.98, 0.95)), _light(Vector3(7.5, 1.95, 3.6), 3.4, 0.95, Color(1.0, 0.98, 0.95))]
+	# walls and fixtures you bump into, and where you buy
+	_block(Vector3(0.1, 2.4, d), Vector3(x0 - 0.04, 1.2, cz))
+	_block(Vector3(0.1, 2.4, d), Vector3(x1 + 0.04, 1.2, cz))
+	_block(Vector3(w, 2.4, 0.1), Vector3(cx, 1.2, z0 - 0.04))
+	_block(Vector3(1.32, 1.8, 0.44), Vector3(5.85, 0.9, z0 + 0.22))
+	_block(Vector3(0.44, 1.8, 2.4), Vector3(x0 + 0.22, 0.9, 2.1))
+	_block(Vector3(0.62, 1.4, 1.7), Vector3(6.55, 0.7, 2.3))
+	_block(Vector3(fw, 2.0, 0.64), Vector3(fx, 1.0, fz))
+	_block(Vector3(0.54, 1.8, 1.5), Vector3(x1 - 0.27, 0.9, 2.05))
+	_block(Vector3(0.92, 1.1, 1.46), Vector3(8.28, 0.55, 3.78))
+	_block(Vector3(1.0, 1.0, 0.34), Vector3(bar.x, 0.5, bar.z))
+	_usable("su_snack", Vector3(0.1, 1.2, 2.2), Vector3(x0 + 0.47, 1.0, 2.1))
+	_usable("su_fridge", Vector3(fw - 0.1, 1.4, 0.1), Vector3(fx, 1.0, fz + 0.37))
+	_usable("su_case", Vector3(0.1, 1.0, 1.4), Vector3(x1 - 0.57, 1.0, 2.05))
+	_usable("su_ramen", Vector3(1.0, 0.5, 0.1), Vector3(bar.x, 1.15, bar.z - 0.2))
+
+
+## A shelf rack: back panel at local z 0, shelves out to depth, goods on each. Local +x runs along it,
+## local +z is its front (rot_y turns it: 90 → the front faces +x and it runs toward -z).
+func _su_rack(p: Node3D, rng: RandomNumberGenerator, goods: Array, at: Vector3, rot_y: float, length: float, depth: float, h: float, levels: int, top: String) -> void:
+	var r := Node3D.new()
+	r.position = at
+	r.rotation_degrees.y = rot_y
+	p.add_child(r)
+	var shelf := Mk.mat(Color("#e9e9e6"), 0.5, 0.2)
+	Mk.box(r, Vector3(length, h, 0.03), Vector3(length / 2.0, h / 2.0, 0.015), shelf)
+	for sx in [0.015, length - 0.015]:
+		Mk.box(r, Vector3(0.03, h, depth), Vector3(sx, h / 2.0, depth / 2.0), shelf)
+	Mk.box(r, Vector3(length, 0.1, depth), Vector3(length / 2.0, 0.05, depth / 2.0), Mk.mat(Color("#2a2c31"), 0.5))
+	var gap := (h - 0.16) / float(levels)
+	for k in levels:
+		var y := 0.1 + k * gap
+		Mk.box(r, Vector3(length - 0.04, 0.02, depth - 0.02), Vector3(length / 2.0, y, depth / 2.0), shelf)
+		Mk.box(r, Vector3(length - 0.04, 0.035, 0.01), Vector3(length / 2.0, y - 0.005, depth - 0.005), Mk.mat(Color("#f6e27a"), 0.6))
+		_goods(r, rng, goods, 0.04, length - 0.04, y + 0.01, depth * 0.5, minf(gap - 0.06, 0.3))
+	if top != "":
+		Mk.box(r, Vector3(minf(length, 1.2), 0.16, 0.01), Vector3(length / 2.0, h + 0.1, 0.02), Mk.mat(Color("#2f6fd0"), 0.5))
+		_text(r, top, Vector3(length / 2.0, h + 0.1, 0.026), 70, Color.WHITE, Mk.font_b, 0.0011)
+
+
+## Render layer 4 for the inside of 골목 슈퍼 (after _outside_only put everything on 3), and no other
+## light reaches it.
+func _super_layers() -> void:
+	_set_layer(_su_in, SU_LAYER)
+	for l in _su_lights:
+		(l as Light3D).light_cull_mask = SU_LAYER
+
+
+func _set_layer(nd: Node, layer: int) -> void:
+	if nd is VisualInstance3D and not (nd is Light3D):
+		(nd as VisualInstance3D).layers = layer
+	for c in nd.get_children():
+		_set_layer(c, layer)
+
+
+## Every other light leaves layer 4 alone (the shop's and street lights would shine through the walls).
+func _lights_skip_super(nd: Node) -> void:
+	if nd is Light3D and not _su_lights.has(nd):
+		(nd as Light3D).light_cull_mask &= ~SU_LAYER
+	for c in nd.get_children():
+		_lights_skip_super(c)
+
+
+## Automatic door: open while anyone stands near it, shut a moment after.
+func super_door_tick(points: Array, dt: float) -> void:
+	if _su_leaves.is_empty():
+		return
+	var near := false
+	for p in points:
+		var v: Vector3 = p
+		if v.x > 6.0 and v.x < 7.9 and v.z > 3.75 and v.z < 5.75:
+			near = true
+	if near:
+		_su_hold = 0.8
+	else:
+		_su_hold -= dt
+	var want := _su_hold > 0.0
+	if want and _su_open < 0.01:
+		Sfx.play("door", -14.0, 1.6)
+	_su_open = move_toward(_su_open, 1.0 if want else 0.0, dt * 2.2)
+	var e := _su_open * _su_open * (3.0 - 2.0 * _su_open)
+	for lv in _su_leaves:
+		(lv[0] as Node3D).position.x = lerpf(float(lv[1]), float(lv[2]), e)
+	_su_block.collision_layer = 0 if _su_open > 0.85 else 8
+
+
+## Ding-dong as you step in.
+func super_bell() -> void:
+	Sfx.play("chime", -10.0, 1.25)
 
 
 ## A row of goods on a shelf from x0 to x1 (boxes, cup noodles, snack bags) at most hmax tall.
@@ -4792,8 +5106,8 @@ func _eps_room(o: Vector3) -> void:
 	for sz in [-1.25, 1.25]:
 		Mk.box(self, Vector3(2.1, 2.6, 0.1), c + Vector3(0.05, 1.3, sz), paint)
 	_block(Vector3(0.2, 3.0, 2.8), c + Vector3(1.1, 1.5, 0))
-	_block(Vector3(2.4, 3.0, 0.2), c + Vector3(0, 1.5, -1.3))
-	_block(Vector3(2.4, 3.0, 0.2), c + Vector3(0, 1.5, 1.3))
+	_block(Vector3(2.1, 3.0, 0.2), c + Vector3(0.15, 1.5, -1.3))
+	_block(Vector3(2.1, 3.0, 0.2), c + Vector3(0.15, 1.5, 1.3))
 	# batten light
 	Mk.box(self, Vector3(0.1, 0.05, 1.2), c + Vector3(-0.2, 2.575, 0), Mk.mat(Color("#eceae4"), 0.5))
 	Mk.box(self, Vector3(0.05, 0.012, 1.14), c + Vector3(-0.2, 2.546, 0), Mk.glow(Color("#f2f6ff"), 2.2))
@@ -4832,7 +5146,7 @@ func _eps_room(o: Vector3) -> void:
 	Mk.cyl(self, 0.08, 0.072, hy + Vector3(-0.05, 0.82, 0.02), Mk.mat(Color("#b8322e"), 0.5), Vector3(90, 0, 0), -1.0, 18)
 	Mk.cyl(self, 0.03, 0.12, hy + Vector3(0.22, 0.7, 0.0), Mk.mat(Color("#c9a24a"), 0.3, 0.8), Vector3.ZERO, -1.0, 12)
 	Mk.cyl(self, 0.016, 0.16, hy + Vector3(0.22, 0.86, 0.0), Mk.mat(Color("#2b2d31"), 0.5), Vector3.ZERO, 0.026, 12)
-	_block(Vector3(0.75, 1.7, 0.25), hy + Vector3(0, 0.85, 0))
+	_block(Vector3(0.75, 1.7, 0.2), hy + Vector3(0, 0.85, -0.02))
 	# sprinkler riser: alarm valve with gauges, gate valve with its wheel, drain
 	var rp := o + Vector3(4.1, 0, -0.27)
 	Mk.cyl(self, 0.05, 2.6, rp + Vector3(0, 1.3, 0), red, Vector3.ZERO, -1.0, 18)
@@ -4980,9 +5294,8 @@ func _street_props() -> void:
 	# the alley is walkable for everyone since 1.13 (main.gd "exit"): its edges and the bigger things in it
 	_block(Vector3(18.0, 3.0, 0.3), Vector3(0.3, 1.5, 9.45))
 	_block(Vector3(0.3, 3.0, 5.4), Vector3(-7.6, 1.5, 7.0))
-	_block(Vector3(0.3, 3.0, 5.4), Vector3(8.4, 1.5, 7.0))
+	_block(Vector3(0.3, 3.0, 4.85), Vector3(8.4, 1.5, 7.275))
 	_block(Vector3(3.4, 3.0, 0.3), Vector3(-6.45, 1.5, 4.75))
-	_block(Vector3(3.8, 3.0, 0.3), Vector3(6.95, 1.5, 4.75))
 	for bp in [Vector3(0.0, 1.5, 5.6), Vector3(-4.4, 1.5, 5.7)]:
 		_block(Vector3(0.2, 3.0, 0.2), bp)
 	_block(Vector3(1.85, 1.3, 0.55), Vector3(-2.85, 0.65, 5.22))

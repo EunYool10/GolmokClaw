@@ -1,17 +1,17 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "골목 포장마차 · 음식 도감 · 골목 새 단장 · 카메라 3대 추가",
+  "notes": "골목 슈퍼 들어가기 · 계절 메뉴 · 오늘의 할 일 · 녹화 다시 보기 · 같이 먹기",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.13.0/GolmokClaw-1.13.0-windows.zip",
-      "sha256": "a88ac01c5270486d85e44a2dce740c7db886d5bbd0c1a857918c38916b9884ec",
-      "size": 52989595
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.0/GolmokClaw-1.14.0-windows.zip",
+      "sha256": "32b6f3240c2a6892444ef8d08c9bfd6e6bf0d43f56ac6f444af7117de96f339d",
+      "size": 53032600
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.13.0/GolmokClaw-1.13.0.apk",
-      "sha256": "46b84bf8c2af5f6468b06a1311f6062a81d03018552ddcadb5a665d1a90ca0af",
-      "size": 41702960
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.0/GolmokClaw-1.14.0.apk",
+      "sha256": "9dd5db8a61fcac544ca33ec4e60260c1ff209000b75d622d9bd8aa19da5b2c08",
+      "size": 41744071
     }
   }
 }

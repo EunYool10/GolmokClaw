@@ -8,6 +8,9 @@ const LAYER_SELF := 1 << 19
 const LAYER_MIRROR := 1 << 18
 ## 내 이름표: 내 눈과 CCTV에는 안 보이고 거울에만 보인다 (CCTV에서는 이름표 방향이 맞지 않는다).
 const LAYER_SELF_TAG := 1 << 17
+## 1.14.0: 손에 든 음식(내 눈에만 보임), 녹화 다시 보기 속 사람(상황실 화면에만 보임).
+const LAYER_FP := 1 << 16
+const LAYER_REC := 1 << 15
 const RANGE := 6.0
 
 var size := Vector2.ONE
@@ -37,7 +40,7 @@ func _ready() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp)
 	mcam = Camera3D.new()
-	mcam.cull_mask = 0xFFFFF & ~LAYER_MIRROR
+	mcam.cull_mask = 0xFFFFF & ~(LAYER_MIRROR | LAYER_FP | LAYER_REC)
 	mcam.projection = Camera3D.PROJECTION_FRUSTUM
 	vp.add_child(mcam)
 	var mat := StandardMaterial3D.new()

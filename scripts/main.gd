@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.13.0"
+const VERSION := "1.14.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -110,6 +110,12 @@ const PROMPTS := {
 	"vend": [["E"], "음료 자판기"],
 	"cart": [["E"], "포장마차에서 사 먹기"],
 	"svend": [["E"], "음료 사기"],
+	"su_snack": [["E"], "과자 고르기"],
+	"su_fridge": [["E"], "냉장고에서 고르기"],
+	"su_case": [["E"], "삼각김밥 고르기"],
+	"su_ramen": [["E"], "컵라면 먹기"],
+	"su_ice": [["E"], "아이스크림 고르기"],
+	"todo": [["E"], "오늘의 할 일 보기"],
 	"water": [["E"], "정수기 물 마시기"],
 	"sofa": [["E"], "소파에 앉아 쉬기"],
 	"badges": [["E"], "배지 판 보기"],
@@ -134,7 +140,7 @@ const GATE_MSG := {
 	"up": "도감 %d종! STAFF 상위 키를 받았어요. 2층 문이 열려요",
 	"dev": "도감 %d종! 지하 창고 안쪽 문이 열려요",
 }
-const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목"}
+const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목", "super": "골목 슈퍼"}
 const WEATHER_NAME := {"clear": "맑음", "cloudy": "흐림", "rain": "비", "snow": "눈"}
 const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
 ## Seoul's weather now (no key needed); only fixed coordinates are sent.
@@ -157,6 +163,7 @@ var spot_omni: Array = []
 var machines: Array = []
 var together: Together
 var dex: Dex
+var rec: Recorder
 var machine: Machine
 var shelf: Shelf
 var eggbook: EggBook
@@ -209,6 +216,7 @@ var cursor_mark: Label3D
 var _detail_list: Array = []
 var _detail_i := 0
 var _moving := false
+var _held: MeshInstance3D
 var _welcomed := false
 var _time := 0.0
 var _lcd_t := 0.0
@@ -292,7 +300,7 @@ func _ready() -> void:
 	cam.fov = 70.0
 	cam.near = 0.03
 	cam.far = 30.0
-	cam.cull_mask = 0xFFFFF & ~(Mirror.LAYER_SELF | Mirror.LAYER_SELF_TAG)  # 내 캐릭터와 이름표는 거울에만 보인다
+	cam.cull_mask = 0xFFFFF & ~(Mirror.LAYER_SELF | Mirror.LAYER_SELF_TAG | Mirror.LAYER_REC)  # 내 캐릭터와 이름표는 거울에만, 녹화 속 사람은 상황실 화면에만 보인다
 	add_child(cam)
 	cam.current = true
 	hud = Hud.new()
@@ -308,6 +316,9 @@ func _ready() -> void:
 	dex = Dex.new()
 	dex.main = self
 	hud.add_child(dex)
+	rec = Recorder.new()
+	rec.main = self
+	add_child(rec)
 	if hud.touch != null:
 		hud.touch.pressed.connect(_touch_btn)
 		hud.touch.look.connect(_touch_look)
@@ -352,6 +363,7 @@ func _ready() -> void:
 	wt.autostart = true
 	wt.timeout.connect(_fetch_weather)
 	add_child(wt)
+	floors._lights_skip_super(self)
 	if testing:
 		var at: Node = load("res://scripts/autotest.gd").new()
 		add_child(at)
@@ -1221,7 +1233,7 @@ static func _short_place(g: Variant) -> String:
 func _outside_changed() -> void:
 	_set_board()
 	if mode != "intro":
-		Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0}.get(area, -80.0))
+		Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0}.get(area, -80.0))
 
 
 # --- modes and camera ------------------------------------------------------------
@@ -1280,6 +1292,8 @@ func _leave_machine() -> void:
 
 func _enter_inspect(what: String) -> void:
 	inspect = what
+	if what == "cctv":
+		_todo("cctv")
 	_set_mode("inspect")
 
 
@@ -1356,6 +1370,11 @@ func _process(dt: float) -> void:
 			Save.give_coins(got)
 			Sfx.play("coin", 0.0, 1.15 if got == 1 else 0.9)
 			hud.toast_msg("바닥에 떨어진 %s 코인 %d개를 주웠어요" % ["금빛" if got > 1 else "", got] if got > 1 else "바닥에 떨어진 코인을 주웠어요", 2.5)
+	var pts: Array = [player.global_position]
+	for a in together.avatars.values():
+		if (a as Node3D).visible:
+			pts.append((a as Node3D).global_position)
+	floors.super_door_tick(pts, dt)
 	var ar := floors.area_of(player.global_position)
 	if ar != area:
 		area = ar
@@ -1696,7 +1715,7 @@ func _touch_btn(id: String) -> void:
 			floors.ac_press(id.substr(3))
 		"ac_mode":
 			floors.ac_press("mode+")
-		"cc_prev", "cc_next", "cc_l", "cc_r", "cc_u", "cc_d", "cc_zoom", "cc_home":
+		"cc_prev", "cc_next", "cc_l", "cc_r", "cc_u", "cc_d", "cc_zoom", "cc_home", "cc_rec", "cc_b15", "cc_f15", "cc_fast", "cc_slow", "cc_follow":
 			floors.ctrl.press(id.substr(3))
 		"eps_prev", "eps_next", "eps_flip":
 			floors.eps.press(id.substr(4))
@@ -1846,8 +1865,8 @@ func _use(id: String) -> void:
 			_capsule(floors.up.caps[_focus_machine()])
 		"booth":
 			arcade.booth_use()
-		"prize", "vend", "cart", "svend":
-			Sfx.play("click")
+		"prize", "vend", "cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice", "todo":
+			Sfx.play("click" if kind != "todo" else "rustle")
 			_pause(kind)
 		"punch", "rhythm":
 			_enter_inspect(kind)
@@ -2299,8 +2318,26 @@ func _show_card() -> void:
 	hud.paper.show_card(Save.card(), int(Save.data.cards))
 
 
+## 오늘의 할 일 (1.14.0): 끝난 일과 코인을 알려 준다.
+func _todo(kind: String, n := 1) -> void:
+	var r := Save.todo_event(kind, n)
+	var dn: Array = r.done
+	for i in dn.size():
+		var msg := "오늘의 할 일 끝! %s · 코인 %d개" % [dn[i], Save.TODO_GIFT]
+		get_tree().create_timer(2.0 + i * 2.6, true).timeout.connect(func() -> void:
+			Sfx.play("stamp")
+			hud.toast_msg(msg, 2.8))
+	if bool(r.all):
+		get_tree().create_timer(2.2 + dn.size() * 2.6, true).timeout.connect(func() -> void:
+			Sfx.play("chime")
+			hud.toast_msg("오늘의 할 일을 다 했어요! 코인 %d개를 더 드려요" % Save.TODO_ALL, 4.0))
+	if dn.size() > 0:
+		floors.refresh_todo()
+
+
 ## Counts something for the 도장 카드 and shows any stamp it earned.
 func _card(kind: String, n := 1, value := -1) -> void:
+	_todo(kind, n)
 	var r := Save.card_event(kind, n, value)
 	var st: Array = r.stamped
 	for i in st.size():
@@ -2413,8 +2450,12 @@ func _area_changed() -> void:
 	var nm: String = AREA_NAME.get(area, "")
 	if mode != "machine":
 		hud.menu_sub.text = "골목 뽑기방" + ((" · " + nm) if nm != "" else "")
-	Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0}.get(area, -80.0))
+	Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0}.get(area, -80.0))
 	floors.ctrl.set_active(area == "f3")
+	if area == "street":
+		_todo("street")
+	if area == "super":
+		floors.super_bell()
 	if area == "dev" and not bool(Save.data.dev):
 		Save.data.dev = true
 		Save.give_coins(Save.DEV_GIFT)
@@ -2681,6 +2722,9 @@ func _on_act(a: String) -> void:
 	if a.begins_with("eat:"):
 		_eat(a.substr(4))
 		return
+	if a.begins_with("treat:"):
+		_eat(a.substr(6), true)
+		return
 	match a:
 		"view":
 			_toggle_view()
@@ -2810,6 +2854,8 @@ func _on_act(a: String) -> void:
 		"dex":
 			hud.hide_menu()
 			dex.open(true)
+		"todo":
+			hud.show_menu("todo")
 		"my_look":
 			hud.page_note = ""
 			hud.looks_back = "main"
@@ -2934,17 +2980,25 @@ func _ac_key(e: InputEvent) -> bool:
 	return false
 
 
-## 골목 포장마차 · 가게 앞 자판기 (1.13.0): 코인을 내고 먹으면 음식 도감에 들어간다.
-func _eat(id: String) -> void:
+## 골목 포장마차 · 가게 앞 자판기 (1.13.0), 골목 슈퍼 (1.14.0): 코인을 내고 먹으면 음식 도감에 들어간다.
+## treat: 같이 놀기 방 사람 모두에게 하나씩 (한턱 쏘기) — 값은 사람 수만큼.
+func _eat(id: String, treat := false) -> void:
 	var t := Food.by_id(id)
 	if t.is_empty():
 		return
 	var where := str(t.where)
-	var price := int(t.price)
+	var page := where if where != "super" else "su_" + str(t.get("spot", ""))
+	if not Food.open_now(t):
+		Sfx.play("fail")
+		hud.page_note = "%s 지금은 안 팔아요. %s 나와요." % [_josa(str(t.name), "은", "는"), Food.when(t)]
+		hud.show_menu(page, "", "eat:" + id)
+		return
+	var friends := together.eat_friends() if treat else 0
+	var price := int(t.price) * (1 + friends)
 	if price > 0 and not Save.pay(price):
 		Sfx.play("fail")
 		hud.page_note = "코인이 모자라요. (코인 %d개 필요)" % price
-		hud.show_menu(where, "", "eat:" + id)
+		hud.show_menu(page, "", ("treat:" if treat else "eat:") + id)
 		return
 	_unpause()
 	Sfx.play("coin" if price > 0 else "click")
@@ -2953,14 +3007,60 @@ func _eat(id: String) -> void:
 		await get_tree().create_timer(0.35).timeout
 		Sfx.play("clunk", -4.0, 1.3)
 	var first := Food.eat(id)
-	var verb := "마셨어요" if where != "cart" or id == "food_soup" else "먹었어요"
-	var msg := "%s %s. %s" % [_josa(str(t.name)), verb, str(t.get("taste", ""))]
+	var msg := "%s %s. %s" % [_josa(str(t.name)), "마셨어요" if Food.is_drink(t) else "먹었어요", str(t.get("taste", ""))]
+	if friends > 0:
+		msg = "같이 있는 %d명에게 한턱 쐈어요! " % friends + msg
 	if first:
 		msg += " · 음식 도감에 새로 들어갔어요 (%d / %d)" % [Food.tried(), Food.ITEMS.size()]
 		if Food.tried() == Food.ITEMS.size():
 			msg += " · 음식 도감을 다 채웠어요!"
 			Sfx.play("chime")
 	hud.toast_msg(msg, 4.0)
+	_after_eat(id, friends > 0)
+
+
+## After eating or drinking anything: it is in your hand for a moment, friends see it, the 녹화 notes
+## it, 음식 도감 보상 and 오늘의 할 일.
+func _after_eat(id: String, treat := false) -> void:
+	var t := Food.by_id(id)
+	_hold_food(id)
+	together.on_eat(id, treat)
+	rec.event("%s %s" % [_josa(str(t.get("name", "")), "을", "를"), "마셨어요" if Food.is_drink(t) else "먹었어요"])
+	var fm := Save.food_miles()
+	for i in fm.size():
+		var m: Array = fm[i]
+		var full := int(m[0]) == Food.ITEMS.size()
+		var line := ("음식 도감을 다 채웠어요! 골목 단골 보상으로 코인 %d개를 드려요" % int(m[1])) if full else ("음식 도감 %d가지 달성! 코인 %d개를 드려요" % [int(m[0]), int(m[1])])
+		get_tree().create_timer(4.2 + i * 2.8, true).timeout.connect(func() -> void:
+			Sfx.play("chime")
+			hud.toast_msg(line, 3.6))
+	_todo("eat")
+	if str(t.get("where", "")) == "super":
+		_todo("super")
+
+
+## The food in your hand for a moment: up to your mouth, then gone (only your own eyes see it).
+func _hold_food(id: String) -> void:
+	if _held != null:
+		_held.queue_free()
+	var mi := MeshInstance3D.new()
+	mi.mesh = Food.mesh(id)
+	mi.layers = Mirror.LAYER_FP
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sz := mi.mesh.get_aabb().size
+	var s := clampf(0.1 / maxf(maxf(sz.x, sz.y), 0.04), 0.5, 1.2)
+	var h := sz.y * s
+	mi.scale = Vector3.ONE * s
+	mi.position = Vector3(0.16, -0.36, -0.45)
+	mi.rotation_degrees = Vector3(10, -18, 0)
+	cam.add_child(mi)
+	_held = mi
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "position", Vector3(0.12, -0.12 - h * 0.5, -0.4), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.1)
+	tw.tween_property(mi, "position", Vector3(0.04, -0.06 - h * 0.5, -0.24), 0.35).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(mi, "scale", Vector3.ONE * s * 0.2, 0.35)
+	tw.tween_callback(mi.queue_free)
 
 
 func _josa(word: String, a := "을", b := "를") -> String:

@@ -174,6 +174,7 @@ func open(menu := false) -> void:
 	visible = true
 	_show_cat(cat)
 	Sfx.play("click")
+	main._todo("dex")
 
 
 func close_dex() -> void:
@@ -225,7 +226,8 @@ func _show_cat(c: String) -> void:
 		_tabs.add_child(b)
 	_count.text = "모은 인형  %d / %d종   " % [Save.kinds(), Plush.TYPES.size()]
 	if c == "food":
-		_count.text = "먹어 본 음식  %d / %d가지   " % [Food.tried(), Food.ITEMS.size()]
+		var nx := Save.food_next()
+		_count.text = "먹어 본 음식  %d / %d가지" % [Food.tried(), Food.ITEMS.size()] + ("  ·  다음 보상 %d가지 → 코인 %d개   " % [int(nx[0]), int(nx[1])] if not nx.is_empty() else "  ·  보상을 다 받았어요   ")
 	for ch in _grid.get_children():
 		ch.queue_free()
 	_tex_nodes.clear()

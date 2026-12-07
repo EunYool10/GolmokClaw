@@ -147,7 +147,7 @@ function enter(peer, room) {
   const ps = [...room.players.values()].filter((p) => p !== peer).map(info);
   const lk = {};
   for (const [k, id] of room.locks) lk[k] = id;
-  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed, ch: CFG.CHAT, vo: CFG.VOICE });
+  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed, ch: CFG.CHAT, vo: CFG.VOICE, ea: true });
   cast(room, { t: "pj", ...info(peer) }, peer);
 }
 
@@ -306,6 +306,11 @@ function relay(peer, room, m) {
     case "win":
       if (!Number.isInteger(m.k) || m.k < 0 || m.k >= 32) return;
       cast(room, { t: "win", id: peer.id, k: m.k, n: cleanName(m.n, 16, "인형") }, peer);
+      return;
+    case "eat":
+      // 같이 먹기 (1.4.0): 무엇을 먹는지, 한턱이면 방 사람 모두에게
+      if (typeof m.f !== "string" || !/^food_[a-z]{2,16}$/.test(m.f)) return;
+      cast(room, { t: "eat", id: peer.id, f: m.f, tr: m.tr === true }, peer);
       return;
   }
 }

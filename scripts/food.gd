@@ -3,8 +3,19 @@ extends RefCounted
 ## 음식 도감 (1.13.0): 골목 포장마차와 가게 앞 자판기에서 사 먹은 것, 2층 쉼터 자판기 음료.
 ## Save.data.food = {id: 먹은 횟수}. 쉼터 음료는 예전 기록(Save.data.drinks)에 있어도 먹어 본 것으로 친다.
 ## 전체 도감의 "음식" 칸에 나오고, 그림은 mesh() 가 Mk 부품으로 만든다.
+## 1.14.0: 포장마차의 계절 메뉴(season) · 시간 메뉴(time), 골목 슈퍼(spot = 진열대마다 다른 메뉴).
 
-const WHERE := {"cart": "골목 포장마차", "svend": "가게 앞 자판기", "lounge": "2층 쉼터 자판기"}
+const WHERE := {"cart": "골목 포장마차", "svend": "가게 앞 자판기", "lounge": "2층 쉼터 자판기", "super": "골목 슈퍼"}
+## 골목 슈퍼 안의 자리 → 메뉴 이름. 메뉴 쪽 이름은 "su_" + 자리.
+const SPOTS := {"snack": "과자 진열대", "fridge": "음료 냉장고", "case": "삼각김밥 칸", "ramen": "컵라면 · 뜨거운 물", "ice": "아이스크림 냉동고"}
+const SEASON := {"spring": [3, 4, 5], "summer": [6, 7, 8], "autumn": [9, 10, 11], "winter": [12, 1, 2]}
+const SEASON_NAME := {"spring": "봄", "summer": "여름", "autumn": "가을", "winter": "겨울"}
+## 시간 메뉴: [시작 시, 끝 시) — 밤은 자정을 넘어간다.
+const TIME := {"morning": [6, 11], "night": [20, 4]}
+const TIME_NAME := {"morning": "아침 6시~11시", "night": "밤 8시~새벽 4시"}
+## 시험용: 0 / -1 이 아니면 이 달 · 이 시각으로 친다.
+static var force_month := 0
+static var force_hour := -1
 
 const ITEMS := [
 	{"id": "food_odeng", "name": "오뎅", "where": "cart", "price": 1, "taste": "뜨끈하고 쫄깃해요",
@@ -47,6 +58,38 @@ const ITEMS := [
 		"desc": "2층 쉼터 자판기의 탄산수예요. 톡 쏘고 시원해요."},
 	{"id": "food_rice", "name": "식혜", "where": "lounge", "price": 1, "drink": "rice",
 		"desc": "2층 쉼터 자판기의 식혜예요. 밥알이 동동 떠 있어요."},
+	{"id": "food_skewer", "name": "떡꼬치", "where": "cart", "price": 1, "season": "spring", "taste": "달짝지근하고 쫄깃해요",
+		"desc": "봄에만 나오는 떡꼬치예요. 작은 떡을 꼬치에 꿰어 굽고 빨간 양념을 발랐어요."},
+	{"id": "food_slush", "name": "슬러시", "where": "cart", "price": 1, "season": "summer", "taste": "머리가 띵할 만큼 시원해요",
+		"desc": "여름에만 나오는 파란 슬러시예요. 빨대로 천천히 마셔요."},
+	{"id": "food_chestnut", "name": "군밤", "where": "cart", "price": 2, "season": "autumn", "taste": "고소하고 포근해요",
+		"desc": "가을에만 나오는 군밤이에요. 갈색 종이봉투에 담아 줘요."},
+	{"id": "food_bungeo", "name": "붕어빵", "where": "cart", "price": 1, "season": "winter", "taste": "겉은 바삭, 속은 달콤한 팥이에요",
+		"desc": "겨울에만 나오는 붕어빵이에요. 붕어 모양 틀에서 구워 팥을 넣었어요."},
+	{"id": "food_hotteok", "name": "호떡", "where": "cart", "price": 1, "season": "winter", "taste": "꿀이 뜨거우니 조심해요",
+		"desc": "겨울에만 나오는 호떡이에요. 속에 흑설탕 꿀이 들어 있어서 종이컵에 받쳐 줘요."},
+	{"id": "food_toast", "name": "길거리 토스트", "where": "cart", "price": 2, "time": "morning", "taste": "달걀이 폭신하고 달콤해요",
+		"desc": "아침에만 굽는 토스트예요. 버터에 구운 식빵 사이에 달걀부침과 양배추를 넣었어요."},
+	{"id": "food_udon", "name": "우동", "where": "cart", "price": 2, "time": "night", "taste": "국물이 시원하고 면이 통통해요",
+		"desc": "밤에만 끓여 주는 우동 한 그릇이에요. 어묵 한 장과 파를 올렸어요."},
+	{"id": "food_chips", "name": "감자칩", "where": "super", "spot": "snack", "price": 1, "taste": "바삭하고 짭짤해요",
+		"desc": "골목 슈퍼 과자 진열대의 감자칩 한 봉지예요."},
+	{"id": "food_cookie", "name": "초코 과자", "where": "super", "spot": "snack", "price": 1, "taste": "달콤하고 부드러워요",
+		"desc": "골목 슈퍼 과자 진열대의 초코 과자 한 상자예요. 동그란 과자가 들어 있어요."},
+	{"id": "food_kimbap", "name": "삼각김밥", "where": "super", "spot": "case", "price": 1, "taste": "김이 바삭하고 밥이 든든해요",
+		"desc": "골목 슈퍼 삼각김밥 칸의 참치마요 삼각김밥이에요. 비닐을 1, 2, 3 순서로 벗겨요."},
+	{"id": "food_ramen", "name": "컵라면", "where": "super", "spot": "ramen", "price": 2, "taste": "후루룩, 국물까지 다 마셨어요",
+		"desc": "골목 슈퍼에서 산 컵라면이에요. 계산대 옆 정수기에서 뜨거운 물을 붓고 3분 기다려요."},
+	{"id": "food_yogurt", "name": "요구르트", "where": "super", "spot": "fridge", "price": 1, "taste": "새콤달콤 한 모금이에요",
+		"desc": "골목 슈퍼 음료 냉장고의 작은 요구르트예요."},
+	{"id": "food_milk", "name": "흰 우유", "where": "super", "spot": "fridge", "price": 1, "taste": "고소하고 시원해요",
+		"desc": "골목 슈퍼 음료 냉장고의 흰 우유 한 팩이에요."},
+	{"id": "food_icebar", "name": "막대 아이스크림", "where": "super", "spot": "ice", "price": 1, "taste": "사각사각 시원해요",
+		"desc": "골목 슈퍼 앞 냉동고의 딸기 막대 아이스크림이에요."},
+	{"id": "food_cone", "name": "콘 아이스크림", "where": "super", "spot": "ice", "price": 2, "taste": "바닐라에 초코가 듬뿍이에요",
+		"desc": "골목 슈퍼 앞 냉동고의 콘 아이스크림이에요. 과자 콘 위에 초코를 뿌렸어요."},
+	{"id": "food_tube", "name": "튜브 아이스크림", "where": "super", "spot": "ice", "price": 1, "taste": "쭉쭉 짜 먹어요",
+		"desc": "골목 슈퍼 앞 냉동고의 포도맛 튜브 아이스크림이에요. 손으로 녹여 가며 짜 먹어요."},
 ]
 
 static var _cache := {}
@@ -74,10 +117,69 @@ static func items() -> Array:
 	return out
 
 
+## Everything sold at a place: "cart", "svend", "lounge", or a spot in the 골목 슈퍼 ("su_snack" …).
 static func sold_at(where: String) -> Array:
 	var out: Array = []
 	for t in items():
-		if str(t.where) == where:
+		if where.begins_with("su_"):
+			if str(t.where) == "super" and str(t.get("spot", "")) == where.substr(3):
+				out.append(t)
+		elif str(t.where) == where:
+			out.append(t)
+	return out
+
+
+static func is_drink(t: Dictionary) -> bool:
+	return str(t.get("where", "")) in ["svend", "lounge"] or str(t.get("spot", "")) == "fridge" or str(t.get("id", "")) in ["food_soup", "food_slush"]
+
+
+static func month_now() -> int:
+	return force_month if force_month > 0 else int(Time.get_datetime_dict_from_system().month)
+
+
+static func hour_now() -> int:
+	return force_hour if force_hour >= 0 else int(Time.get_datetime_dict_from_system().hour)
+
+
+static func season_now() -> String:
+	var m := month_now()
+	for s in SEASON:
+		if (SEASON[s] as Array).has(m):
+			return str(s)
+	return "winter"
+
+
+static func _in_time(k: String, h: int) -> bool:
+	var r: Array = TIME[k]
+	if int(r[0]) < int(r[1]):
+		return h >= int(r[0]) and h < int(r[1])
+	return h >= int(r[0]) or h < int(r[1])
+
+
+## Whether it is on sale right now (계절 메뉴 · 시간 메뉴; everything else always).
+static func open_now(t: Dictionary) -> bool:
+	if t.has("season"):
+		return (SEASON[str(t.season)] as Array).has(month_now())
+	if t.has("time"):
+		return _in_time(str(t.time), hour_now())
+	return true
+
+
+## "겨울(12~2월)에만" / "밤 8시~새벽 4시에만" / "".
+static func when(t: Dictionary) -> String:
+	if t.has("season"):
+		var ms: Array = SEASON[str(t.season)]
+		return "%s(%d~%d월)에만" % [SEASON_NAME[str(t.season)], int(ms[0]), int(ms[2])]
+	if t.has("time"):
+		return str(TIME_NAME[str(t.time)]) + "에만"
+	return ""
+
+
+## The cart's 계절 · 시간 menu that is on now, for the little board ("겨울 메뉴\n붕어빵 1코인 …").
+static func special_now() -> Array:
+	var out: Array = []
+	for t in sold_at("cart"):
+		if (t.has("season") or t.has("time")) and open_now(t):
 			out.append(t)
 	return out
 
@@ -113,6 +215,11 @@ static func eat(id: String) -> bool:
 
 static func place(t: Dictionary) -> String:
 	var p := str(WHERE.get(str(t.get("where", "")), ""))
+	if t.has("spot"):
+		p += " " + str(SPOTS.get(str(t.spot), ""))
+	var w := when(t)
+	if w != "":
+		p += " · " + w
 	var price := int(t.get("price", 0))
 	return p + (" · 코인 %d개" % price if price > 0 else " · 그냥 줘요")
 
@@ -175,6 +282,98 @@ static func mesh(id: String) -> ArrayMesh:
 			_can(root, Color("#7fc8e8"), Color("#f3fbff"), 0.12)
 		"food_rice":
 			_can(root, Color("#e9d7a6"), Color("#7a5a2a"), 0.11)
+		"food_skewer":
+			Mk.cyl(root, 0.0028, 0.25, Vector3(0, 0.125, 0), Mk.mat(Color("#d9c08a"), 0.8), Vector3.ZERO, -1.0, 6)
+			var sauce2 := Mk.mat(Color("#c42f1c"), 0.25)
+			for k in 6:
+				Mk.cyl(root, 0.0105, 0.05, Vector3(0, 0.045 + k * 0.022, 0), sauce2, Vector3(0, k * 30.0, 90), -1.0, 12)
+			for k in 10:
+				Mk.sph(root, 0.0022, Vector3((k % 3 - 1) * 0.012, 0.05 + k * 0.012, 0.0105), Mk.mat(Color("#f2e3b8"), 0.6), Vector3(1, 0.6, 0.6), 6)
+		"food_slush":
+			var cup := Mk.glass(Color(0.92, 0.95, 1.0, 0.35))
+			Mk.cyl(root, 0.04, 0.12, Vector3(0, 0.06, 0), cup, Vector3.ZERO, 0.03, 22)
+			Mk.cyl(root, 0.036, 0.1, Vector3(0, 0.054, 0), Mk.mat(Color("#2f7fe0"), 0.3), Vector3.ZERO, 0.027, 22)
+			Mk.sph(root, 0.04, Vector3(0, 0.12, 0), Mk.glass(Color(0.92, 0.95, 1.0, 0.3)), Vector3(1, 0.55, 1), 18)
+			Mk.cyl(root, 0.004, 0.17, Vector3(0.008, 0.16, 0), Mk.mat(Color("#e8453f"), 0.4), Vector3(0, 0, -8), -1.0, 8)
+		"food_chestnut":
+			var kraft := Mk.mat(Color("#b48a5a"), 0.9)
+			Mk.box(root, Vector3(0.09, 0.08, 0.06), Vector3(0, 0.04, 0), kraft)
+			Mk.box(root, Vector3(0.092, 0.012, 0.062), Vector3(0, 0.074, 0), Mk.mat(Color("#a27a4c"), 0.9))
+			for k in 7:
+				var cp := Vector3(-0.03 + (k % 4) * 0.02, 0.085 + int(k / 4.0) * 0.012, -0.012 + (k % 2) * 0.022)
+				Mk.sph(root, 0.014, cp, Mk.mat(Color("#5a3320"), 0.45), Vector3(1, 0.85, 0.9), 12)
+				Mk.sph(root, 0.008, cp + Vector3(0, 0.008, 0.004), Mk.mat(Color("#e9cf96"), 0.7), Vector3(1, 0.5, 0.8), 8)
+		"food_bungeo":
+			Mk.box(root, Vector3(0.15, 0.003, 0.1), Vector3(0, 0.0015, 0), Mk.mat(Color("#f3ecd9"), 0.9))
+			var crust := Mk.mat(Color("#c8843a"), 0.55)
+			Mk.sph(root, 0.045, Vector3(-0.012, 0.016, 0), crust, Vector3(1.0, 0.34, 0.62), 18)
+			Mk.box(root, Vector3(0.035, 0.012, 0.045), Vector3(0.045, 0.012, 0), crust, Vector3(0, 0, 0))
+			for k in 3:
+				Mk.box(root, Vector3(0.002, 0.003, 0.03), Vector3(-0.03 + k * 0.014, 0.031, 0), Mk.mat(Color("#9a5a24"), 0.6), Vector3(0, 0, 0))
+			Mk.sph(root, 0.004, Vector3(-0.045, 0.024, 0.012), Mk.mat(Color("#5a3010"), 0.4), Vector3.ONE, 8)
+		"food_hotteok":
+			Mk.cyl(root, 0.045, 0.06, Vector3(0, 0.03, 0), Mk.mat(Color("#f4f2ec"), 0.8), Vector3.ZERO, 0.035, 22)
+			Mk.cyl(root, 0.052, 0.014, Vector3(0, 0.07, 0.006), Mk.mat(Color("#c98a3a"), 0.5), Vector3(62, 0, 0), -1.0, 24)
+			Mk.cyl(root, 0.03, 0.002, Vector3(0, 0.076, 0.012), Mk.mat(Color("#8a4a1c"), 0.3), Vector3(62, 0, 0), -1.0, 18)
+		"food_toast":
+			Mk.box(root, Vector3(0.14, 0.003, 0.12), Vector3(0, 0.0015, 0), Mk.mat(Color("#f3ecd9"), 0.9))
+			var bread := Mk.mat(Color("#e9c98a"), 0.8)
+			Mk.soft(root, Vector3(0.1, 0.016, 0.1), Vector3(0, 0.01, 0), bread, 0.006)
+			Mk.box(root, Vector3(0.096, 0.012, 0.096), Vector3(0, 0.024, 0), Mk.mat(Color("#f2c84a"), 0.5))
+			Mk.box(root, Vector3(0.09, 0.008, 0.09), Vector3(0.004, 0.033, 0), Mk.mat(Color("#a9d16b"), 0.6))
+			Mk.soft(root, Vector3(0.1, 0.016, 0.1), Vector3(0, 0.045, 0), bread, 0.006)
+			Mk.box(root, Vector3(0.1, 0.002, 0.1), Vector3(0, 0.0535, 0), Mk.mat(Color("#c98a3a"), 0.6))
+		"food_udon":
+			Mk.cyl(root, 0.075, 0.05, Vector3(0, 0.025, 0), Mk.mat(Color("#2b2b30"), 0.4), Vector3.ZERO, 0.045, 28)
+			Mk.cyl(root, 0.07, 0.004, Vector3(0, 0.046, 0), Mk.mat(Color("#c99a5a"), 0.2), Vector3.ZERO, -1.0, 28)
+			for k in 9:
+				Mk.cyl(root, 0.006, 0.08, Vector3(-0.03 + k * 0.007, 0.05, 0), Mk.mat(Color("#f3ecd9"), 0.5), Vector3(90, k * 17.0, 0), -1.0, 8)
+			Mk.cyl(root, 0.022, 0.005, Vector3(0.02, 0.054, 0.02), Mk.mat(Color("#f3e9e6"), 0.6), Vector3(8, 0, 0), -1.0, 16)
+			Mk.cyl(root, 0.012, 0.0055, Vector3(0.02, 0.0545, 0.02), Mk.mat(Color("#e87a96"), 0.6), Vector3(8, 0, 0), -1.0, 16)
+			for k in 6:
+				Mk.cyl(root, 0.004, 0.004, Vector3(-0.025 + k * 0.009, 0.053, -0.02 + (k % 2) * 0.01), Mk.mat(Color("#4f9a3a"), 0.6), Vector3.ZERO, -1.0, 8)
+			for k in 2:
+				Mk.cyl(root, 0.003, 0.2, Vector3(0.06, 0.06, -0.01 + k * 0.012), Mk.mat(Color("#c8a46a"), 0.7), Vector3(0, 0, 70), -1.0, 6)
+		"food_chips":
+			Mk.soft(root, Vector3(0.1, 0.14, 0.035), Vector3(0, 0.07, 0), Mk.mat(Color("#f2c84a"), 0.4), 0.012, Vector3.ZERO, 0.008)
+			Mk.box(root, Vector3(0.1, 0.035, 0.038), Vector3(0, 0.08, 0), Mk.mat(Color("#d8453f"), 0.4))
+			Mk.box(root, Vector3(0.1, 0.012, 0.012), Vector3(0, 0.142, 0), Mk.mat(Color("#e0b43a"), 0.4))
+			Mk.sph(root, 0.016, Vector3(0.025, 0.04, 0.019), Mk.mat(Color("#f6dc8a"), 0.6), Vector3(1, 1, 0.25), 10)
+		"food_cookie":
+			Mk.box(root, Vector3(0.12, 0.05, 0.08), Vector3(0, 0.025, 0), Mk.mat(Color("#c8323d"), 0.5))
+			Mk.box(root, Vector3(0.07, 0.02, 0.002), Vector3(0, 0.03, 0.0405), Mk.mat(Color("#f4f1ea"), 0.5))
+			for k in 3:
+				Mk.cyl(root, 0.022, 0.012, Vector3(-0.03 + k * 0.03, 0.056, 0), Mk.mat(Color("#5a3320"), 0.5), Vector3.ZERO, -1.0, 18)
+		"food_kimbap":
+			Mk.cyl(root, 0.055, 0.035, Vector3(0, 0.032, 0), Mk.mat(Color("#f6f4ee"), 0.6), Vector3(0, 90, 90), -1.0, 3)
+			Mk.box(root, Vector3(0.05, 0.035, 0.037), Vector3(0, 0.0175, 0), Mk.mat(Color("#1d2a20"), 0.5))
+			Mk.cyl(root, 0.057, 0.037, Vector3(0, 0.032, 0), Mk.glass(Color(0.95, 0.97, 1.0, 0.25)), Vector3(0, 90, 90), -1.0, 3)
+			Mk.box(root, Vector3(0.03, 0.012, 0.002), Vector3(0, 0.05, 0.019), Mk.mat(Color("#e8453f"), 0.5))
+		"food_ramen":
+			_cup(root, Color("#d8453f"), Color("#c9852f"))
+			Mk.box(root, Vector3(0.05, 0.002, 0.045), Vector3(0.012, 0.094, -0.03), Mk.mat(Color("#e9e6dc"), 0.4, 0.5), Vector3(-55, 0, 0))
+			for k in 2:
+				Mk.cyl(root, 0.0028, 0.18, Vector3(0.0, 0.1, -0.006 + k * 0.012), Mk.mat(Color("#e8dcc0"), 0.7), Vector3(0, 0, 78), -1.0, 6)
+		"food_yogurt":
+			Mk.cyl(root, 0.019, 0.04, Vector3(0, 0.02, 0), Mk.mat(Color("#f7efe2"), 0.4), Vector3.ZERO, -1.0, 18)
+			Mk.cyl(root, 0.014, 0.015, Vector3(0, 0.047, 0), Mk.mat(Color("#f7efe2"), 0.4), Vector3.ZERO, 0.019, 18)
+			Mk.cyl(root, 0.0145, 0.004, Vector3(0, 0.0565, 0), Mk.mat(Color("#d8453f"), 0.3, 0.6), Vector3.ZERO, -1.0, 18)
+			Mk.cyl(root, 0.0195, 0.012, Vector3(0, 0.022, 0), Mk.mat(Color("#e8453f"), 0.5), Vector3.ZERO, -1.0, 18)
+		"food_milk":
+			_carton(root, Color("#f6f6f2"), Color("#2f6fd0"))
+		"food_icebar":
+			Mk.box(root, Vector3(0.014, 0.06, 0.004), Vector3(0, 0.03, 0), Mk.mat(Color("#d9c08a"), 0.8))
+			Mk.soft(root, Vector3(0.05, 0.1, 0.022), Vector3(0, 0.1, 0), Mk.mat(Color("#f08aa8"), 0.4), 0.01)
+			Mk.soft(root, Vector3(0.052, 0.03, 0.024), Vector3(0, 0.135, 0), Mk.mat(Color("#f6d6de"), 0.4), 0.01)
+		"food_cone":
+			Mk.cyl(root, 0.03, 0.11, Vector3(0, 0.055, 0), Mk.mat(Color("#c98a3a"), 0.7), Vector3.ZERO, 0.004, 18)
+			Mk.cyl(root, 0.031, 0.05, Vector3(0, 0.085, 0), Mk.mat(Color("#2f4f9a"), 0.5), Vector3.ZERO, 0.022, 18)
+			Mk.sph(root, 0.032, Vector3(0, 0.118, 0), Mk.mat(Color("#f6efdc"), 0.5), Vector3(1, 0.8, 1), 18)
+			Mk.sph(root, 0.03, Vector3(0, 0.128, 0), Mk.mat(Color("#5a3320"), 0.4), Vector3(1, 0.45, 1), 18)
+		"food_tube":
+			Mk.cap(root, 0.022, 0.13, Vector3(0, 0.065, 0), Mk.mat(Color("#7a4aa8"), 0.35))
+			Mk.cyl(root, 0.012, 0.025, Vector3(0, 0.14, 0), Mk.mat(Color("#7a4aa8"), 0.35), Vector3.ZERO, 0.02, 12)
+			Mk.box(root, Vector3(0.046, 0.03, 0.003), Vector3(0, 0.07, 0.022), Mk.mat(Color("#f4f1ea"), 0.5))
 		_:
 			Mk.sph(root, 0.04, Vector3(0, 0.04, 0), Mk.mat(Color("#cccccc"), 0.5))
 	var m: ArrayMesh = Mk.merge(root).mesh

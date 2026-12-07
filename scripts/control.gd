@@ -32,6 +32,7 @@ const CAMS := [
 	["골목 슈퍼 앞", "housing", Vector3(8.82, 2.98, 4.86), Vector3(0, 0, 1), Vector3(4.0, 0.6, 7.6), 60.0],
 	["세탁소 앞", "housing", Vector3(-8.0, 2.98, 4.86), Vector3(0, 0, 1), Vector3(-2.2, 0.6, 7.8), 60.0],
 	["골목 포장마차", "bullet", Vector3(-2.4, 2.6, 9.6), Vector3(0, 0, -1), Vector3(1.0, 0.9, 7.2), 60.0],
+	["골목 슈퍼 안", "dome", Vector3(5.45, 2.19, 0.62), Vector3(0, -1, 0), Vector3(7.3, 0.8, 3.9), 170.0],
 ]
 ## The remote panel at the fifth desk: rows 0-10 are the breakers of EPS실, then the fire alarm and the
 ## alarm valve test, then (1.11.0) open every door / shut every door.
@@ -85,6 +86,10 @@ var _frame := 0
 var _sec := 0.0
 var _blink_t := 0.0
 var bsel := 0
+## 녹화 다시 보기 (1.14.0): 재생 중인지, 녹화 속 내 모습을 카메라가 따라가는지.
+var rp := false
+var follow := true
+var _follow_t := 0.0
 # 앞 벽 모니터: 같이 놀기 서버의 실제 상태 (서버 상태 화면과 같은 내용)
 var _srv_vp: SubViewport
 var _srv_cv: Control
@@ -222,6 +227,8 @@ func _camera(i: int) -> void:
 			tmax = 5.0
 	if at.z > 4.5 and absf(at.x) < 20.0:
 		fl._layer_all(root)
+	elif fl.area_of(at) == "super":
+		fl._set_layer(root, Floors.SU_LAYER)
 	var dir := ((c[4] as Vector3) - head.position).normalized()
 	# the feed
 	var vp := SubViewport.new()
@@ -231,7 +238,7 @@ func _camera(i: int) -> void:
 	vp.mesh_lod_threshold = 4.0
 	add_child(vp)
 	var cam := Camera3D.new()
-	cam.cull_mask = 0xFFFFF & ~Mirror.LAYER_SELF_TAG
+	cam.cull_mask = 0xFFFFF & ~(Mirror.LAYER_SELF_TAG | Mirror.LAYER_FP | Mirror.LAYER_REC)
 	cam.near = 0.02
 	cam.far = 30.0
 	vp.add_child(cam)
@@ -244,7 +251,8 @@ func _camera(i: int) -> void:
 	var tl := _osd(ov, "", Vector2(8, 5), HORIZONTAL_ALIGNMENT_RIGHT, Color.WHITE)
 	var rec := _osd(ov, "● REC", Vector2(8, 156), HORIZONTAL_ALIGNMENT_LEFT, Color("#ff5a4a"))
 	var pz := _osd(ov, "", Vector2(8, 156), HORIZONTAL_ALIGNMENT_RIGHT, Color("#ffd65a"))
-	var f := {"vp": vp, "cam": cam, "ov": ov, "head": head, "lens": lens_off, "tl": tl, "rec": rec, "pz": pz,
+	var ev := _osd(ov, "", Vector2(8, 134), HORIZONTAL_ALIGNMENT_CENTER, Color("#7dff9a"))
+	var f := {"vp": vp, "cam": cam, "ov": ov, "head": head, "lens": lens_off, "tl": tl, "rec": rec, "pz": pz, "ev": ev,
 		"yaw0": atan2(-dir.x, -dir.z), "pan": 0.0, "tilt0": rad_to_deg(asin(clampf(dir.y, -1.0, 1.0))), "zoom": 1,
 		"tmin": tmin, "tmax": tmax, "range": float(c[5])}
 	f.tilt = f.tilt0
@@ -289,6 +297,8 @@ func _aim(i: int) -> void:
 	cam.global_transform = Transform3D(b, head.position + b * (f.lens as Vector3))
 	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(BASE_FOV) / 2.0) / float(f.zoom)))
 	var pz: Label = f.pz
+	if rp:
+		return
 	if ins and i == sel:
 		if float(f.range) <= 0.0:
 			pz.text = "고정 카메라  ×%d" % int(f.zoom)
@@ -352,13 +362,19 @@ func set_active(on: bool) -> void:
 func on_mode(m: String, what: String) -> void:
 	var was := ins
 	ins = m == "inspect" and what == "cctv"
+	if not ins and rp:
+		_replay(false)
 	if ins != was:
 		_size(sel)
 		_aim(sel)
 
 
 func keys(pad: bool) -> Array:
-	var out: Array = [[["←", "↑", "↓", "→"], "방향 돌리기", ""], [["A"] if pad else ["E"], "다음 카메라", "cc_next"], [["LB"] if pad else ["PgUp"], "이전 카메라", "cc_prev"], [["Y"] if pad else ["C"], "확대", "cc_zoom"]]
+	if rp:
+		var rk: Array = [[["←", "→"], "15초 앞 · 뒤로", ""], [["↑", "↓"], "빠르게 · 멈춤", ""], [["A"] if pad else ["E"], "다음 카메라", "cc_next"],
+			[["RB"] if pad else ["F"], "따라가기 " + ("끄기" if follow else "켜기"), "cc_follow"], [["X"] if pad else ["R"], "실시간으로", "cc_rec"], [["B"] if pad else ["Q"], "돌아가기", "back"]]
+		return rk
+	var out: Array = [[["X"] if pad else ["R"], "녹화 다시 보기", "cc_rec"], [["←", "↑", "↓", "→"], "방향 돌리기", ""], [["A"] if pad else ["E"], "다음 카메라", "cc_next"], [["LB"] if pad else ["PgUp"], "이전 카메라", "cc_prev"], [["Y"] if pad else ["C"], "확대", "cc_zoom"]]
 	if not pad:
 		out.append([["F"], "처음 방향", "cc_home"])
 	out.append([["B"] if pad else ["Q"], "돌아가기", "back"])
@@ -366,11 +382,24 @@ func keys(pad: bool) -> Array:
 
 
 func touch_buttons() -> Array:
-	return [["cc_prev", "◀ 카메라"], ["cc_next", "카메라 ▶"], ["cc_l", "←"], ["cc_r", "→"], ["cc_u", "↑"], ["cc_d", "↓"], ["cc_zoom", "확대"], ["back", "돌아가기"]]
+	if rp:
+		return [["cc_b15", "◀ 15초"], ["cc_f15", "15초 ▶"], ["cc_slow", "느리게"], ["cc_fast", "빠르게"], ["cc_next", "카메라 ▶"], ["cc_follow", "따라가기"], ["cc_rec", "실시간"], ["back", "돌아가기"]]
+	return [["cc_rec", "녹화"], ["cc_prev", "◀ 카메라"], ["cc_next", "카메라 ▶"], ["cc_l", "←"], ["cc_r", "→"], ["cc_u", "↑"], ["cc_d", "↓"], ["cc_zoom", "확대"], ["back", "돌아가기"]]
 
 
 ## Keys at the console. True when the key was used here.
 func input(e: InputEvent) -> bool:
+	if (e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).physical_keycode == KEY_R) \
+			or (e is InputEventJoypadButton and e.is_action_pressed("coin")):
+		press("rec")
+		return true
+	if rp:
+		for p in [["m_left", "b15"], ["m_right", "f15"], ["m_fwd", "fast"], ["m_back", "slow"], ["take", "follow"], ["page_next", "follow"]]:
+			if e.is_action_pressed(p[0], true):
+				press(p[1])
+				return true
+			if e.is_action_released(p[0]):
+				return true
 	for p in [["use", "next"], ["page_next", "next"], ["page_prev", "prev"], ["view", "zoom"], ["take", "home"]]:
 		if e.is_action_pressed(p[0]):
 			press(p[1])
@@ -387,7 +416,24 @@ func input(e: InputEvent) -> bool:
 
 func press(k: String) -> void:
 	var f: Dictionary = feeds[sel]
+	var rec: Recorder = fl.get_parent().rec
 	match k:
+		"rec":
+			_replay(not rp)
+		"b15", "f15":
+			if rp:
+				rec.seek(-15.0 if k == "b15" else 15.0)
+				Sfx.play("click", -8.0, 1.2 if k == "f15" else 0.9)
+				_rp_osd()
+		"fast", "slow":
+			if rp:
+				rec.faster(1 if k == "fast" else -1)
+				Sfx.play("click", -8.0)
+				_rp_osd()
+		"follow":
+			follow = not follow
+			note.emit("녹화 속 내 모습을 카메라가 " + ("따라가요" if follow else "따라가지 않아요"))
+			Sfx.play("click", -6.0)
 		"next":
 			select(sel + 1)
 		"prev":
@@ -462,9 +508,99 @@ func door_go(id: String) -> void:
 	tw.tween_property(pv, "rotation_degrees:y", r, 0.6).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 
 
+## 녹화 다시 보기 켜기 · 끄기. 재생 중에는 카메라가 녹화 속 사람만 보고(지금의 나는 안 보임), 화면 글자가 바뀐다.
+func _replay(on: bool) -> void:
+	var main = fl.get_parent()
+	var rec: Recorder = main.rec
+	if on and rec.length() < 2.0:
+		note.emit("아직 녹화된 게 없어요. 조금 돌아다닌 뒤에 다시 보세요")
+		Sfx.play("fail")
+		return
+	rp = on
+	if on:
+		rec.start(90.0)
+		main._todo("replay")
+		note.emit("녹화 다시 보기: 1분 30초 전부터 재생해요 (녹화는 최근 30분까지)")
+	else:
+		rec.stop()
+		note.emit("실시간 화면으로 돌아왔어요")
+	for f in feeds:
+		(f.cam as Camera3D).cull_mask = 0xFFFFF & ~(Mirror.LAYER_SELF_TAG | Mirror.LAYER_FP | (Mirror.LAYER_SELF if on else Mirror.LAYER_REC))
+		(f.ev as Label).text = ""
+		(f.rec as Label).text = "● REC"
+		(f.rec as Label).add_theme_color_override("font_color", Color("#ff5a4a"))
+	Sfx.play("click")
+	_rp_osd()
+	_tick_second()
+	for i in feeds.size():
+		_aim(i)
+
+
+## Replay captions on the feeds: recorded time, ▶ speed, what happened.
+func _rp_osd() -> void:
+	if not rp:
+		return
+	var rec: Recorder = fl.get_parent().rec
+	var d := Time.get_datetime_dict_from_unix_time(int(rec.at + float(Time.get_time_zone_from_system().get("bias", 0)) * 60.0))
+	var ts := "녹화 %02d:%02d:%02d" % [d.hour, d.minute, d.second]
+	var sp := "❚❚ 멈춤" if rec.speed == 0 else "▶ 재생 ×%d" % rec.speed
+	var left := int(rec.span_end() - rec.at)
+	var cap := rec.caption()
+	for f in feeds:
+		(f.tl as Label).text = ts
+		(f.rec as Label).text = sp
+		(f.rec as Label).add_theme_color_override("font_color", Color("#7dd3ff"))
+		(f.rec as Label).visible = true
+		(f.pz as Label).text = ("따라가기 · " if follow else "") + ("지금까지 %d:%02d" % [left / 60, left % 60])
+		(f.ev as Label).text = cap
+
+
+## Picks the camera that sees the recorded me best: same place, in front of the lens, nearest.
+func _follow_cam() -> void:
+	var rec: Recorder = fl.get_parent().rec
+	var mp: Variant = rec.me_at()
+	if mp == null:
+		return
+	var p: Vector3 = mp
+	var where := fl.area_of(p)
+	var best := -1
+	var best_s := 1e9
+	for i in feeds.size():
+		var f: Dictionary = feeds[i]
+		var cam: Camera3D = f.cam
+		var cp := cam.global_position
+		if fl.area_of(Vector3(cp.x, 0.0, cp.z)) != where:
+			continue
+		var to := p + Vector3(0, 0.4, 0) - cp
+		var dist := to.length()
+		var fwd := -cam.global_transform.basis.z
+		var ang := rad_to_deg(fwd.angle_to(to.normalized()))
+		var s := dist + (0.0 if ang < 32.0 else 20.0 + ang * 0.1)
+		if s < best_s:
+			best_s = s
+			best = i
+	if best >= 0 and best != sel:
+		var old := sel
+		sel = best
+		sel_mat.set_shader_parameter("feed", (feeds[sel].vp as SubViewport).get_texture())
+		_size(old)
+		_size(sel)
+		_redraw_panels()
+
+
 func _process(dt: float) -> void:
 	if not active:
 		return
+	if rp:
+		var rec: Recorder = fl.get_parent().rec
+		if rec.at_end() and rec.speed > 0:
+			_replay(false)
+		else:
+			_rp_osd()
+			_follow_t -= dt
+			if follow and _follow_t <= 0.0:
+				_follow_t = 0.5
+				_follow_cam()
 	_srv_tick(dt)
 	_wx_tick(dt)
 	_frame += 1
@@ -473,7 +609,7 @@ func _process(dt: float) -> void:
 		_next += 1
 		if not (ins and k == sel):
 			(feeds[k].vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
-	if ins:
+	if ins and not rp:
 		var h := Input.get_axis("m_left", "m_right")
 		var v := Input.get_axis("m_back", "m_fwd")
 		if absf(h) > 0.15 or absf(v) > 0.15:
@@ -502,6 +638,8 @@ func _tick_second() -> void:
 	var t := _now()
 	var on := int(Time.get_ticks_msec() / 1000) % 2 == 0
 	for f in feeds:
+		if rp:
+			continue
 		(f.tl as Label).text = t
 		(f.rec as Label).visible = on
 	if _clock_l != null:

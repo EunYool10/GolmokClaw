@@ -256,6 +256,7 @@ func punch_use() -> void:
 		return
 	busy = true
 	game = "punch"
+	main._todo("punch")
 	if main.mode != "inspect" or main.inspect != "punch":
 		main._enter_inspect("punch")
 	Sfx.play("coin")
@@ -314,6 +315,7 @@ func rhythm_use() -> void:
 		return
 	busy = true
 	game = "rhythm"
+	main._todo("rhythm")
 	if main.mode != "inspect" or main.inspect != "rhythm":
 		main._enter_inspect("rhythm")
 	Sfx.play("coin")
@@ -625,6 +627,7 @@ func drink(i: int) -> void:
 	await get_tree().create_timer(0.3).timeout
 	Sfx.play("clunk", -4.0, 1.3)
 	Food.eat("food_" + str(d[0]))
+	main._after_eat("food_" + str(d[0]))
 	var tried: Array = Save.data.get("drinks", [])
 	var fresh := not tried.has(d[0])
 	if fresh:
