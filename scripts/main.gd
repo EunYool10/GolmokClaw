@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.12.0"
+const VERSION := "1.12.1"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -142,7 +142,7 @@ const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "�
 ## Coordinates are rounded to about 1 km before they leave the device, and nothing is kept.
 const GEO_IP := "https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=ko"
 const GEO_AT := "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.2f&longitude=%.2f&localityLanguage=ko"
-const WEATHER_URL := "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code&timezone=auto"
+const WEATHER_URL := "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=2&wind_speed_unit=ms&timezone=auto"
 const LOC_PERM := "android.permission.ACCESS_COARSE_LOCATION"
 var place := ""
 var _loc_thread: Thread
@@ -1173,6 +1173,9 @@ func _weather_at(lat: float, lon: float, nm: String) -> void:
 		floors.weather = Floors.weather_of(int(cur.get("weather_code", 0)))
 		floors.temp = float(cur.get("temperature_2m", 0.0))
 		floors.live = true
+		floors.wx = j
+		floors.wx_place = place
+		floors.wx_at = Time.get_unix_time_from_system()
 		floors.apply_weather())
 
 

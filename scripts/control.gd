@@ -91,6 +91,11 @@ var _srv_got := 0
 var _srv_fail := 0
 var _srv_t := 0.0
 var _srv_d := 0.0
+# 그 옆 모니터 (1.12.1): 지금 있는 곳의 날씨
+var _wx_vp: SubViewport
+var _wx_cv: Control
+var _wx_d := 0.0
+var _wx_seen := -1.0
 static var _sh: Shader
 
 
@@ -111,6 +116,7 @@ func build() -> void:
 	_wall()
 	_consoles()
 	_server_tv()
+	_weather_tv()
 	_rack()
 	_stair_doors()
 	_pole_box()
@@ -457,6 +463,7 @@ func _process(dt: float) -> void:
 	if not active:
 		return
 	_srv_tick(dt)
+	_wx_tick(dt)
 	_frame += 1
 	if not ins or _frame % 2 == 0:
 		var k := _next % feeds.size()
@@ -774,6 +781,184 @@ func _server_tv() -> void:
 	_srv_http.request_completed.connect(_srv_done)
 
 
+## 같이 놀기 서버 화면 오른쪽의 날씨 화면 (1.12.1). 가게 밖 날씨와 같은 자료(기기 위치나 설정의
+## 지역)로 지금 날씨, 오늘 최고 · 최저, 앞으로 12시간을 보여 준다.
+func _weather_tv() -> void:
+	var n := Node3D.new()
+	n.position = P(Vector3(2.45, 1.66, 3.47))
+	n.rotation_degrees.y = 180.0
+	add_child(n)
+	Mk.box(n, Vector3(1.02, 0.6, 0.035), Vector3.ZERO, Mk.mat(Color("#141518"), 0.4, 0.2))
+	Mk.box(n, Vector3(0.3, 0.2, 0.012), Vector3(0, 0, -0.022), Mk.mat(Color("#2a2c30"), 0.5, 0.4))
+	_wx_vp = SubViewport.new()
+	_wx_vp.size = Vector2i(960, 540)
+	_wx_vp.disable_3d = true
+	_wx_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_wx_vp)
+	_wx_cv = Control.new()
+	_wx_cv.size = Vector2(960, 540)
+	_wx_vp.add_child(_wx_cv)
+	_wx_cv.draw.connect(_draw_weather)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = _wx_vp.get_texture()
+	_panel_mats.append(m)
+	_screen(n, Vector2(0.98, 0.555), Vector3(0, 0.004, 0.0181), m)
+	Mk.sph(n, 0.004, Vector3(0.47, -0.282, 0.018), Mk.glow(Color("#4aa3ff"), 2.0), Vector3.ONE, 6)
+	Mk.box(self, Vector3(0.3, 0.075, 0.004), P(Vector3(2.45, 1.25, 3.498)), Mk.mat(Color("#2a2d33"), 0.5))
+	var lb := Mk.label(self, "현재 날씨", P(Vector3(2.45, 1.25, 3.4955)), 46, Color("#eef2f6"), Mk.font_b, 0.0007)
+	lb.rotation_degrees.y = 180.0
+
+
+func _wx_tick(dt: float) -> void:
+	_wx_d -= dt
+	if _wx_d <= 0.0 or fl.wx_at != _wx_seen:
+		_wx_d = 30.0
+		_wx_seen = fl.wx_at
+		_wx_cv.queue_redraw()
+		_wx_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+const WX_NAME := {0: "맑음", 1: "대체로 맑음", 2: "구름 조금", 3: "흐림", 45: "안개", 48: "안개", 51: "약한 이슬비", 53: "이슬비",
+	55: "짙은 이슬비", 56: "어는 이슬비", 57: "어는 이슬비", 61: "약한 비", 63: "비", 65: "강한 비", 66: "어는 비", 67: "어는 비",
+	71: "약한 눈", 73: "눈", 75: "많은 눈", 77: "싸락눈", 80: "소나기", 81: "소나기", 82: "강한 소나기", 85: "눈 소나기",
+	86: "많은 눈 소나기", 95: "뇌우", 96: "우박 뇌우", 99: "우박 뇌우"}
+
+
+static func _arr(d: Dictionary, k: String) -> Array:
+	return d.get(k) if d.get(k) is Array else []
+
+
+## 흰 바탕 표 화면 (서버 화면과 같은 모양): 왼쪽에 그림 · 기온 · 날씨, 오른쪽에 습도 · 바람 · 강수 ·
+## 최고 최저 · 비 올 확률, 아래에 2시간 간격 여섯 칸.
+func _draw_weather() -> void:
+	var cv := _wx_cv
+	var f: Font = Mk.font_b if Mk.font_b != null else Mk.ui
+	var fr: Font = Mk.font_r if Mk.font_r != null else f
+	var ink := Color("#16202a")
+	var muted := Color("#6b7682")
+	var line := Color("#e3e7eb")
+	var blue := Color("#2f6fd0")
+	cv.draw_rect(Rect2(0, 0, 960, 540), Color.WHITE)
+	var wx: Dictionary = fl.wx
+	var cur: Dictionary = wx.get("current") if wx.get("current") is Dictionary else {}
+	var place := fl.wx_place if fl.wx_place != "" else "우리 동네"
+	cv.draw_string(fr, Vector2(48, 50), "%s · 현재 날씨" % place, HORIZONTAL_ALIGNMENT_LEFT, 600, 20, muted)
+	if cur.is_empty():
+		cv.draw_string(f, Vector2(0, 250), "날씨를 아직 받지 못했어요", HORIZONTAL_ALIGNMENT_CENTER, 960, 40, ink)
+		cv.draw_string(fr, Vector2(0, 300), "인터넷에 연결되면 10분 안에 다시 받아 와요", HORIZONTAL_ALIGNMENT_CENTER, 960, 22, muted)
+		return
+	var got := Time.get_datetime_dict_from_unix_time(int(fl.wx_at) + 9 * 3600)
+	cv.draw_string(fr, Vector2(48, 50), "%02d:%02d 기준" % [got.hour, got.minute], HORIZONTAL_ALIGNMENT_RIGHT, 864, 20, muted)
+	var code := int(cur.get("weather_code", 0))
+	_wx_icon(cv, Vector2(150, 176), 70.0, code, int(cur.get("is_day", 1)) == 1)
+	cv.draw_string(f, Vector2(252, 214), "%d°" % roundi(float(cur.get("temperature_2m", 0.0))), HORIZONTAL_ALIGNMENT_LEFT, -1, 112, ink)
+	cv.draw_string(f, Vector2(256, 262), str(WX_NAME.get(code, "")), HORIZONTAL_ALIGNMENT_LEFT, 300, 32, ink)
+	cv.draw_string(fr, Vector2(256, 298), "체감 %d°" % roundi(float(cur.get("apparent_temperature", 0.0))), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, muted)
+	var daily: Dictionary = wx.get("daily") if wx.get("daily") is Dictionary else {}
+	var hi := _arr(daily, "temperature_2m_max")
+	var lo := _arr(daily, "temperature_2m_min")
+	var pp := _arr(daily, "precipitation_probability_max")
+	var rows: Array = [
+		["습도", "%d%%" % roundi(float(cur.get("relative_humidity_2m", 0)))],
+		["바람", "%.1f m/s" % float(cur.get("wind_speed_10m", 0.0))],
+		["지금 강수", "%.1f mm" % float(cur.get("precipitation", 0.0))],
+		["오늘 최고 · 최저", ("%d° · %d°" % [roundi(float(hi[0])), roundi(float(lo[0]))]) if hi.size() > 0 and lo.size() > 0 and hi[0] != null and lo[0] != null else "-"],
+		["오늘 비 올 확률", ("%d%%" % roundi(float(pp[0]))) if pp.size() > 0 and pp[0] != null else "-"],
+	]
+	for k in rows.size():
+		var y := 92.0 + k * 44.0
+		cv.draw_line(Vector2(584, y), Vector2(912, y), line, 1.0)
+		cv.draw_string(fr, Vector2(584, y + 30), str(rows[k][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)
+		cv.draw_string(f, Vector2(584, y + 30), str(rows[k][1]), HORIZONTAL_ALIGNMENT_RIGHT, 328, 22, ink)
+	cv.draw_line(Vector2(584, 312), Vector2(912, 312), line, 1.0)
+	cv.draw_line(Vector2(48, 334), Vector2(912, 334), line, 2.0)
+	cv.draw_string(f, Vector2(48, 368), "앞으로 12시간", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
+	var hourly: Dictionary = wx.get("hourly") if wx.get("hourly") is Dictionary else {}
+	var times := _arr(hourly, "time")
+	var now := str(cur.get("time", ""))
+	var i0 := times.size()
+	for i in times.size():
+		if str(times[i]) > now:
+			i0 = i
+			break
+	for s in 6:
+		var i := i0 + s * 2
+		if i >= times.size():
+			break
+		var x0 := 48.0 + s * 144.0
+		var cx := x0 + 72.0
+		if s > 0:
+			cv.draw_line(Vector2(x0, 388), Vector2(x0, 524), line, 1.0)
+		var hh := int(str(times[i]).substr(11, 2))
+		cv.draw_string(fr, Vector2(x0, 406), "%d시" % hh, HORIZONTAL_ALIGNMENT_CENTER, 144, 20, muted)
+		var hc := _arr(hourly, "weather_code")
+		var hd := _arr(hourly, "is_day")
+		_wx_icon(cv, Vector2(cx, 444), 24.0, int(hc[i]) if i < hc.size() and hc[i] != null else 0, int(hd[i]) == 1 if i < hd.size() and hd[i] != null else true)
+		var ht := _arr(hourly, "temperature_2m")
+		if i < ht.size() and ht[i] != null:
+			cv.draw_string(f, Vector2(x0, 494), "%d°" % roundi(float(ht[i])), HORIZONTAL_ALIGNMENT_CENTER, 144, 26, ink)
+		var hp := _arr(hourly, "precipitation_probability")
+		if i < hp.size() and hp[i] != null:
+			cv.draw_string(fr, Vector2(x0, 520), "비 %d%%" % roundi(float(hp[i])), HORIZONTAL_ALIGNMENT_CENTER, 144, 17, blue if float(hp[i]) >= 40.0 else muted)
+	cv.draw_line(Vector2(48, 530), Vector2(912, 530), line, 1.0)
+
+
+## 날씨 그림: 해(밤엔 달), 구름 낀 해, 구름 아래 비 · 눈 · 번개 · 안개.
+func _wx_icon(cv: Control, c: Vector2, r: float, code: int, day: bool) -> void:
+	var kind := Floors.weather_of(code)
+	if code <= 1:
+		_wx_sun(cv, c, r * 0.62, day)
+		if code == 1:
+			_wx_cloud(cv, c + Vector2(r * 0.35, r * 0.4), r * 0.5, Color("#c9d0d8"))
+		return
+	if code == 2:
+		_wx_sun(cv, c + Vector2(r * 0.3, -r * 0.28), r * 0.45, day)
+		_wx_cloud(cv, c + Vector2(-r * 0.08, r * 0.12), r * 0.82, Color("#b7c0ca"))
+		return
+	var wet := kind == "rain" or kind == "snow" or code >= 95
+	var cc := c + Vector2(0, -r * 0.18)
+	_wx_cloud(cv, cc, r, Color("#8f9aa6") if wet else Color("#b0b9c3"))
+	var bot := cc.y + r * 0.5
+	if code >= 95:
+		var bolt := PackedVector2Array([Vector2(0.08, 0.0), Vector2(-0.16, 0.36), Vector2(0.0, 0.36), Vector2(-0.12, 0.7), Vector2(0.22, 0.26), Vector2(0.05, 0.26), Vector2(0.2, 0.0)])
+		for k in bolt.size():
+			bolt[k] = Vector2(c.x, bot) + bolt[k] * r
+		cv.draw_colored_polygon(bolt, Color("#f2b01b"))
+	elif kind == "snow":
+		for p in [Vector2(-0.38, 0.22), Vector2(0.0, 0.3), Vector2(0.38, 0.22), Vector2(-0.19, 0.56), Vector2(0.19, 0.56)]:
+			var q: Vector2 = Vector2(c.x, bot) + p * r
+			for a in 3:
+				var d := Vector2.from_angle(a * PI / 3.0) * r * 0.1
+				cv.draw_line(q - d, q + d, Color("#5b8fd6"), maxf(1.5, r * 0.04))
+	elif kind == "rain":
+		for k in 3:
+			var x := c.x + (k - 1) * r * 0.38
+			cv.draw_line(Vector2(x + r * 0.08, bot + r * 0.12), Vector2(x - r * 0.08, bot + r * 0.5), Color("#2f7de0"), maxf(2.0, r * 0.08))
+	elif code == 45 or code == 48:
+		for k in 3:
+			var y := bot + r * (0.14 + k * 0.17)
+			cv.draw_line(Vector2(c.x - r * 0.6 + k * r * 0.1, y), Vector2(c.x + r * 0.6 - k * r * 0.1, y), Color("#a3acb6"), maxf(2.0, r * 0.07))
+
+
+func _wx_sun(cv: Control, c: Vector2, r: float, day: bool) -> void:
+	if not day:
+		cv.draw_circle(c, r, Color("#efc24a"))
+		cv.draw_circle(c + Vector2(r * 0.48, -r * 0.32), r * 0.86, Color.WHITE)
+		return
+	for k in 8:
+		var d := Vector2.from_angle(k * TAU / 8.0)
+		cv.draw_line(c + d * r * 1.28, c + d * r * 1.62, Color("#f2a31b"), maxf(2.0, r * 0.14))
+	cv.draw_circle(c, r, Color("#f5ad1f"))
+
+
+func _wx_cloud(cv: Control, c: Vector2, r: float, col: Color) -> void:
+	cv.draw_circle(c + Vector2(-r * 0.42, r * 0.12), r * 0.36, col)
+	cv.draw_circle(c + Vector2(0.0, -r * 0.1), r * 0.5, col)
+	cv.draw_circle(c + Vector2(r * 0.45, r * 0.1), r * 0.38, col)
+	cv.draw_rect(Rect2(c.x - r * 0.42, c.y + r * 0.1, r * 0.87, r * 0.38), col)
+
+
 func _srv_tick(dt: float) -> void:
 	_srv_t -= dt
 	if _srv_t <= 0.0:
@@ -972,21 +1157,26 @@ func _room() -> void:
 	var ink := Color("#1d2a6b")
 	fl._text(self, "근무 일지", P(Vector3(-3.972, 1.84, 1.4)), 72, ink, Mk.font_hand, 0.0011, 90.0)
 	fl._text(self, "주간  1조   ·   야간  2조\n카메라 %d대 녹화 확인\n매월 첫째 주 정기 점검\n이상 있으면 바로 무전" % CAMS.size(), P(Vector3(-3.972, 1.48, 1.4)), 52, ink, Mk.font_hand, 0.0011, 90.0)
-	Mk.box(self, Vector3(0.02, 0.62, 0.92), P(Vector3(3.985, 1.55, -0.4)), Mk.mat(Color("#f4f1e6"), 0.6))
-	Mk.box(self, Vector3(0.024, 0.64, 0.94), P(Vector3(3.99, 1.55, -0.4)), frame)
-	fl._text(self, "관할 구역 안내", P(Vector3(3.972, 1.78, -0.4)), 60, Color("#2b2723"), Mk.font_b, 0.0009, -90.0)
-	var streets := Mk.mat(Color("#d9cfb4"), 0.8)
-	Mk.box(self, Vector3(0.004, 0.05, 0.8), P(Vector3(3.973, 1.5, -0.4)), streets)
-	Mk.box(self, Vector3(0.004, 0.42, 0.05), P(Vector3(3.973, 1.5, -0.55)), streets)
-	Mk.box(self, Vector3(0.004, 0.3, 0.04), P(Vector3(3.973, 1.45, -0.15)), streets)
-	for p in [Vector2(1.58, -0.7), Vector2(1.62, -0.3), Vector2(1.38, -0.5), Vector2(1.42, -0.2), Vector2(1.66, -0.08)]:
-		Mk.sph(self, 0.012, P(Vector3(3.972, p.x, p.y)), Mk.mat(Color("#c8323d"), 0.5), Vector3(0.4, 1, 1), 8)
+	_map_board(frame)
 	_rockers = fl._plate(P(Vector3(-3.75, 1.25, 3.5)), "switch1", 0.0)
 	fl._usable("sw_f3", Vector3(0.1, 0.14, 0.06), P(Vector3(-3.75, 1.25, 3.47)))
 	fl._extinguisher(P(Vector3(-2.2, 0, 3.32)))
 	fl._block(Vector3(0.3, 1.0, 0.3), P(Vector3(-2.2, 0.5, 3.32)))
 	for b in [[Vector3(0.2, 3.2, 7.4), Vector3(-4.05, 1.6, 0)], [Vector3(0.2, 3.2, 7.4), Vector3(4.05, 1.6, 0)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, -3.55)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, 3.55)]]:
 		fl._block(b[0], P(b[1]))
+
+
+## 오른쪽 벽의 관할 구역 안내도 (1.12.1): 얇은 알루미늄 테 안에 인쇄한 지도 한 장
+## (Forms.area_map: 골목 · 이웃 · 카메라 위치와 보는 쪽 · 소화전 · 카메라 설치 현황 표 · 범례).
+func _map_board(frame: Material) -> void:
+	var c := P(Vector3(3.99, 1.5, -0.4))
+	var w := 1.3
+	var h := 0.9
+	Mk.box(self, Vector3(0.012, h, w), c, Mk.mat(Color("#fbfaf5"), 0.85))
+	_screen(self, Vector2(w - 0.012, h - 0.012), c + Vector3(-0.0065, 0, 0), Forms.area_map(self), Vector3(0, -90, 0))
+	for s in [-1.0, 1.0]:
+		Mk.box(self, Vector3(0.03, 0.026, w + 0.052), c + Vector3(-0.005, s * (h * 0.5 + 0.013), 0), frame)
+		Mk.box(self, Vector3(0.03, h, 0.026), c + Vector3(-0.005, 0, s * (w * 0.5 + 0.013)), frame)
 
 
 ## The video wall: three panels of 2 × 3 screens, the side ones turned in, the middle top four

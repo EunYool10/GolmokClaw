@@ -97,6 +97,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1113()
 	if args.has("v1120"):
 		await v1120()
+	if args.has("v1121"):
+		await v1121()
 	if args.has("mp"):
 		await mp(str(args.mp))
 	if args.has("mp2"):
@@ -1843,6 +1845,60 @@ func v1110() -> void:
 		if (p as CPUParticles3D).emitting:
 			wet += 1
 	_check(not fl.eps.alarm_btn and not fs.ringing and wet == 0, "다시 누르면 경보·물 멈춤")
+
+
+## 1.12.1: 소화전 윗칸(발신기 · 표시등 · 경종)과 벽 사이렌, 상황실 사이렌 · 날씨 화면 · 관할 구역 안내도.
+func v1121() -> void:
+	var fl: Floors = main.floors
+	var ob := Floors.OB
+	var o3 := ControlRoom.O3
+	var fs: FireSys = fl.fire
+	main._start_walk()
+	await _wait(1.0)
+	fl.ctrl.set_active(true)
+	await _cam_shot(o3 + Vector3(2.45, 1.6, 2.3), o3 + Vector3(2.45, 1.6, 3.47), "wx_empty", 60.0)
+	var times: Array = []
+	var temps: Array = []
+	var codes: Array = []
+	var pp: Array = []
+	var day: Array = []
+	for h in 48:
+		times.append("2026-12-%02dT%02d:00" % [8 + h / 24, h % 24])
+		temps.append(1.5 + 4.0 * sin((h % 24 - 9) / 24.0 * TAU))
+		codes.append({15: 3, 17: 61, 19: 71, 21: 95, 23: 45, 25: 0}.get(h, 1))
+		pp.append((h * 13) % 90)
+		day.append(1 if h % 24 >= 7 and h % 24 < 17 else 0)
+	fl.wx = {"current": {"time": "2026-12-08T14:15", "temperature_2m": 3.4, "relative_humidity_2m": 48, "apparent_temperature": 0.6,
+		"is_day": 1, "precipitation": 0.0, "weather_code": 2, "wind_speed_10m": 2.3},
+		"hourly": {"time": times, "temperature_2m": temps, "weather_code": codes, "precipitation_probability": pp, "is_day": day},
+		"daily": {"temperature_2m_max": [6.1, 4.0], "temperature_2m_min": [-2.3, -4.0], "precipitation_probability_max": [20, 60]}}
+	fl.wx_place = "서울 종로구"
+	fl.wx_at = Time.get_unix_time_from_system()
+	await _wait(0.3)
+	await _cam_shot(o3 + Vector3(2.45, 1.6, 2.3), o3 + Vector3(2.45, 1.6, 3.47), "wx_tv", 60.0)
+	await _cam_shot(o3 + Vector3(0.6, 1.55, 0.4), o3 + Vector3(1.4, 1.6, 3.47), "front_wall", 72.0)
+	await _cam_shot(o3 + Vector3(2.55, 1.5, -0.4), o3 + Vector3(3.99, 1.5, -0.4), "map_board", 62.0)
+	await _cam_shot(o3 + Vector3(3.3, 1.6, -0.4), o3 + Vector3(3.99, 1.4, -0.75), "map_close", 50.0)
+	await _cam_shot(o3 + Vector3(0, 1.6, 0.2), o3 + Vector3(0, 2.5, -3.0), "ctrl_siren", 62.0)
+	await _cam_shot(o3 + Vector3(0.3, 2.4, -1.6), o3 + Vector3(0, 2.9, -2.74), "ctrl_siren_close", 45.0)
+	await _cam_shot(Vector3(-3.2, 1.75, 3.55), Vector3(-3.2, 1.8, 4.4), "cab_top_1f", 55.0)
+	await _cam_shot(Vector3(-2.3, 1.4, 3.0), Vector3(-3.2, 1.55, 4.4), "cab_1f", 68.0)
+	await _cam_shot(Vector3(-2.7, 1.8, 3.9), Vector3(-3.2, 1.95, 4.45), "cab_1f_side", 60.0)
+	await _cam_shot(o3 + Vector3(-1.5, 1.6, 2.2), o3 + Vector3(-1.5, 1.75, 3.45), "cab_3f", 65.0)
+	fl.eps_open()
+	await _wait(0.5)
+	await _cam_shot(ob + Vector3(4.2, 1.7, 0.6), ob + Vector3(4.4, 1.8, 1.9), "cab_eps", 65.0)
+	_check(fs._sirens.size() == FireSys.CABINETS.size() + 2, "사이렌 %d곳 (층마다 · EPS실 · 상황실)" % fs._sirens.size())
+	_look(Vector3(-1.0, 0, 2.0), 0.0)
+	main._use("fire_btn:0")
+	await _wait(1.2)
+	_check(fs.ringing, "1층 발신기를 누르면 경보")
+	_check((fs._btns[0] as Node3D).position.z > 0.004, "발신기 버튼이 눌려 들어감")
+	await _cam_shot(Vector3(-3.0, 1.75, 3.6), Vector3(-3.2, 1.85, 4.4), "cab_ring", 55.0)
+	await _cam_shot(o3 + Vector3(0, 1.6, 0.2), o3 + Vector3(0, 2.5, -3.0), "ctrl_ring", 62.0)
+	main._use("fire_btn:0")
+	await _wait(0.5)
+	_check(not fs.ringing and absf((fs._btns[0] as Node3D).position.z) < 0.001, "다시 누르면 복구 · 버튼이 나옴")
 
 
 ## 1.11.1: 거울 속 내 이름표, 상황실에서 모든 문 열고 닫기.

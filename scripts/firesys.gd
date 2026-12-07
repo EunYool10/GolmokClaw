@@ -9,6 +9,10 @@ extends Node3D
 
 const SPRAY_N := 6
 const SPRAY_RANGE := 9.0
+## The wall sirens' centre height; a conduit runs from each one down into its cabinet (top 1.88).
+const SIREN_Y := 2.17
+## Where the cabinet's push button sits (cabinet coordinates).
+const BTN_AT := Vector3(-0.2, 1.705, -0.115)
 ## [position (the cabinet's front plane is 0.09 in front of the wall), turn, the place's name]
 const CABINETS := [
 	[Vector3(-3.2, 0, 4.36), 0.0, "1층 가게"],
@@ -30,6 +34,8 @@ var _doors: Array = []
 var _btns: Array = []
 var _lamp: StandardMaterial3D
 var _strobe: StandardMaterial3D
+## The answer lamps on the cabinets' push buttons: lit while the alarm rings.
+var _answer: StandardMaterial3D
 var _flash: OmniLight3D
 var _sprays: Array = []
 var _at: Array = []
@@ -41,13 +47,17 @@ var _pick := 0.0
 func build() -> void:
 	_lamp = Mk.glow(Color("#ff3b30"), 2.2).duplicate() as StandardMaterial3D
 	_strobe = Mk.glow(Color("#ff2a1f"), 0.4).duplicate() as StandardMaterial3D
+	_answer = Mk.glow(Color("#ff3b30"), 0.0).duplicate() as StandardMaterial3D
+	_answer.albedo_color = Color("#7a1c1c")
 	for i in CABINETS.size():
 		var c: Array = CABINETS[i]
 		_cabinet(i, c[0], float(c[1]))
 		var n := Transform3D(Basis.from_euler(Vector3(0, deg_to_rad(float(c[1])), 0)), c[0])
-		_siren(n * Vector3(0, 2.04, 0.09), float(c[1]))
-	# EPS실: over the hydrant cabinet that was already there
-	_siren(Floors.OB + Vector3(4.4, 2.02, 1.81), 0.0)
+		_siren(n * Vector3(0, SIREN_Y, 0.09), float(c[1]), SIREN_Y - 0.1 - 1.88)
+	# EPS실: over the hydrant cabinet that was already there (on the wall, like the others)
+	_siren(Floors.OB + Vector3(4.4, SIREN_Y, 1.95), 0.0, SIREN_Y - 0.1 - 1.88)
+	# 상황실: on the ceiling band right over the video wall, its lamp under it
+	_siren(ControlRoom.O3 + Vector3(0, 2.88, -2.74), 180.0, 0.0, true, 1.4)
 	_flash = OmniLight3D.new()
 	_flash.light_color = Color(1.0, 0.16, 0.1)
 	_flash.omni_range = 5.0
@@ -76,6 +86,8 @@ func set_ring(ring: bool, spray: bool) -> void:
 		_lamp.emission_energy_multiplier = 2.2
 		_flash.visible = false
 	ringing = ring
+	_answer.emission_energy_multiplier = 3.0 if ring else 0.0
+	_answer.albedo_color = Color("#ff5a4a") if ring else Color("#7a1c1c")
 	if spray != spraying:
 		spraying = spray
 		if spray and _sprays.is_empty():
@@ -209,7 +221,7 @@ func _make_sprays() -> void:
 
 ## An indoor hydrant cabinet on the wall (its front faces -z before turning): a hollow steel box
 ## with a hose reel and an angle valve, a glass door hinged on its right edge (seen from the room),
-## and over it the push button, lamp and bell.
+## and over the door, in the same frame, the alarm set (alarm_top).
 func _cabinet(i: int, pos: Vector3, rot: float) -> void:
 	var n := Node3D.new()
 	n.position = pos
@@ -220,8 +232,7 @@ func _cabinet(i: int, pos: Vector3, rot: float) -> void:
 	Mk.box(n, Vector3(0.66, 1.1, 0.02), Vector3(0, 0.95, 0.08), Mk.mat(Color("#5a1d20"), 0.6))
 	for sx in [-0.34, 0.34]:
 		Mk.box(n, Vector3(0.02, 1.14, 0.17), Vector3(sx, 0.95, 0.005), red)
-	for sy in [0.39, 1.51]:
-		Mk.box(n, Vector3(0.7, 0.02, 0.17), Vector3(0, sy, 0.005), red)
+	Mk.box(n, Vector3(0.7, 0.02, 0.17), Vector3(0, 0.39, 0.005), red)
 	Mk.cyl(n, 0.2, 0.07, Vector3(-0.05, 0.82, 0.02), Mk.mat(Color("#e8dcc0"), 0.7), Vector3(90, 0, 0), 0.2, 24)
 	for k in 4:
 		var a := k * 0.5
@@ -244,45 +255,98 @@ func _cabinet(i: int, pos: Vector3, rot: float) -> void:
 	Mk.box(d, Vector3(0.02, 0.12, 0.02), Vector3(0.64, 0.82, -0.012), Mk.chrome())
 	_doors.append(d)
 	cab_open.append(false)
-	# push button, lamp and bell on a red plate over the cabinet
-	Mk.box(n, Vector3(0.7, 0.27, 0.05), Vector3(0, 1.69, 0.065), red)
-	Mk.sph(n, 0.035, Vector3(0, 1.72, 0.035), _lamp, Vector3(1, 1, 0.6), 14)
-	Mk.box(n, Vector3(0.11, 0.11, 0.02), Vector3(-0.2, 1.72, 0.03), Mk.mat(Color("#a92a33"), 0.4, 0.2))
-	var b := Node3D.new()
-	b.position = Vector3(-0.2, 1.72, 0.0)
-	var bp := Node3D.new()
-	bp.position = Vector3.ZERO
-	b.add_child(bp)
-	n.add_child(b)
-	Mk.cyl(bp, 0.025, 0.012, Vector3(0, 0, 0.014), Mk.mat(Color("#f4f4f2"), 0.5), Vector3(90, 0, 0), -1.0, 16)
-	_btns.append(bp)
-	Mk.cyl(n, 0.07, 0.04, Vector3(0.2, 1.72, 0.02), Mk.mat(Color("#b3262f"), 0.35, 0.3), Vector3(90, 0, 0), -1.0, 20)
-	Mk.sph(n, 0.012, Vector3(0.2, 1.72, -0.002), Mk.chrome(), Vector3.ONE, 8)
-	for t in [["발신기", -0.2], ["표시등", 0.0], ["경종", 0.2]]:
-		fl._text(n, str(t[0]), Vector3(float(t[1]), 1.6, 0.0385), 22, white, Mk.dot_b, 0.0006, 180.0)
-	fl._text(n, "누르시오", Vector3(-0.2, 1.8, 0.0385), 18, white, Mk.dot, 0.0006, 180.0)
+	_btns.append(alarm_top(fl, n, _lamp, _answer))
 	var tf := n.transform
-	fl._usable("fire_btn:%d" % i, Vector3(0.12, 0.12, 0.06), tf * Vector3(-0.2, 1.72, 0.0), rot)
+	fl._usable("fire_btn:%d" % i, Vector3(0.12, 0.12, 0.06), tf * BTN_AT, rot)
 	fl._usable("fire_cab:%d" % i, Vector3(0.7, 1.08, 0.05), tf * Vector3(0, 0.95, -0.12), rot)
 	fl._block(Vector3(0.76, 1.9, 0.2), tf * Vector3(0, 0.95, 0.0), rot)
 
 
-## A wall siren (its back on the wall, facing -z before turning): a red horn with a grille, a red
-## strobe dome on top, a small plate under it.
-func _siren(pos: Vector3, rot: float) -> void:
+## The top of a hydrant cabinet (1.12.1): one flush red panel inside the cabinet's own frame with
+## the alarm set built into it, as on real cabinets: the push button (발신기) under a clear cover
+## with its answer lamp and phone jack, the red position lamp (표시등) and the bell (경종).
+## n is the cabinet (front faces -z, door front at z -0.09, wall at z 0.09). Returns the button,
+## which moves along +z when pressed.
+static func alarm_top(f: Floors, n: Node3D, lamp: Material, answer: Material = null) -> Node3D:
+	var red := Mk.mat(Color("#c8323d"), 0.4, 0.2)
+	var white := Color("#fbfaf6")
+	var zf := -0.0905
+	for sx in [-0.34, 0.34]:
+		Mk.box(n, Vector3(0.02, 0.36, 0.17), Vector3(sx, 1.7, 0.005), red)
+	for sy in [1.51, 1.87]:
+		Mk.box(n, Vector3(0.7, 0.02, 0.17), Vector3(0, sy, 0.005), red)
+	Mk.box(n, Vector3(0.656, 0.34, 0.012), Vector3(0, 1.69, zf + 0.006), red)
+	for sx in [-0.31, 0.31]:
+		for sy in [1.545, 1.835]:
+			Mk.cyl(n, 0.006, 0.003, Vector3(sx, sy, zf - 0.0015), Mk.chrome(), Vector3(90, 0, 0), -1.0, 8)
+	for t in [["발신기", -0.2], ["표시등", 0.0], ["경종", 0.2]]:
+		f._text(n, str(t[0]), Vector3(float(t[1]), 1.82, zf - 0.001), 22, white, Mk.dot_b, 0.0006, 180.0)
+	f._text(n, "불이 나면 발신기를 세게 누르세요", Vector3(0, 1.548, zf - 0.001), 17, white, Mk.dot, 0.0006, 180.0)
+	# 발신기: a raised box with a recess, the button in it under a clear cover, answer lamp and jack
+	var hx := -0.2
+	var hz := zf - 0.018
+	Mk.box(n, Vector3(0.15, 0.2, 0.018), Vector3(hx, 1.69, zf - 0.009), Mk.mat(Color("#b52a34"), 0.35, 0.2))
+	Mk.box(n, Vector3(0.1, 0.1, 0.004), Vector3(hx, 1.705, hz - 0.002), Mk.mat(Color("#7d1a22"), 0.5))
+	var b := Node3D.new()
+	b.position = Vector3(hx, 1.705, hz - 0.004)
+	n.add_child(b)
+	var bp := Node3D.new()
+	b.add_child(bp)
+	Mk.cyl(bp, 0.03, 0.014, Vector3(0, 0, -0.007), Mk.mat(Color("#e23a3f"), 0.35, 0.1), Vector3(90, 0, 0), -1.0, 24)
+	f._text(bp, "누름", Vector3(0, 0, -0.0145), 20, white, Mk.dot_b, 0.0006, 180.0)
+	var cover := Mk.box(n, Vector3(0.092, 0.092, 0.024), Vector3(hx, 1.705, hz - 0.012), Mk.glass(Color(0.92, 0.96, 1.0, 0.14)))
+	cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Mk.sph(n, 0.007, Vector3(hx - 0.035, 1.627, hz), answer if answer != null else Mk.mat(Color("#7a1c1c"), 0.3), Vector3(1, 1, 0.6), 10)
+	Mk.cyl(n, 0.009, 0.006, Vector3(hx + 0.035, 1.627, hz - 0.002), Mk.mat(Color("#1d1f24"), 0.5), Vector3(90, 0, 0), -1.0, 12)
+	Mk.cyl(n, 0.004, 0.007, Vector3(hx + 0.035, 1.627, hz - 0.0025), Mk.mat(Color("#050506"), 0.8), Vector3(90, 0, 0), -1.0, 8)
+	f._text(n, "응답", Vector3(hx - 0.035, 1.604, hz - 0.0005), 13, white, Mk.dot, 0.0006, 180.0)
+	f._text(n, "전화", Vector3(hx + 0.035, 1.604, hz - 0.0005), 13, white, Mk.dot, 0.0006, 180.0)
+	# 표시등: a red lens in a chrome ring
+	Mk.cyl(n, 0.046, 0.01, Vector3(0, 1.7, zf - 0.005), Mk.chrome(), Vector3(90, 0, 0), -1.0, 28)
+	Mk.sph(n, 0.038, Vector3(0, 1.7, zf - 0.0095), lamp, Vector3(1, 1, 0.5), 18)
+	# 경종: a red gong on a dark base with the nut in the middle
+	Mk.cyl(n, 0.074, 0.008, Vector3(0.2, 1.7, zf - 0.004), Mk.mat(Color("#2b2d31"), 0.5), Vector3(90, 0, 0), -1.0, 28)
+	Mk.sph(n, 0.068, Vector3(0.2, 1.7, zf - 0.008), Mk.mat(Color("#cf2f38"), 0.22, 0.65), Vector3(1, 1, 0.4), 28)
+	Mk.cyl(n, 0.016, 0.01, Vector3(0.2, 1.7, zf - 0.033), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
+	return bp
+
+
+## A wall siren (its back on the wall, facing -z before turning): a white back box screwed to the
+## wall, a red drum with a black grille in a chrome rim, a red strobe lens on top of the drum (under
+## it when lamp_below). drop: a conduit from the back box down into the cabinet under it.
+func _siren(pos: Vector3, rot: float, drop := 0.0, lamp_below := false, scl := 1.0) -> void:
 	var n := Node3D.new()
 	n.position = pos
 	n.rotation_degrees.y = rot
+	n.scale = Vector3.ONE * scl
 	add_child(n)
-	var red := Mk.mat(Color("#c8323d"), 0.4, 0.2)
-	Mk.box(n, Vector3(0.18, 0.15, 0.02), Vector3(0, 0, -0.01), Mk.mat(Color("#e9e6df"), 0.5))
-	Mk.cyl(n, 0.05, 0.08, Vector3(0, 0, -0.06), red, Vector3(90, 0, 0), 0.07, 24)
-	Mk.cyl(n, 0.064, 0.004, Vector3(0, 0, -0.1), Mk.mat(Color("#2a2c31"), 0.6), Vector3(90, 0, 0), -1.0, 24)
-	for r in [0.05, 0.034, 0.018]:
-		Mk.cyl(n, r, 0.004, Vector3(0, 0, -0.103), Mk.mat(Color("#5b5e64"), 0.5, 0.4), Vector3(90, 0, 0), r - 0.006, 24)
-	Mk.cyl(n, 0.03, 0.02, Vector3(0, 0.085, -0.03), Mk.mat(Color("#e9e6df"), 0.5), Vector3.ZERO, -1.0, 18)
-	Mk.sph(n, 0.03, Vector3(0, 0.1, -0.03), _strobe, Vector3(1, 1.1, 1), 16)
-	fl._text(n, "사이렌", Vector3(0, -0.105, -0.001), 26, Color("#2b2723"), Mk.dot_b, 0.0006, 180.0)
+	var red := Mk.mat(Color("#c8323d"), 0.35, 0.25)
+	var base := Mk.mat(Color("#eceae4"), 0.5)
+	var grille := Mk.mat(Color("#3d4046"), 0.5, 0.4)
+	Mk.box(n, Vector3(0.17, 0.2, 0.035), Vector3(0, 0, -0.0175), base)
+	for sx in [-0.068, 0.068]:
+		for sy in [-0.082, 0.082]:
+			Mk.cyl(n, 0.006, 0.003, Vector3(sx, sy, -0.0365), Mk.chrome(), Vector3(90, 0, 0), -1.0, 8)
+	Mk.cyl(n, 0.062, 0.07, Vector3(0, 0, -0.07), red, Vector3(90, 0, 0), 0.074, 28)
+	Mk.cyl(n, 0.078, 0.008, Vector3(0, 0, -0.108), Mk.chrome(), Vector3(90, 0, 0), -1.0, 28)
+	Mk.cyl(n, 0.07, 0.004, Vector3(0, 0, -0.112), Mk.mat(Color("#1c1d21"), 0.7), Vector3(90, 0, 0), -1.0, 28)
+	for r in [0.058, 0.045, 0.032, 0.019]:
+		var ring: Array = []
+		for k in 24:
+			ring.append(Vector3(cos(k * TAU / 24.0) * r, sin(k * TAU / 24.0) * r, -0.1145))
+		Mk.tube(n, ring, 0.0022, grille, true)
+	for a in [0.0, 90.0]:
+		Mk.box(n, Vector3(0.12, 0.004, 0.003), Vector3(0, 0, -0.1145), grille, Vector3(0, 0, a))
+	Mk.sph(n, 0.012, Vector3(0, 0, -0.115), Mk.chrome(), Vector3(1, 1, 0.5), 12)
+	var up := -1.0 if lamp_below else 1.0
+	Mk.cyl(n, 0.028, 0.016, Vector3(0, up * 0.074, -0.07), base, Vector3.ZERO, -1.0, 20)
+	Mk.sph(n, 0.028, Vector3(0, up * 0.088, -0.07), _strobe, Vector3(1, 1.15, 1), 16)
+	fl._text(n, "사이렌", Vector3(0, -0.087 * up, -0.0355), 20, Color("#2b2723"), Mk.dot_b, 0.0006, 180.0)
+	if drop > 0.0:
+		var pipe := Mk.mat(Color("#d9d7d0"), 0.55)
+		Mk.cyl(n, 0.009, drop + 0.01, Vector3(0, -0.1 - drop * 0.5 + 0.005, -0.014), pipe, Vector3.ZERO, -1.0, 12)
+		Mk.box(n, Vector3(0.034, 0.012, 0.024), Vector3(0, -0.1 - drop * 0.5, -0.012), pipe)
+		Mk.cyl(n, 0.013, 0.012, Vector3(0, -0.094 - drop, -0.014), Mk.mat(Color("#b9b7b0"), 0.5, 0.3), Vector3.ZERO, -1.0, 12)
 	_sirens.append(n.position + n.basis * Vector3(0, 0, -0.3))
 	var s := AudioStreamPlayer3D.new()
 	s.position = n.position + n.basis * Vector3(0, 0, -0.1)

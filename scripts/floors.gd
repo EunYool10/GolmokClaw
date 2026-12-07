@@ -33,6 +33,11 @@ var phase := "night"
 ## Seoul weather from the internet (true once it arrived), and the temperature then.
 var live := false
 var temp := 0.0
+## The whole forecast answer (current, hourly, daily) for the 상황실 weather screen (1.12.1), the
+## place name it is for, and when it came (unix seconds).
+var wx: Dictionary = {}
+var wx_place := ""
+var wx_at := 0.0
 var street_ground: MeshInstance3D
 var snow_cover: Array = []
 var puddles: Array = []

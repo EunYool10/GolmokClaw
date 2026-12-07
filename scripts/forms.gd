@@ -18,27 +18,46 @@ const ITEMS := [
 
 var mat: StandardMaterial3D
 var _vp: SubViewport
+## A little glow of its own, for paper on a wall the room lights only from the side.
+var lift := false
+
+const MAP_W := 1600
+const MAP_H := 1108
+## The map's drawing area (pixels) and scale: world x, z → map, 46 px a metre, north (−z) up.
+const MAP_R := Rect2(40, 140, 960, 920)
+const MAP_PX := 46.0
+const MAP_O := Vector2(520, 140 + 6.0 * 46.0)
+const CAM_KIND := {"bullet": "고정형", "dome": "돔형", "turret": "터렛형", "pinhole": "핀홀형", "housing": "하우징"}
 
 
 ## 소방시설 일일점검표: 이번 달, 어제까지 펜으로 ○를 쳐 둔다.
 static func fire_check(parent: Node) -> StandardMaterial3D:
 	var f := Forms.new()
 	parent.add_child(f)
-	f._make()
+	f._make(Vector2i(W, H), f._draw_fire)
 	return f.mat
 
 
-func _make() -> void:
+## 상황실 오른쪽 벽의 관할 구역 안내도 (1.12.1).
+static func area_map(parent: Node) -> StandardMaterial3D:
+	var f := Forms.new()
+	parent.add_child(f)
+	f._make(Vector2i(MAP_W, MAP_H), f._draw_map)
+	f.lift = true
+	return f.mat
+
+
+func _make(sz: Vector2i, fn: Callable) -> void:
 	Mk.load_fonts()
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(W, H)
+	_vp.size = sz
 	_vp.disable_3d = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_vp)
 	var cv := Control.new()
-	cv.size = Vector2(W, H)
+	cv.size = Vector2(sz)
 	_vp.add_child(cv)
-	cv.draw.connect(_draw_fire.bind(cv))
+	cv.draw.connect(fn.bind(cv))
 	mat = StandardMaterial3D.new()
 	mat.albedo_texture = _vp.get_texture()
 	mat.roughness = 0.95
@@ -53,6 +72,11 @@ func _bake() -> void:
 	if img != null and not img.is_empty():
 		img.generate_mipmaps()
 		mat.albedo_texture = ImageTexture.create_from_image(img)
+		if lift:
+			mat.emission_enabled = true
+			mat.emission_texture = mat.albedo_texture
+			mat.emission = Color.WHITE
+			mat.emission_energy_multiplier = 0.14
 		_vp.queue_free()
 
 
@@ -141,3 +165,199 @@ func _draw_fire(cv: Control) -> void:
 		cv.draw_line(Vector2(x * K, mid * K), Vector2(x * K, 1428 * K), GRID, 1.0)
 	cv.draw_rect(_r(158, top, 2140, 1428), INK, false, 2.0)
 	cv.draw_string(fr, Vector2(0, 1540 * K), "- 1 -", HORIZONTAL_ALIGNMENT_CENTER, W, 18, INK)
+
+
+# --- 관할 구역 안내도 ---------------------------------------------------------------------------
+
+static func _mp(x: float, z: float) -> Vector2:
+	return MAP_O + Vector2(x, z) * MAP_PX
+
+
+static func _mr(x0: float, z0: float, x1: float, z1: float) -> Rect2:
+	var a := _mp(x0, z0)
+	return Rect2(a, _mp(x1, z1) - a)
+
+
+## 골목 한 블록을 위에서 본 그림: 가게 건물과 이웃, 골목길과 보도, 골목에 있는 것들, 카메라 위치와
+## 보는 방향(1층 · 골목 카메라), 오른쪽에 모든 카메라 표, 아래에 범례.
+func _draw_map(cv: Control) -> void:
+	var fr: Font = Mk.font_r if Mk.font_r != null else Mk.ui
+	var fb: Font = Mk.font_b if Mk.font_b != null else fr
+	var ink := Color("#1f2328")
+	var muted := Color("#69707a")
+	var paper := Color("#fbfaf5")
+	var ground := Color("#eceee4")
+	var bld := Color("#dcd6c6")
+	var bld_l := Color("#a39a86")
+	var walk := Color("#e4e2da")
+	var road := Color("#ffffff")
+	var cam_c := Color("#1d3f8f")
+	var fire_c := Color("#c8323d")
+	cv.draw_rect(Rect2(0, 0, MAP_W, MAP_H), paper)
+	# title
+	cv.draw_string(fb, Vector2(40, 92), "관할 구역 안내", HORIZONTAL_ALIGNMENT_LEFT, -1, 62, ink)
+	cv.draw_string(fb, Vector2(0, 66), "골목 뽑기방 통합 관제 상황실", HORIZONTAL_ALIGNMENT_RIGHT, MAP_W - 40, 26, ink)
+	cv.draw_string(fr, Vector2(0, 100), "카메라 %d대 · 위쪽이 북쪽" % ControlRoom.CAMS.size(), HORIZONTAL_ALIGNMENT_RIGHT, MAP_W - 40, 22, muted)
+	cv.draw_rect(Rect2(40, 116, MAP_W - 80, 4), ink)
+	# the map: ground, the back lane, buildings, the sidewalk and the alley
+	var R := MAP_R
+	cv.draw_rect(R, ground)
+	var x0 := (R.position.x - MAP_O.x) / MAP_PX
+	var x1 := (R.end.x - MAP_O.x) / MAP_PX
+	cv.draw_rect(_mr(x0, -5.6, x1, -4.75), walk)
+	cv.draw_string(fr, _mp(-9.6, -5.0), "뒷길 (보행자 전용)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, muted)
+	cv.draw_rect(_mr(x0, 4.55, x1, 5.86), walk)
+	cv.draw_rect(_mr(x0, 5.86, x1, 9.6), road)
+	cv.draw_line(_mp(x0, 5.86), _mp(x1, 5.86), Color("#b9b8b0"), 2.0)
+	cv.draw_line(_mp(x0, 9.6), _mp(x1, 9.6), Color("#b9b8b0"), 2.0)
+	cv.draw_line(_mp(0.5, 6.2), _mp(8.5, 6.2), Color("#cfcdc4"), 3.0)
+	cv.draw_string(fb, _mp(-1.4, 8.9), "골  목  길", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#a7a69f"))
+	cv.draw_string(fr, _mp(x0 + 0.3, 8.0), "← 큰길 방향", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)
+	cv.draw_string(fr, _mp(x1 - 3.4, 8.0), "주택가 방향 →", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)
+	var blocks := [
+		[-11.0, -4.6, -8.3, 4.5, "주택", false], [-8.25, -4.6, -4.7, 4.5, "골목 세탁소", false],
+		[5.0, -4.6, 8.95, 4.5, "골목 슈퍼", false], [9.0, -4.6, 11.0, 4.5, "주택", false],
+		[-11.0, 9.75, -4.2, 13.6, "맞은편 상가", false], [-4.1, 9.75, 4.6, 13.6, "맞은편 상가 (분식 · 식당)", false], [4.7, 9.75, 11.0, 13.6, "주차장", false],
+	]
+	for b in blocks:
+		var r := _mr(float(b[0]), float(b[1]), float(b[2]), float(b[3])).intersection(R)
+		if r.size.x <= 2.0 or r.size.y <= 2.0:
+			continue
+		cv.draw_rect(r, Color("#e6e8de") if str(b[4]) == "주차장" else bld)
+		cv.draw_rect(r, bld_l, false, 2.0)
+		cv.draw_string(fr, Vector2(r.position.x, r.get_center().y + 8), str(b[4]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, muted)
+	for k in 9:
+		var px := _mp(5.2 + k * 0.62, 0).x
+		if px < R.end.x - 4.0:
+			cv.draw_line(Vector2(px, _mp(0, 9.85).y), Vector2(px, _mp(0, 11.0).y), Color("#c4c6bc"), 2.0)
+	# our building: the shop floor plan inside it
+	var shop := _mr(-4.65, -4.6, 4.95, 4.5)
+	cv.draw_rect(shop, Color("#f3dcae"))
+	cv.draw_rect(shop, Color("#a8742a"), false, 4.0)
+	var inner := Color("#c9a46a")
+	cv.draw_line(_mp(-4.65, -1.2), _mp(4.95, -1.2), inner, 2.0)
+	cv.draw_line(_mp(0.05, -4.6), _mp(0.05, -1.2), inner, 2.0)
+	cv.draw_string(fr, _mp(-4.4, -2.8), "직원 통로 · 계단", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#8a6a3a"))
+	cv.draw_string(fr, _mp(0.4, -2.8), "직원 방", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#8a6a3a"))
+	for m in [Vector2(0, -0.52), Vector2(-1.15, -0.55), Vector2(2.15, -0.52), Vector2(3.85, -0.52)]:
+		cv.draw_rect(Rect2(_mp(m.x - 0.36, m.y - 0.3), Vector2(0.72, 0.6) * MAP_PX), Color("#e5c48a"))
+		cv.draw_rect(Rect2(_mp(m.x - 0.36, m.y - 0.3), Vector2(0.72, 0.6) * MAP_PX), inner, false, 1.5)
+	cv.draw_string(fr, _mp(-1.5, 0.35), "뽑기 기계", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#8a6a3a"))
+	cv.draw_string(fb, _mp(-3.3, 1.25), "골목 뽑기방", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("#5a3d12"))
+	cv.draw_string(fr, _mp(-3.3, 1.95), "1층 매장 · 2층 놀이방 · 3층 상황실 · 지하 창고", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#7a5a2a"))
+	# you are here (3층 상황실)
+	var here := _mp(2.6, 3.0)
+	cv.draw_circle(here, 15, Color("#d23b2f"))
+	cv.draw_circle(here, 6, Color.WHITE)
+	cv.draw_string(fb, here + Vector2(-60, 40), "현 위치 (3층)", HORIZONTAL_ALIGNMENT_CENTER, 120, 18, Color("#b02a20"))
+	# the entrance
+	var door := _mp(1.9, 4.55)
+	cv.draw_rect(Rect2(door - Vector2(0.45 * MAP_PX, 4), Vector2(0.9 * MAP_PX, 8)), Color("#2f7d3a"))
+	cv.draw_colored_polygon(PackedVector2Array([door + Vector2(-10, 30), door + Vector2(10, 30), door + Vector2(0, 14)]), Color("#2f7d3a"))
+	cv.draw_string(fr, door + Vector2(16, 34), "출입구", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#2f7d3a"))
+	# things in the alley: speed bump, manhole, drain, mirror, the pole, rubbish point
+	for k in 7:
+		var c := _mp(-3.6, 6.2 + k * 0.56)
+		cv.draw_rect(Rect2(c - Vector2(0.2, 0.14) * MAP_PX, Vector2(0.4, 0.28) * MAP_PX), Color("#e8b923") if k % 2 == 0 else Color("#3a3b3e"))
+	cv.draw_string(fr, _mp(-3.35, 9.35), "과속 방지턱", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	cv.draw_circle(_mp(2.6, 7.5), 0.34 * MAP_PX, Color("#8d8e90"))
+	cv.draw_arc(_mp(2.6, 7.5), 0.34 * MAP_PX, 0, TAU, 28, Color("#5a5b5e"), 2.0)
+	cv.draw_string(fr, _mp(3.05, 7.6), "맨홀", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	cv.draw_rect(_mr(-2.5, 5.91, -1.9, 6.17), Color("#55565a"))
+	cv.draw_string(fr, _mp(-2.45, 6.65), "빗물받이", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	cv.draw_circle(_mp(-4.4, 5.7), 7, Color("#e8731c"))
+	cv.draw_string(fr, _mp(-6.9, 5.4), "반사경", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	cv.draw_circle(_mp(0.0, 5.6), 9, Color("#2c2f36"))
+	cv.draw_string(fr, _mp(0.25, 5.45), "전봇대", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	cv.draw_rect(_mr(-5.8, 5.15, -4.95, 5.75), Color("#efe39a"))
+	cv.draw_string(fr, _mp(-6.4, 6.35), "쓰레기 배출", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	# hydrant cabinet of the 1st floor
+	var hp := _mp(float(FireSys.CABINETS[0][0].x), float(FireSys.CABINETS[0][0].z) - 0.3)
+	cv.draw_rect(Rect2(hp - Vector2(11, 11), Vector2(22, 22)), fire_c)
+	cv.draw_string(fb, hp + Vector2(-11, 8), "소", HORIZONTAL_ALIGNMENT_CENTER, 22, 16, Color.WHITE)
+	# cameras on this block: where they are; for the ones outside, which way they look
+	var on_map: Array = []
+	for i in ControlRoom.CAMS.size():
+		var cm: Array = ControlRoom.CAMS[i]
+		var p: Vector3 = cm[2]
+		if absf(p.x) > 20.0:
+			continue
+		on_map.append(i)
+		if p.z < 4.5:
+			continue
+		var t: Vector3 = cm[4]
+		var a := _mp(p.x, p.z)
+		var dir := Vector2(t.x - p.x, t.z - p.z)
+		var ln := clampf(dir.length(), 2.0, 6.0) * MAP_PX
+		var ang := dir.angle()
+		var half := deg_to_rad(26.0)
+		var pts := PackedVector2Array([a])
+		for k in 9:
+			var aa := ang - half + half * 2.0 * k / 8.0
+			pts.append(a + Vector2(cos(aa), sin(aa)) * ln)
+		cv.draw_colored_polygon(pts, Color(0.16, 0.38, 0.86, 0.16))
+		cv.draw_polyline(PackedVector2Array([pts[1], a, pts[pts.size() - 1]]), Color(0.16, 0.38, 0.86, 0.5), 2.0)
+	# the number sits a little toward where the camera looks, so two cameras on one pole both show
+	for i in on_map:
+		var p: Vector3 = ControlRoom.CAMS[i][2]
+		var t: Vector3 = ControlRoom.CAMS[i][4]
+		var a := _mp(p.x, p.z) + Vector2(t.x - p.x, t.z - p.z).normalized() * 18.0
+		cv.draw_circle(a, 13, cam_c)
+		cv.draw_arc(a, 13, 0, TAU, 24, Color.WHITE, 2.0)
+		cv.draw_string(fb, a + Vector2(-15, 6), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 30, 15, Color.WHITE)
+	# compass and scale
+	var nc := Vector2(R.end.x - 52, R.position.y + 58)
+	cv.draw_circle(nc, 30, Color(1, 1, 1, 0.85))
+	cv.draw_arc(nc, 30, 0, TAU, 32, ink, 2.0)
+	cv.draw_colored_polygon(PackedVector2Array([nc + Vector2(0, -24), nc + Vector2(9, 4), nc + Vector2(0, -2), nc + Vector2(-9, 4)]), ink)
+	cv.draw_string(fb, nc + Vector2(-15, 26), "북", HORIZONTAL_ALIGNMENT_CENTER, 30, 16, ink)
+	var sb := Vector2(R.position.x + 24, R.end.y - 30)
+	cv.draw_rect(Rect2(sb, Vector2(5.0 * MAP_PX, 8)), Color.WHITE)
+	cv.draw_rect(Rect2(sb, Vector2(2.5 * MAP_PX, 8)), ink)
+	cv.draw_rect(Rect2(sb, Vector2(5.0 * MAP_PX, 8)), ink, false, 2.0)
+	cv.draw_string(fr, sb + Vector2(-4, -8), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+	cv.draw_string(fr, sb + Vector2(5.0 * MAP_PX - 18, -8), "5 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+	cv.draw_rect(R, ink, false, 3.0)
+	# the right column: every camera, then the legend
+	var cx := 1040.0
+	var cw := float(MAP_W) - 40.0 - cx
+	cv.draw_string(fb, Vector2(cx, 168), "카메라 설치 현황", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
+	cv.draw_rect(Rect2(cx, 182, cw, 3), ink)
+	var rh := 43.0
+	for i in ControlRoom.CAMS.size():
+		var cm: Array = ControlRoom.CAMS[i]
+		var y := 186.0 + i * rh
+		if i % 2 == 1:
+			cv.draw_rect(Rect2(cx, y, cw, rh), Color("#f1efe6"))
+		var cc := Vector2(cx + 22, y + rh * 0.5)
+		cv.draw_circle(cc, 14, cam_c if on_map.has(i) else Color("#7c8592"))
+		cv.draw_string(fb, cc + Vector2(-15, 6), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 30, 15, Color.WHITE)
+		cv.draw_string(fr, Vector2(cx + 48, y + 29), str(cm[0]), HORIZONTAL_ALIGNMENT_LEFT, 300, 21, ink)
+		var kind := str(CAM_KIND.get(str(cm[1]), "고정형"))
+		if float(cm[5]) > 0.0:
+			kind += " · 회전"
+		cv.draw_string(fr, Vector2(cx, y + 29), kind, HORIZONTAL_ALIGNMENT_RIGHT, cw - 10, 18, muted)
+	var ly := 186.0 + ControlRoom.CAMS.size() * rh
+	cv.draw_line(Vector2(cx, ly), Vector2(cx + cw, ly), ink, 2.0)
+	cv.draw_string(fr, Vector2(cx, ly + 26), "회색 번호는 다른 층 카메라예요", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, muted)
+	var lg := ly + 50.0
+	cv.draw_string(fb, Vector2(cx, lg + 6), "범례", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, ink)
+	var items := [["cam", "카메라 (번호)"], ["view", "카메라가 보는 쪽"], ["fire", "옥내 소화전"], ["door", "출입구"], ["here", "현 위치"]]
+	for k in items.size():
+		var col := k % 2
+		var row := k / 2
+		var p := Vector2(cx + 14 + col * 250, lg + 34 + row * 34)
+		match str(items[k][0]):
+			"cam":
+				cv.draw_circle(p, 11, cam_c)
+			"view":
+				cv.draw_colored_polygon(PackedVector2Array([p + Vector2(-12, 0), p + Vector2(12, -10), p + Vector2(12, 10)]), Color(0.16, 0.38, 0.86, 0.35))
+			"fire":
+				cv.draw_rect(Rect2(p - Vector2(10, 10), Vector2(20, 20)), fire_c)
+			"door":
+				cv.draw_rect(Rect2(p - Vector2(12, 4), Vector2(24, 8)), Color("#2f7d3a"))
+			"here":
+				cv.draw_circle(p, 11, Color("#d23b2f"))
+				cv.draw_circle(p, 4, Color.WHITE)
+		cv.draw_string(fr, p + Vector2(22, 7), str(items[k][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ink)
+	cv.draw_string(fr, Vector2(40, MAP_H - 16), "이상이 보이면 현장 확인 후 근무 일지에 적고, 위급하면 112 · 119에 먼저 신고하세요.", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)

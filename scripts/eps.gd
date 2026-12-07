@@ -272,21 +272,15 @@ func _hydrant(hy: Vector3) -> void:
 	Mk.box(_hyd, Vector3(0.66, 0.003, 0.002), Vector3(0.35, 1.1, -0.001), Mk.mat(Color("#fbfaf6"), 0.6))
 	Mk.box(_hyd, Vector3(0.02, 0.12, 0.02), Vector3(0.64, 0.82, -0.012), Mk.chrome())
 	fl._usable("eps_hydrant", Vector3(0.7, 1.08, 0.05), hy + Vector3(0, 0.95, -0.12))
-	# indicator lamp (always lit), push button, bell
+	# the alarm set over the door, in the cabinet's frame (indicator lamp always lit), as on every floor
 	_lamp = Mk.glow(Color("#ff3b30"), 2.2).duplicate() as StandardMaterial3D
-	Mk.sph(self, 0.035, hy + Vector3(0, 1.62, -0.06), _lamp, Vector3(1, 1, 0.6), 14)
-	Mk.box(self, Vector3(0.12, 0.12, 0.04), hy + Vector3(-0.18, 1.62, -0.07), red)
-	_btn = Node3D.new()
-	_btn.position = hy + Vector3(-0.18, 1.625, -0.093)
-	add_child(_btn)
-	Mk.cyl(_btn, 0.025, 0.012, Vector3.ZERO, Mk.mat(Color("#f4f4f2"), 0.5), Vector3(90, 0, 0), -1.0, 16)
-	fl._text(self, "누르시오", hy + Vector3(-0.18, 1.58, -0.0905), 22, Color("#fbfaf6"), Mk.dot_b, 0.0006, 180.0)
-	Mk.cyl(self, 0.07, 0.04, hy + Vector3(0.18, 1.62, -0.065), red, Vector3(90, 0, 0), -1.0, 20)
-	Mk.sph(self, 0.012, hy + Vector3(0.18, 1.62, -0.088), Mk.chrome(), Vector3.ONE, 8)
-	fl._text(self, "발신기 · 표시등 · 경종", hy + Vector3(0, 1.72, -0.06), 26, Color("#2b2723"), Mk.dot, 0.0006, 180.0)
-	fl._usable("eps_alarm", Vector3(0.14, 0.14, 0.06), hy + Vector3(-0.18, 1.62, -0.1))
+	var top := Node3D.new()
+	top.position = hy
+	add_child(top)
+	_btn = FireSys.alarm_top(fl, top, _lamp)
+	fl._usable("eps_alarm", Vector3(0.14, 0.14, 0.06), hy + FireSys.BTN_AT)
 	_bell = AudioStreamPlayer3D.new()
-	_bell.position = hy + Vector3(0.18, 1.62, -0.1)
+	_bell.position = hy + Vector3(0.2, 1.7, -0.1)
 	_bell.bus = "Sfx"
 	_bell.unit_size = 4.0
 	_bell.max_distance = 40.0

@@ -1,17 +1,17 @@
 {
-  "version": "1.12.0",
+  "version": "1.12.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "시작 화면 카드 · 채팅 한글 · 간단한 방 만들기 · 마이크 · 스피커 설정 · 메뉴 정리",
+  "notes": "소화전 윗칸의 발신기 · 표시등 · 경종과 사이렌을 다시 만들고, 상황실에 사이렌 · 현재 날씨 화면 · 관할 구역 안내도를 달았어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.12.0/GolmokClaw-1.12.0-windows.zip",
-      "sha256": "1adaf0b07bb55ac1e10dad8f12fc3d267741463fa43a39b79523eb90bae0ef1a",
-      "size": 52924614
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.12.1/GolmokClaw-1.12.1-windows.zip",
+      "sha256": "ced67846190c8fa0ca66723e18905afcd05fdc773be0ca281c0159ad75db9383",
+      "size": 52943776
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.12.0/GolmokClaw-1.12.0.apk",
-      "sha256": "a913f8fe1c0146e1a5f5fb1fc4a5a00901d304d9a5893117ec24982f69925177",
-      "size": 41637281
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.12.1/GolmokClaw-1.12.1.apk",
+      "sha256": "07be016b435ca7185e8dc8c55f00b411904bd66b7559b2092f16ce45095229c1",
+      "size": 41653665
     }
   }
 }
