@@ -8,20 +8,19 @@ const fs = require("fs");
 const path = require("path");
 const { WebSocketServer } = require("ws");
 
-const PORT = Number(process.env.PORT) || 8080;
+const CFG = require("./config");
+const PORT = CFG.PORT;
 const VERSION = require("./package.json").version;
 const STARTED = Date.now();
 const STATUS_HTML = fs.readFileSync(path.join(__dirname, "status.html"), "utf8").replace(/__VERSION__/g, VERSION);
 const pings = []; // 자기 깨우기 기록 { t, ok }, 최근 24시간치만
-const MAX_ROOM = 4; // 일반 인원. 운영자는 이 수에 넣지 않고, 한 자리 더 들어올 수 있다.
-const MAX_TOTAL = 5;
-const MAX_ROOMS = 300;
-const MAX_CONN = 800;
+const SELF = CFG.KEEP_AWAKE_URL;
+const { MAX_ROOM, MAX_TOTAL, MAX_ROOMS, MAX_CONN } = CFG; // 운영자는 MAX_ROOM에 넣지 않고, ADMIN_SLOTS만큼 더 들어올 수 있다.
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MODES = new Set(["walk", "machine", "inspect", "other"]);
 // 운영자 확인: 게임 로그인과 같은 프로젝트의 로그인 토큰을 확인하고, 이메일은 게임과 같은 해시로만 비교한다.
-const PROJECT = "egggame-eunyool";
-const ADMIN_HASH = "1594ab5b0574128363869f57dadb72c8f64e5a2b56b9232949aad3e69bd66f34";
+const PROJECT = CFG.LOGIN_PROJECT;
+const ADMIN_HASH = CFG.ADMIN_HASH;
 const CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
 let certs = null;
 let certsUntil = 0;
@@ -271,7 +270,7 @@ function relay(peer, room, m) {
 function status() {
   let players = 0;
   for (const r of rooms.values()) players += r.players.size;
-  return { ok: true, up: Math.floor(process.uptime()), started: STARTED, now: Date.now(), version: VERSION, rooms: rooms.size, players, pings };
+  return { ok: true, up: Math.floor(process.uptime()), started: STARTED, now: Date.now(), version: VERSION, rooms: rooms.size, players, pings, awake: SELF && CFG.KEEP_AWAKE_MIN ? CFG.KEEP_AWAKE_MIN : 0 };
 }
 
 // 브라우저로 열면 그림으로 된 상태 화면, 게임과 다른 프로그램에는 짧은 글자를 돌려준다.
@@ -299,12 +298,12 @@ wss.on("connection", (ws) => {
     ws.close(1013, "busy");
     return;
   }
-  const peer = { id: nextId++, ws, room: null, name: "", col: 0, look: "cat", adm: false, tf: 0, tc: 0, pass: false, busy: false, st: null, tokens: 60, last: Date.now(), over: 0 };
+  const peer = { id: nextId++, ws, room: null, name: "", col: 0, look: "cat", adm: false, tf: 0, tc: 0, pass: false, busy: false, st: null, tokens: CFG.RATE_BURST, last: Date.now(), over: 0 };
   ws._dead = false;
   ws.on("pong", () => (ws._dead = false));
   ws.on("message", (data, isBinary) => {
     const now = Date.now();
-    peer.tokens = Math.min(60, peer.tokens + ((now - peer.last) / 1000) * 40);
+    peer.tokens = Math.min(CFG.RATE_BURST, peer.tokens + ((now - peer.last) / 1000) * CFG.RATE_PER_SEC);
     peer.last = now;
     if (peer.tokens < 1) {
       if (++peer.over > 200) ws.terminate();
@@ -333,14 +332,13 @@ setInterval(() => {
     ws._dead = true;
     ws.ping();
   }
-}, 25000);
+}, CFG.PING_SEC * 1000);
 
 server.listen(PORT, () => console.log("listening on " + PORT));
 
 // 무료 서버는 15분 동안 요청이 없으면 잠든다. 이 계정은 이 게임 전용이라(한 달 750시간 안),
-// 10분마다 자기 주소를 불러 늘 깨어 있게 한다.
-const SELF = process.env.RENDER_EXTERNAL_URL;
-if (SELF) {
+// KEEP_AWAKE_MIN분마다(기본 10분) 자기 주소를 불러 늘 깨어 있게 한다.
+if (SELF && CFG.KEEP_AWAKE_MIN) {
   const note = (ok) => {
     pings.push({ t: Date.now(), ok });
     while (pings.length && pings[0].t < Date.now() - 24 * 3600 * 1000) pings.shift();
@@ -349,5 +347,5 @@ if (SELF) {
     fetch(SELF + "/")
       .then((r) => note(r.ok))
       .catch(() => note(false));
-  }, 10 * 60 * 1000);
+  }, CFG.KEEP_AWAKE_MIN * 60 * 1000);
 }

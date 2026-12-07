@@ -154,7 +154,7 @@
     }
     $("started").textContent = when(st.started);
     const last = st.pings[st.pings.length - 1];
-    $("last").textContent = last ? ago(now - last.t) + " · " + (last.ok ? "성공" : "실패") : "아직 없어요 (켜진 뒤 10분마다 해요)";
+    $("last").textContent = last ? ago(now - last.t) + " · " + (last.ok ? "성공" : "실패") : (st.awake ? "아직 없어요 (켜진 뒤 " + st.awake + "분마다 해요)" : "꺼져 있어요");
     const ok = st.pings.filter((p) => p.ok).length;
     $("count").textContent = st.pings.length ? st.pings.length + "번 중 " + ok + "번 성공" : "-";
     $("rooms").textContent = st.rooms + "개";

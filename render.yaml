@@ -8,3 +8,4 @@ services:
     startCommand: node index.js
     healthCheckPath: /
     autoDeploy: true
+    # 설정값(환경 변수)은 server/.env.example에 모아 두었다. 모두 기본값이 있어 따로 넣지 않아도 된다.
