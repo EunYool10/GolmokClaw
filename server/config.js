@@ -28,6 +28,15 @@ function text(key, def, re) {
   return def;
 }
 
+function flag(key, def) {
+  const raw = (env[key] || "").trim().toLowerCase();
+  if (raw === "") return def;
+  if (["1", "true", "on", "yes"].includes(raw)) return true;
+  if (["0", "false", "off", "no"].includes(raw)) return false;
+  console.warn(`설정 ${key}=${raw} 은(는) 1/0 이 아니라 기본값을 씁니다.`);
+  return def;
+}
+
 const MAX_ROOM = num("MAX_ROOM", 4, 2, 4);
 const ADMIN_SLOTS = num("ADMIN_SLOTS", 1, 0, 1);
 
@@ -41,6 +50,10 @@ module.exports = Object.freeze({
   MAX_TOTAL: MAX_ROOM + ADMIN_SLOTS,
   MAX_ROOMS: num("MAX_ROOMS", 300, 1, 5000),
   MAX_CONN: num("MAX_CONN", 800, 10, 20000),
+
+  // 방 안에서 쓸 수 있는 것
+  CHAT: flag("CHAT", true), // 글자 채팅
+  VOICE: flag("VOICE", true), // 음성 채팅 (서버는 소리를 넘겨주기만 하고 저장하지 않는다)
 
   // 도배 막기
   RATE_PER_SEC: num("RATE_PER_SEC", 40, 5, 200), // 한 사람이 1초에 보낼 수 있는 메시지 수

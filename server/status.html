@@ -67,6 +67,7 @@
     <tr><th>자기 깨우기 (24시간)</th><td id="count">-</td></tr>
     <tr><th>지금 열린 방</th><td id="rooms">-</td></tr>
     <tr><th>같이 노는 사람</th><td id="players">-</td></tr>
+    <tr><th>채팅 · 음성 채팅</th><td id="talk">-</td></tr>
     <tr><th>서버 버전</th><td>__VERSION__</td></tr>
     <tr><th>이 화면</th><td id="seen">15초마다 새로 확인해요</td></tr>
   </table>
@@ -158,6 +159,7 @@
     const ok = st.pings.filter((p) => p.ok).length;
     $("count").textContent = st.pings.length ? st.pings.length + "번 중 " + ok + "번 성공" : "-";
     $("rooms").textContent = st.rooms + "개";
+    $("talk").textContent = "채팅 " + (st.chat ? "켜짐" : "꺼짐") + " · 음성 채팅 " + (st.voice ? "켜짐" : "꺼짐");
     $("players").textContent = st.players + "명";
     $("seen").textContent = "15초마다 새로 확인해요 · 마지막 확인 " + ago(skew);
   }

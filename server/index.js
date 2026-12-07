@@ -58,8 +58,39 @@ async function isAdmin(tok) {
     return false;
   }
 }
-function look(s) {
-  return typeof s === "string" && /^[a-z0-9_]{1,24}$/.test(s) ? s : "cat";
+// 캐릭터 이름. "staff_"로 시작하는 운영진 인형은 운영자만 쓸 수 있다.
+function look(s, adm) {
+  const v = typeof s === "string" && /^[a-z0-9_]{1,24}$/.test(s) ? s : "cat";
+  return v.startsWith("staff_") && !adm ? "cat" : v;
+}
+
+// 채팅: 제어 문자를 빼고 80자로 자른 뒤, 욕설은 별표로 가린다 (글자 사이에 띄어쓰기 · 기호를 넣어도 잡는다).
+const BAD = ["씨발", "시발", "씨빨", "시빨", "씌발", "ㅅㅂ", "ㅆㅂ", "병신", "븅신", "ㅂㅅ", "개새끼", "개새기", "개색기", "개색끼", "좆", "존나", "지랄", "ㅈㄹ",
+  "미친놈", "미친년", "미친새끼", "닥쳐", "꺼져", "엠창", "느금마", "니애미", "니미럴", "fuck", "shit", "bitch", "asshole"];
+const BAD_RE = new RegExp(BAD.map((w) => [...w].map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\s._\\-*~!^1]*")).join("|"), "gi");
+const CTRL_RE = new RegExp("[" + [[0x00, 0x1f], [0x7f, 0x7f], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x206f], [0xfeff, 0xfeff]].map(([a, b]) => String.fromCharCode(a) + "-" + String.fromCharCode(b)).join("") + "]", "g");
+function cleanChat(s) {
+  if (typeof s !== "string") return "";
+  const t = s.replace(CTRL_RE, "").replace(/\s+/g, " ").trim();
+  return [...t].slice(0, 80).join("").replace(BAD_RE, (w) => "*".repeat([...w].length));
+}
+
+// 음성: [1][조각...]을 받아 [1][보낸 사람 id 4바이트][조각...]으로 방 사람들에게 넘긴다. 서버는 듣지도 저장하지도 않는다.
+function voice(peer, data) {
+  const room = peer.room;
+  if (!CFG.VOICE || !room) return;
+  const buf = Buffer.isBuffer(data) ? data : Buffer.concat(Array.isArray(data) ? data : [Buffer.from(data)]);
+  if (buf.length < 4 || buf.length > 1024 || buf[0] !== 1) return;
+  const now = Date.now();
+  peer.vTokens = Math.min(20, (peer.vTokens ?? 20) + ((now - (peer.vLast || now)) / 1000) * 14);
+  peer.vLast = now;
+  if (peer.vTokens < 1) return;
+  peer.vTokens -= 1;
+  const out = Buffer.allocUnsafe(buf.length + 4);
+  out[0] = 1;
+  out.writeUInt32LE(peer.id, 1);
+  buf.copy(out, 5, 1);
+  for (const p of room.players.values()) if (p !== peer && p.ws.readyState === 1) p.ws.send(out, { binary: true });
 }
 function int(v, lo, hi, def) {
   return Number.isInteger(v) && v >= lo && v <= hi ? v : def;
@@ -102,7 +133,7 @@ function freeColor(room) {
 
 function profile(peer, m) {
   peer.name = cleanName(m.n, 12, "손님");
-  peer.look = look(m.a);
+  peer.look = look(m.a, peer.adm);
   peer.tf = int(m.tf, 0, 7, 0);
   peer.tc = int(m.tc, 0, 15, 0);
 }
@@ -110,13 +141,13 @@ function profile(peer, m) {
 function enter(peer, room) {
   peer.room = room;
   peer.col = freeColor(room);
-  peer.pass = false;
+  peer.pass = peer.adm; // 운영자는 늘 잠긴 곳에 들어갈 수 있고, 반장이 거둘 수 없다
   room.players.set(peer.id, peer);
   if (!room.leader) room.leader = peer.id;
   const ps = [...room.players.values()].filter((p) => p !== peer).map(info);
   const lk = {};
   for (const [k, id] of room.locks) lk[k] = id;
-  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed });
+  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed, ch: CFG.CHAT, vo: CFG.VOICE });
   cast(room, { t: "pj", ...info(peer) }, peer);
 }
 
@@ -164,7 +195,7 @@ async function handle(peer, m) {
   const lead = room.leader === peer.id;
   switch (m.t) {
     case "me":
-      peer.look = look(m.a);
+      peer.look = look(m.a, peer.adm);
       peer.tf = int(m.tf, 0, 7, 0);
       peer.tc = int(m.tc, 0, 15, 0);
       cast(room, { t: "pf", id: peer.id, a: peer.look, tf: peer.tf, tc: peer.tc }, peer);
@@ -185,9 +216,21 @@ async function handle(peer, m) {
     }
     case "perm": {
       const p = room.players.get(m.id);
-      if (!lead || !p || p === peer) return;
+      if (!lead || !p || p === peer || p.adm) return;
       p.pass = m.on === true;
       cast(room, { t: "pm", id: p.id, on: p.pass });
+      return;
+    }
+    case "chat": {
+      if (!CFG.CHAT) return;
+      const now = Date.now();
+      peer.cTokens = Math.min(3, (peer.cTokens ?? 3) + (now - (peer.cLast || now)) / 1500);
+      peer.cLast = now;
+      if (peer.cTokens < 1) return send(peer, { t: "chatwait" });
+      const text = cleanChat(m.s);
+      if (!text) return;
+      peer.cTokens -= 1;
+      cast(room, { t: "chat", id: peer.id, s: text });
       return;
     }
     case "close":
@@ -270,7 +313,7 @@ function relay(peer, room, m) {
 function status() {
   let players = 0;
   for (const r of rooms.values()) players += r.players.size;
-  return { ok: true, up: Math.floor(process.uptime()), started: STARTED, now: Date.now(), version: VERSION, rooms: rooms.size, players, pings, awake: SELF && CFG.KEEP_AWAKE_MIN ? CFG.KEEP_AWAKE_MIN : 0 };
+  return { ok: true, up: Math.floor(process.uptime()), started: STARTED, now: Date.now(), version: VERSION, rooms: rooms.size, players, pings, chat: CFG.CHAT, voice: CFG.VOICE, awake: SELF && CFG.KEEP_AWAKE_MIN ? CFG.KEEP_AWAKE_MIN : 0 };
 }
 
 // 브라우저로 열면 그림으로 된 상태 화면, 게임과 다른 프로그램에는 짧은 글자를 돌려준다.
@@ -302,15 +345,15 @@ wss.on("connection", (ws) => {
   ws._dead = false;
   ws.on("pong", () => (ws._dead = false));
   ws.on("message", (data, isBinary) => {
+    if (isBinary) return voice(peer, data);
     const now = Date.now();
     peer.tokens = Math.min(CFG.RATE_BURST, peer.tokens + ((now - peer.last) / 1000) * CFG.RATE_PER_SEC);
     peer.last = now;
     if (peer.tokens < 1) {
-      if (++peer.over > 200) ws.terminate();
+      if (++peer.over > 200 && !peer.adm) ws.terminate(); // 운영자는 자동으로 끊지 않는다
       return;
     }
     peer.tokens -= 1;
-    if (isBinary) return;
     let m;
     try {
       m = JSON.parse(data.toString());
