@@ -264,7 +264,7 @@ function relay(peer, room, m) {
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" });
-  res.end("ok");
+  res.end("ok up " + Math.floor(process.uptime()));
 });
 
 const wss = new WebSocketServer({ server, maxPayload: 8192 });
@@ -311,3 +311,12 @@ setInterval(() => {
 }, 25000);
 
 server.listen(PORT, () => console.log("listening on " + PORT));
+
+// 무료 서버는 15분 동안 요청이 없으면 잠든다. 이 계정은 이 게임 전용이라(한 달 750시간 안),
+// 10분마다 자기 주소를 불러 늘 깨어 있게 한다.
+const SELF = process.env.RENDER_EXTERNAL_URL;
+if (SELF) {
+  setInterval(() => {
+    fetch(SELF + "/").catch(() => {});
+  }, 10 * 60 * 1000);
+}
