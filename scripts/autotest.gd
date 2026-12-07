@@ -89,6 +89,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v191()
 	if args.has("v1110"):
 		await v1110()
+	if args.has("v1111"):
+		await v1111()
 	if args.has("mp"):
 		await mp(str(args.mp))
 	if args.has("mp2"):
@@ -1835,6 +1837,40 @@ func v1110() -> void:
 		if (p as CPUParticles3D).emitting:
 			wet += 1
 	_check(not fl.eps.alarm_btn and not fs.ringing and wet == 0, "다시 누르면 경보·물 멈춤")
+
+
+## 1.11.1: 거울 속 내 이름표, 상황실에서 모든 문 열고 닫기.
+func v1111() -> void:
+	var fl: Floors = main.floors
+	var cr: ControlRoom = fl.ctrl
+	main._start_walk()
+	await _wait(0.8)
+	Save.data.nick = "테스트"
+	_look(Vector3(1.0, 0, -2.45), 180.0, -0.05)
+	await _wait(1.2)
+	await _shot("mirror_tag")
+	# 상황실 원격 제어반: 모든 문 열기 · 닫기
+	cr.set_active(true)
+	_look(ControlRoom.O3 + Vector3(0, 0, 0.6), 0.0)
+	await _wait(0.5)
+	cr.bsel = 13
+	cr.bms_press("flip")
+	await _wait(1.0)
+	_check(fl.is_open("room") and fl.is_open("locker_door"), "모든 문 열기: 내 방 · 사물함 방 문 열림")
+	_check(fl.is_open("staff") == (main._gate("staff") or fl.unlocked("staff")), "STAFF 문은 열 수 있을 때만 열림")
+	_check(not fl.is_open("eps") or Save.is_admin(), "EPS실 문은 권한 없으면 안 열림")
+	main._enter_inspect("bms")
+	await _wait(1.2)
+	await _shot("bms_doors")
+	main._set_mode("walk")
+	cr.bsel = 14
+	cr.bms_press("flip")
+	await _wait(1.0)
+	var any := false
+	for id in ControlRoom.REMOTE_DOORS:
+		if fl.is_open(id):
+			any = true
+	_check(not any, "모든 문 닫기")
 
 
 func v191() -> void:

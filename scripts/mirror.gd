@@ -6,6 +6,8 @@ extends MeshInstance3D
 
 const LAYER_SELF := 1 << 19
 const LAYER_MIRROR := 1 << 18
+## 내 이름표: 내 눈과 CCTV에는 안 보이고 거울에만 보인다 (CCTV에서는 이름표 방향이 맞지 않는다).
+const LAYER_SELF_TAG := 1 << 17
 const RANGE := 6.0
 
 var size := Vector2.ONE

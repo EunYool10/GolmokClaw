@@ -876,7 +876,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 		"tg_looks":
 			var tg4: Together = get_parent().together
 			if looks_back == "close":
-				_note("처음 오셨네요. 내 캐릭터를 골라 주세요. 거울에 비치고, 같이 놀기에서 친구에게 이 모습으로 보여요. 인형을 뽑으면 그 인형으로도 바꿀 수 있어요.")
+				_note("내 캐릭터를 골라 주세요. 거울에 비치고, 같이 놀기에서 친구에게 이 모습으로 보여요. 인형을 뽑으면 그 인형으로도 바꿀 수 있고, 메뉴의 내 캐릭터에서 언제든 바꿔요.")
 			if page_note != "":
 				_note(page_note)
 				page_note = ""
@@ -887,7 +887,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				var lb := _row(_pair(Together.look_name(id), "지금 모습" if id == cur else ("운영진" if Plush.is_staff(str(id)) else "")), "tg_look:" + str(id))
 				if first == null:
 					first = lb
-			_row("나중에 고르기" if looks_back == "close" else "돌아가기", "tg_back")
+			_row(("이대로 할게요" if cur != "" else "나중에 고르기") if looks_back == "close" else "돌아가기", "tg_back")
 		"tg_mem":
 			var tg3: Together = get_parent().together
 			var pm3: Dictionary = tg3.peers.get(mem, {})

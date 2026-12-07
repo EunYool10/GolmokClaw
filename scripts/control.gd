@@ -31,8 +31,11 @@ const CAMS := [
 	["골목 오른쪽", "bullet", Vector3(0.045, 2.95, 5.6), Vector3(1, 0, 0), Vector3(6.5, 0.5, 6.6), 60.0],
 ]
 ## The remote panel at the fifth desk: rows 0-10 are the breakers of EPS실, then the fire alarm and the
-## alarm valve test.
-const BMS_ROWS := 13
+## alarm valve test, then (1.11.0) open every door / shut every door.
+const BMS_ROWS := 15
+## Doors the panel opens and shuts together. Only doors you could open yourself open (도감 gates,
+## EPS실 permission); a door with you standing in its swing stays open.
+const REMOTE_DOORS := ["staff", "room", "up", "locker_door", "eps", "dev"]
 const TICKER := "골목 뽑기방 통합 관제 상황실   ·   카메라 %d대 실시간 녹화 중   ·   이상 없음   ·   오늘도 안전한 하루 되세요"
 const FEED_SHADER := """
 shader_type spatial;
@@ -219,6 +222,7 @@ func _camera(i: int) -> void:
 	vp.mesh_lod_threshold = 4.0
 	add_child(vp)
 	var cam := Camera3D.new()
+	cam.cull_mask = 0xFFFFF & ~Mirror.LAYER_SELF_TAG
 	cam.near = 0.02
 	cam.far = 30.0
 	vp.add_child(cam)
@@ -611,16 +615,29 @@ func _draw_bms(cv: Control, kind: String, f: Font) -> void:
 				cv.draw_string(f, Vector2(12, y2), info[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
 				cv.draw_string(f, Vector2(8, y2), info[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 300, 11, Color("#9cc3e6"))
 		"bms_m":
-			cv.draw_string(f, Vector2(12, 46), "전력량계", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9cc3e6"))
-			cv.draw_string(f, Vector2(12, 74), "%07.1f kWh" % e.kwh, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#ff9a2a"))
+			cv.draw_string(f, Vector2(12, 30), "전력량계", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9cc3e6"))
+			cv.draw_string(f, Vector2(12, 54), "%07.1f kWh" % e.kwh, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("#ff9a2a"))
 			var load := e._load()
-			cv.draw_string(f, Vector2(12, 96), "켜진 회로 %d개" % load, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
-			cv.draw_rect(Rect2(12, 102, 296, 8), Color("#1d3a55"))
-			cv.draw_rect(Rect2(12, 102, 296.0 * load / 10.0, 8), Color("#4aa3ff"))
-			var cur: String = EpsRoom.CIRCUITS[bsel] if bsel < 11 else ("화재 경보" if bsel == 11 else "알람 밸브 시험")
-			cv.draw_string(f, Vector2(12, 132), "고른 것  " + cur, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, hi)
-			cv.draw_string(f, Vector2(12, 156), "↑ ↓ 고르기   ·   E 켜기 · 끄기", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
-			cv.draw_string(f, Vector2(12, 172), "EPS실에 가지 않아도 여기서 바꿀 수 있어요", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#9cc3e6"))
+			cv.draw_string(f, Vector2(8, 54), "켜진 회로 %d개" % load, HORIZONTAL_ALIGNMENT_RIGHT, 300, 11, txt)
+			cv.draw_rect(Rect2(12, 62, 296, 6), Color("#1d3a55"))
+			cv.draw_rect(Rect2(12, 62, 296.0 * load / 10.0, 6), Color("#4aa3ff"))
+			cv.draw_line(Vector2(8, 80), Vector2(312, 80), Color("#2a5a80"), 1.0)
+			var opened := 0
+			var all := 0
+			for id in REMOTE_DOORS:
+				if fl.doors.has(id):
+					all += 1
+					if fl.is_open(id):
+						opened += 1
+			cv.draw_string(f, Vector2(12, 96), "출입문", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9cc3e6"))
+			cv.draw_string(f, Vector2(8, 96), "열린 문 %d / %d" % [opened, all], HORIZONTAL_ALIGNMENT_RIGHT, 300, 11, off if opened > 0 else ok)
+			var drows := ["모든 문 열기", "모든 문 닫기"]
+			for r in 2:
+				var y := 118.0 + r * 22.0
+				if bsel == 13 + r:
+					cv.draw_rect(Rect2(4, y - 15, 312, 20), Color("#23415e"))
+				cv.draw_string(f, Vector2(12, y), drows[r], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, hi if bsel == 13 + r else txt)
+			cv.draw_string(f, Vector2(12, 172), "↑ ↓ 고르기   ·   E 누르기   ·   잠긴 문은 열리지 않아요", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#9cc3e6"))
 
 
 func bms_keys(pad: bool) -> Array:
@@ -666,9 +683,54 @@ func bms_press(k: String) -> void:
 						note.emit("원격으로 경보를 멈췄어요")
 				else:
 					e.alarm_press(true)
-			else:
+			elif bsel == 12:
 				e.valve(true)
+			else:
+				doors_all(bsel == 13)
 	_redraw_panels()
+
+
+## 모든 문 열기 · 닫기. 내가 직접 열 수 있는 문만 열고, 내가 서 있는 자리로 닫히는 문은 그대로 둔다.
+func doors_all(open: bool) -> void:
+	var m: Node = fl.get_parent()
+	var me: Vector3 = (m.get("player") as Node3D).global_position
+	var done := 0
+	var left := 0
+	for id in REMOTE_DOORS:
+		if not fl.doors.has(id) or fl.is_open(id) == open:
+			continue
+		if open:
+			var may := true
+			if id in ["staff", "up", "dev"]:
+				may = bool(m.call("_gate", id)) or fl.unlocked(id)
+			elif id == "eps":
+				may = Save.is_admin() or bool(m.get("together").call("has_pass")) or fl.unlocked("eps")
+			if not may:
+				left += 1
+				continue
+			if id == "eps":
+				fl.eps_open(true)
+			else:
+				fl.open_door(id, true)
+		else:
+			if not fl.door_clear(id, me):
+				left += 1
+				continue
+			fl.close_door(id, true)
+		done += 1
+	Sfx.play("click", 0.0, 0.8)
+	if done > 0:
+		Sfx.play("door", -4.0, 1.0 if open else 0.85)
+	var msg := ""
+	if open:
+		msg = ("원격으로 문 %d곳을 열었어요" % done) if done > 0 else "열 수 있는 문은 모두 열려 있어요"
+		if left > 0:
+			msg += " (잠긴 문 %d곳은 그대로예요)" % left
+	else:
+		msg = ("원격으로 문 %d곳을 닫았어요" % done) if done > 0 else "닫을 문이 없어요"
+		if left > 0:
+			msg += " (문 앞에 서 있어서 %d곳은 그대로예요)" % left
+	note.emit(msg)
 
 
 func _mat_for(k: int) -> Material:

@@ -796,6 +796,11 @@ func _tags(id: int) -> void:
 	if id == leader:
 		parts.append(["[반장]", Mk.ui_b, LEADER_COL])
 	parts.append([str(p.n), Mk.ui_b, Color(1, 1, 1)])
+	_tag_row(row, parts, 1)
+
+
+## 이름표 한 줄: [글자, 글씨체, 색] 조각을 가운데 맞춰 늘어놓는다. 줄은 카메라를 보게 돌린다.
+func _tag_row(row: Node3D, parts: Array, layer: int) -> void:
 	var px := 40
 	var ps := 0.0024
 	var gap := 0.035
@@ -818,6 +823,7 @@ func _tags(id: int) -> void:
 		l.outline_modulate = Color(0, 0, 0, 0.85)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		l.position = Vector3(x, 0, 0)
+		l.layers = layer
 		row.add_child(l)
 		x += float(widths[i]) + gap
 
@@ -1240,6 +1246,12 @@ func _move_me(dt: float) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_me.add_child(mi)
 		_me.set_meta("y0", mi.position.y)
+		var row := Node3D.new()
+		row.name = "tags"
+		row.position = Vector3(0, bb.size.y * AV_SCALE + 0.16, 0)
+		_me.add_child(row)
+		_me.set_meta("sig", "")
+	_my_tags()
 	var before := _me.global_position
 	_me.global_position = (main.player as Node3D).global_position
 	_me.rotation.y = float(main.yaw)
@@ -1255,6 +1267,32 @@ func _move_me(dt: float) -> void:
 		body.position.y = lerpf(body.position.y, y0, 0.2)
 		body.rotation.z = lerpf(body.rotation.z, 0.0, 0.2)
 	_me.set_meta("ph", ph)
+
+
+## 거울에 비치는 내 이름표: 같이 놀기에서 친구가 보는 것과 같다 ([운영자] [반장] 이름). 혼자일 때는
+## 운영진 계정이면 [운영자]와 이름만. 거울 쪽 카메라가 뒷면을 보고 좌우를 뒤집으므로 글자가 바로 읽힌다.
+func _my_tags() -> void:
+	var row: Node3D = _me.get_node("tags")
+	var adm := my_adm if in_room() else Save.is_admin()
+	var tf := int(Save.data.get("tag_font", 0))
+	var tc := int(Save.data.get("tag_col", 0))
+	var lead := in_room() and leader == my_id
+	var nm := str(Save.data.nick)
+	var sig := "%s|%s|%d|%d|%s" % [adm, lead, tf, tc, nm]
+	if sig != str(_me.get_meta("sig")):
+		_me.set_meta("sig", sig)
+		for c in row.get_children():
+			c.queue_free()
+		var parts: Array = []
+		if adm:
+			parts.append(["[운영자]", font_of(tf), color_of(tc)])
+		if lead:
+			parts.append(["[반장]", Mk.ui_b, LEADER_COL])
+		if nm != "":
+			parts.append([nm, Mk.ui_b, Color(1, 1, 1)])
+		if not parts.is_empty():
+			_tag_row(row, parts, Mirror.LAYER_SELF_TAG)
+	row.global_basis = (main.cam as Camera3D).global_basis
 
 
 func _unhandled_input(e: InputEvent) -> void:

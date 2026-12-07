@@ -218,7 +218,7 @@ func is_open(id: String) -> bool:
 	return doors.has(id) and bool(doors[id].open)
 
 
-func open_door(id: String) -> void:
+func open_door(id: String, quiet := false) -> void:
 	if not doors.has(id) or bool(doors[id].open):
 		return
 	var d: Dictionary = doors[id]
@@ -233,7 +233,8 @@ func open_door(id: String) -> void:
 		d.use_layer = (usables[id] as StaticBody3D).collision_layer
 		(usables[id] as StaticBody3D).collision_layer = 0
 	(d.shut as StaticBody3D).collision_layer = 16
-	Sfx.play("door")
+	if not quiet:
+		Sfx.play("door")
 
 
 ## True once the door has been opened this time round (it can be opened again after shutting it).
@@ -242,7 +243,7 @@ func unlocked(id: String) -> bool:
 
 
 ## Swings an open door shut and makes it solid again.
-func close_door(id: String) -> void:
+func close_door(id: String, quiet := false) -> void:
 	if not doors.has(id) or not bool(doors[id].open):
 		return
 	var d: Dictionary = doors[id]
@@ -257,7 +258,8 @@ func close_door(id: String) -> void:
 	if id == "eps":
 		eps_led.albedo_color = Color("#ff4a3d")
 		eps_led.emission = Color("#ff4a3d")
-	Sfx.play("door", -2.0, 0.85)
+	if not quiet:
+		Sfx.play("door", -2.0, 0.85)
 
 
 ## False while someone stands where the shut door would swing to.
@@ -3949,12 +3951,12 @@ func _eps_door(o: Vector3) -> void:
 	_usable("eps", Vector3(0.1, 2.0, 0.84), o + Vector3(2.93, 1.0, 0.75))
 
 
-func eps_open() -> void:
+func eps_open(quiet := false) -> void:
 	if is_open("eps"):
 		return
 	eps_led.albedo_color = Color("#3ad06a")
 	eps_led.emission = Color("#3ad06a")
-	open_door("eps")
+	open_door("eps", quiet)
 
 
 ## Inside EPS실: the riser cable ladder, the meter box, the comms cabinet, the lighting and power

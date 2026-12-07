@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.11.0"
+const VERSION := "1.11.1"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -290,7 +290,7 @@ func _ready() -> void:
 	cam.fov = 70.0
 	cam.near = 0.03
 	cam.far = 30.0
-	cam.cull_mask = 0xFFFFF & ~Mirror.LAYER_SELF  # 내 캐릭터는 거울에만 보인다
+	cam.cull_mask = 0xFFFFF & ~(Mirror.LAYER_SELF | Mirror.LAYER_SELF_TAG)  # 내 캐릭터와 이름표는 거울에만 보인다
 	add_child(cam)
 	cam.current = true
 	hud = Hud.new()
@@ -1018,7 +1018,7 @@ func _end_intro(fast := false) -> void:
 func _start_walk() -> void:
 	Sfx.play("click")
 	_set_mode("walk")
-	if not testing and str(Save.data.get("look", "")) == "":
+	if not testing and not bool(Save.data.get("look_asked", false)):
 		get_tree().create_timer(0.5).timeout.connect(_ask_look)
 	if _welcomed:
 		return
@@ -1035,10 +1035,13 @@ func _start_walk() -> void:
 			hud.toast_msg(m, 4.0))
 
 
-## 처음 오면 내 캐릭터(고양이 · 강아지)를 고른다. 거울에 비치고, 같이 놀기에서 이 모습으로 보인다.
+## 처음 걸을 때 한 번 내 캐릭터(고양이 · 강아지 · 뽑은 인형)를 고른다. 같이 놀기에서 이미 골랐던
+## 사람도 1.11.0에서 한 번 보여 준다. 거울에 비치고, 같이 놀기에서 이 모습으로 보인다.
 func _ask_look() -> void:
-	if mode != "walk" or hud.menu_open() or str(Save.data.get("look", "")) != "":
+	if mode != "walk" or hud.menu_open() or bool(Save.data.get("look_asked", false)):
 		return
+	Save.data.look_asked = true
+	Save.save()
 	hud.looks_back = "close"
 	_pause("tg_looks")
 

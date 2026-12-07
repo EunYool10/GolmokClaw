@@ -1,17 +1,17 @@
 {
-  "version": "1.11.0",
+  "version": "1.11.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "전체 도감 (Tab), 같이 놀기 채팅 · 음성 채팅, 거울에 내 캐릭터, 스프링클러 · 사이렌 · 옥내 소화전, 소방시설 일일점검표, 상황실 서버 화면",
+  "notes": "처음 캐릭터 고르기 한 번 더, 거울 속 내 이름표, 상황실에서 모든 문 열고 닫기",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.0/GolmokClaw-1.11.0-windows.zip",
-      "sha256": "0dc409abbe9068a4c97fd59c792bd7f240aa36d700674908a845457857d8e527",
-      "size": 52910586
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.1/GolmokClaw-1.11.1-windows.zip",
+      "sha256": "203a84a8631fbc61cf9e94f7b1d3d2b72708529c001c128ccacc1b61a3af6d98",
+      "size": 52913494
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.0/GolmokClaw-1.11.0.apk",
-      "sha256": "0b79fc05d7067b4fce922a85fd871401cb42d3cd0670205ae9f50816731b49f1",
-      "size": 41620746
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.1/GolmokClaw-1.11.1.apk",
+      "sha256": "4909d48c50c0a8aeaad679cfcd3ee23ef65fe12a3a4e11eb685830638a77f481",
+      "size": 41624842
     }
   }
 }
