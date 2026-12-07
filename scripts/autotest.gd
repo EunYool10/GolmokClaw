@@ -81,6 +81,10 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await site()
 	if args.has("chute"):
 		await chute()
+	if args.has("v170"):
+		await v170()
+	if args.has("site17"):
+		await site17()
 	if args.has("eggshot"):
 		main._start_walk()
 		await _wait(3.0)
@@ -1365,3 +1369,201 @@ func chute() -> void:
 	await _free(T * Vector3(0.25, 1.35, 0.95), T * Vector3(-0.32, 0.95, 0.3), "chute_above_r")
 	await _free(T * Vector3(-0.31, 1.55, 0.36), T * Vector3(-0.31, 0.6, 0.30), "chute_down")
 	await _free(T * Vector3(-0.75, 0.6, 0.9), T * Vector3(-0.31, 0.6, 0.42), "chute_side")
+
+
+## 1.7: 2층 놀이방, 쉼터, 사물함 방 — the new things work, and pictures of each new place.
+func _cam_shot(at: Vector3, look: Vector3, sname: String, fov := 64.0) -> void:
+	main.player.global_position = Vector3(at.x, 0, at.z)
+	var c := Camera3D.new()
+	c.fov = fov
+	c.near = 0.03
+	main.add_child(c)
+	c.global_transform = Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
+	c.make_current()
+	await _wait(0.6)
+	main.hud.root.visible = false
+	await _shot(sname)
+	main.hud.root.visible = true
+	c.queue_free()
+	main.cam.make_current()
+
+
+func v170() -> void:
+	var o := Floors.O2
+	var up: Upstairs = main.floors.up
+	var ar: Arcade = main.arcade
+	main._start_walk()
+	await _wait(0.5)
+	Save.data.coins = 60
+	Save.data.owned = {"bear": 6, "cat": 4, "rabbit": 3, "frog": 2}
+	Save.save()
+	Save.changed.emit()
+	_check(int(Save.dupes()[0]) == 11 and Save.spend_dupes(3) and int(Save.data.owned.bear) == 3 and int(Save.data.owned.cat) == 4 and int(Save.dupes()[0]) == 8, "겹친 인형 3개 쓰기: 가장 많은 것부터")
+	_check(not Save.spend_dupes(9), "겹친 인형이 모자라면 안 바뀜")
+	var k0 := Save.kinds()
+	main._pause("prize")
+	ar.prize_new()
+	await _wait(0.3)
+	_check(Save.kinds() == k0 + 1 and int(Save.dupes()[0]) == 5 and not get_tree().paused, "경품: 처음 보는 인형 받기")
+	main.hud.viewer.close()
+	Save.data.owned.bear = 12
+	var d1 := int(Save.dupes()[0])
+	_check(ar.make_big(Plush.by_id("cat")) and (Save.data.big as Array).has("cat") and int(Save.dupes()[0]) == d1 - Arcade.BIG_COST, "경품: 큰 인형 받기")
+	_check(main._pick_lists("big").all(func(x: Array) -> bool: return not (x[1] as Array).has(Plush.by_id("cat"))), "큰 인형 고르기에서 이미 받은 것은 빠짐")
+	var c0 := int(Save.data.coins)
+	main._pause("vend")
+	ar.drink(2)
+	await _wait(0.6)
+	_check(int(Save.data.coins) == c0 - 1 and (Save.data.drinks as Array).has("berry") and not get_tree().paused, "자판기: 코인 1개, 마셔 본 음료 기록")
+	var li := up.locker_lucky()
+	c0 = int(Save.data.coins)
+	ar.locker(li)
+	await _wait(0.7)
+	_check(int(Save.data.coins) == c0 + Arcade.LOCKER_GIFT and not (up.lockers[li].env as Node3D).visible, "사물함 동전 봉투: 하루 한 번")
+	ar.locker(li)
+	await _wait(0.5)
+	ar.locker(li)
+	await _wait(0.5)
+	_check(int(Save.data.coins) == c0 + Arcade.LOCKER_GIFT, "같은 날 다시 열면 동전 없음")
+	ar.locker(li)
+	# capsules on 2층
+	for i in [1, 2]:
+		c0 = int(Save.data.coins)
+		main._capsule(up.caps[i])
+		await _until(func() -> bool: return not (up.caps[i] as Capsule).busy, 5.0)
+		await _wait(0.2)
+		_check(Save.kinds(up.caps[i].series) >= 1 and int(Save.data.coins) == c0 - int(up.caps[i].price), "캡슐 뽑기: %s" % up.caps[i].title)
+		main.hud.viewer.close()
+	# owning a few of each so the boards show colour
+	for s in ["badges", "figures"]:
+		for t in Plush.in_set(s):
+			if rng.randf() < 0.6:
+				Save.data.owned[t.id] = 1
+	for id in ["bear", "penguin", "octopus", "whale", "egg", "panda", "duck"]:
+		if not (Save.data.big as Array).has(id):
+			(Save.data.big as Array).append(id)
+	Save.save()
+	Save.changed.emit()
+	# punch
+	main._enter_inspect("punch")
+	await _wait(1.0)
+	c0 = int(Save.data.coins)
+	ar.hit()
+	await _wait(1.2)
+	_check(ar._p_state == "aim" and int(Save.data.coins) == c0 - 1, "펀치: 코인 넣으면 패드가 내려옴")
+	await _shot("up_punch_aim")
+	ar._p_t = 0.0
+	ar._p_v = 0.97
+	ar._p_state = "aim"
+	ar._punch()
+	await _wait(0.5)
+	await _shot("up_punch_hit")
+	await _until(func() -> bool: return not ar.busy, 5.0)
+	_check(ar.last_punch >= 900 and int(Save.data.punch) == ar.last_punch, "펀치: 점수와 최고 기록 (%d)" % ar.last_punch)
+	main._set_mode("walk")
+	await _wait(0.5)
+	# rhythm, hit by the test exactly on time
+	main._enter_inspect("rhythm")
+	await _wait(1.0)
+	await _shot("up_rhythm_idle")
+	c0 = int(Save.data.coins)
+	ar.auto = true
+	ar.hit()
+	await _wait(6.0)
+	await _shot("up_rhythm_play")
+	await _until(func() -> bool: return not ar.r_on, 30.0)
+	await _wait(0.5)
+	await _shot("up_rhythm_done")
+	_check(ar.last_rhythm >= 90 and int(Save.data.coins) == c0 and int(Save.data.rhythm) == ar.last_rhythm, "박자 맞추기: 점수 %d, 90점이 넘으면 코인 돌려받음" % ar.last_rhythm)
+	ar.auto = false
+	main._set_mode("walk")
+	await _wait(0.5)
+	# photo booth
+	c0 = int(Save.data.coins)
+	ar.booth_shoot(Plush.by_id("cat"))
+	await _wait(3.0)
+	await _shot("up_booth_view")
+	await _until(func() -> bool: return not ar.busy, 10.0)
+	_check(FileAccess.file_exists(ar.last_photo) and int(Save.data.coins) == c0 - Arcade.BOOTH_PRICE and main.mode == "walk", "사진 부스: 테두리 사진 저장")
+	var pimg := Image.load_from_file(ar.last_photo)
+	if pimg:
+		pimg.save_png(dir.path_join("up_booth_photo.png"))
+	await _wait(0.5)
+	# pictures of the new places
+	main.floors.open_door("locker_door")
+	ar.locker(0)
+	ar.locker(3)
+	await _wait(0.8)
+	await _cam_shot(o + Vector3(0.6, 1.6, 0.6), o + Vector3(-1.9, 1.2, -2.6), "up_entry")
+	await _cam_shot(o + Vector3(-1.9, 1.6, -2.2), o + Vector3(-0.3, 1.0, -8.0), "up_hall")
+	await _cam_shot(o + Vector3(1.6, 1.6, -2.9), o + Vector3(-2.6, 1.0, -6.0), "up_left")
+	await _cam_shot(o + Vector3(0.3, 1.5, -5.6), o + Vector3(-1.9, 1.0, -7.7), "up_booth")
+	await _cam_shot(o + Vector3(-1.9, 1.05, -6.6), o + Vector3(-1.9, 0.8, -7.8), "up_booth_in")
+	await _cam_shot(o + Vector3(0.05, 1.6, -4.6), o + Vector3(0.05, 1.0, -8.2), "up_counter")
+	await _cam_shot(o + Vector3(-1.0, 1.6, -2.9), o + Vector3(2.6, 1.2, -4.8), "up_right")
+	await _cam_shot(o + Vector3(1.3, 1.5, -4.2), o + Vector3(2.4, 1.3, -3.45), "up_punch_side", 60.0)
+	await _cam_shot(o + Vector3(0.6, 1.6, -6.6), o + Vector3(4.2, 1.0, -7.2), "up_locker_door")
+	await _cam_shot(o + Vector3(3.0, 1.6, -5.9), o + Vector3(5.2, 1.0, -7.6), "up_lockers")
+	await _cam_shot(o + Vector3(4.6, 1.6, -7.9), o + Vector3(2.7, 1.2, -6.2), "up_locker_back")
+	await _cam_shot(o + Vector3(-1.4, 1.6, -0.2), o + Vector3(2.3, 0.9, 1.6), "up_lounge")
+	await _cam_shot(o + Vector3(1.5, 1.4, 0.1), o + Vector3(2.4, 1.0, 1.6), "up_vend", 50.0)
+	main._use("sofa")
+	await _wait(1.2)
+	await _shot("up_sofa")
+	main._set_mode("walk")
+	main._enter_inspect("badges")
+	await _wait(1.2)
+	await _shot("up_badges")
+	main._set_mode("walk")
+	main._enter_inspect("figures")
+	await _wait(1.2)
+	await _shot("up_figures")
+	main._set_mode("walk")
+
+
+## Pictures of 1.7's new places for the download page.
+func site17() -> void:
+	var o := Floors.O2
+	var ar: Arcade = main.arcade
+	rng.seed = 7
+	for st in Plush.SETS:
+		for t in Plush.in_set(st):
+			if rng.randf() < (0.45 if st == "eggs" else 0.7):
+				Save.data.owned[t.id] = 1 + (2 if rng.randf() < 0.3 else 0)
+	Save.data.coins = 40
+	Save.data.big = ["bear", "penguin", "octopus", "whale", "cat", "panda", "egg", "duck"]
+	Save.save()
+	Save.changed.emit()
+	main._start_walk()
+	main.floors.weather = "snow"
+	main.floors.phase = "night"
+	main.floors.apply_weather()
+	await _wait(1.0)
+	await _site_cam(o + Vector3(0.9, 1.65, 2.25), o + Vector3(-1.3, 0.7, -1.7), "f2")
+	await _site_cam(o + Vector3(0.2, 1.6, -0.3), o + Vector3(2.4, 0.9, 1.7), "lounge")
+	await _site_cam(o + Vector3(1.6, 1.6, -2.9), o + Vector3(-2.6, 1.0, -6.0), "playroom")
+	await _site_cam(o + Vector3(0.05, 1.6, -4.6), o + Vector3(0.05, 1.2, -8.2), "prize")
+	await _site_cam(o + Vector3(-1.0, 1.6, -2.9), o + Vector3(2.6, 1.2, -4.8), "games")
+	main.floors.open_door("locker_door")
+	ar.locker(0)
+	ar.locker(2)
+	await _wait(0.6)
+	await _site_cam(o + Vector3(3.0, 1.6, -5.9), o + Vector3(5.2, 1.0, -7.6), "lockers")
+	main._enter_inspect("rhythm")
+	await _wait(1.0)
+	ar.auto = true
+	ar.hit()
+	await _wait(7.0)
+	await _site("rhythm", true)
+	await _until(func() -> bool: return not ar.r_on, 30.0)
+	ar.auto = false
+	main._set_mode("walk")
+	await _wait(0.5)
+	ar.booth_shoot(Plush.by_id("rabbit"))
+	await _until(func() -> bool: return ar.last_photo != "", 10.0)
+	await _wait(0.45)
+	await _site("booth", true)
+	await _until(func() -> bool: return not ar.busy, 10.0)
+	var pimg := Image.load_from_file(ar.last_photo)
+	if pimg:
+		pimg.save_png(dir.path_join("booth_print.png"))

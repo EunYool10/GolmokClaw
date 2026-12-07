@@ -47,6 +47,7 @@ var force_weather := ""
 var force_dawn := false
 var limited: Array = ["winter", "snack", 0]
 var capsule: Capsule
+var up: Upstairs
 var keys_root: Node3D
 var keys_items: Array = []
 ## 내 방: places to put plushes, [position, scale]; and what the cursor walks over.
@@ -247,6 +248,10 @@ func build(day: int, hour: int) -> void:
 	_outside_only(first_out)
 	_shop_details()
 	_second_floor()
+	up = Upstairs.new()
+	up.fl = self
+	add_child(up)
+	up.build()
 	_storage()
 	_dev_room()
 	_my_room()
@@ -734,14 +739,25 @@ func _second_floor() -> void:
 	var wall := Mk.mat(Color("#2f4a45"), 0.85)
 	var low := Mk.mat(Color("#22352f"), 0.7)
 	var o := O2
-	Mk.box(self, Vector3(5.3, 2.8, 0.1), o + Vector3(0, 1.4, -2.45), wall)
+	# back wall with the way into the 놀이방 (x -2.45..-1.35)
+	Mk.box(self, Vector3(0.2, 2.8, 0.1), o + Vector3(-2.55, 1.4, -2.45), wall)
+	Mk.box(self, Vector3(4.0, 2.8, 0.1), o + Vector3(0.65, 1.4, -2.45), wall)
+	Mk.box(self, Vector3(1.1, 0.7, 0.1), o + Vector3(-1.9, 2.45, -2.45), wall)
+	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
+	for x in [-2.43, -1.37]:
+		Mk.box(self, Vector3(0.04, 2.08, 0.15), o + Vector3(x, 1.04, -2.45), trim)
+	Mk.box(self, Vector3(1.14, 0.04, 0.15), o + Vector3(-1.9, 2.1, -2.45), trim)
+	Mk.box(self, Vector3(1.0, 0.2, 0.02), o + Vector3(-1.9, 2.42, -2.39), Mk.mat(Color("#fbfaf6"), 0.9))
+	_text(self, "놀이방", o + Vector3(-1.9, 2.45, -2.379), 110, Color("#2b2723"), Mk.font_pen, 0.0006)
+	_text(self, "캡슐 · 사진 · 경품 · 게임", o + Vector3(-1.9, 2.36, -2.379), 44, Color("#2b2723"), Mk.font_b, 0.0005)
 	Mk.box(self, Vector3(0.1, 2.8, 4.9), o + Vector3(-2.65, 1.4, 0), wall)
 	Mk.box(self, Vector3(0.1, 2.8, 4.9), o + Vector3(2.65, 1.4, 0), wall)
 	Mk.box(self, Vector3(1.45, 2.8, 0.1), o + Vector3(-1.925, 1.4, 2.45), wall)
 	Mk.box(self, Vector3(2.65, 2.8, 0.1), o + Vector3(1.325, 1.4, 2.45), wall)
 	Mk.box(self, Vector3(1.2, 0.9, 0.1), o + Vector3(-0.6, 0.45, 2.45), wall)
 	Mk.box(self, Vector3(1.2, 0.9, 0.1), o + Vector3(-0.6, 2.35, 2.45), wall)
-	Mk.box(self, Vector3(4.38, 0.8, 0.02), o + Vector3(-0.41, 0.4, -2.39), low)
+	Mk.box(self, Vector3(0.15, 0.8, 0.02), o + Vector3(-2.525, 0.4, -2.39), low)
+	Mk.box(self, Vector3(3.13, 0.8, 0.02), o + Vector3(0.215, 0.4, -2.39), low)
 	Mk.box(self, Vector3(5.2, 0.8, 0.02), o + Vector3(0, 0.4, 2.39), low)
 	Mk.box(self, Vector3(0.02, 0.8, 4.8), o + Vector3(-2.59, 0.4, 0), low)
 	Mk.box(self, Vector3(0.02, 0.8, 2.95), o + Vector3(2.59, 0.4, 0.925), low)
@@ -822,7 +838,8 @@ func _second_floor() -> void:
 	_plant(o + Vector3(-2.25, 0, 2.05))
 	_block(Vector3(0.4, 1.0, 0.4), o + Vector3(-2.25, 0.5, 2.05))
 
-	_block(Vector3(5.4, 3.0, 0.2), o + Vector3(0, 1.5, -2.5))
+	_block(Vector3(0.25, 3.0, 0.2), o + Vector3(-2.575, 1.5, -2.5))
+	_block(Vector3(4.05, 3.0, 0.2), o + Vector3(0.675, 1.5, -2.5))
 	_block(Vector3(5.4, 3.0, 0.2), o + Vector3(0, 1.5, 2.5))
 	_block(Vector3(0.2, 3.0, 5.0), o + Vector3(-2.7, 1.5, 0))
 	_block(Vector3(0.2, 3.0, 5.0), o + Vector3(2.7, 1.5, 0))
@@ -2188,6 +2205,8 @@ func refresh() -> void:
 	_refresh_room()
 	_refresh_keys()
 	_refresh_card()
+	if up != null:
+		up.refresh()
 	apply_style()
 
 

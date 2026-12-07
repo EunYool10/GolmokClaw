@@ -221,13 +221,19 @@ static func merge(base: Dictionary, other: Dictionary) -> Array:
 	for id in of:
 		if not d.first.has(id):
 			d.first[id] = of[id]
-	for k in ["done", "mile", "opened", "gifts_in", "bought"]:
+	for k in ["done", "mile", "opened", "gifts_in", "bought", "big", "drinks"]:
 		var ol: Variant = other.get(k, [])
+		if not (d.get(k) is Array):
+			d[k] = []
 		if ol is Array:
 			for v in (ol as Array):
 				if not (d[k] as Array).has(v):
 					(d[k] as Array).append(v)
 					extra = true
+	for k in ["punch", "rhythm"]:
+		if int(other.get(k, 0)) > int(d.get(k, 0)):
+			d[k] = int(other.get(k, 0))
+			extra = true
 	for k in ["complete", "dev", "free"]:
 		if bool(other.get(k, false)) and not bool(d.get(k, false)):
 			d[k] = true

@@ -118,7 +118,7 @@ func defaults() -> Dictionary:
 		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0,
+		"gifts_in": [], "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0,
 	}
 
 
@@ -251,6 +251,15 @@ func _read(d: Dictionary) -> void:
 		for k in (gi as Array):
 			if k is String and k.length() <= 16:
 				data.gifts_in.append(k)
+	for k in ["big", "drinks"]:
+		var bl: Variant = d.get(k, [])
+		if bl is Array:
+			for v in (bl as Array):
+				if v is String and str(v).length() <= 32 and not (data[k] as Array).has(v) and (k == "drinks" or Plush.has_id(v)):
+					(data[k] as Array).append(v)
+	data.punch = clampi(int(_num(d.get("punch"), 0)), 0, 999)
+	data.rhythm = clampi(int(_num(d.get("rhythm"), 0)), 0, 100)
+	data.locker = maxi(0, int(_num(d.get("locker"), 0)))
 	var ml: Variant = d.get("mile", [])
 	if ml is Array:
 		for k in (ml as Array):
@@ -464,6 +473,23 @@ func exchange() -> Array:
 	save()
 	changed.emit()
 	return [d[0], int(data.coins) - before]
+
+
+## 경품 교환소: takes n duplicates, always from the plush you have most of. False when there are too few.
+func spend_dupes(n: int) -> bool:
+	if int(dupes()[0]) < n:
+		return false
+	for i in n:
+		var best := ""
+		var bn := 1
+		for k in data.owned:
+			if int(data.owned[k]) > bn:
+				bn = int(data.owned[k])
+				best = k
+		data.owned[best] = bn - 1
+	save()
+	changed.emit()
+	return true
 
 
 # --- moving a record between devices ---------------------------------------------------

@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.6.4"
+const VERSION := "1.7.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -30,9 +30,15 @@ const VIEWS := {
 	"keys": [Vector3(-3.72, 1.43, 3.22), Vector3(-4.53, 1.44, 3.22)],
 	"room": [Vector3(1.5, 1.45, -1.5), Vector3(1.6, 0.85, -3.95)],
 	"ac": [Vector3(1.27, 1.53, 4.1), Vector3(1.27, 1.53, 4.44)],
+	"punch": [Vector3(40.25, 1.6, -3.45), Vector3(42.25, 1.6, -3.45)],
+	"rhythm": [Vector3(41.1, 1.55, -4.85), Vector3(42.25, 1.45, -4.85)],
+	"booth": [Vector3(38.64, 0.62, -7.7), Vector3(37.51, 0.6, -7.7)],
+	"sofa": [Vector3(40.6, 1.05, 1.0), Vector3(39.4, 1.35, 2.45)],
+	"badges": [Vector3(38.45, 1.45, -5.62), Vector3(37.43, 1.42, -5.62)],
+	"figures": [Vector3(38.5, 1.25, -6.55), Vector3(37.55, 1.0, -6.55)],
 }
 ## Field of view for the close looks that need more than the default 50°.
-const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0}
+const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
@@ -65,6 +71,16 @@ const PROMPTS := {
 	"room_door": [["E"], "내 방 문 열기"],
 	"myroom": [["E"], "내 방 꾸미기"],
 	"myroom_bed": [["E"], "내 방 꾸미기"],
+	"booth": [["E"], "사진 부스 · 코인 2개"],
+	"prize": [["E"], "경품 교환소"],
+	"punch": [["E"], "펀치 세기 · 코인 1개"],
+	"rhythm": [["E"], "박자 맞추기 · 코인 1개"],
+	"vend": [["E"], "음료 자판기"],
+	"water": [["E"], "정수기 물 마시기"],
+	"sofa": [["E"], "소파에 앉아 쉬기"],
+	"badges": [["E"], "배지 판 보기"],
+	"figures": [["E"], "피규어 진열장 보기"],
+	"locker_door": [["E"], "직원 사물함 문 열기"],
 }
 const LOCKED := {
 	"staff": ["STAFF 문 열기", "STAFF 문 · 도감 %d종 필요"],
@@ -144,6 +160,7 @@ var updater: Updater
 var update_test := ""
 var update_marker := ""
 var floors: Floors
+var arcade: Arcade
 var area := "shop"
 var today_day := 0
 var today_idx := 0
@@ -236,6 +253,10 @@ func _ready() -> void:
 	cam.current = true
 	hud = Hud.new()
 	add_child(hud)
+	arcade = Arcade.new()
+	arcade.main = self
+	arcade.up = floors.up
+	add_child(arcade)
 	hud.act.connect(_on_act)
 	if hud.touch != null:
 		hud.touch.pressed.connect(_touch_btn)
@@ -1131,6 +1152,8 @@ func _set_mode(m: String) -> void:
 	if not testing and not touch_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if m == "walk" else Input.MOUSE_MODE_VISIBLE
 	hud.show_layer(m)
+	if arcade != null:
+		arcade.on_mode(m)
 
 
 func _set_view(v: String) -> void:
@@ -1308,6 +1331,12 @@ func _update_focus() -> void:
 		else:
 			var lt: String = LOCKED[kind][1]
 			hud.set_prompt(key, lt % int(Save.GATES[kind]) if lt.contains("%d") else lt)
+	elif kind == "cap":
+		var cp: Capsule = floors.up.caps[_focus_machine()]
+		hud.set_prompt(key, "캡슐 뽑기 · %s · 코인 %d개" % [cp.title, cp.price])
+	elif kind == "locker":
+		var li := _focus_machine()
+		hud.set_prompt(key, ("%s 사물함 닫기" if arcade.locker_open(li) else "%s 사물함 열기") % Upstairs.LOCKER_WHO[li])
 	elif PROMPTS.has(kind):
 		hud.set_prompt(key, PROMPTS[kind][1])
 	else:
@@ -1322,13 +1351,15 @@ func _keys() -> Array:
 			return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
 		"inspect":
 			var bk: Array = [["B"] if pad_mode else ["Q"], "돌아가기", "back"]
+			if arcade.is_game(inspect):
+				return arcade.keys(pad_mode)
 			if inspect == "eggbook":
 				return [[["←", "↑", "↓", "→"], "고르기", ""], [["A"] if pad_mode else ["E"], "자세히 보기", "detail"], [["LB"] if pad_mode else ["PgUp"], "이전 쪽", "prev"], [["RB"] if pad_mode else ["PgDn"], "다음 쪽", "next"], bk]
 			if inspect == "ac":
 				return [[["A"] if pad_mode else ["E"], "전원", "ac_power"], [["↑", "↓"], "온도", ""], [["←", "→"], "운전 모드", ""], [["Y"] if pad_mode else ["C"], "바람", "ac_fan"], [["LB"] if pad_mode else ["Space"], "스윙", "ac_swing"], [["RB"] if pad_mode else ["F"], "예약", "ac_timer"], bk]
 			if inspect == "room":
 				return [[["←", "↑", "↓", "→"], "자리 고르기", ""], [["A"] if pad_mode else ["E"], "인형 놓기", "detail"], bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
-			if inspect == "shelf" or inspect == "ltdshelf" or inspect == "keys":
+			if inspect in ["shelf", "ltdshelf", "keys", "badges", "figures"]:
 				return [[["←", "↑", "↓", "→"], "고르기", ""], [["A"] if pad_mode else ["E"], "자세히 보기", "detail"], bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
 			return [bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
 		"machine":
@@ -1358,7 +1389,9 @@ func _touch_buttons() -> Array:
 				return [["ac_power", "전원"], ["ac_up", "온도 +"], ["ac_down", "온도 -"], ["ac_mode", "모드"], ["ac_fan", "바람"], ["ac_swing", "스윙"], ["ac_timer", "예약"], ["back", "돌아가기"]]
 			if inspect == "room":
 				return [["detail", "놓기"], ["back", "돌아가기"]]
-			if inspect == "shelf" or inspect == "ltdshelf" or inspect == "keys":
+			if arcade.is_game(inspect):
+				return arcade.touch_buttons()
+			if inspect in ["shelf", "ltdshelf", "keys", "badges", "figures"]:
 				return [["detail", "자세히"], ["back", "돌아가기"]]
 			return [["back", "돌아가기"]]
 		"machine":
@@ -1408,6 +1441,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		"walk":
 			_walk_input(e)
 		"inspect":
+			if arcade.input(e):
+				return
 			if inspect == "ac" and _ac_key(e):
 				return
 			var pick := not _items().is_empty()
@@ -1511,6 +1546,10 @@ func _touch_btn(id: String) -> void:
 			_pause()
 		"detail":
 			_detail()
+		"hit":
+			arcade.hit()
+		"lane0", "lane1", "lane2":
+			arcade.lane(int(id.substr(4)))
 		"ac_power", "ac_up", "ac_down", "ac_fan", "ac_swing", "ac_timer":
 			floors.ac_press(id.substr(3))
 		"ac_mode":
@@ -1605,6 +1644,26 @@ func _use(id: String) -> void:
 			_show_card()
 		"capsule":
 			_capsule()
+		"cap":
+			_capsule(floors.up.caps[_focus_machine()])
+		"booth":
+			arcade.booth_use()
+		"prize", "vend":
+			Sfx.play("click")
+			_pause(kind)
+		"punch", "rhythm":
+			_enter_inspect(kind)
+		"water":
+			arcade.water()
+		"sofa":
+			_enter_inspect("sofa")
+			hud.toast_msg("소파에 앉았어요. 창밖을 보며 쉬어 가요", 3.0)
+		"badges", "figures":
+			_enter_inspect(kind)
+		"locker":
+			arcade.locker(_focus_machine())
+		"locker_door":
+			floors.open_door("locker_door")
 		"staff", "dev":
 			if not Save.gate_open(kind):
 				_locked(kind)
@@ -1750,6 +1809,10 @@ func _items() -> Array:
 			return eggbook.items
 		"keys":
 			return floors.keys_items
+		"badges":
+			return floors.up.badge_items
+		"figures":
+			return floors.up.fig_items
 		"room":
 			return floors.room_items
 	return []
@@ -1872,12 +1935,16 @@ var _pick_i := 0
 
 
 ## Sets you have plushes in, each with the plushes (only spares when giving).
-func _pick_lists(spares: bool) -> Array:
+func _pick_lists(what: String) -> Array:
 	var out: Array = []
+	var big: Array = Save.data.get("big", [])
 	for s in Plush.SETS:
 		var l: Array = []
+		if what == "big" and s in ["keys", "badges", "figures", "eggs"]:
+			continue
 		for t in Plush.in_set(s):
-			if int(Save.data.owned.get(t.id, 0)) >= (2 if spares else 1):
+			var n := int(Save.data.owned.get(t.id, 0))
+			if n >= (2 if what == "gift" else 1) and not (what == "big" and big.has(t.id)):
 				l.append(t)
 		if not l.is_empty():
 			out.append([s, l])
@@ -1885,9 +1952,9 @@ func _pick_lists(spares: bool) -> Array:
 
 
 func _pick_open(what: String, current := "") -> void:
-	_pick_sets = _pick_lists(what == "gift")
+	_pick_sets = _pick_lists(what)
 	if _pick_sets.is_empty():
-		hud.toast_msg("겹친 인형이 없어요. 같은 인형을 두 개 넘게 모으면 선물할 수 있어요" if what == "gift" else "아직 놓을 인형이 없어요", 3.5)
+		hud.toast_msg(str({"gift": "겹친 인형이 없어요. 같은 인형을 두 개 넘게 모으면 선물할 수 있어요", "booth": "아직 같이 찍을 인형이 없어요", "big": "큰 인형으로 받을 수 있는 인형이 없어요"}.get(what, "아직 놓을 인형이 없어요")), 3.5)
 		return
 	_pick = what
 	_pick_si = 0
@@ -1908,6 +1975,12 @@ func _pick_show() -> void:
 	if _pick == "room":
 		acts = [["여기에 놓기", "place"], ["비우기", "clear"]]
 		head = "내 방에 놓을 인형 · ↑↓ 묶음 %d / %d" % [_pick_si + 1, _pick_sets.size()]
+	elif _pick == "booth":
+		acts = [["이 인형과 사진 찍기", "booth"]]
+		head = "사진 부스 · 같이 찍을 인형 · ↑↓ 묶음 %d / %d" % [_pick_si + 1, _pick_sets.size()]
+	elif _pick == "big":
+		acts = [["큰 인형으로 받기 · 겹친 인형 %d개" % Arcade.BIG_COST, "big"]]
+		head = "큰 인형으로 받을 인형 · ↑↓ 묶음 %d / %d" % [_pick_si + 1, _pick_sets.size()]
 	if Save.mobile():
 		head = head.split(" · ")[0]
 		acts.append(["다른 묶음", "nextset"])
@@ -1941,6 +2014,14 @@ func _pick_action(a: String) -> void:
 	match a:
 		"nextset":
 			_pick_set_step(1)
+		"booth", "big":
+			_pick = ""
+			hud.viewer.close()
+			if a == "booth":
+				arcade.booth_shoot(t)
+			else:
+				arcade.make_big(t)
+			return
 		"place":
 			Save.data.room[str(cursor)] = t.id
 			Save.save()
@@ -1981,26 +2062,27 @@ func _viewer_closed() -> void:
 
 # --- 캡슐 뽑기 ------------------------------------------------------------------------------
 
-func _capsule() -> void:
-	var cp: Capsule = floors.capsule
+func _capsule(cp: Capsule = null) -> void:
+	if cp == null:
+		cp = floors.capsule
 	if cp.busy:
 		return
-	if not Save.pay(Save.CAPSULE_PRICE):
+	if not Save.pay(cp.price):
 		Sfx.play("fail")
-		hud.toast_msg("캡슐 뽑기는 코인 %d개가 필요해요" % Save.CAPSULE_PRICE, 3.0)
+		hud.toast_msg("캡슐 뽑기는 코인 %d개가 필요해요" % cp.price, 3.0)
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var t := Plush.pick_fresh(rng, "keys", Save.data.owned, 0.6)
+	var t := Plush.pick_fresh(rng, cp.series, Save.data.owned, 0.6)
 	var first := int(Save.data.owned.get(t.id, 0)) == 0
 	await cp.play()
 	var done := Save.add_item(t.id)
 	Sfx.play("win")
-	_detail_list = Plush.in_set("keys")
+	_detail_list = Plush.in_set(cp.series)
 	_detail_i = _detail_list.find(t)
 	if not testing and not touch_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	hud.viewer.show_plush(t, int(Save.data.owned.get(t.id, 0)), str(Save.data.first.get(t.id, "")), Plush.in_set("keys").find(t), Plush.in_set("keys").size(), "캡슐에서 나왔어요!" + (" 처음 보는 열쇠고리예요" if first else ""))
+	hud.viewer.show_plush(t, int(Save.data.owned.get(t.id, 0)), str(Save.data.first.get(t.id, "")), _detail_list.find(t), _detail_list.size(), "캡슐에서 나왔어요!" + ((" 처음 보는 %s예요" % cp.title) if first else ""))
 	_card("capsule")
 	if first:
 		_card("new_kind")
@@ -2366,6 +2448,9 @@ func _on_act(a: String) -> void:
 			hud.page_note = ("%s 샀어요. 바로 쓰고 있어요" if not had else "%s 쓰고 있어요") % _josa("%s %s" % [Save.SHOP_KIND[Save.SHOP[item][0]], Save.SHOP[item][1]])
 		hud.show_menu("shop", "", a)
 		return
+	if a.begins_with("drink:"):
+		arcade.drink(int(a.substr(6)))
+		return
 	match a:
 		"view":
 			_toggle_view()
@@ -2469,6 +2554,10 @@ func _on_act(a: String) -> void:
 			hud.toast_msg("겹친 인형 %d개를 코인 %d개로 바꿨어요" % [ex[0], ex[1]] + full, 4.0)
 			hud.show_menu("changer")
 			_card("exchange")
+		"prize_new":
+			arcade.prize_new()
+		"prize_big":
+			arcade.prize_big()
 		"receipt":
 			_receipt()
 			_card("receipt")

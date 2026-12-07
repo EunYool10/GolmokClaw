@@ -1,10 +1,14 @@
 class_name Capsule
 extends Node3D
 ## 캡슐 뽑기: put in coins, turn the big handle, a capsule rolls out of the chute.
-## Each capsule holds one keyring (Plush set "keys"). Faces +Z.
+## Each capsule holds one thing of its series (열쇠고리 downstairs; 배지 and 작은 피규어 on 2층 too). Faces +Z.
 
 const COLORS := ["#f2a0b4", "#8fd3f0", "#ffd65a", "#a8e07c", "#c9b3f0", "#ff9a6a"]
 
+var series := "keys"
+var title := "열쇠고리"
+var price := 2
+var body := Color("#d8453f")
 var handle: Node3D
 var out_cap: Node3D
 var busy := false
@@ -12,17 +16,17 @@ var _rng := RandomNumberGenerator.new()
 
 
 func build() -> void:
-	_rng.seed = 404
-	var red := Mk.mat(Color("#d8453f"), 0.45)
+	_rng.seed = 404 + series.length()
+	var red := Mk.mat(body, 0.45)
 	var white := Mk.mat(Color("#f4f1ea"), 0.6)
 	var dark := Mk.mat(Color("#1d1f24"), 0.5)
 	var chrome := Mk.chrome()
 	Mk.box(self, Vector3(0.5, 0.78, 0.44), Vector3(0, 0.39, 0), red)
 	Mk.box(self, Vector3(0.52, 0.04, 0.46), Vector3(0, 0.8, 0), chrome)
 	Mk.box(self, Vector3(0.42, 0.5, 0.012), Vector3(0, 0.46, 0.226), white)
-	var t := Mk.label(self, "캡슐 뽑기", Vector3(0, 0.64, 0.233), 120, Color("#d8453f"), Mk.dot_b, 0.0006)
+	var t := Mk.label(self, "캡슐 뽑기", Vector3(0, 0.64, 0.233), 120, body, Mk.dot_b, 0.0006)
 	t.shaded = true
-	var p := Mk.label(self, "열쇠고리 · 코인 %d개" % Save.CAPSULE_PRICE, Vector3(0, 0.585, 0.233), 52, Color("#2b2723"), Mk.dot, 0.0006)
+	var p := Mk.label(self, "%s · 코인 %d개" % [title, price], Vector3(0, 0.585, 0.233), 52, Color("#2b2723"), Mk.dot, 0.0006)
 	p.shaded = true
 	# coin slot and the big handle
 	Mk.box(self, Vector3(0.07, 0.1, 0.02), Vector3(0.13, 0.46, 0.238), chrome)
@@ -60,7 +64,7 @@ func build() -> void:
 	Mk.merge(balls)
 	# little sign on top
 	Mk.box(self, Vector3(0.36, 0.12, 0.02), Vector3(0, 1.43, 0.02), white)
-	var tl := Mk.label(self, "열쇠고리", Vector3(0, 1.43, 0.032), 90, Color("#d8453f"), Mk.font_pen, 0.0006)
+	var tl := Mk.label(self, title, Vector3(0, 1.43, 0.032), 90 if title.length() <= 4 else 70, body, Mk.font_pen, 0.0006)
 	tl.shaded = true
 
 

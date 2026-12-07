@@ -48,8 +48,28 @@ static var TYPES: Array = [
 	{"id": "k_egg", "name": "계란이 열쇠고리", "s": 1.0, "w": 8, "c": Color("#ffc84f"), "c2": Color("#f8f7f3"), "set": "keys", "base": "egg"},
 	{"id": "k_coin", "name": "코인 열쇠고리", "s": 1.0, "w": 6, "c": Color("#c9ccd2"), "c2": Color("#8d9096"), "set": "keys"},
 	{"id": "k_claw", "name": "금빛 집게 열쇠고리", "s": 1.0, "w": 3, "c": Color("#e2b84a"), "c2": Color("#8a6a1e"), "set": "keys"},
+	{"id": "b_bear", "name": "곰 배지", "s": 1.0, "w": 10, "c": Color("#f6e3c8"), "c2": Color("#8a5a3b"), "set": "badges", "of": "bear"},
+	{"id": "b_cat", "name": "고양이 배지", "s": 1.0, "w": 10, "c": Color("#fff1dc"), "c2": Color("#e08a3a"), "set": "badges", "of": "cat"},
+	{"id": "b_rabbit", "name": "토끼 배지", "s": 1.0, "w": 10, "c": Color("#fde3ea"), "c2": Color("#e48aa0"), "set": "badges", "of": "rabbit"},
+	{"id": "b_chick", "name": "병아리 배지", "s": 1.0, "w": 10, "c": Color("#e6f3ff"), "c2": Color("#f08a2c"), "set": "badges", "of": "chick"},
+	{"id": "b_frog", "name": "개구리 배지", "s": 1.0, "w": 10, "c": Color("#eaf6d9"), "c2": Color("#5f9a3c"), "set": "badges", "of": "frog"},
+	{"id": "b_penguin", "name": "펭귄 배지", "s": 1.0, "w": 10, "c": Color("#dfeaf7"), "c2": Color("#33425f"), "set": "badges", "of": "penguin"},
+	{"id": "b_pig", "name": "돼지 배지", "s": 1.0, "w": 10, "c": Color("#fff0f3"), "c2": Color("#e7859b"), "set": "badges", "of": "pig"},
+	{"id": "b_octopus", "name": "문어 배지", "s": 1.0, "w": 10, "c": Color("#e3f1fb"), "c2": Color("#ef7b78"), "set": "badges", "of": "octopus"},
+	{"id": "b_panda", "name": "판다 배지", "s": 1.0, "w": 5, "c": Color("#e8f3e0"), "c2": Color("#2a2a2e"), "set": "badges", "of": "panda"},
+	{"id": "b_whale", "name": "고래 배지", "s": 1.0, "w": 3, "c": Color("#fdf6e0"), "c2": Color("#5b8fd6"), "set": "badges", "of": "whale"},
+	{"id": "f_turtle", "name": "거북 피규어", "s": 1.0, "w": 10, "c": Color("#93c972"), "c2": Color("#fff"), "set": "figures", "of": "turtle"},
+	{"id": "f_jelly", "name": "해파리 피규어", "s": 1.0, "w": 10, "c": Color("#c7b3f0"), "c2": Color("#fff"), "set": "figures", "of": "jelly"},
+	{"id": "f_puffer", "name": "복어 피규어", "s": 1.0, "w": 10, "c": Color("#f3cf57"), "c2": Color("#fff"), "set": "figures", "of": "puffer"},
+	{"id": "f_snowman", "name": "눈사람 피규어", "s": 1.0, "w": 10, "c": Color("#8fd3f0"), "c2": Color("#fff"), "set": "figures", "of": "snowman"},
+	{"id": "f_duck", "name": "오리 피규어", "s": 1.0, "w": 10, "c": Color("#ffd34d"), "c2": Color("#fff"), "set": "figures", "of": "duck"},
+	{"id": "f_strawberry", "name": "딸기 피규어", "s": 1.0, "w": 10, "c": Color("#e8414b"), "c2": Color("#fff"), "set": "figures", "of": "strawberry"},
+	{"id": "f_sunflower", "name": "해바라기 피규어", "s": 1.0, "w": 10, "c": Color("#f7c62f"), "c2": Color("#fff"), "set": "figures", "of": "sunflower"},
+	{"id": "f_reindeer", "name": "사슴 피규어", "s": 1.0, "w": 5, "c": Color("#9a6a45"), "c2": Color("#fff"), "set": "figures", "of": "reindeer"},
+	{"id": "f_ray", "name": "가오리 피규어", "s": 1.0, "w": 4, "c": Color("#8a73c8"), "c2": Color("#fff"), "set": "figures", "of": "ray"},
+	{"id": "f_dino", "name": "공룡 피규어", "s": 1.0, "w": 3, "c": Color("#5db389"), "c2": Color("#fff"), "set": "figures", "of": "dino"},
 ]
-const SETS := {"land": "골목 친구들", "egg": "계란이", "eggs": "계란이의 모험 계란", "sea": "바다 친구들", "winter": "겨울 친구들", "snack": "골목 간식", "spring": "봄 친구들", "summer": "여름 친구들", "keys": "열쇠고리"}
+const SETS := {"land": "골목 친구들", "egg": "계란이", "eggs": "계란이의 모험 계란", "sea": "바다 친구들", "winter": "겨울 친구들", "snack": "골목 간식", "spring": "봄 친구들", "summer": "여름 친구들", "keys": "열쇠고리", "badges": "배지", "figures": "작은 피규어"}
 ## One line about each plush, shown when you look at it closely.
 const DESC := {
 	"bear": "밤톨처럼 동그란 귀가 자랑이에요.",
@@ -104,6 +124,11 @@ static var egg_ltd_end := 0
 
 
 static func desc(t: Dictionary) -> String:
+	if t.has("of"):
+		var nm := str(by_id(t.of).name)
+		if set_of(t) == "badges":
+			return "%s 얼굴을 새긴 동그란 배지예요. 2층 캡슐 뽑기에서 나와요." % nm
+		return "%s 모양 작은 피규어예요. 2층 캡슐 뽑기에서 나와요." % nm
 	if t.has("base"):
 		return "%s 모양 작은 열쇠고리예요. 캡슐 뽑기에서 나와요." % by_id(t.base).name
 	if set_of(t) == "eggs":
@@ -346,7 +371,12 @@ static func mesh(t: Dictionary) -> ArrayMesh:
 		_cache[t.id] = _skin_egg(int(t.atlas))
 		return _cache[t.id]
 	var root := Node3D.new()
-	if t.has("base") or t.id == "k_coin" or t.id == "k_claw":
+	if t.has("of"):
+		if set_of(t) == "badges":
+			_badge(root, t)
+		else:
+			_figure(root, t)
+	elif t.has("base") or t.id == "k_coin" or t.id == "k_claw":
 		_keyring(root, t)
 	else:
 		_build_into(root, t)
@@ -1252,6 +1282,33 @@ static func _keyring(r: Node3D, t: Dictionary) -> void:
 
 
 # --- 계란이 ---------------------------------------------------------------------
+
+## A round tin badge: coloured face in a metal rim, a flattened little plush on it, a pin behind.
+static func _badge(r: Node3D, t: Dictionary) -> void:
+	Mk.cyl(r, 0.037, 0.007, Vector3(0, 0.04, 0), Mk.mat(t.c2, 0.3, 0.5), Vector3(90, 0, 0), -1.0, 36)
+	Mk.cyl(r, 0.033, 0.0076, Vector3(0, 0.04, 0.0002), Mk.mat(t.c, 0.4), Vector3(90, 0, 0), -1.0, 36)
+	var b := by_id(t.of)
+	var k := 0.34 / maxf(1.0, float(b.s))
+	var holder := Node3D.new()
+	holder.scale = Vector3(k, k, k * 0.42)
+	holder.position = Vector3(0, 0.034, 0.004)
+	r.add_child(holder)
+	_build_into(holder, b)
+	Mk.box(r, Vector3(0.03, 0.004, 0.004), Vector3(0, 0.05, -0.0058), Mk.mat(Color("#c9ccd2"), 0.25, 0.9))
+
+
+## A small figure of a plush standing on a clear round base with a coloured rim.
+static func _figure(r: Node3D, t: Dictionary) -> void:
+	Mk.cyl(r, 0.034, 0.006, Vector3(0, -0.047, 0), Mk.glass(Color(0.9, 0.95, 1.0, 0.45)), Vector3.ZERO, -1.0, 32)
+	Mk.cyl(r, 0.035, 0.002, Vector3(0, -0.051, 0), Mk.mat(t.c, 0.4), Vector3.ZERO, -1.0, 32)
+	var b := by_id(t.of)
+	var k := 0.55 / maxf(1.0, float(b.s))
+	var holder := Node3D.new()
+	holder.scale = Vector3.ONE * k
+	holder.position = Vector3(0, -0.044 - bottom(b) * k, 0)
+	r.add_child(holder)
+	_build_into(holder, b)
+
 
 ## A point on the yolk (an ellipsoid) and its outward normal, for direction d.
 static func _on_ell(c: Vector3, a: Vector3, d: Vector3) -> Array:

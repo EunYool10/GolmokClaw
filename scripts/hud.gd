@@ -65,7 +65,7 @@ var gift_edit: LineEdit
 const TITLES := {"main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
 	"changer": "동전 교환기", "shop": "꾸미기 가게", "gift": "선물", "coin_gift": "코인 선물", "giftbox": "선물함",
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
-	"reset": "기록 지우기"}
+	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "음료 자판기"}
 var _blink := 0.0
 var _keys_sig := ""
 var _prompt_sig := ""
@@ -898,6 +898,26 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_note("여기까지 와 줘서 고마워요. 이 방에서 골목 뽑기방의 인형과 기계를 하나씩 만들었어요. 선반에 있는 건 처음 만든 인형들이에요. 앞으로도 재미있는 인형을 많이 넣어 둘게요.")
 			_note("— YOOL")
 			first = _row("닫기", "resume")
+		"prize":
+			_note("겹친 인형 %d개가 있어요. 바꿔도 한 종류에 하나씩은 남아요." % int(Save.dupes()[0]))
+			if page_note != "":
+				_note(page_note)
+				page_note = ""
+			first = _row(_pair("처음 보는 인형 받기", "겹친 인형 %d개" % Arcade.NEW_COST), "prize_new")
+			_row(_pair("큰 인형 받기", "겹친 인형 %d개" % Arcade.BIG_COST), "prize_big")
+			_row("닫기", "resume")
+		"vend":
+			var tried: Array = Save.data.get("drinks", [])
+			_note("내 코인 %d개 · 마셔 본 음료 %d / %d" % [int(Save.data.coins), tried.size(), Arcade.DRINKS.size()])
+			if page_note != "":
+				_note(page_note)
+				page_note = ""
+			for i in Arcade.DRINKS.size():
+				var dk: Array = Arcade.DRINKS[i]
+				var bd := _row(_pair(str(dk[1]), "코인 1개" + ("  · 마셔 봤어요" if tried.has(dk[0]) else "")), "drink:%d" % i)
+				if first == null:
+					first = bd
+			_row("닫기", "resume")
 		"reset":
 			_note("뽑은 인형, 코인, 행운 램프가 모두 처음 상태로 돌아가요. 설정은 그대로예요. 지운 기록은 되돌릴 수 없어요.")
 			first = _row("그대로 두기", "back")
@@ -1228,7 +1248,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
-		if page == "changer" or page == "devnote" or page == "note" or page == "main":
+		if page in ["changer", "devnote", "note", "main", "prize", "vend"]:
 			act.emit("resume")
 		else:
 			show_menu(back_page())
