@@ -7,6 +7,7 @@ const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT) || 8080;
+const VERSION = require("./package.json").version;
 const MAX_ROOM = 4; // 일반 인원. 운영자는 이 수에 넣지 않고, 한 자리 더 들어올 수 있다.
 const MAX_TOTAL = 5;
 const MAX_ROOMS = 300;
@@ -264,7 +265,7 @@ function relay(peer, room, m) {
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" });
-  res.end("ok up " + Math.floor(process.uptime()));
+  res.end(["ok", "up " + Math.floor(process.uptime()), "version " + VERSION].join(String.fromCharCode(10)));
 });
 
 const wss = new WebSocketServer({ server, maxPayload: 8192 });
