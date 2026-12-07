@@ -1845,6 +1845,20 @@ func v1111() -> void:
 	var cr: ControlRoom = fl.ctrl
 	main._start_walk()
 	await _wait(0.8)
+	# 같이 놀기에서 이미 골랐던 사람에게도 고르는 창이 한 번 뜬다
+	Save.data.look = "dog"
+	Save.data.look_asked = false
+	main._ask_look()
+	await _wait(0.6)
+	_check(main.hud.menu_open() and bool(Save.data.look_asked), "이미 고른 사람에게도 캐릭터 고르기 창이 한 번 뜸")
+	await _shot("look_pick")
+	main.hud.hide_menu()
+	main._unpause()
+	await _wait(0.4)
+	main._ask_look()
+	await _wait(0.3)
+	_check(not main.hud.menu_open(), "두 번째에는 안 뜸")
+	Save.data.look = "cat"
 	Save.data.nick = "테스트"
 	_look(Vector3(1.0, 0, -2.45), 180.0, -0.05)
 	await _wait(1.2)
