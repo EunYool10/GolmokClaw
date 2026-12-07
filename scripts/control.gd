@@ -29,6 +29,9 @@ const CAMS := [
 	["지하 창고 안쪽", "bullet", Vector3(-38.0, 2.3, 2.198), Vector3(0, 0, -1), Vector3(-41.5, 0.6, -0.8), 60.0],
 	["2층 계단", "dome", Vector3(41.3, 2.8, -2.1), Vector3(0, -1, 0), Vector3(42.2, 0.5, -1.4), 170.0],
 	["골목 오른쪽", "bullet", Vector3(0.045, 2.95, 5.6), Vector3(1, 0, 0), Vector3(6.5, 0.5, 6.6), 60.0],
+	["골목 슈퍼 앞", "housing", Vector3(8.82, 2.98, 4.86), Vector3(0, 0, 1), Vector3(4.0, 0.6, 7.6), 60.0],
+	["세탁소 앞", "housing", Vector3(-8.0, 2.98, 4.86), Vector3(0, 0, 1), Vector3(-2.2, 0.6, 7.8), 60.0],
+	["골목 포장마차", "bullet", Vector3(-2.4, 2.6, 9.6), Vector3(0, 0, -1), Vector3(1.0, 0.9, 7.2), 60.0],
 ]
 ## The remote panel at the fifth desk: rows 0-10 are the breakers of EPS실, then the fire alarm and the
 ## alarm valve test, then (1.11.0) open every door / shut every door.

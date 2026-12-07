@@ -146,15 +146,20 @@ static func cats() -> Array:
 	var out: Array = []
 	for k in Plush.SETS:
 		out.append([str(k), str(Plush.SETS[k])])
+	out.append(["food", "음식"])
 	out.append(["staff", "운영진"])
 	return out
 
 
 static func items(c: String) -> Array:
+	if c == "food":
+		return Food.items()
 	return Plush.STAFF if c == "staff" else Plush.in_set(c)
 
 
 static func have(t: Dictionary) -> int:
+	if Plush.set_of(t) == "food":
+		return Food.count(str(t.id))
 	if Plush.set_of(t) == "staff":
 		return 1 if Save.is_admin() else int(Save.data.staff_got.get(t.id, 0))
 	return int(Save.data.owned.get(t.id, 0))
@@ -219,6 +224,8 @@ func _show_cat(c: String) -> void:
 		b.pressed.connect(_show_cat.bind(str(cc[0])))
 		_tabs.add_child(b)
 	_count.text = "모은 인형  %d / %d종   " % [Save.kinds(), Plush.TYPES.size()]
+	if c == "food":
+		_count.text = "먹어 본 음식  %d / %d가지   " % [Food.tried(), Food.ITEMS.size()]
 	for ch in _grid.get_children():
 		ch.queue_free()
 	_tex_nodes.clear()
@@ -272,6 +279,8 @@ func _card(t: Dictionary) -> Button:
 	nl.custom_minimum_size = Vector2(118, 0)
 	v.add_child(nl)
 	var cl := _label(("%d개" % n) if n > 0 else "아직 없음", 14, SUB)
+	if Plush.set_of(t) == "food":
+		cl.text = ("%d번 먹었어요" % n) if n > 0 else "아직 안 먹어 봄"
 	if Plush.set_of(t) == "staff":
 		cl.text = ("운영진 소속" if Save.is_admin() else ("선물 %d개" % n)) if n > 0 else "운영진 전용"
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -281,6 +290,8 @@ func _card(t: Dictionary) -> Button:
 
 
 func _find(id: String) -> Dictionary:
+	if Food.has(id):
+		return Food.by_id(id)
 	return Plush.staff_by(id) if Plush.is_staff(id) else Plush.by_id(id)
 
 
@@ -294,6 +305,13 @@ func _select(id: String) -> void:
 	_icon_for(id, _d_icon)
 	_d_icon.modulate = Color(1, 1, 1, 1.0 if n > 0 else 0.35)
 	_d_name.text = str(t.name)
+	if Plush.set_of(t) == "food":
+		_d_set.text = Food.place(t)
+		_d_desc.text = str(t.desc)
+		_d_have.text = ("%d번 먹었어요" % n) if n > 0 else "아직 안 먹어 봤어요. 사 먹으면 여기에 들어와요"
+		_d_gift.visible = false
+		_d_look.visible = false
+		return
 	var staff := Plush.set_of(t) == "staff"
 	_d_set.text = "운영진" if staff else str(Plush.SETS.get(Plush.set_of(t), ""))
 	_d_desc.text = "운영진 인형이에요. 뽑기에서는 나오지 않고, 운영진이 만든 선물 코드로 받을 수 있어요." if staff else Plush.desc(t)
@@ -365,7 +383,10 @@ func _process(_dt: float) -> void:
 		var id: String = _queue.pop_front()
 		var t := _find(id)
 		var mi: MeshInstance3D = r[1]
-		mi.mesh = Plush.avatar_mesh(id) if Plush.is_staff(id) else Plush.mesh(t)
+		if Food.has(id):
+			mi.mesh = Food.mesh(id)
+		else:
+			mi.mesh = Plush.avatar_mesh(id) if Plush.is_staff(id) else Plush.mesh(t)
 		var bb := mi.mesh.get_aabb()
 		var c := bb.get_center()
 		var rad := maxf(bb.size.length() * 0.5, 0.01)

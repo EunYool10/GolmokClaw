@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.12.1"
+const VERSION := "1.13.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -88,7 +88,7 @@ const PROMPTS := {
 	"fire_cab": [["E"], "소화전 문 열고 닫기"],
 	"fuse": [["E"], "전기 분전함 열고 닫기"],
 	"changer": [["E"], "동전 교환기 쓰기"],
-	"exit": [["E"], "문 열어 보기"],
+	"exit": [["E"], "밖으로 나가기"],
 	"eggbook": [["E"], "에그 도감 보기"],
 	"board": [["E"], "오늘의 가게 보기"],
 	"ltdboard": [["E"], "한정 기계 안내 보기"],
@@ -108,6 +108,8 @@ const PROMPTS := {
 	"punch": [["E"], "펀치 세기 · 코인 1개"],
 	"rhythm": [["E"], "박자 맞추기 · 코인 1개"],
 	"vend": [["E"], "음료 자판기"],
+	"cart": [["E"], "포장마차에서 사 먹기"],
+	"svend": [["E"], "음료 사기"],
 	"water": [["E"], "정수기 물 마시기"],
 	"sofa": [["E"], "소파에 앉아 쉬기"],
 	"badges": [["E"], "배지 판 보기"],
@@ -1814,11 +1816,7 @@ func _use(id: String) -> void:
 			Sfx.play("click")
 			_pause("changer")
 		"exit":
-			if Save.is_admin() or together.has_pass():
-				Sfx.play("door")
-				hud.toast_msg("관리자 계정이라 밖으로 나갈 수 있어요" if Save.is_admin() else _pass_why() + " 밖으로 나갈 수 있어요", 2.5)
-				_go("street")
-				return
+			# 1.13: everyone may go out (the 포장마차 and the drinks machine are out there)
 			var out := "밖은 늦은 밤이에요"
 			if floors.phase == "dawn":
 				out = "벌써 새벽이에요"
@@ -1830,7 +1828,9 @@ func _use(id: String) -> void:
 				out = "밖에 비가 와요"
 			elif floors.weather == "snow":
 				out = "밖에 눈이 와요"
-			hud.toast_msg(out + ". 조금 더 놀다 가요")
+			Sfx.play("door")
+			hud.toast_msg(out + ". 포장마차와 자판기에서 사 먹을 수 있어요", 3.0)
+			_go("street")
 		"board", "ltdboard", "ltdshelf", "keys":
 			_enter_inspect(kind)
 		"myroom", "myroom_bed":
@@ -1846,7 +1846,7 @@ func _use(id: String) -> void:
 			_capsule(floors.up.caps[_focus_machine()])
 		"booth":
 			arcade.booth_use()
-		"prize", "vend":
+		"prize", "vend", "cart", "svend":
 			Sfx.play("click")
 			_pause(kind)
 		"punch", "rhythm":
@@ -2678,6 +2678,9 @@ func _on_act(a: String) -> void:
 	if a.begins_with("drink:"):
 		arcade.drink(int(a.substr(6)))
 		return
+	if a.begins_with("eat:"):
+		_eat(a.substr(4))
+		return
 	match a:
 		"view":
 			_toggle_view()
@@ -2929,6 +2932,35 @@ func _ac_key(e: InputEvent) -> bool:
 			floors.ac_press(p[1])
 			return true
 	return false
+
+
+## 골목 포장마차 · 가게 앞 자판기 (1.13.0): 코인을 내고 먹으면 음식 도감에 들어간다.
+func _eat(id: String) -> void:
+	var t := Food.by_id(id)
+	if t.is_empty():
+		return
+	var where := str(t.where)
+	var price := int(t.price)
+	if price > 0 and not Save.pay(price):
+		Sfx.play("fail")
+		hud.page_note = "코인이 모자라요. (코인 %d개 필요)" % price
+		hud.show_menu(where, "", "eat:" + id)
+		return
+	_unpause()
+	Sfx.play("coin" if price > 0 else "click")
+	if where == "svend":
+		floors.svend_drop(id)
+		await get_tree().create_timer(0.35).timeout
+		Sfx.play("clunk", -4.0, 1.3)
+	var first := Food.eat(id)
+	var verb := "마셨어요" if where != "cart" or id == "food_soup" else "먹었어요"
+	var msg := "%s %s. %s" % [_josa(str(t.name)), verb, str(t.get("taste", ""))]
+	if first:
+		msg += " · 음식 도감에 새로 들어갔어요 (%d / %d)" % [Food.tried(), Food.ITEMS.size()]
+		if Food.tried() == Food.ITEMS.size():
+			msg += " · 음식 도감을 다 채웠어요!"
+			Sfx.play("chime")
+	hud.toast_msg(msg, 4.0)
 
 
 func _josa(word: String, a := "을", b := "를") -> String:

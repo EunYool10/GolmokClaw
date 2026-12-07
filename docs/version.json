@@ -1,17 +1,17 @@
 {
-  "version": "1.12.1",
+  "version": "1.13.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "소화전 윗칸의 발신기 · 표시등 · 경종과 사이렌을 다시 만들고, 상황실에 사이렌 · 현재 날씨 화면 · 관할 구역 안내도를 달았어요.",
+  "notes": "골목 포장마차 · 음식 도감 · 골목 새 단장 · 카메라 3대 추가",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.12.1/GolmokClaw-1.12.1-windows.zip",
-      "sha256": "ced67846190c8fa0ca66723e18905afcd05fdc773be0ca281c0159ad75db9383",
-      "size": 52943776
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.13.0/GolmokClaw-1.13.0-windows.zip",
+      "sha256": "a88ac01c5270486d85e44a2dce740c7db886d5bbd0c1a857918c38916b9884ec",
+      "size": 52989595
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.12.1/GolmokClaw-1.12.1.apk",
-      "sha256": "07be016b435ca7185e8dc8c55f00b411904bd66b7559b2092f16ce45095229c1",
-      "size": 41653665
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.13.0/GolmokClaw-1.13.0.apk",
+      "sha256": "46b84bf8c2af5f6468b06a1311f6062a81d03018552ddcadb5a665d1a90ca0af",
+      "size": 41702960
     }
   }
 }

@@ -99,6 +99,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1120()
 	if args.has("v1121"):
 		await v1121()
+	if args.has("v1130"):
+		await v1130()
 	if args.has("mp"):
 		await mp(str(args.mp))
 	if args.has("mp2"):
@@ -1848,6 +1850,84 @@ func v1110() -> void:
 
 
 ## 1.12.1: 소화전 윗칸(발신기 · 표시등 · 경종)과 벽 사이렌, 상황실 사이렌 · 날씨 화면 · 관할 구역 안내도.
+## 1.13.0: 골목 새 단장 (포장마차 · 자판기 · 실외기 · 슈퍼 · 안내 종이 · 카메라 3대), 음식 도감.
+func v1130() -> void:
+	var fl: Floors = main.floors
+	var o3 := ControlRoom.O3
+	main._start_walk()
+	await _wait(1.0)
+	_check(fl.usables.has("cart") and fl.usables.has("svend"), "포장마차 · 자판기에서 살 수 있음")
+	_check(ControlRoom.CAMS.size() == 18, "카메라 18대")
+	main._use("exit")
+	await _wait(1.6)
+	_check(fl.area_of(main.player.global_position) == "street", "누구나 밖으로 나가기 (골목)")
+	# buying: coins go, the food is counted, the cloud merge keeps the bigger count
+	Save.data.free = false
+	Save.data.coins = 30
+	var n0 := Food.count("food_odeng")
+	main._eat("food_odeng")
+	await _wait(0.3)
+	_check(int(Save.data.coins) == 29 and Food.count("food_odeng") == n0 + 1, "오뎅 사 먹기: 코인 1개, 기록 +1")
+	await main._eat("food_cola")
+	await _wait(0.2)
+	_check(int(Save.data.coins) == 28 and Food.count("food_cola") >= 1, "자판기 콜라: 코인 1개, 기록")
+	await _cam_shot(Vector3(-0.95, 0.6, 6.0), Vector3(-0.97, 0.2, 5.3), "svend_drop", 50.0)
+	main._eat("food_soup")
+	await _wait(0.2)
+	_check(int(Save.data.coins) == 28 and Food.count("food_soup") >= 1, "오뎅 국물은 그냥")
+	Save.data.coins = 0
+	Save.data.coin_t = Save.now()
+	var nt := Food.count("food_tteok")
+	main._eat("food_tteok")
+	await _wait(0.2)
+	_check(Food.count("food_tteok") == nt and main.hud.page == "cart", "코인이 모자라면 못 사고 메뉴에 남음")
+	main._unpause()
+	Save.data.coins = 30
+	var base: Dictionary = Save.data.duplicate(true)
+	base.food = {"food_odeng": 1}
+	var mg: Array = Cloud.merge(base, {"food": {"food_odeng": 5, "bad": 3}})
+	var mf: Dictionary = (mg[0] as Dictionary).food
+	_check(int(mf.get("food_odeng", 0)) == 5 and not mf.has("bad"), "클라우드 합치기: 음식 기록은 큰 쪽")
+	_check(Food.tried() >= 3, "음식 도감 %d / %d" % [Food.tried(), Food.ITEMS.size()])
+	# the alley by night and by day
+	for ph in ["night", "day"]:
+		fl.phase = ph
+		fl.apply_weather()
+		await _wait(0.5)
+		await _cam_shot(Vector3(1.9, 1.6, 5.3), Vector3(0.6, 1.0, 8.9), "street_" + ph, 72.0)
+		await _cam_shot(Vector3(0.4, 1.6, 6.9), Vector3(0.4, 1.1, 8.85), "cart_" + ph, 62.0)
+		await _cam_shot(Vector3(-0.95, 1.45, 6.4), Vector3(-0.95, 1.0, 4.98), "svend_" + ph, 58.0)
+		await _cam_shot(Vector3(6.9, 1.6, 7.8), Vector3(6.95, 1.3, 4.8), "super_" + ph, 66.0)
+	await _cam_shot(Vector3(0.15, 1.5, 7.85), Vector3(0.25, 0.98, 8.8), "cart_close", 55.0)
+	await _cam_shot(Vector3(-1.9, 1.7, 7.5), Vector3(0.4, 1.2, 8.85), "cart_side", 62.0)
+	await _cam_shot(Vector3(0.6, 1.6, 7.9), Vector3(0.4, 1.75, 9.27), "cart_menu", 50.0)
+	await _cam_shot(Vector3(-0.8, 1.4, 5.85), Vector3(-0.95, 1.25, 5.3), "svend_close", 48.0)
+	await _cam_shot(Vector3(2.55, 0.95, 5.9), Vector3(2.8, 0.45, 4.77), "ac_unit", 52.0)
+	await _cam_shot(Vector3(3.9, 1.3, 5.8), Vector3(3.3, 1.0, 4.6), "ac_pipes", 60.0)
+	await _cam_shot(Vector3(7.0, 1.45, 5.65), Vector3(6.9, 1.1, 3.6), "super_in", 66.0)
+	await _cam_shot(Vector3(6.0, 1.5, 6.0), Vector3(5.75, 0.8, 5.17), "freezer", 55.0)
+	await _cam_shot(Vector3(0.35, 1.5, 5.25), Vector3(0.35, 1.5, 4.58), "notice", 40.0)
+	await _cam_shot(Vector3(-1.4, 1.5, 6.9), Vector3(-3.0, 0.3, 6.2), "scooter_bump", 66.0)
+	await _cam_shot(Vector3(3.6, 1.6, 6.4), Vector3(2.6, 0.0, 7.4), "manhole", 60.0)
+	await _cam_shot(Vector3(7.5, 2.4, 6.3), Vector3(8.82, 2.98, 4.9), "cam_super", 55.0)
+	await _cam_shot(Vector3(-6.7, 2.4, 6.3), Vector3(-8.0, 2.98, 4.9), "cam_laundry", 55.0)
+	await _cam_shot(Vector3(-1.2, 2.0, 8.0), Vector3(-2.4, 2.6, 9.6), "cam_cart", 55.0)
+	# the new cameras' feeds and the area map in the control room
+	fl.ctrl.set_active(true)
+	for i in [15, 16, 17]:
+		fl.ctrl.select(i)
+		await _wait(0.8)
+		await _cam_shot(o3 + Vector3(0, 1.6, 0.2), o3 + Vector3(0, 1.9, -3.0), "feed_%d" % (i + 1), 50.0)
+	await _cam_shot(o3 + Vector3(2.55, 1.5, -0.4), o3 + Vector3(3.99, 1.5, -0.4), "map_board", 62.0)
+	# the food page of the 전체 도감
+	main.dex.cat = "food"
+	main.dex.open()
+	await _wait(1.5)
+	await _shot("dex_food")
+	main.dex.close_dex()
+	await _wait(0.3)
+
+
 func v1121() -> void:
 	var fl: Floors = main.floors
 	var ob := Floors.OB
@@ -2100,7 +2180,7 @@ func v191() -> void:
 	var vo := e.valve_open
 	cr.bms_press("flip")
 	_check(vo and not e.valve_open, "상황실 제어반으로 시험 밸브 열고 닫기")
-	_check(ControlRoom.CAMS.size() == 15, "카메라 15대")
+	_check(ControlRoom.CAMS.size() >= 15, "카메라 15대 이상")
 	# shots
 	await _cam_shot(o2 + Vector3(-1.4, 1.5, -5.4), o2 + Vector3(-1.9, 2.35, -7.1), "booth_sign", 60.0)
 	await _cam_shot(o2 + Vector3(-2.2, 1.25, -7.15), o2 + Vector3(-1.35, 0.95, -7.7), "booth_unit", 70.0)

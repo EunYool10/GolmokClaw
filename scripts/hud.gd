@@ -70,7 +70,7 @@ var looks_back := "together"  # 내 캐릭터 고르기를 연 곳: together, ma
 const TITLES := {"voice": "마이크 · 스피커", "start": "시작하기", "together": "같이 놀기", "tg_looks": "내 캐릭터", "tg_mem": "같이 있는 사람", "main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
 	"changer": "동전 교환기", "shop": "꾸미기 가게", "gift": "선물", "coin_gift": "코인 선물", "giftbox": "선물함",
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
-	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "음료 자판기"}
+	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "음료 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기"}
 var _blink := 0.0
 var _keys_sig := ""
 var _prompt_sig := ""
@@ -1125,6 +1125,25 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			first = _row(_pair("처음 보는 인형 받기", "겹친 인형 %d개" % Arcade.NEW_COST), "prize_new")
 			_row(_pair("큰 인형 받기", "겹친 인형 %d개" % Arcade.BIG_COST), "prize_big")
 			_row("닫기", "resume")
+		"cart", "svend":
+			var list := Food.sold_at(page)
+			var had := 0
+			for t in list:
+				if Food.count(str(t.id)) > 0:
+					had += 1
+			_note("내 코인 %d개 · 먹어 본 것 %d / %d · 음식 도감 %d / %d" % [int(Save.data.coins), had, list.size(), Food.tried(), Food.ITEMS.size()])
+			if page_note != "":
+				_note(page_note)
+				page_note = ""
+			for t in list:
+				var price := int(t.price)
+				var right := ("코인 %d개" % price) if price > 0 else "그냥 줘요"
+				if Food.count(str(t.id)) > 0:
+					right += "  · 먹어 봤어요"
+				var bf := _row(_pair(str(t.name), right), "eat:" + str(t.id))
+				if first == null:
+					first = bf
+			_row("닫기", "resume")
 		"vend":
 			var tried: Array = Save.data.get("drinks", [])
 			_note("내 코인 %d개 · 마셔 본 음료 %d / %d" % [int(Save.data.coins), tried.size(), Arcade.DRINKS.size()])
@@ -1643,7 +1662,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
-		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start"]:
+		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "cart", "svend"]:
 			act.emit("resume")
 		else:
 			show_menu(back_page())

@@ -211,13 +211,13 @@ func _draw_map(cv: Control) -> void:
 	cv.draw_line(_mp(x0, 5.86), _mp(x1, 5.86), Color("#b9b8b0"), 2.0)
 	cv.draw_line(_mp(x0, 9.6), _mp(x1, 9.6), Color("#b9b8b0"), 2.0)
 	cv.draw_line(_mp(0.5, 6.2), _mp(8.5, 6.2), Color("#cfcdc4"), 3.0)
-	cv.draw_string(fb, _mp(-1.4, 8.9), "골  목  길", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#a7a69f"))
+	cv.draw_string(fb, _mp(3.4, 9.1), "골  목  길", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#a7a69f"))
 	cv.draw_string(fr, _mp(x0 + 0.3, 8.0), "← 큰길 방향", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)
 	cv.draw_string(fr, _mp(x1 - 3.4, 8.0), "주택가 방향 →", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)
 	var blocks := [
 		[-11.0, -4.6, -8.3, 4.5, "주택", false], [-8.25, -4.6, -4.7, 4.5, "골목 세탁소", false],
 		[5.0, -4.6, 8.95, 4.5, "골목 슈퍼", false], [9.0, -4.6, 11.0, 4.5, "주택", false],
-		[-11.0, 9.75, -4.2, 13.6, "맞은편 상가", false], [-4.1, 9.75, 4.6, 13.6, "맞은편 상가 (분식 · 식당)", false], [4.7, 9.75, 11.0, 13.6, "주차장", false],
+		[-11.0, 9.75, -4.2, 13.6, "맞은편 상가", false], [-4.1, 9.75, 4.6, 13.6, "맞은편 상가 (철물점)", false], [4.7, 9.75, 11.0, 13.6, "주차장", false],
 	]
 	for b in blocks:
 		var r := _mr(float(b[0]), float(b[1]), float(b[2]), float(b[3])).intersection(R)
@@ -271,6 +271,15 @@ func _draw_map(cv: Control) -> void:
 	cv.draw_string(fr, _mp(0.25, 5.45), "전봇대", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
 	cv.draw_rect(_mr(-5.8, 5.15, -4.95, 5.75), Color("#efe39a"))
 	cv.draw_string(fr, _mp(-6.4, 6.35), "쓰레기 배출", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	# 1.13: the 포장마차 across the alley, the drinks machine by the door
+	var cart := _mr(-0.85, 8.4, 1.65, 9.3)
+	cv.draw_rect(cart, Color("#f2b48a"))
+	cv.draw_rect(cart, Color("#c4521f"), false, 2.0)
+	cv.draw_string(fb, Vector2(cart.position.x, cart.get_center().y + 7), "포장마차", HORIZONTAL_ALIGNMENT_CENTER, cart.size.x, 18, Color("#8a3410"))
+	var vend := _mr(-1.4, 4.62, -0.5, 5.34)
+	cv.draw_rect(vend, Color("#8fb3e0"))
+	cv.draw_rect(vend, Color("#2f62a3"), false, 2.0)
+	cv.draw_string(fr, _mp(-1.75, 5.8), "자판기", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
 	# hydrant cabinet of the 1st floor
 	var hp := _mp(float(FireSys.CABINETS[0][0].x), float(FireSys.CABINETS[0][0].z) - 0.3)
 	cv.draw_rect(Rect2(hp - Vector2(11, 11), Vector2(22, 22)), fire_c)
@@ -323,7 +332,7 @@ func _draw_map(cv: Control) -> void:
 	var cw := float(MAP_W) - 40.0 - cx
 	cv.draw_string(fb, Vector2(cx, 168), "카메라 설치 현황", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
 	cv.draw_rect(Rect2(cx, 182, cw, 3), ink)
-	var rh := 43.0
+	var rh := 37.0
 	for i in ControlRoom.CAMS.size():
 		var cm: Array = ControlRoom.CAMS[i]
 		var y := 186.0 + i * rh
@@ -332,11 +341,11 @@ func _draw_map(cv: Control) -> void:
 		var cc := Vector2(cx + 22, y + rh * 0.5)
 		cv.draw_circle(cc, 14, cam_c if on_map.has(i) else Color("#7c8592"))
 		cv.draw_string(fb, cc + Vector2(-15, 6), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 30, 15, Color.WHITE)
-		cv.draw_string(fr, Vector2(cx + 48, y + 29), str(cm[0]), HORIZONTAL_ALIGNMENT_LEFT, 300, 21, ink)
+		cv.draw_string(fr, Vector2(cx + 48, y + rh * 0.68), str(cm[0]), HORIZONTAL_ALIGNMENT_LEFT, 300, 21, ink)
 		var kind := str(CAM_KIND.get(str(cm[1]), "고정형"))
 		if float(cm[5]) > 0.0:
 			kind += " · 회전"
-		cv.draw_string(fr, Vector2(cx, y + 29), kind, HORIZONTAL_ALIGNMENT_RIGHT, cw - 10, 18, muted)
+		cv.draw_string(fr, Vector2(cx, y + rh * 0.68), kind, HORIZONTAL_ALIGNMENT_RIGHT, cw - 10, 18, muted)
 	var ly := 186.0 + ControlRoom.CAMS.size() * rh
 	cv.draw_line(Vector2(cx, ly), Vector2(cx + cw, ly), ink, 2.0)
 	cv.draw_string(fr, Vector2(cx, ly + 26), "회색 번호는 다른 층 카메라예요", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, muted)

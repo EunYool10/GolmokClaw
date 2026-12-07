@@ -143,8 +143,10 @@ func _process(dt: float) -> void:
 		n.rotation.y += dt * 1.2
 		(n.get_child(0) as Node3D).scale = Vector3.ONE * (0.6 + 0.4 * absf(sin(_time * 2.4 + float(fc[1]))))
 	var z0 := ac_zone
+	var running := false
 	for z in _ac_zones.size():
 		ac_zone_set(z)
+		running = running or ac_on
 		_ac_t += dt
 		var open := 0.0
 		if ac_on:
@@ -152,6 +154,9 @@ func _process(dt: float) -> void:
 		for v in ac_vanes:
 			(v as Node3D).rotation_degrees.x = move_toward((v as Node3D).rotation_degrees.x, -open, dt * 40.0)
 	ac_zone_set(z0)
+	if _out_fan != null:
+		_out_spd = move_toward(_out_spd, 14.0 if running else 0.0, dt * 5.0)
+		_out_fan.rotation.z += _out_spd * dt
 	_clk_t -= dt
 	if _clk_t <= 0.0:
 		_clk_t = 0.25
@@ -740,15 +745,16 @@ func _facade(center: Vector3, w: float, h: float, rows: int, cols: int, seed_n: 
 	# street level
 	var gh := 2.9
 	Mk.box(self, Vector3(w, 0.22, 0.3), Vector3(center.x, y0 + gh, zf - 0.05), band)
-	# 분식집: lit glass front with a door and two menu posters
-	Mk.box(self, Vector3(3.3, 2.2, 0.04), Vector3(0.4, y0 + 1.2, zf - 0.02), Mk.glow(Color("#fff0d8"), 0.7))
-	for mx in [-1.62, -0.55, 0.15, 1.62]:
-		Mk.box(self, Vector3(0.06, 2.2, 0.06), Vector3(0.4 + mx, y0 + 1.2, zf - 0.05), black)
-	Mk.box(self, Vector3(3.3, 0.06, 0.06), Vector3(0.4, y0 + 2.3, zf - 0.05), black)
-	Mk.box(self, Vector3(3.3, 0.06, 0.06), Vector3(0.4, y0 + 0.1, zf - 0.05), black)
-	Mk.box(self, Vector3(0.66, 0.06, 0.06), Vector3(0.2, y0 + 2.0, zf - 0.05), black)
-	for px in [-1.1, 0.95]:
-		Mk.box(self, Vector3(0.45, 0.6, 0.01), Vector3(0.4 + px, y0 + 1.5, zf - 0.045), Mk.mat(Color("#f3e3c2"), 0.8))
+	# behind the 포장마차 (1.13): a 철물점 with its shutter down
+	if seed_n == 41:
+		var sh := Mk.mat(Color("#9aa0a6"), 0.5, 0.5)
+		for i in 9:
+			Mk.box(self, Vector3(3.3, 0.21, 0.04), Vector3(0.4, y0 + 0.13 + i * 0.235, zf - 0.03), sh)
+		Mk.box(self, Vector3(3.5, 0.3, 0.2), Vector3(0.4, y0 + 2.3, zf - 0.08), Mk.mat(Color("#5d636b"), 0.6, 0.4))
+		Mk.box(self, Vector3(2.2, 0.3, 0.06), Vector3(0.4, y0 + 2.62, zf - 0.04), Mk.mat(Color("#2d4a6a"), 0.6))
+		var hw := Mk.label(self, "골목 철물", Vector3(0.4, y0 + 2.62, zf - 0.075), 120, Color("#e8eef4"), Mk.font_b, 0.0011)
+		hw.rotation_degrees.y = 180.0
+		hw.shaded = true
 	# left: shutter down
 	var shutter := Mk.mat(Color("#8a9098"), 0.5, 0.5)
 	for i in 9:
@@ -800,8 +806,7 @@ func _street() -> void:
 	snow_cover.append(Mk.box(self, Vector3(18, 0.02, 5.4), Vector3(0.3, 0.005, 7.2), Mk.mat(Color("#e8edf4"), 0.9)))
 	snow_cover.append(Mk.box(self, Vector3(18, 0.02, 1.3), Vector3(0.3, 0.085, 5.2), Mk.mat(Color("#e8edf4"), 0.9)))
 	_facade(Vector3(0.3, 5.0, 9.7), 18.0, 10.0, 2, 9, 41)
-	Mk.box(self, Vector3(2.0, 0.42, 0.1), Vector3(0.4, 3.35, 9.55), Mk.glow(Color("#d8453f"), 1.6))
-	Mk.label(self, "골목 분식", Vector3(0.4, 3.35, 9.49), 120, Color("#fff6e8"), Mk.font_b, 0.0022).rotation_degrees.y = 180.0
+	_cart()
 	_neighbours()
 	_street_props()
 	skies.append(Mk.box(self, Vector3(30, 14, 0.1), Vector3(0.3, 5.0, 12.0), Mk.glow(_sky_col(), 0.35)))
@@ -3578,29 +3583,11 @@ func _facade_front() -> void:
 	Mk.box(self, Vector3(0.1, 0.16, 0.08), Vector3(2.65, 2.05, 4.61), Mk.mat(Color("#2a2c31"), 0.5))
 	Mk.box(self, Vector3(0.07, 0.11, 0.01), Vector3(2.65, 2.05, 4.652), Mk.glow(Color("#ffd9a0"), 2.6))
 	night_lights.append([_light(Vector3(2.65, 2.0, 4.85), 2.6, 0.7, Color(1.0, 0.85, 0.62)), 0.7])
-	# opening-hours note on the glass and a poster
-	Mk.box(self, Vector3(0.42, 0.56, 0.006), Vector3(0.35, 1.45, 4.58), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, 1.5))
-	var pt := Mk.label(self, "인형뽑기\n늦게까지 열어요", Vector3(0.35, 1.5, 4.585), 84, Color("#2b2723"), Mk.font_pen, 0.0006)
-	pt.rotation_degrees.z = 1.5
-	pt.shaded = true
-	# drinks machine outside, lit
-	var vm := Node3D.new()
-	vm.position = Vector3(-0.95, 0, 4.98)
-	add_child(vm)
-	Mk.box(vm, Vector3(0.9, 1.85, 0.72), Vector3(0, 0.925, 0), Mk.mat(Color("#2f6fb3"), 0.4))
-	Mk.box(vm, Vector3(0.74, 1.0, 0.01), Vector3(-0.04, 1.2, 0.362), Mk.glow(Color("#e9f2ff"), 0.9))
-	var cols := [Color("#d8453f"), Color("#f2c04a"), Color("#5fb36b"), Color("#f2a0b4"), Color("#7ab7e8")]
-	for r in 4:
-		for c in 6:
-			Mk.cyl(vm, 0.03, 0.12, Vector3(-0.32 + c * 0.11, 0.86 + r * 0.24, 0.35), Mk.mat(cols[(r + c) % cols.size()], 0.4), Vector3.ZERO, -1.0, 10)
-	Mk.box(vm, Vector3(0.6, 0.16, 0.06), Vector3(0, 0.25, 0.37), Mk.mat(Color("#14161a"), 0.6))
-	var vl := Mk.label(vm, "음료", Vector3(-0.04, 1.78, 0.366), 110, Color("#f4f1ea"), Mk.dot_b, 0.0007)
-	vl.shaded = false
-	_light(Vector3(-0.95, 1.3, 5.6), 2.8, 0.6, Color("#cfe2ff"))
-	# outdoor air-conditioner unit
-	Mk.box(self, Vector3(0.7, 0.55, 0.3), Vector3(2.75, 0.3, 4.75), Mk.mat(Color("#d9d6cf"), 0.6))
-	Mk.cyl(self, 0.19, 0.01, Vector3(2.68, 0.3, 4.905), Mk.mat(Color("#2a2c31"), 0.6), Vector3(90, 0, 0), -1.0, 24)
-	for p in [Vector3(1.2, 0.0, 6.6), Vector3(3.1, 0.0, 7.4), Vector3(0.2, 0.0, 8.2)]:
+	# opening-hours note, the drinks machine and the air-conditioner outdoor unit (1.13)
+	_notice()
+	_svend()
+	_outdoor_unit()
+	for p in [Vector3(1.2, 0.0, 6.6), Vector3(4.3, 0.0, 7.5), Vector3(-0.9, 0.0, 7.3)]:
 		var pd := Mk.cyl(self, 0.6, 0.004, p + Vector3(0, 0.002, 0), Mk.mat(Color("#0d1016"), 0.02, 0.6), Vector3.ZERO, -1.0, 28)
 		pd.scale = Vector3(1.4, 1, 0.7)
 		puddles.append(pd)
@@ -3667,14 +3654,8 @@ func _neighbours() -> void:
 	sl.shaded = true
 	for wy in [4.2, 5.6]:
 		Mk.box(self, Vector3(1.2, 0.8, 0.04), Vector3(-6.45, wy, 4.86), Mk.mat(Color("#161a22"), 0.2, 0.3) if wy > 5.0 else Mk.glow(Color("#ffe2b0"), 1.0))
-	# right: a small 분식집, lights still on
-	Mk.box(self, Vector3(4.0, 6.6, 0.3), Vector3(6.95, 3.3, 4.7), Mk.mat(Color("#6a4a3a"), 0.85))
-	Mk.box(self, Vector3(2.4, 1.7, 0.04), Vector3(6.45, 1.2, 4.86), Mk.glow(Color("#fff0d8"), 0.7))
-	for i in 3:
-		Mk.box(self, Vector3(0.04, 1.7, 0.06), Vector3(5.45 + i * 1.0, 1.2, 4.88), Mk.mat(Color("#2a2624"), 0.6))
-	Mk.box(self, Vector3(3.2, 0.5, 0.14), Vector3(6.85, 2.45, 4.92), Mk.glow(Color("#d8453f"), 1.3))
-	var bl := Mk.label(self, "골목 슈퍼", Vector3(6.85, 2.45, 4.995), 160, Color("#fff6e8"), Mk.font_b, 0.0011)
-	bl.shaded = false
+	# right: 골목 슈퍼, open late
+	_super()
 	for wy in [4.2, 5.6]:
 		Mk.box(self, Vector3(1.2, 0.8, 0.04), Vector3(6.85, wy, 4.86), Mk.glow(Color("#ffd79a"), 1.1) if wy < 5.0 else Mk.mat(Color("#161a22"), 0.2, 0.3))
 	# power lines across the alley
@@ -3683,6 +3664,814 @@ func _neighbours() -> void:
 	for k in 3:
 		var wire := Mk.cyl(self, 0.008, 4.2, Vector3(2.2 + k * 0.1, 6.7 - k * 0.15, 7.35), Mk.mat(Color("#14161a"), 0.6), Vector3(90, 0, 0))
 		wire.rotation_degrees.y = -62.0
+
+
+# --- 1.13: the alley's things made over -------------------------------------------------------
+
+const SVEND_AT := Vector3(-0.95, 0, 4.98)
+const CART_AT := Vector3(0.4, 0, 8.85)
+## Sample drinks in the machine's window, bottom shelf first (the top shelf is the warm one).
+const SVEND_ROWS := [
+	["food_orange", "food_orange", "food_banana", "food_banana", "food_water", "food_water"],
+	["food_cola", "food_cola", "food_cider", "food_cider", "food_ion", "food_ion"],
+	["food_coffee", "food_coffee", "food_coffee", "food_corn", "food_corn", "food_corn"],
+]
+var _svend_can: MeshInstance3D
+var _out_fan: Node3D
+var _out_spd := 0.0
+
+
+## The opening-hours note taped to the wall by the door: the paper is cut to fit its two lines.
+func _notice() -> void:
+	Mk.load_fonts()
+	var txt := "인형뽑기\n늦게까지 열어요"
+	var px := 72
+	var ps := 0.0006
+	var tsz := Mk.font_b.get_multiline_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, px) * ps
+	var w := tsz.x + 0.08
+	var h := tsz.y + 0.06
+	var n := Node3D.new()
+	n.position = Vector3(0.35, 1.5, 4.578)
+	n.rotation_degrees.z = 1.5
+	add_child(n)
+	Mk.box(n, Vector3(w, h, 0.003), Vector3.ZERO, Mk.mat(Color("#fbfaf6"), 0.95))
+	_text(n, txt, Vector3(0, 0, 0.0025), px, Color("#24201c"), Mk.font_b, ps)
+	var tape := Mk.mat(Color("#e6e0c8"), 0.6)
+	for s in [-1.0, 1.0]:
+		Mk.box(n, Vector3(0.07, 0.024, 0.002), Vector3(s * (w / 2.0 - 0.012), h / 2.0 - 0.006, 0.0025), tape, Vector3(0, 0, -s * 35.0))
+
+
+## The drinks machine by the door (1.13): a blue cabinet with a white door, three shelves of sample
+## drinks behind glass with a price and a lit button under each (the top shelf is the warm one),
+## coin and note slots with the return lever, the change cup, a lit panel, and the outlet with a
+## smoked flap. A bin for empty cans and bottles stands beside it.
+func _svend() -> void:
+	var vm := Node3D.new()
+	vm.position = SVEND_AT
+	add_child(vm)
+	var body := Mk.mat(Color("#2f62a3"), 0.45, 0.1)
+	var door := Mk.mat(Color("#eef0f1"), 0.35, 0.1)
+	var dark := Mk.mat(Color("#141619"), 0.6)
+	var grey := Mk.mat(Color("#3a3d42"), 0.5, 0.3)
+	var steel := Mk.mat(Color("#a7acb2"), 0.3, 0.75)
+	var ink := Color("#3a3d42")
+	var dz := 0.33
+	# the cabinet, and the door round the window, the outlet and the control column
+	Mk.soft(vm, Vector3(0.9, 1.83, 0.62), Vector3(0, 0.95, -0.05), body, 0.02)
+	Mk.box(vm, Vector3(0.88, 0.07, 0.66), Vector3(0, 0.035, 0), dark)
+	Mk.box(vm, Vector3(0.05, 1.74, 0.13), Vector3(-0.425, 0.96, dz), door)
+	Mk.box(vm, Vector3(0.25, 1.74, 0.13), Vector3(0.325, 0.96, dz), door)
+	Mk.box(vm, Vector3(0.6, 0.11, 0.13), Vector3(-0.1, 1.775, dz), door)
+	Mk.box(vm, Vector3(0.6, 0.56, 0.13), Vector3(-0.1, 0.64, dz), door)
+	Mk.box(vm, Vector3(0.6, 0.03, 0.13), Vector3(-0.1, 0.105, dz), door)
+	for sx in [-0.38, 0.18]:
+		Mk.box(vm, Vector3(0.04, 0.24, 0.13), Vector3(sx, 0.24, dz), door)
+	# the window: a lit back, three shelves, a price strip with a lit button under every drink
+	Mk.box(vm, Vector3(0.6, 0.8, 0.005), Vector3(-0.1, 1.32, 0.268), Mk.glow(Color("#eef4ff"), 0.6))
+	var strip_w := Mk.mat(Color("#f6f6f2"), 0.5)
+	var strip_r := Mk.mat(Color("#c8323d"), 0.5)
+	var btn := Mk.glow(Color("#7fd0ff"), 1.4)
+	var btn_r := Mk.glow(Color("#ff8a6a"), 1.4)
+	for r in 3:
+		var sy := 0.98 + r * 0.25
+		Mk.box(vm, Vector3(0.6, 0.01, 0.12), Vector3(-0.1, sy - 0.005, 0.325), steel)
+		Mk.box(vm, Vector3(0.6, 0.042, 0.006), Vector3(-0.1, sy - 0.03, 0.38), strip_r if r == 2 else strip_w)
+		for c in 6:
+			var x := -0.1 + (c - 2.5) * 0.095
+			Mk.box(vm, Vector3(0.022, 0.014, 0.008), Vector3(x + 0.026, sy - 0.03, 0.385), btn_r if r == 2 else btn)
+			_text(vm, "1코인", Vector3(x - 0.012, sy - 0.03, 0.3845), 30, Color("#f6f6f2") if r == 2 else Color("#1d2430"), Mk.dot_b, 0.0006, 0.0, false)
+	_text(vm, "따뜻한 음료", Vector3(-0.1, 1.69, 0.3845), 34, Color("#c8323d"), Mk.font_b, 0.0006, 0.0, false)
+	Mk.box(vm, Vector3(0.6, 0.8, 0.004), Vector3(-0.1, 1.32, 0.392), Mk.glass(Color(0.85, 0.92, 1.0, 0.08)))
+	# the header and the lit panel under the window
+	Mk.box(vm, Vector3(0.56, 0.075, 0.004), Vector3(-0.1, 1.775, 0.397), Mk.glow(Color("#3b78c4"), 1.0))
+	_text(vm, "음  료", Vector3(-0.1, 1.775, 0.4), 70, Color("#f4f8ff"), Mk.font_b, 0.0007, 0.0, false)
+	Mk.box(vm, Vector3(0.56, 0.4, 0.004), Vector3(-0.1, 0.65, 0.397), Mk.glow(Color("#4d9ee0"), 0.8))
+	_text(vm, "시원한 음료", Vector3(-0.1, 0.72, 0.4), 100, Color.WHITE, Mk.font_b, 0.0007, 0.0, false)
+	_text(vm, "따뜻한 캔커피도 있어요", Vector3(-0.1, 0.59, 0.4), 46, Color("#eaf4ff"), Mk.font_b, 0.0007, 0.0, false)
+	for k in 5:
+		Mk.sph(vm, 0.012 + k * 0.003, Vector3(-0.32 + k * 0.11, 0.5 + (k % 2) * 0.02, 0.399), Mk.glow(Color("#bfe2ff"), 1.0), Vector3(1, 1, 0.2), 10)
+	# the outlet: a dark bay with a smoked flap hinged at the top
+	Mk.box(vm, Vector3(0.52, 0.24, 0.005), Vector3(-0.1, 0.24, 0.268), dark)
+	Mk.box(vm, Vector3(0.52, 0.006, 0.13), Vector3(-0.1, 0.123, dz), Mk.mat(Color("#25272b"), 0.9))
+	Mk.box(vm, Vector3(0.52, 0.006, 0.13), Vector3(-0.1, 0.357, dz), grey)
+	Mk.box(vm, Vector3(0.5, 0.2, 0.005), Vector3(-0.1, 0.25, 0.385), Mk.glass(Color(0.08, 0.08, 0.1, 0.6)), Vector3(-6, 0, 0))
+	Mk.box(vm, Vector3(0.5, 0.02, 0.012), Vector3(-0.1, 0.35, 0.39), steel)
+	_text(vm, "꺼내는 곳", Vector3(-0.1, 0.395, 0.398), 40, ink, Mk.font_b, 0.0007)
+	# the control column: coins put in, the coin slot and return lever, the note slot, a how-to card,
+	# the change cup, a sticker
+	Mk.box(vm, Vector3(0.17, 0.06, 0.006), Vector3(0.325, 1.62, 0.398), dark)
+	_text(vm, "0", Vector3(0.385, 1.62, 0.402), 70, Color("#6dff8a"), Mk.dot_b, 0.0006, 0.0, false)
+	_text(vm, "넣은 코인", Vector3(0.3, 1.62, 0.402), 26, Color("#9adfa6"), Mk.font_b, 0.0006, 0.0, false)
+	Mk.box(vm, Vector3(0.075, 0.11, 0.012), Vector3(0.27, 1.45, 0.401), steel)
+	Mk.box(vm, Vector3(0.007, 0.045, 0.004), Vector3(0.27, 1.465, 0.408), dark)
+	Mk.box(vm, Vector3(0.04, 0.024, 0.03), Vector3(0.385, 1.45, 0.41), steel)
+	_text(vm, "동전", Vector3(0.27, 1.525, 0.399), 28, ink, Mk.font_b, 0.0006)
+	_text(vm, "반환", Vector3(0.385, 1.525, 0.399), 28, ink, Mk.font_b, 0.0006)
+	Mk.box(vm, Vector3(0.15, 0.12, 0.016), Vector3(0.325, 1.27, 0.403), Mk.mat(Color("#2a2c30"), 0.5))
+	Mk.box(vm, Vector3(0.1, 0.007, 0.004), Vector3(0.325, 1.285, 0.412), Mk.glow(Color("#5cff8a"), 1.6))
+	Mk.box(vm, Vector3(0.11, 0.02, 0.01), Vector3(0.325, 1.245, 0.412), dark)
+	_text(vm, "지폐", Vector3(0.325, 1.355, 0.399), 28, ink, Mk.font_b, 0.0006)
+	Mk.box(vm, Vector3(0.19, 0.12, 0.003), Vector3(0.325, 1.11, 0.397), Mk.mat(Color("#fbfaf4"), 0.8))
+	_text(vm, "코인을 넣고\n버튼을 누르세요", Vector3(0.325, 1.11, 0.3995), 26, Color("#2b2f36"), Mk.font_b, 0.0006)
+	Mk.box(vm, Vector3(0.12, 0.08, 0.008), Vector3(0.325, 0.62, 0.399), steel)
+	Mk.box(vm, Vector3(0.09, 0.05, 0.01), Vector3(0.325, 0.615, 0.401), dark)
+	_text(vm, "거스름돈", Vector3(0.325, 0.68, 0.399), 28, ink, Mk.font_b, 0.0006)
+	Mk.box(vm, Vector3(0.19, 0.06, 0.003), Vector3(0.325, 0.4, 0.397), Mk.mat(Color("#ffd84a"), 0.7))
+	_text(vm, "고장 나면\n가게 안에 알려 주세요", Vector3(0.325, 0.4, 0.3995), 22, Color("#2b2723"), Mk.font_b, 0.0006)
+	# a bin for empty cans and bottles
+	Mk.soft(vm, Vector3(0.32, 0.66, 0.32), Vector3(0.66, 0.33, 0.0), Mk.mat(Color("#7b8794"), 0.5, 0.3), 0.015)
+	Mk.soft(vm, Vector3(0.34, 0.04, 0.34), Vector3(0.66, 0.67, 0.0), Mk.mat(Color("#5d6874"), 0.5, 0.3), 0.01)
+	Mk.cyl(vm, 0.055, 0.01, Vector3(0.66, 0.52, 0.161), dark, Vector3(90, 0, 0), -1.0, 20)
+	Mk.box(vm, Vector3(0.24, 0.1, 0.004), Vector3(0.66, 0.34, 0.162), Mk.mat(Color("#f4f3ee"), 0.7))
+	_text(vm, "캔 · 페트병", Vector3(0.66, 0.34, 0.165), 50, Color("#2f62a3"), Mk.font_b, 0.0007)
+	Mk.merge(vm)
+	# the sample drinks are the same little models as the 음식 도감's
+	var sm := Node3D.new()
+	sm.position = SVEND_AT
+	add_child(sm)
+	for r in 3:
+		for c in 6:
+			var mi := MeshInstance3D.new()
+			mi.mesh = Food.mesh(str(SVEND_ROWS[r][c]))
+			mi.position = Vector3(-0.1 + (c - 2.5) * 0.095, 0.98 + r * 0.25, 0.32)
+			sm.add_child(mi)
+	_light(Vector3(-0.95, 1.3, 5.6), 2.8, 0.6, Color("#cfe2ff"))
+	_block(Vector3(1.32, 1.9, 0.76), Vector3(-0.74, 0.95, 4.98))
+	_usable("svend", Vector3(0.9, 1.6, 0.1), Vector3(-0.95, 1.0, 5.42))
+
+
+## A drink bought from the machine by the door drops into its outlet and lies there a moment.
+func svend_drop(id: String) -> void:
+	if _svend_can != null and is_instance_valid(_svend_can):
+		_svend_can.queue_free()
+	var mi := MeshInstance3D.new()
+	mi.mesh = Food.mesh(id)
+	mi.layers = 3
+	mi.position = SVEND_AT + Vector3(-0.02, 0.34, 0.31)
+	mi.rotation_degrees = Vector3(0, 8, 90)
+	add_child(mi)
+	_svend_can = mi
+	var tw := create_tween()
+	tw.tween_property(mi, "position:y", 0.163, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(mi, "rotation_degrees:y", -6.0, 0.25).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(3.0)
+	tw.tween_callback(mi.queue_free)
+
+
+## The shop's air-conditioner outdoor unit on the pavement (1.13): an ivory case on a galvanised
+## stand, a fan guard over a fan that turns while an air conditioner inside runs, a vented service
+## side with its plate, fins down the side, taped pipes going up the wall into a sealed hole, and a
+## drain hose onto the pavement.
+func _outdoor_unit() -> void:
+	var u := Node3D.new()
+	u.position = Vector3(2.8, 0.08, 4.77)
+	add_child(u)
+	var s := Node3D.new()
+	u.add_child(s)
+	var shell := Mk.mat(Color("#e4e1d9"), 0.55, 0.05)
+	var steel := Mk.mat(Color("#9096a0"), 0.4, 0.6)
+	var black := Mk.mat(Color("#1b1c1f"), 0.6)
+	for sx in [-0.3, 0.3]:
+		Mk.box(s, Vector3(0.09, 0.012, 0.36), Vector3(sx, 0.006, 0), Mk.mat(Color("#26272a"), 0.9))
+		Mk.box(s, Vector3(0.05, 0.1, 0.34), Vector3(sx, 0.062, 0), steel)
+	Mk.soft(s, Vector3(0.78, 0.56, 0.28), Vector3(0, 0.39, 0), shell, 0.015)
+	Mk.box(s, Vector3(0.8, 0.014, 0.3), Vector3(0, 0.675, 0), shell)
+	# the fan guard: a dark hole, a raised rim, rings and spokes
+	var fc := Vector3(-0.1, 0.39, 0.141)
+	Mk.cyl(s, 0.215, 0.003, fc, Mk.mat(Color("#0b0c0e"), 0.9), Vector3(90, 0, 0), -1.0, 40)
+	for rz in [0.012, 0.03]:
+		var rim: Array = []
+		for k in 40:
+			rim.append(fc + Vector3(cos(k * TAU / 40.0) * 0.218, sin(k * TAU / 40.0) * 0.218, rz))
+		Mk.tube(s, rim, 0.011, shell, true)
+	for r in [0.055, 0.095, 0.135, 0.175, 0.21]:
+		var ring: Array = []
+		for k in 36:
+			ring.append(fc + Vector3(cos(k * TAU / 36.0) * r, sin(k * TAU / 36.0) * r, 0.036))
+		Mk.tube(s, ring, 0.0022, black, true)
+	for k in 8:
+		Mk.box(s, Vector3(0.0035, 0.42, 0.004), fc + Vector3(0, 0, 0.036), black, Vector3(0, 0, k * 22.5))
+	Mk.cyl(s, 0.032, 0.006, fc + Vector3(0, 0, 0.038), black, Vector3(90, 0, 0), -1.0, 18)
+	# service side: a seam, louvres, the name plate and a heat warning; fins down the left side
+	Mk.box(s, Vector3(0.004, 0.5, 0.004), Vector3(0.14, 0.39, 0.141), Mk.mat(Color("#b9b5ab"), 0.6))
+	for k in 7:
+		Mk.box(s, Vector3(0.19, 0.01, 0.012), Vector3(0.265, 0.19 + k * 0.03, 0.142), Mk.mat(Color("#cfcbc2"), 0.6), Vector3(-30, 0, 0))
+	Mk.box(s, Vector3(0.15, 0.06, 0.003), Vector3(0.265, 0.6, 0.141), Mk.mat(Color("#c9ccd0"), 0.3, 0.6))
+	_text(u, "실외기", Vector3(0.265, 0.6, 0.1435), 40, Color("#4a4d52"), Mk.font_b, 0.0006)
+	Mk.box(s, Vector3(0.09, 0.045, 0.003), Vector3(0.265, 0.48, 0.141), Mk.mat(Color("#f2c230"), 0.6))
+	_text(u, "뜨거워요", Vector3(0.265, 0.48, 0.1435), 30, Color("#222222"), Mk.font_b, 0.0006)
+	for k in 12:
+		Mk.box(s, Vector3(0.003, 0.48, 0.004), Vector3(-0.3915, 0.39, -0.12 + k * 0.022), Mk.mat(Color("#8a8d90"), 0.5, 0.4))
+	# refrigerant pipes in white tape up the wall into a sealed hole, the cable beside them
+	var brass := Mk.mat(Color("#b8913a"), 0.35, 0.7)
+	for k in 2:
+		Mk.cyl(s, 0.012, 0.05, Vector3(0.415, 0.2 + k * 0.06, 0.06), brass, Vector3(0, 0, 90), -1.0, 12)
+	Mk.tube(s, [Vector3(0.44, 0.23, 0.06), Vector3(0.5, 0.25, 0.03), Vector3(0.53, 0.36, -0.1), Vector3(0.53, 0.5, -0.16), Vector3(0.53, 1.62, -0.16), Vector3(0.53, 1.7, -0.18)], 0.028, Mk.mat(Color("#ebe8df"), 0.75))
+	Mk.tube(s, [Vector3(0.44, 0.17, 0.03), Vector3(0.485, 0.2, 0.0), Vector3(0.485, 0.4, -0.13), Vector3(0.485, 1.62, -0.165)], 0.006, black)
+	for y in [0.75, 1.15, 1.5]:
+		Mk.box(s, Vector3(0.09, 0.025, 0.012), Vector3(0.525, y, -0.125), Mk.mat(Color("#d8d6cf"), 0.6))
+	Mk.cyl(s, 0.06, 0.03, Vector3(0.53, 1.7, -0.18), Mk.mat(Color("#bdb8ae"), 0.95), Vector3(90, 0, 0), -1.0, 20)
+	# the drain hose, and the wet patch where it drips
+	Mk.tube(s, [Vector3(0.2, 0.12, 0.05), Vector3(0.24, 0.05, 0.13), Vector3(0.3, 0.012, 0.21), Vector3(0.42, 0.008, 0.3)], 0.009, Mk.mat(Color("#cfd2d0"), 0.6))
+	Mk.cyl(s, 0.07, 0.002, Vector3(0.46, 0.001, 0.33), Mk.mat(Color("#2e3136"), 0.2, 0.2), Vector3.ZERO, -1.0, 18)
+	Mk.merge(s)
+	# the fan
+	_out_fan = Node3D.new()
+	_out_fan.position = fc + Vector3(0, 0, 0.012)
+	u.add_child(_out_fan)
+	var blade := Mk.mat(Color("#3c3f44"), 0.5, 0.1)
+	Mk.cyl(_out_fan, 0.04, 0.026, Vector3.ZERO, blade, Vector3(90, 0, 0), -1.0, 20)
+	for k in 3:
+		var b := Node3D.new()
+		b.rotation_degrees.z = k * 120.0
+		_out_fan.add_child(b)
+		Mk.soft(b, Vector3(0.15, 0.085, 0.006), Vector3(0.1, 0, 0), blade, 0.003, Vector3(24, 0, -8))
+	Mk.merge(_out_fan)
+	_block(Vector3(0.9, 0.72, 0.4), Vector3(2.82, 0.44, 4.78))
+
+
+## Rising steam (the 오뎅 broth, the 순대 steamer): soft white puffs that grow and fade.
+func _steam(at: Vector3, ext: Vector3, n := 12) -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 32
+	gt.height = 32
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = gt
+	var q := QuadMesh.new()
+	q.size = Vector2(0.14, 0.14)
+	q.material = m
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	fade.add_point(0.2, Color(1, 1, 1, 0.28))
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.45))
+	grow.add_point(Vector2(1.0, 1.0))
+	var p := CPUParticles3D.new()
+	p.position = at
+	p.mesh = q
+	p.amount = n
+	p.lifetime = 2.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = ext
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 14.0
+	p.initial_velocity_min = 0.1
+	p.initial_velocity_max = 0.2
+	p.gravity = Vector3(0.02, 0.04, 0)
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 1.7
+	p.scale_amount_curve = grow
+	p.color_ramp = fade
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+
+
+## 골목 포장마차 (1.13): a stainless cart on castors under an orange tarp on a pipe frame, the menu
+## on its skirt, 오뎅 standing in two trays of broth (plain and red), a big 떡볶이 pan, a 순대
+## steamer with a board of cut 순대, 튀김 on a raised rack, paper cups, soy sauce, a tin to put
+## coins in, a hand-written menu, two bulbs, stools and the gas bottle. It faces the shop (-z).
+func _cart() -> void:
+	var ct := Node3D.new()
+	ct.position = CART_AT
+	ct.rotation_degrees.y = 180.0
+	add_child(ct)
+	var s := Node3D.new()
+	ct.add_child(s)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 913
+	var inox := Mk.mat(Color("#b8bcc0"), 0.28, 0.8)
+	var inox_d := Mk.mat(Color("#8e9398"), 0.35, 0.75)
+	var tarp := Mk.mat(Color("#e2662a"), 0.75)
+	var tarp_d := Mk.mat(Color("#c4521f"), 0.8)
+	var pipe := Mk.mat(Color("#9aa0a6"), 0.4, 0.6)
+	var rubber := Mk.mat(Color("#1a1b1d"), 0.9)
+	var cream := Mk.mat(Color("#f4efe4"), 0.6)
+	# the cart: a body on four castors, a red skirt with the menu, the counter, a ledge in front
+	for wx in [-0.85, 0.85]:
+		for wz in [-0.22, 0.22]:
+			Mk.cyl(s, 0.09, 0.05, Vector3(wx, 0.09, wz), rubber, Vector3(0, 0, 90), -1.0, 18)
+			Mk.cyl(s, 0.045, 0.056, Vector3(wx, 0.09, wz), inox_d, Vector3(0, 0, 90), -1.0, 12)
+			Mk.box(s, Vector3(0.07, 0.09, 0.04), Vector3(wx, 0.19, wz), inox_d)
+	Mk.box(s, Vector3(2.2, 0.7, 0.62), Vector3(0, 0.57, 0), inox)
+	Mk.box(s, Vector3(2.16, 0.52, 0.006), Vector3(0, 0.55, 0.313), Mk.mat(Color("#d8452a"), 0.55))
+	for y in [0.27, 0.83]:
+		Mk.box(s, Vector3(2.16, 0.035, 0.008), Vector3(0, y, 0.314), cream)
+	_text(ct, "오뎅 · 떡볶이 · 순대 · 튀김", Vector3(0, 0.55, 0.318), 120, Color("#fff6e8"), Mk.font_b, 0.0011)
+	Mk.box(s, Vector3(2.3, 0.03, 0.72), Vector3(0, 0.935, 0), inox)
+	Mk.box(s, Vector3(2.3, 0.025, 0.2), Vector3(0, 1.0, 0.45), inox)
+	for lx in [-1.0, 0.0, 1.0]:
+		Mk.box(s, Vector3(0.025, 0.06, 0.16), Vector3(lx, 0.965, 0.42), inox_d)
+	# 오뎅: two trays of broth, plain and red, the skewers leaning toward you
+	var tc := Vector3(0.35, 0.95, 0.12)
+	Mk.box(s, Vector3(0.7, 0.01, 0.3), tc + Vector3(0, 0.005, 0), inox_d)
+	for sz in [-1.0, 1.0]:
+		Mk.box(s, Vector3(0.7, 0.11, 0.008), tc + Vector3(0, 0.055, sz * 0.146), inox)
+	for sx in [-0.346, 0.0, 0.346]:
+		Mk.box(s, Vector3(0.008, 0.11, 0.3), tc + Vector3(sx, 0.055, 0), inox)
+	Mk.box(s, Vector3(0.336, 0.004, 0.284), tc + Vector3(-0.173, 0.085, 0), Mk.mat(Color("#c9a061"), 0.12))
+	Mk.box(s, Vector3(0.336, 0.004, 0.284), tc + Vector3(0.173, 0.085, 0), Mk.mat(Color("#c23a1c"), 0.12))
+	for sec in 2:
+		var col := Color("#d8a25e") if sec == 0 else Color("#cf4a2a")
+		for k in 10:
+			var row := 1 if k >= 5 else 0
+			var sk := Node3D.new()
+			sk.position = tc + Vector3((sec - 0.5) * 0.346 + (k % 5 - 2) * 0.062, 0.0, -0.075 + row * 0.095)
+			sk.rotation_degrees = Vector3(30.0 + row * 8.0, rng.randf_range(-14.0, 14.0), rng.randf_range(-5.0, 5.0))
+			s.add_child(sk)
+			Food._skewer(sk, Vector3.ZERO, col)
+	# 떡볶이: a wide black pan over the burner, red sauce, rice cakes, fish cake, eggs, spring onion
+	var pc := Vector3(-0.58, 0.95, 0.08)
+	var iron := Mk.mat(Color("#232426"), 0.5, 0.5)
+	Mk.box(s, Vector3(0.5, 0.03, 0.34), pc + Vector3(0, 0.015, 0), iron)
+	Mk.soft(s, Vector3(0.66, 0.012, 0.46), pc + Vector3(0, 0.036, 0), iron, 0.005)
+	for sz in [-1.0, 1.0]:
+		Mk.box(s, Vector3(0.66, 0.05, 0.01), pc + Vector3(0, 0.06, sz * 0.225), iron)
+		Mk.box(s, Vector3(0.01, 0.05, 0.46), pc + Vector3(sz * 0.325, 0.06, 0), iron)
+	Mk.box(s, Vector3(0.64, 0.006, 0.44), pc + Vector3(0, 0.064, 0), Mk.mat(Color("#b8281a"), 0.18))
+	var cake := Mk.mat(Color("#e2603a"), 0.25)
+	for k in 46:
+		var p := pc + Vector3(rng.randf_range(-0.28, 0.28), 0.072, rng.randf_range(-0.19, 0.19))
+		Mk.cyl(s, 0.011, 0.065, p, cake, Vector3(90, rng.randf_range(0.0, 180.0), 0), -1.0, 10)
+	var fishc := Mk.mat(Color("#c9773e"), 0.3)
+	for k in 9:
+		Mk.box(s, Vector3(0.06, 0.006, 0.04), pc + Vector3(rng.randf_range(-0.26, 0.26), 0.077, rng.randf_range(-0.17, 0.17)), fishc, Vector3(rng.randf_range(-8.0, 8.0), rng.randf_range(0.0, 180.0), 0))
+	for k in 4:
+		Mk.sph(s, 0.022, pc + Vector3(-0.2 + k * 0.13, 0.08, rng.randf_range(-0.12, 0.12)), Mk.mat(Color("#a8452a"), 0.2), Vector3(1.0, 0.85, 1.25), 12)
+	var onion := Mk.mat(Color("#4f9a3a"), 0.5)
+	for k in 16:
+		Mk.box(s, Vector3(0.012, 0.004, 0.006), pc + Vector3(rng.randf_range(-0.27, 0.27), 0.084, rng.randf_range(-0.18, 0.18)), onion, Vector3(0, rng.randf_range(0.0, 180.0), 0))
+	Mk.box(s, Vector3(0.09, 0.003, 0.11), pc + Vector3(0.24, 0.08, 0.14), inox, Vector3(0, 20, 0))
+	Mk.tube(s, [pc + Vector3(0.24, 0.082, 0.08), pc + Vector3(0.22, 0.16, -0.08)], 0.007, Mk.mat(Color("#2a1d14"), 0.6))
+	# 순대: an aluminium steamer, and a board with some cut and a knife
+	var alu := Mk.mat(Color("#c9cdd1"), 0.3, 0.7)
+	var stc := Vector3(0.93, 0.95, -0.1)
+	Mk.cyl(s, 0.15, 0.2, stc + Vector3(0, 0.1, 0), alu, Vector3.ZERO, 0.14, 28)
+	Mk.cyl(s, 0.158, 0.014, stc + Vector3(0, 0.13, 0), alu, Vector3.ZERO, -1.0, 28)
+	Mk.cyl(s, 0.03, 0.05, stc + Vector3(0, 0.225, 0), alu, Vector3.ZERO, 0.152, 28)
+	Mk.sph(s, 0.02, stc + Vector3(0, 0.255, 0), rubber, Vector3(1, 0.6, 1), 12)
+	for sx in [-1.0, 1.0]:
+		Mk.box(s, Vector3(0.035, 0.016, 0.05), stc + Vector3(sx * 0.165, 0.17, 0), rubber)
+	var bd := Vector3(0.93, 0.95, 0.2)
+	Mk.box(s, Vector3(0.26, 0.02, 0.15), bd + Vector3(0, 0.01, 0), Mk.mat(Color("#e6d2a8"), 0.8))
+	var sd := Mk.mat(Color("#3a2630"), 0.45)
+	Mk.cap(s, 0.02, 0.12, bd + Vector3(0.04, 0.04, -0.035), sd, Vector3(0, 0, 90))
+	for k in 6:
+		Mk.cyl(s, 0.019, 0.012, bd + Vector3(-0.09 + k * 0.022, 0.03, 0.03), sd, Vector3(0, 0, 75), -1.0, 14)
+	Mk.box(s, Vector3(0.11, 0.003, 0.03), bd + Vector3(0.02, 0.022, 0.055), inox, Vector3(0, -10, 0))
+	Mk.box(s, Vector3(0.06, 0.014, 0.02), bd + Vector3(0.1, 0.027, 0.068), rubber, Vector3(0, -10, 0))
+	# 튀김 on a raised wire rack behind the pan
+	var fr := Vector3(-0.58, 1.08, -0.25)
+	for lx in [-0.22, 0.22]:
+		for lz in [-0.07, 0.07]:
+			Mk.cyl(s, 0.006, 0.13, fr + Vector3(lx, -0.065, lz), inox_d, Vector3.ZERO, -1.0, 8)
+	Mk.box(s, Vector3(0.5, 0.012, 0.18), fr, inox)
+	for k in 9:
+		Mk.box(s, Vector3(0.48, 0.004, 0.004), fr + Vector3(0, 0.008, -0.08 + k * 0.02), inox_d)
+	var fry := Mk.mat(Color("#c98a3a"), 0.6)
+	var fry2 := Mk.mat(Color("#d9a24a"), 0.6)
+	for k in 6:
+		Mk.cap(s, 0.017, 0.1, fr + Vector3(-0.2 + (k % 3) * 0.11, 0.027, -0.045 + (1 if k >= 3 else 0) * 0.09), fry, Vector3(0, rng.randf_range(-10.0, 10.0), 90))
+	for k in 3:
+		Mk.soft(s, Vector3(0.09, 0.026, 0.05), fr + Vector3(0.18, 0.03 + k * 0.024, -0.03 + k * 0.03), fry2, 0.012, Vector3(0, rng.randf_range(0.0, 180.0), rng.randf_range(-6.0, 6.0)))
+	# on the ledge: paper cups, soy sauce with a brush, the coin tin
+	var ly := 1.0125
+	var cup := Mk.mat(Color("#f4f2ec"), 0.7)
+	Mk.cyl(s, 0.042, 0.16, Vector3(0.78, ly + 0.08, 0.46), cup, Vector3.ZERO, 0.032, 18)
+	for k in 5:
+		var hh := 0.158 - k * 0.03
+		Mk.cyl(s, 0.0335 + 0.01 * hh / 0.16, 0.004, Vector3(0.78, ly + hh, 0.46), cup, Vector3.ZERO, -1.0, 18)
+	Mk.cyl(s, 0.05, 0.035, Vector3(0.35, ly + 0.0175, 0.46), Mk.mat(Color("#f2efe6"), 0.4), Vector3.ZERO, 0.04, 20)
+	Mk.cyl(s, 0.044, 0.003, Vector3(0.35, ly + 0.031, 0.46), Mk.mat(Color("#3a1e10"), 0.15), Vector3.ZERO, -1.0, 20)
+	Mk.tube(s, [Vector3(0.35, ly + 0.03, 0.46), Vector3(0.42, ly + 0.13, 0.43)], 0.004, Mk.mat(Color("#d9c08a"), 0.8))
+	Mk.soft(s, Vector3(0.16, 0.09, 0.11), Vector3(-0.05, ly + 0.045, 0.46), Mk.mat(Color("#c9a53a"), 0.35, 0.6), 0.01)
+	Mk.box(s, Vector3(0.07, 0.004, 0.01), Vector3(-0.05, ly + 0.091, 0.46), rubber)
+	Mk.box(s, Vector3(0.13, 0.05, 0.002), Vector3(-0.05, ly + 0.045, 0.516), cream)
+	_text(ct, "코인 넣는 곳", Vector3(-0.05, ly + 0.045, 0.518), 30, Color("#3a2a1a"), Mk.font_b, 0.0006)
+	# pipe frame and the tarp: the roof slopes down toward you, the side sheets rolled up
+	var fz := 0.82
+	var bz := -0.45
+	var fy := 2.05
+	var by := 2.28
+	for sx in [-1.2, 1.2]:
+		Mk.cyl(s, 0.018, fy, Vector3(sx, fy / 2.0, fz), pipe, Vector3.ZERO, -1.0, 10)
+		Mk.cyl(s, 0.018, by, Vector3(sx, by / 2.0, bz), pipe, Vector3.ZERO, -1.0, 10)
+		for pz in [fz, bz]:
+			Mk.cyl(s, 0.04, 0.015, Vector3(sx, 0.0075, pz), rubber, Vector3.ZERO, -1.0, 14)
+		Mk.tube(s, [Vector3(sx, fy, fz), Vector3(sx, by, bz)], 0.016, pipe)
+	Mk.tube(s, [Vector3(-1.2, fy, fz), Vector3(1.2, fy, fz)], 0.016, pipe)
+	Mk.tube(s, [Vector3(-1.2, by, bz), Vector3(1.2, by, bz)], 0.016, pipe)
+	var run := fz - bz
+	var rise := by - fy
+	var ang := rad_to_deg(atan2(rise, run))
+	var rl := sqrt(run * run + rise * rise)
+	var mid := Vector3(0, (fy + by) / 2.0 + 0.022, (fz + bz) / 2.0)
+	Mk.box(s, Vector3(2.52, 0.012, rl + 0.14), mid, tarp, Vector3(ang, 0, 0))
+	Mk.box(s, Vector3(2.52, 0.26, 0.01), Vector3(0, fy - 0.1, fz + 0.075), tarp)
+	Mk.box(s, Vector3(2.52, 0.022, 0.012), Vector3(0, fy - 0.2, fz + 0.081), cream)
+	_text(ct, "골목 분식", Vector3(0, fy - 0.085, fz + 0.082), 150, Color("#fff6e8"), Mk.font_b, 0.0011)
+	for sx in [-1.0, 1.0]:
+		Mk.box(s, Vector3(0.01, 0.2, rl + 0.12), Vector3(sx * 1.26, mid.y - 0.1, mid.z), tarp_d, Vector3(ang, 0, 0))
+		Mk.cyl(s, 0.045, rl, Vector3(sx * 1.22, mid.y - 0.2, mid.z), Mk.glass(Color(0.88, 0.9, 0.92, 0.55)), Vector3(90.0 + ang, 0, 0), -1.0, 16)
+	# two bare bulbs under the roof
+	var ty := fy + (fz - 0.2) / run * rise
+	for bx in [-0.55, 0.55]:
+		Mk.cyl(s, 0.003, ty - 1.84, Vector3(bx, (ty + 1.84) / 2.0, 0.2), rubber, Vector3.ZERO, -1.0, 6)
+		Mk.cyl(s, 0.02, 0.07, Vector3(bx, 1.82, 0.2), inox, Vector3.ZERO, 0.09, 20)
+		Mk.sph(s, 0.032, Vector3(bx, 1.77, 0.2), Mk.glow(Color("#ffd28a"), 4.0), Vector3(1, 1.2, 1), 14)
+	# the menu, written by hand on a board hung from the back rail
+	var mb := Vector3(0.0, 1.72, -0.42)
+	Mk.box(s, Vector3(0.62, 0.6, 0.015), mb, Mk.mat(Color("#f7f5ee"), 0.7))
+	for sg in [-1.0, 1.0]:
+		Mk.box(s, Vector3(0.64, 0.02, 0.02), mb + Vector3(0, sg * 0.3, 0), inox_d)
+		Mk.box(s, Vector3(0.02, 0.62, 0.02), mb + Vector3(sg * 0.32, 0, 0), inox_d)
+		Mk.cyl(s, 0.002, by - mb.y - 0.3, Vector3(sg * 0.25, (by + mb.y + 0.3) / 2.0, mb.z), rubber, Vector3.ZERO, -1.0, 6)
+	_text(ct, "차림표", mb + Vector3(0, 0.22, 0.01), 90, Color("#c8323d"), Mk.font_hand, 0.0011)
+	_text(ct, "오뎅\n매운 오뎅\n떡볶이\n순대\n김말이 튀김", mb + Vector3(-0.09, -0.02, 0.01), 58, Color("#2b2723"), Mk.font_hand, 0.0009)
+	_text(ct, "1코인\n1코인\n2코인\n2코인\n1코인", mb + Vector3(0.19, -0.02, 0.01), 58, Color("#c8323d"), Mk.font_hand, 0.0009)
+	_text(ct, "국물은 그냥 드려요", mb + Vector3(0, -0.25, 0.01), 50, Color("#2f5aa0"), Mk.font_hand, 0.0009)
+	# two round plastic stools by the ends, and the gas bottle behind
+	var red := Mk.mat(Color("#d8352a"), 0.45)
+	for st in [Vector3(-1.5, 0, 0.35), Vector3(1.5, 0, 0.5)]:
+		Mk.cyl(s, 0.16, 0.03, st + Vector3(0, 0.445, 0), red, Vector3.ZERO, -1.0, 24)
+		Mk.cyl(s, 0.03, 0.032, st + Vector3(0, 0.446, 0), Mk.mat(Color("#7a1a12"), 0.6), Vector3.ZERO, -1.0, 14)
+		var ring: Array = []
+		for k in 20:
+			ring.append(st + Vector3(cos(k * TAU / 20.0) * 0.13, 0.16, sin(k * TAU / 20.0) * 0.13))
+		Mk.tube(s, ring, 0.008, red, true)
+		for k in 4:
+			var a := k * TAU / 4.0 + PI / 4.0
+			Mk.tube(s, [st + Vector3(cos(a) * 0.11, 0.44, sin(a) * 0.11), st + Vector3(cos(a) * 0.15, 0.0, sin(a) * 0.15)], 0.02, red)
+	var gas := Mk.mat(Color("#8c9196"), 0.4, 0.5)
+	var gp := Vector3(-0.85, 0, -0.6)
+	Mk.cyl(s, 0.15, 0.46, gp + Vector3(0, 0.29, 0), gas, Vector3.ZERO, -1.0, 24)
+	Mk.sph(s, 0.15, gp + Vector3(0, 0.52, 0), gas, Vector3(1, 0.45, 1), 20)
+	Mk.cyl(s, 0.13, 0.06, gp + Vector3(0, 0.03, 0), gas, Vector3.ZERO, -1.0, 20)
+	Mk.cyl(s, 0.07, 0.1, gp + Vector3(0, 0.64, 0), gas, Vector3.ZERO, 0.08, 16)
+	Mk.cyl(s, 0.016, 0.05, gp + Vector3(0, 0.665, 0), Mk.mat(Color("#b8913a"), 0.35, 0.7), Vector3.ZERO, -1.0, 10)
+	Mk.tube(s, [gp + Vector3(0, 0.69, 0), gp + Vector3(0.15, 0.72, 0.12), Vector3(-0.62, 0.62, -0.3)], 0.008, rubber)
+	Mk.merge(s)
+	night_lights.append([_light(CART_AT + Vector3(0, 1.7, -0.25), 3.4, 1.2, Color(1.0, 0.8, 0.55)), 1.2])
+	_steam(CART_AT + Vector3(-0.35, 1.05, -0.12), Vector3(0.3, 0.01, 0.1), 16)
+	_steam(CART_AT + Vector3(-0.93, 1.23, 0.1), Vector3(0.05, 0.01, 0.05), 8)
+	_block(Vector3(2.45, 1.2, 1.04), Vector3(0.4, 0.6, 8.82))
+	for px in [-0.8, 1.6]:
+		_block(Vector3(0.1, 2.0, 0.1), Vector3(px, 1.0, 8.03))
+	for st in [Vector3(1.9, 0.25, 8.5), Vector3(-1.1, 0.25, 8.35)]:
+		_block(Vector3(0.36, 0.5, 0.36), st)
+	_usable("cart", Vector3(2.2, 1.0, 0.12), Vector3(0.4, 1.0, 8.24))
+
+
+## 골목 슈퍼 (1.13): an aluminium shop front of big panes round a two-leaf sliding door, a lit sign,
+## a green awning that says what it sells, and a little shop behind the glass: shelves of snacks
+## and noodles, an island, a glass-door drinks fridge, the counter with its till. Outside, an
+## ice-cream chest freezer and bottle crates with a pack of water on top.
+func _super() -> void:
+	var su := Node3D.new()
+	add_child(su)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1313
+	var wall := Mk.mat(Color("#6a4a3a"), 0.85)
+	var alu := Mk.mat(Color("#c3c8cd"), 0.3, 0.7)
+	var dark := Mk.mat(Color("#1d1f23"), 0.5, 0.2)
+	var white := Mk.mat(Color("#f2f3f4"), 0.4)
+	# the building front: the wall over the shop front, piers either side
+	Mk.box(su, Vector3(4.0, 4.4, 0.3), Vector3(6.95, 4.4, 4.7), wall)
+	for px in [5.05, 8.85]:
+		Mk.box(su, Vector3(0.2, 2.2, 0.3), Vector3(px, 1.1, 4.7), wall)
+	# inside: floor, ceiling with two lamps, walls
+	var cream := Mk.mat(Color("#e6dfcf"), 0.85)
+	Mk.box(su, Vector3(3.6, 0.02, 1.5), Vector3(6.95, 0.07, 4.03), Mk.mat(Color("#cfc8b8"), 0.6))
+	Mk.box(su, Vector3(3.6, 0.02, 1.5), Vector3(6.95, 2.19, 4.03), Mk.mat(Color("#ecebe6"), 0.8))
+	Mk.box(su, Vector3(3.6, 2.12, 0.02), Vector3(6.95, 1.13, 3.29), cream)
+	for wx in [5.16, 8.74]:
+		Mk.box(su, Vector3(0.02, 2.12, 1.5), Vector3(wx, 1.13, 4.03), cream)
+	for lx in [6.1, 7.8]:
+		Mk.box(su, Vector3(1.2, 0.025, 0.07), Vector3(lx, 2.165, 4.0), Mk.glow(Color("#f6fbff"), 2.2))
+	# shelves of snacks, noodles and boxes along the back wall, and a low island
+	var shelf := Mk.mat(Color("#e9e9e6"), 0.5, 0.2)
+	var goods := [Mk.mat(Color("#d8453f"), 0.5), Mk.mat(Color("#f2c04a"), 0.5), Mk.mat(Color("#3f8fd0"), 0.5),
+		Mk.mat(Color("#5fb36b"), 0.5), Mk.mat(Color("#f28a3a"), 0.5), Mk.mat(Color("#8a5ab8"), 0.5),
+		Mk.mat(Color("#f4f1ea"), 0.5), Mk.mat(Color("#2f3a5a"), 0.5), Mk.mat(Color("#e85a8a"), 0.5)]
+	Mk.box(su, Vector3(2.0, 1.72, 0.03), Vector3(6.25, 0.94, 3.315), shelf)
+	for sx in [5.25, 7.25]:
+		Mk.box(su, Vector3(0.03, 1.72, 0.36), Vector3(sx, 0.94, 3.48), shelf)
+	for k in 5:
+		var y := 0.14 + k * 0.36
+		Mk.box(su, Vector3(2.0, 0.02, 0.34), Vector3(6.25, y, 3.48), shelf)
+		Mk.box(su, Vector3(2.0, 0.035, 0.01), Vector3(6.25, y - 0.005, 3.655), Mk.mat(Color("#f6e27a"), 0.6))
+		_goods(su, rng, goods, 5.28, 7.22, y + 0.01, 3.5, 0.27)
+	Mk.box(su, Vector3(1.1, 0.9, 0.03), Vector3(6.3, 0.53, 4.05), shelf)
+	for sx in [5.75, 6.85]:
+		Mk.box(su, Vector3(0.03, 0.9, 0.3), Vector3(sx, 0.53, 4.2), shelf)
+	for y in [0.12, 0.52, 0.96]:
+		Mk.box(su, Vector3(1.1, 0.02, 0.3), Vector3(6.3, y, 4.2), shelf)
+		_goods(su, rng, goods, 5.78, 6.82, y + 0.01, 4.2, 0.32 if y < 0.9 else 0.18)
+	# a glass-door drinks fridge, lit inside
+	var fx := 8.03
+	Mk.box(su, Vector3(1.36, 0.26, 0.46), Vector3(fx, 1.92, 3.53), dark)
+	Mk.box(su, Vector3(1.36, 0.1, 0.46), Vector3(fx, 0.13, 3.53), dark)
+	for sg in [-1.0, 1.0]:
+		Mk.box(su, Vector3(0.035, 1.62, 0.46), Vector3(fx + sg * 0.6625, 0.99, 3.53), dark)
+	Mk.box(su, Vector3(1.29, 1.62, 0.01), Vector3(fx, 0.99, 3.31), Mk.glow(Color("#eef5ff"), 0.8))
+	Mk.box(su, Vector3(1.2, 0.12, 0.004), Vector3(fx, 1.92, 3.762), Mk.glow(Color("#2f62a3"), 1.2))
+	var drinks := [Mk.mat(Color("#c8262b"), 0.3, 0.3), Mk.mat(Color("#3f9a52"), 0.3, 0.3), Mk.mat(Color("#f29a2a"), 0.3),
+		Mk.mat(Color("#2f6fd0"), 0.3), Mk.mat(Color("#f3d34a"), 0.4), Mk.mat(Color("#7a4a2a"), 0.3, 0.3), Mk.glass(Color(0.8, 0.9, 1.0, 0.7))]
+	for k in 4:
+		var y := 0.2 + k * 0.4
+		Mk.box(su, Vector3(1.29, 0.012, 0.4), Vector3(fx, y, 3.53), Mk.mat(Color("#9aa0a6"), 0.4, 0.6))
+		var tall := k % 2 == 0
+		for i in 17:
+			var bx := fx - 0.6 + i * 0.075
+			var m: Material = drinks[(int(i / 3.0) + k * 2) % drinks.size()]
+			Mk.cyl(su, 0.03, 0.22 if tall else 0.13, Vector3(bx, y + (0.116 if tall else 0.071), 3.66), m, Vector3.ZERO, -1.0, 12)
+			if tall:
+				Mk.cyl(su, 0.012, 0.03, Vector3(bx, y + 0.241, 3.66), m, Vector3.ZERO, -1.0, 8)
+		Mk.box(su, Vector3(1.27, 0.035, 0.008), Vector3(fx, y - 0.005, 3.75), Mk.mat(Color("#f4f3ee"), 0.6))
+	for i in 4:
+		Mk.box(su, Vector3(0.03, 1.62, 0.03), Vector3(fx - 0.645 + i * 0.43, 0.99, 3.765), alu)
+	for i in 3:
+		Mk.box(su, Vector3(0.016, 0.34, 0.02), Vector3(fx - 0.25 + i * 0.43, 1.05, 3.79), Mk.chrome())
+	Mk.box(su, Vector3(1.29, 1.62, 0.006), Vector3(fx, 0.99, 3.765), Mk.glass(Color(0.8, 0.88, 0.95, 0.12)))
+	_text(su, "시원한 음료", Vector3(fx, 1.92, 3.766), 80, Color.WHITE, Mk.font_b, 0.0011, 0.0, false)
+	# the counter with its till, on the right by the glass
+	Mk.box(su, Vector3(0.55, 0.85, 0.45), Vector3(8.42, 0.505, 4.3), Mk.mat(Color("#8a6a4a"), 0.7))
+	Mk.box(su, Vector3(0.6, 0.03, 0.5), Vector3(8.42, 0.945, 4.3), Mk.mat(Color("#d9d4c8"), 0.5))
+	Mk.box(su, Vector3(0.26, 0.09, 0.22), Vector3(8.48, 1.005, 4.22), dark)
+	Mk.box(su, Vector3(0.18, 0.12, 0.012), Vector3(8.48, 1.12, 4.28), dark, Vector3(-18, 0, 0))
+	Mk.box(su, Vector3(0.16, 0.1, 0.004), Vector3(8.48, 1.12, 4.287), Mk.glow(Color("#7fd0c0"), 0.8), Vector3(-18, 0, 0))
+	Mk.box(su, Vector3(0.22, 0.1, 0.12), Vector3(8.26, 1.01, 4.46), Mk.mat(Color("#f4f3ee"), 0.6))
+	for i in 6:
+		Mk.box(su, Vector3(0.03, 0.05, 0.08), Vector3(8.17 + i * 0.035, 1.075, 4.46), goods[i % goods.size()])
+	# the shop front: glass in an aluminium frame, two sliding leaves in the middle, stickers
+	var gz := 4.8
+	Mk.box(su, Vector3(3.6, 2.08, 0.008), Vector3(6.95, 1.14, gz - 0.01), Mk.glass(Color(0.78, 0.86, 0.92, 0.12)))
+	for x in [5.175, 6.35, 6.95, 7.55, 8.725]:
+		Mk.box(su, Vector3(0.05, 2.12, 0.07), Vector3(x, 1.14, gz), alu)
+	for y in [0.105, 1.95, 2.17]:
+		Mk.box(su, Vector3(3.6, 0.05, 0.07), Vector3(6.95, y, gz), alu)
+	for x in [5.76, 8.14]:
+		Mk.box(su, Vector3(1.14, 0.3, 0.02), Vector3(x, 0.28, gz), alu)
+	for x in [6.65, 7.25]:
+		Mk.box(su, Vector3(0.55, 0.12, 0.05), Vector3(x, 0.19, gz + 0.012), alu)
+		Mk.box(su, Vector3(0.55, 0.04, 0.05), Vector3(x, 1.93, gz + 0.012), alu)
+	for x in [6.89, 7.01]:
+		Mk.box(su, Vector3(0.018, 0.42, 0.018), Vector3(x, 1.05, gz + 0.06), Mk.chrome())
+		for y in [0.86, 1.24]:
+			Mk.box(su, Vector3(0.012, 0.012, 0.04), Vector3(x, y, gz + 0.04), Mk.chrome())
+	Mk.box(su, Vector3(0.4, 0.085, 0.003), Vector3(6.65, 1.45, gz + 0.006), Mk.mat(Color("#c8323d"), 0.6))
+	_text(su, "어서 오세요", Vector3(6.65, 1.45, gz + 0.0085), 64, Color.WHITE, Mk.font_b, 0.0009)
+	Mk.box(su, Vector3(0.24, 0.1, 0.008), Vector3(7.25, 1.6, gz + 0.04), Mk.mat(Color("#fbfaf4"), 0.7))
+	_text(su, "영업 중", Vector3(7.25, 1.6, gz + 0.045), 70, Color("#2f7d3a"), Mk.font_b, 0.0009)
+	Mk.tube(su, [Vector3(7.15, 1.65, gz + 0.04), Vector3(7.25, 1.76, gz + 0.04), Vector3(7.35, 1.65, gz + 0.04)], 0.002, Mk.mat(Color("#3a3a3a"), 0.6))
+	Mk.box(su, Vector3(0.44, 0.26, 0.003), Vector3(8.14, 1.42, gz + 0.006), Mk.mat(Color("#fff3b0"), 0.85))
+	_text(su, "얼음 · 생수\n있어요", Vector3(8.14, 1.42, gz + 0.0085), 64, Color("#2b4a8a"), Mk.font_hand, 0.0011)
+	# the lit sign and the awning
+	Mk.box(su, Vector3(3.5, 0.6, 0.14), Vector3(6.95, 2.56, 4.92), Mk.glow(Color("#d8453f"), 1.2))
+	for y in [2.245, 2.875]:
+		Mk.box(su, Vector3(3.54, 0.03, 0.16), Vector3(6.95, y, 4.92), alu)
+	_text(su, "골목 슈퍼", Vector3(6.95, 2.57, 4.995), 170, Color("#fff6e8"), Mk.font_b, 0.0011, 0.0, false)
+	var green := Mk.mat(Color("#2f6b45"), 0.8)
+	var aw := rad_to_deg(atan2(0.24, 0.64))
+	Mk.box(su, Vector3(3.5, 0.01, 0.69), Vector3(6.95, 2.1, 5.18), green, Vector3(aw, 0, 0))
+	Mk.box(su, Vector3(3.5, 0.17, 0.008), Vector3(6.95, 1.9, 5.505), green)
+	Mk.box(su, Vector3(3.5, 0.014, 0.01), Vector3(6.95, 1.83, 5.508), white)
+	_text(su, "음료 · 과자 · 아이스크림 · 생활용품", Vector3(6.95, 1.91, 5.51), 70, Color("#f4f1ea"), Mk.font_b, 0.0011)
+	for x in [5.3, 8.6]:
+		Mk.tube(su, [Vector3(x, 1.72, 4.86), Vector3(x, 1.98, 5.48)], 0.012, Mk.chrome())
+	Mk.tube(su, [Vector3(5.2, 1.99, 5.49), Vector3(8.7, 1.99, 5.49)], 0.016, Mk.chrome())
+	# an ice-cream chest freezer out front
+	var fz := Vector3(5.75, 0.08, 5.17)
+	Mk.soft(su, Vector3(1.1, 0.74, 0.62), fz + Vector3(0, 0.38, 0), white, 0.03)
+	var rim := Mk.mat(Color("#9aa3ad"), 0.4)
+	for sg in [-1.0, 1.0]:
+		Mk.box(su, Vector3(1.1, 0.06, 0.04), fz + Vector3(0, 0.78, sg * 0.29), rim)
+		Mk.box(su, Vector3(0.04, 0.06, 0.62), fz + Vector3(sg * 0.53, 0.78, 0), rim)
+	var packs := [Mk.mat(Color("#e8453f"), 0.4), Mk.mat(Color("#f5d04a"), 0.4), Mk.mat(Color("#5aa8e0"), 0.4),
+		Mk.mat(Color("#f4f1ea"), 0.4), Mk.mat(Color("#8a5a3a"), 0.4), Mk.mat(Color("#e87ab0"), 0.4)]
+	for i in 7:
+		for j in 3:
+			Mk.soft(su, Vector3(0.12, 0.03, 0.15), fz + Vector3(-0.45 + i * 0.15, 0.77 + rng.randf_range(0.0, 0.015), -0.17 + j * 0.17), packs[(i + j * 2) % packs.size()], 0.01, Vector3(0, rng.randf_range(-12.0, 12.0), 0))
+	Mk.box(su, Vector3(0.53, 0.008, 0.56), fz + Vector3(-0.255, 0.805, 0), Mk.glass(Color(0.85, 0.93, 1.0, 0.2)))
+	Mk.box(su, Vector3(0.53, 0.008, 0.56), fz + Vector3(0.255, 0.815, 0), Mk.glass(Color(0.85, 0.93, 1.0, 0.2)))
+	for x in [-0.03, 0.03]:
+		Mk.box(su, Vector3(0.02, 0.012, 0.5), fz + Vector3(x, 0.822, 0), alu)
+	Mk.box(su, Vector3(0.96, 0.2, 0.004), fz + Vector3(0, 0.5, 0.312), Mk.mat(Color("#2f7fd0"), 0.5))
+	_text(su, "아이스크림", fz + Vector3(0, 0.5, 0.316), 110, Color.WHITE, Mk.font_b, 0.0011)
+	for i in 8:
+		Mk.box(su, Vector3(0.05, 0.012, 0.004), fz + Vector3(0.3 + (i % 4) * 0.06, 0.14 + (1 if i >= 4 else 0) * 0.03, 0.312), dark)
+	Mk.tube(su, [fz + Vector3(-0.5, 0.15, -0.31), fz + Vector3(-0.6, 0.05, -0.33), Vector3(5.2, 0.1, 4.87)], 0.006, dark)
+	# bottle crates, and a pack of water on them
+	_crate(su, Vector3(8.5, 0.08, 5.08), Mk.mat(Color("#e8b923"), 0.55))
+	_crate(su, Vector3(8.5, 0.37, 5.08), Mk.mat(Color("#3f8a4a"), 0.55))
+	_crate(su, Vector3(8.02, 0.08, 5.1), Mk.mat(Color("#3f8a4a"), 0.55))
+	var wb := Mk.glass(Color(0.82, 0.92, 1.0, 0.55))
+	var cap := Mk.mat(Color("#2f6fd0"), 0.4)
+	for i in 3:
+		for j in 2:
+			var bp := Vector3(8.39 + i * 0.085, 0.66, 5.035 + j * 0.09)
+			Mk.cyl(su, 0.04, 0.26, bp + Vector3(0, 0.13, 0), wb, Vector3.ZERO, -1.0, 14)
+			Mk.cyl(su, 0.014, 0.05, bp + Vector3(0, 0.285, 0), wb, Vector3.ZERO, 0.04, 12)
+			Mk.cyl(su, 0.015, 0.018, bp + Vector3(0, 0.318, 0), cap, Vector3.ZERO, -1.0, 10)
+	Mk.box(su, Vector3(0.27, 0.08, 0.2), Vector3(8.475, 0.79, 5.08), Mk.mat(Color("#5aa8e0"), 0.3))
+	Mk.merge(su)
+	_light(Vector3(6.95, 1.9, 4.1), 2.8, 0.8, Color(1.0, 0.97, 0.92))
+	_block(Vector3(1.15, 0.9, 0.66), Vector3(5.75, 0.45, 5.17))
+	_block(Vector3(0.95, 1.0, 0.4), Vector3(8.3, 0.5, 5.09))
+
+
+## A row of goods on a shelf from x0 to x1 (boxes, cup noodles, snack bags) at most hmax tall.
+func _goods(p: Node3D, rng: RandomNumberGenerator, mats: Array, x0: float, x1: float, y: float, z: float, hmax: float) -> void:
+	var x := x0
+	while x < x1 - 0.06:
+		var w := rng.randf_range(0.07, 0.15)
+		var h := rng.randf_range(0.4, 1.0) * hmax
+		var m: Material = mats[rng.randi() % mats.size()]
+		match rng.randi() % 3:
+			0:
+				Mk.box(p, Vector3(w - 0.008, h, 0.22), Vector3(x + w / 2.0, y + h / 2.0, z), m)
+			1:
+				Mk.cyl(p, w * 0.45, h * 0.6, Vector3(x + w / 2.0, y + h * 0.3, z + 0.05), m, Vector3.ZERO, w * 0.36, 14)
+			_:
+				Mk.soft(p, Vector3(w - 0.006, h, 0.1), Vector3(x + w / 2.0, y + h / 2.0, z + 0.07), m, 0.02, Vector3(-6, 0, 0), 0.012)
+		x += w
+
+
+## A plastic bottle crate: open top, handle holes, a lattice on the long sides, dividers inside.
+func _crate(p: Node3D, at: Vector3, m: Material) -> void:
+	var hole := Mk.mat(Color("#141518"), 0.8)
+	Mk.box(p, Vector3(0.42, 0.02, 0.32), at + Vector3(0, 0.01, 0), m)
+	for sg in [-1.0, 1.0]:
+		Mk.box(p, Vector3(0.42, 0.28, 0.02), at + Vector3(0, 0.14, sg * 0.15), m)
+		Mk.box(p, Vector3(0.02, 0.28, 0.32), at + Vector3(sg * 0.2, 0.14, 0), m)
+		Mk.box(p, Vector3(0.024, 0.035, 0.1), at + Vector3(sg * 0.2, 0.23, 0), hole)
+		for k in 4:
+			Mk.box(p, Vector3(0.06, 0.1, 0.024), at + Vector3(-0.135 + k * 0.09, 0.11, sg * 0.15), hole)
+	for k in 2:
+		Mk.box(p, Vector3(0.008, 0.2, 0.28), at + Vector3(-0.07 + k * 0.14, 0.12, 0), m)
+	Mk.box(p, Vector3(0.38, 0.2, 0.008), at + Vector3(0, 0.12, 0), m)
+
+
+## A rain drain in the gutter: a concrete frame, a steel grate of flat bars over a dark pit, a
+## couple of dead leaves caught on it.
+func _drain(sp: Node3D, c: Vector3) -> void:
+	var conc := Mk.mat(Color("#8a8b88"), 0.9)
+	var steel := Mk.mat(Color("#2f3032"), 0.45, 0.6)
+	Mk.box(sp, Vector3(0.72, 0.012, 0.36), c + Vector3(0, 0.006, 0), conc)
+	Mk.box(sp, Vector3(0.6, 0.004, 0.26), c + Vector3(0, 0.013, 0), Mk.mat(Color("#060708"), 1.0))
+	for s in [-1.0, 1.0]:
+		Mk.box(sp, Vector3(0.62, 0.014, 0.02), c + Vector3(0, 0.017, s * 0.13), steel)
+		Mk.box(sp, Vector3(0.02, 0.014, 0.28), c + Vector3(s * 0.3, 0.017, 0), steel)
+	for k in 13:
+		Mk.box(sp, Vector3(0.012, 0.016, 0.26), c + Vector3(-0.27 + k * 0.045, 0.018, 0), steel)
+	Mk.box(sp, Vector3(0.58, 0.01, 0.014), c + Vector3(0, 0.02, 0), steel)
+	var leaf := [Mk.mat(Color("#9a6a2c"), 0.8), Mk.mat(Color("#7d5a2a"), 0.8)]
+	for k in 2:
+		var l := Mk.sph(sp, 0.04, c + Vector3(-0.12 + k * 0.2, 0.027, -0.05 + k * 0.07), leaf[k], Vector3(1.0, 0.08, 0.55), 10)
+		l.rotation_degrees.y = 30.0 + k * 70.0
+
+
+## A cast-iron manhole cover in its frame: rings, a ring of studs, a word cast into it, two lift holes.
+func _manhole(sp: Node3D, c: Vector3) -> void:
+	var iron := Mk.mat(Color("#2e2f31"), 0.5, 0.6)
+	var worn := Mk.mat(Color("#4a4b4e"), 0.4, 0.7)
+	Mk.cyl(sp, 0.37, 0.01, c + Vector3(0, 0.005, 0), Mk.mat(Color("#6d6e6c"), 0.9), Vector3.ZERO, -1.0, 36)
+	Mk.cyl(sp, 0.33, 0.014, c + Vector3(0, 0.008, 0), iron, Vector3.ZERO, -1.0, 36)
+	for r in [0.3, 0.22, 0.12]:
+		var ring: Array = []
+		for k in 32:
+			ring.append(c + Vector3(cos(k * TAU / 32.0) * r, 0.0155, sin(k * TAU / 32.0) * r))
+		Mk.tube(sp, ring, 0.006, worn, true)
+	for k in 16:
+		var a := k * TAU / 16.0
+		Mk.cyl(sp, 0.012, 0.006, c + Vector3(cos(a) * 0.26, 0.017, sin(a) * 0.26), worn, Vector3.ZERO, -1.0, 8)
+	for s in [-1.0, 1.0]:
+		Mk.box(sp, Vector3(0.05, 0.004, 0.016), c + Vector3(s * 0.17, 0.016, 0), Mk.mat(Color("#0c0d0e"), 0.9))
+	var t := Mk.label(sp, "하 수", c + Vector3(0, 0.017, 0), 120, Color("#55575b"), Mk.font_b, 0.0011)
+	t.rotation_degrees = Vector3(-90, 90, 0)
+	t.shaded = true
+
+
+## A rubber speed bump across the road (x = where, from z0 to z1): blocks with a round top in
+## turns of yellow and black, reflectors on the slopes, bolts on top, rounded end caps.
+func _speed_bump(sp: Node3D, x: float, z0: float, z1: float) -> void:
+	var yel := Mk.mat(Color("#e8b923"), 0.75)
+	var blk := Mk.mat(Color("#1c1d20"), 0.9)
+	var refl := Mk.mat(Color("#f4f3ea"), 0.2, 0.3)
+	var bolt := Mk.mat(Color("#5a5b5e"), 0.4, 0.6)
+	var n := 8
+	var seg := (z1 - z0 - 0.24) / float(n)
+	for k in n:
+		var z := z0 + 0.12 + (k + 0.5) * seg
+		var yk := k % 2 == 0
+		Mk.cyl(sp, 0.26, seg - 0.006, Vector3(x, -0.21, z), yel if yk else blk, Vector3(90, 0, 0), -1.0, 40)
+		for s in [-1.0, 1.0]:
+			Mk.box(sp, Vector3(0.05, 0.006, seg * 0.4), Vector3(x + s * 0.1, 0.031, z), refl if yk else yel, Vector3(0, 0, -s * 22.6))
+		for bz in [-0.28, 0.28]:
+			Mk.cyl(sp, 0.012, 0.006, Vector3(x, 0.05, z + bz * seg), bolt, Vector3.ZERO, -1.0, 10)
+	for e in [[z0 + 0.12, -1.0], [z1 - 0.12, 1.0]]:
+		Mk.sph(sp, 0.153, Vector3(x, 0.0, float(e[0])), blk, Vector3(1.0, 0.33, 0.8), 18)
+
+
+## A traffic cone (70 cm): a black square base, an orange cone with two white reflective bands.
+func _cone(sp: Node3D, p: Vector3) -> void:
+	var orange := Mk.mat(Color("#f0671c"), 0.55)
+	var white := Mk.mat(Color("#f2f2ec"), 0.3, 0.25)
+	Mk.soft(sp, Vector3(0.38, 0.035, 0.38), p + Vector3(0, 0.0175, 0), Mk.mat(Color("#18191b"), 0.85), 0.02)
+	Mk.cyl(sp, 0.17, 0.03, p + Vector3(0, 0.045, 0), Mk.mat(Color("#18191b"), 0.85), Vector3.ZERO, 0.19, 24)
+	Mk.cyl(sp, 0.03, 0.64, p + Vector3(0, 0.38, 0), orange, Vector3.ZERO, 0.145, 24)
+	for b in [[0.33, 0.075], [0.5, 0.05]]:
+		var y: float = b[0]
+		var r := lerpf(0.145, 0.03, (y - 0.06) / 0.64)
+		Mk.cyl(sp, r - 0.008 + 0.002, float(b[1]), p + Vector3(0, y, 0), white, Vector3.ZERO, r + 0.002, 24)
+	Mk.cyl(sp, 0.034, 0.012, p + Vector3(0, 0.7, 0), orange, Vector3.ZERO, -1.0, 16)
+
+
+## A 110 cc delivery scooter on its side stand, facing +x: tyres on spoked rims, a front disc,
+## the fork, leg shield and front fender, the floorboard, the seat over the body cover, an engine
+## with its exhaust, mirrors and a headlight on the bars, a rack with a delivery box, a plate.
+func _scooter(sp: Node3D, pos: Vector3, rot: float) -> void:
+	var sc := Node3D.new()
+	sc.position = pos
+	sc.rotation_degrees = Vector3(-5.0, rot, 0)
+	sp.add_child(sc)
+	var tire := Mk.mat(Color("#141416"), 0.85)
+	var rim := Mk.mat(Color("#a8adb3"), 0.3, 0.75)
+	var dark := Mk.mat(Color("#2a2c30"), 0.6, 0.2)
+	var body := Mk.mat(Color("#b8322e"), 0.3, 0.15)
+	var black := Mk.mat(Color("#18191b"), 0.75)
+	var chrome := Mk.chrome()
+	for w in [[0.56, true], [-0.5, false]]:
+		var wx: float = w[0]
+		var ring: Array = []
+		for k in 28:
+			ring.append(Vector3(wx + cos(k * TAU / 28.0) * 0.165, 0.21 + sin(k * TAU / 28.0) * 0.165, 0))
+		Mk.tube(sc, ring, 0.045, tire, true)
+		Mk.cyl(sc, 0.125, 0.07, Vector3(wx, 0.21, 0), rim, Vector3(90, 0, 0), -1.0, 24)
+		Mk.cyl(sc, 0.04, 0.1, Vector3(wx, 0.21, 0), dark, Vector3(90, 0, 0), -1.0, 14)
+		for k in 5:
+			Mk.box(sc, Vector3(0.012, 0.2, 0.076), Vector3(wx, 0.21, 0), dark, Vector3(0, 0, k * 36.0))
+		if w[1]:
+			Mk.cyl(sc, 0.095, 0.004, Vector3(wx, 0.21, -0.05), chrome, Vector3(90, 0, 0), -1.0, 24)
+			Mk.box(sc, Vector3(0.06, 0.05, 0.03), Vector3(wx - 0.05, 0.29, -0.055), dark)
+	# fork, fender, leg shield, floorboard
+	for s in [-1.0, 1.0]:
+		Mk.tube(sc, [Vector3(0.56, 0.21, s * 0.055), Vector3(0.44, 0.72, s * 0.055)], 0.019, chrome)
+	var fender: Array = []
+	for k in 11:
+		var a := deg_to_rad(25.0 + k * 11.0)
+		fender.append(Vector3(0.56 + cos(a) * 0.235, 0.21 + sin(a) * 0.235, 0))
+	Mk.tube(sc, fender, 0.042, body)
+	Mk.soft(sc, Vector3(0.1, 0.62, 0.42), Vector3(0.36, 0.66, 0), body, 0.04, Vector3(0, 0, -16))
+	Mk.soft(sc, Vector3(0.06, 0.5, 0.32), Vector3(0.3, 0.64, 0), dark, 0.025, Vector3(0, 0, -16))
+	Mk.soft(sc, Vector3(0.5, 0.07, 0.3), Vector3(0.04, 0.33, 0), dark, 0.02)
+	Mk.box(sc, Vector3(0.44, 0.008, 0.26), Vector3(0.04, 0.368, 0), black)
+	# body cover, seat, engine and exhaust, rear fender, tail light, plate
+	Mk.soft(sc, Vector3(0.68, 0.36, 0.36), Vector3(-0.38, 0.55, 0), body, 0.08)
+	Mk.soft(sc, Vector3(0.7, 0.1, 0.31), Vector3(-0.34, 0.77, 0), black, 0.045)
+	Mk.box(sc, Vector3(0.32, 0.2, 0.2), Vector3(-0.22, 0.3, 0.05), dark)
+	Mk.tube(sc, [Vector3(-0.08, 0.24, 0.1), Vector3(-0.2, 0.2, 0.17), Vector3(-0.32, 0.27, 0.19)], 0.018, chrome)
+	Mk.cyl(sc, 0.05, 0.38, Vector3(-0.5, 0.3, 0.19), dark, Vector3(0, 0, 80), 0.044, 18)
+	Mk.cyl(sc, 0.03, 0.03, Vector3(-0.69, 0.33, 0.19), chrome, Vector3(0, 0, 80), -1.0, 14)
+	Mk.tube(sc, [Vector3(-0.5, 0.22, -0.11), Vector3(-0.38, 0.5, -0.12)], 0.016, Mk.mat(Color("#d8b03a"), 0.4, 0.3))
+	Mk.soft(sc, Vector3(0.24, 0.05, 0.14), Vector3(-0.74, 0.52, 0), body, 0.02, Vector3(0, 0, 18))
+	Mk.box(sc, Vector3(0.03, 0.05, 0.16), Vector3(-0.73, 0.6, 0), Mk.glow(Color("#d8261f"), 0.6))
+	Mk.box(sc, Vector3(0.006, 0.11, 0.2), Vector3(-0.83, 0.44, 0), Mk.mat(Color("#f2f1ea"), 0.5), Vector3(0, 0, -10))
+	var pl := Mk.label(sc, "골목 가 1234", Vector3(-0.834, 0.44, 0), 56, Color("#1d2a1d"), Mk.font_b, 0.0006)
+	pl.rotation_degrees = Vector3(0, -90, -10)
+	pl.shaded = true
+	# steering, headlight, bars with grips and mirrors
+	Mk.tube(sc, [Vector3(0.44, 0.72, 0), Vector3(0.38, 1.0, 0)], 0.022, dark)
+	Mk.soft(sc, Vector3(0.2, 0.12, 0.46), Vector3(0.38, 1.04, 0), body, 0.04)
+	Mk.sph(sc, 0.06, Vector3(0.48, 1.04, 0), Mk.mat(Color("#eef3f6"), 0.05, 0.4), Vector3(0.5, 0.75, 1.0), 16)
+	for s in [-1.0, 1.0]:
+		Mk.cyl(sc, 0.018, 0.12, Vector3(0.36, 1.05, s * 0.29), black, Vector3(90, 0, 0), -1.0, 12)
+		Mk.box(sc, Vector3(0.14, 0.01, 0.02), Vector3(0.42, 1.06, s * 0.25), dark, Vector3(0, s * 18.0, 0))
+		Mk.sph(sc, 0.018, Vector3(0.46, 1.02, s * 0.18), Mk.mat(Color("#f2a12c"), 0.3), Vector3(1, 0.8, 1), 10)
+		Mk.tube(sc, [Vector3(0.36, 1.08, s * 0.2), Vector3(0.33, 1.24, s * 0.25)], 0.006, black)
+		Mk.sph(sc, 0.04, Vector3(0.33, 1.27, s * 0.26), black, Vector3(0.35, 0.7, 1.0), 12)
+		Mk.sph(sc, 0.034, Vector3(0.317, 1.27, s * 0.26), chrome, Vector3(0.1, 0.6, 0.9), 12)
+	# rack and the delivery box
+	for s in [-1.0, 1.0]:
+		Mk.tube(sc, [Vector3(-0.5, 0.72, s * 0.14), Vector3(-0.66, 0.86, s * 0.15), Vector3(-0.9, 0.86, s * 0.15)], 0.011, dark)
+	Mk.box(sc, Vector3(0.4, 0.02, 0.32), Vector3(-0.74, 0.87, 0), dark)
+	Mk.soft(sc, Vector3(0.44, 0.4, 0.44), Vector3(-0.74, 1.08, 0), Mk.mat(Color("#efefea"), 0.45), 0.03)
+	Mk.box(sc, Vector3(0.45, 0.012, 0.45), Vector3(-0.74, 1.2, 0), Mk.mat(Color("#c9cbcf"), 0.4, 0.3))
+	Mk.box(sc, Vector3(0.012, 0.05, 0.08), Vector3(-0.965, 1.15, 0), dark)
+	Mk.box(sc, Vector3(0.006, 0.06, 0.14), Vector3(-0.964, 0.98, 0), Mk.glow(Color("#d8261f"), 0.3))
+	# side stand down to the ground on the -z side
+	Mk.tube(sc, [Vector3(-0.02, 0.28, -0.14), Vector3(-0.12, 0.02, -0.27)], 0.012, dark)
 
 
 # --- 1.8: air conditioner zones, light switches, fuse box, EPS실, more outside ----------------
@@ -4149,22 +4938,15 @@ func _window_view(wz: float, wv: Node3D) -> void:
 func _street_props() -> void:
 	var sp := Node3D.new()
 	add_child(sp)
-	var iron := Mk.mat(Color("#2e2f31"), 0.5, 0.6)
 	var orange := Mk.mat(Color("#e8731c"), 0.5)
 	var paint := Mk.mat(Color("#e8e6df"), 0.7)
-	var blk := Mk.mat(Color("#1c1d20"), 0.6)
-	# manhole and drain grate
-	Mk.cyl(sp, 0.34, 0.012, Vector3(2.6, 0.006, 7.5), iron, Vector3.ZERO, -1.0, 32)
-	Mk.cyl(sp, 0.29, 0.014, Vector3(2.6, 0.007, 7.5), Mk.mat(Color("#3a3b3e"), 0.55, 0.5), Vector3.ZERO, -1.0, 32)
-	for k in 5:
-		Mk.box(sp, Vector3(0.5, 0.016, 0.02), Vector3(2.6, 0.008, 7.38 + k * 0.06), iron)
-	Mk.box(sp, Vector3(0.6, 0.012, 0.26), Vector3(-2.2, 0.006, 6.04), iron)
-	for k in 9:
-		Mk.box(sp, Vector3(0.02, 0.014, 0.22), Vector3(-2.44 + k * 0.06, 0.009, 6.04), Mk.mat(Color("#121314"), 0.6))
-	# speed bump and road paint
-	Mk.box(sp, Vector3(0.4, 0.05, 3.9), Vector3(-3.6, 0.02, 7.9), blk)
-	for k in 7:
-		Mk.box(sp, Vector3(0.42, 0.052, 0.28), Vector3(-3.6, 0.021, 6.2 + k * 0.56), Mk.mat(Color("#e8b923"), 0.6))
+	# a concrete gutter along the curb, a rain drain set in it, a manhole in the road
+	Mk.box(sp, Vector3(18.0, 0.006, 0.3), Vector3(0.3, 0.003, 6.01), Mk.mat(Color("#5d5f62"), 0.9))
+	_drain(sp, Vector3(-2.2, 0, 6.02))
+	_drain(sp, Vector3(5.1, 0, 6.02))
+	_manhole(sp, Vector3(2.6, 0, 7.5))
+	# a rubber speed bump across the alley
+	_speed_bump(sp, -3.6, 5.9, 9.5)
 	var sl := Mk.label(sp, "천천히", Vector3(-1.6, 0.004, 7.6), 300, Color("#e8e6df"), Mk.font_b, 0.0025)
 	sl.rotation_degrees = Vector3(-90, 90, 0)
 	sl.shaded = true
@@ -4178,35 +4960,11 @@ func _street_props() -> void:
 	Mk.cyl(mr, 0.33, 0.05, Vector3(0, 0, -0.01), orange, Vector3(90, 0, 0), -1.0, 28)
 	Mk.sph(mr, 0.3, Vector3(0, 0, -0.03), Mk.mat(Color("#cfd6dd"), 0.05, 1.0), Vector3(1, 1, 0.22), 24)
 	Mk.box(mr, Vector3(0.3, 0.05, 0.12), Vector3(0, 0.34, 0.02), orange, Vector3(-20, 0, 0))
-	# parked scooter with a delivery box
-	var sc := Node3D.new()
-	sc.position = Vector3(-2.7, 0.08, 5.2)
-	sc.rotation_degrees.y = 6.0
-	sp.add_child(sc)
-	var tire := Mk.mat(Color("#141416"), 0.8)
-	var hub := Mk.mat(Color("#9aa0a6"), 0.35, 0.7)
-	var shell := Mk.mat(Color("#b8322e"), 0.35, 0.1)
-	for wx in [-0.5, 0.5]:
-		Mk.cyl(sc, 0.2, 0.08, Vector3(wx, 0.2, 0), tire, Vector3(90, 0, 0), -1.0, 22)
-		Mk.cyl(sc, 0.1, 0.09, Vector3(wx, 0.2, 0), hub, Vector3(90, 0, 0), -1.0, 16)
-	Mk.box(sc, Vector3(0.55, 0.08, 0.28), Vector3(0.0, 0.3, 0), Mk.mat(Color("#2b2d31"), 0.6))
-	Mk.soft(sc, Vector3(0.55, 0.32, 0.34), Vector3(-0.28, 0.52, 0), shell, 0.06)
-	Mk.soft(sc, Vector3(0.5, 0.08, 0.28), Vector3(-0.24, 0.72, 0), Mk.mat(Color("#1c1d20"), 0.7), 0.03)
-	Mk.soft(sc, Vector3(0.08, 0.55, 0.32), Vector3(0.36, 0.6, 0), shell, 0.03, Vector3(0, 0, -14))
-	Mk.cyl(sc, 0.022, 0.5, Vector3(0.43, 0.96, 0), hub, Vector3(0, 0, -14), -1.0, 10)
-	Mk.cyl(sc, 0.015, 0.62, Vector3(0.48, 1.2, 0), blk, Vector3(90, 0, 0), -1.0, 10)
-	Mk.sph(sc, 0.06, Vector3(0.53, 1.12, 0), Mk.mat(Color("#e8eef4"), 0.1, 0.3), Vector3(0.7, 1, 1), 14)
-	for sz in [-0.22, 0.22]:
-		Mk.cyl(sc, 0.004, 0.14, Vector3(0.47, 1.28, sz), blk, Vector3.ZERO, -1.0, 6)
-		Mk.sph(sc, 0.025, Vector3(0.47, 1.36, sz), Mk.chrome(), Vector3(0.4, 1, 1.2), 10)
-	Mk.box(sc, Vector3(0.38, 0.32, 0.38), Vector3(-0.5, 0.94, 0), Mk.mat(Color("#eeeeea"), 0.5))
-	Mk.box(sc, Vector3(0.39, 0.02, 0.39), Vector3(-0.5, 1.1, 0), Mk.mat(Color("#c9cbcf"), 0.4, 0.4))
-	Mk.cyl(sc, 0.008, 0.2, Vector3(-0.1, 0.12, -0.12), hub, Vector3(30, 0, 0), -1.0, 6)
-	# traffic cones by the 분식집, rubbish bags by the closed laundry
-	for cp in [Vector3(5.4, 0.08, 5.45), Vector3(5.85, 0.08, 5.58)]:
-		Mk.box(sp, Vector3(0.3, 0.03, 0.3), cp + Vector3(0, 0.015, 0), blk)
-		Mk.cyl(sp, 0.02, 0.46, cp + Vector3(0, 0.26, 0), orange, Vector3.ZERO, 0.11, 18)
-		Mk.cyl(sp, 0.072, 0.07, cp + Vector3(0, 0.24, 0), paint, Vector3.ZERO, 0.08, 18)
+	# a delivery scooter parked on its side stand
+	_scooter(sp, Vector3(-2.75, 0.08, 5.22), 6.0)
+	# traffic cones keeping the kerb by the 슈퍼 clear, rubbish bags by the closed laundry
+	for cp in [Vector3(7.55, 0.08, 5.62), Vector3(8.05, 0.08, 5.58)]:
+		_cone(sp, cp)
 	var bag := [Mk.mat(Color("#f1e7a6"), 0.35), Mk.mat(Color("#eef0ea"), 0.35), Mk.mat(Color("#f1e7a6"), 0.35)]
 	for k in 3:
 		var bp := Vector3(-5.6 + k * 0.32, 0.08, 5.35 + (k % 2) * 0.12)
@@ -4219,7 +4977,7 @@ func _street_props() -> void:
 		Mk.tube(sp, _sag(Vector3(0.0, 3.28, 5.6), e, 0.35), 0.007, wire)
 	Mk.merge(sp)
 	_layer_all(sp)
-	# the alley is walkable for the admin account (main.gd "exit"): its edges and the bigger things in it
+	# the alley is walkable for everyone since 1.13 (main.gd "exit"): its edges and the bigger things in it
 	_block(Vector3(18.0, 3.0, 0.3), Vector3(0.3, 1.5, 9.45))
 	_block(Vector3(0.3, 3.0, 5.4), Vector3(-7.6, 1.5, 7.0))
 	_block(Vector3(0.3, 3.0, 5.4), Vector3(8.4, 1.5, 7.0))
@@ -4227,7 +4985,7 @@ func _street_props() -> void:
 	_block(Vector3(3.8, 3.0, 0.3), Vector3(6.95, 1.5, 4.75))
 	for bp in [Vector3(0.0, 1.5, 5.6), Vector3(-4.4, 1.5, 5.7)]:
 		_block(Vector3(0.2, 3.0, 0.2), bp)
-	_block(Vector3(1.3, 1.2, 0.45), Vector3(-2.8, 0.6, 5.2))
-	_block(Vector3(0.8, 0.8, 0.45), Vector3(5.62, 0.4, 5.5))
+	_block(Vector3(1.85, 1.3, 0.55), Vector3(-2.85, 0.65, 5.22))
+	_block(Vector3(0.9, 0.8, 0.4), Vector3(7.8, 0.4, 5.6))
 	_block(Vector3(1.0, 0.8, 0.6), Vector3(-5.4, 0.4, 5.5))
 	_usable("enter", Vector3(0.9, 2.0, 0.08), Vector3(1.9, 1.05, 4.64))

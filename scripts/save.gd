@@ -118,7 +118,7 @@ func defaults() -> Dictionary:
 		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "staff_got": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 5, "voice_vol": 7, "tag_font": 0, "tag_col": 0, "voice_listen": true,
+		"gifts_in": [], "staff_got": {}, "food": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 5, "voice_vol": 7, "tag_font": 0, "tag_col": 0, "voice_listen": true,
 	}
 
 
@@ -269,6 +269,11 @@ func _read(d: Dictionary) -> void:
 		for k in (sg as Dictionary):
 			if k is String and Plush.is_staff(k):
 				data.staff_got[k] = clampi(int(_num(sg[k], 0)), 0, 999)
+	var fd: Variant = d.get("food", {})
+	if fd is Dictionary:
+		for k in (fd as Dictionary):
+			if k is String and Food.has(k):
+				data.food[k] = clampi(int(_num(fd[k], 0)), 0, 9999)
 	for k in ["big", "drinks"]:
 		var bl: Variant = d.get(k, [])
 		if bl is Array:

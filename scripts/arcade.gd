@@ -624,6 +624,7 @@ func drink(i: int) -> void:
 	up.drop_can(d[2])
 	await get_tree().create_timer(0.3).timeout
 	Sfx.play("clunk", -4.0, 1.3)
+	Food.eat("food_" + str(d[0]))
 	var tried: Array = Save.data.get("drinks", [])
 	var fresh := not tried.has(d[0])
 	if fresh:
