@@ -85,6 +85,10 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v170()
 	if args.has("v180"):
 		await v180()
+	if args.has("v181b"):
+		await v181b()
+	if args.has("v181"):
+		await v181()
 	if args.has("site17"):
 		await site17()
 	if args.has("eggshot"):
@@ -1658,3 +1662,116 @@ func site17() -> void:
 	var pimg := Image.load_from_file(ar.last_photo)
 	if pimg:
 		pimg.save_png(dir.path_join("booth_print.png"))
+
+
+## 1.8.1: EPS실 breakers, fire alarm, test valve, the alley for the admin, 상황실 chairs; shots of
+## the spots that overlapped.
+func v181() -> void:
+	var fl: Floors = main.floors
+	var e: EpsRoom = fl.eps
+	var o2 := Floors.O2
+	var o3 := ControlRoom.O3
+	var ob := Floors.OB
+	main._start_walk()
+	await _wait(0.5)
+	# breakers
+	e.sel = 1
+	e.press("down")
+	var off1: bool = not (main.ceil_omni[0] as OmniLight3D).visible
+	e.press("up")
+	_check(off1 and (main.ceil_omni[0] as OmniLight3D).visible, "1번 차단기로 1층 천장 등 끄고 켜기")
+	e.sel = 0
+	e.press("down")
+	var cut := fl.lamp_cut("f2") and fl.lamp_cut("hall") and not fl.ctrl._pw_lights and not e.powered(9)
+	e.press("up")
+	_check(cut and not fl.lamp_cut("f2") and fl.ctrl._pw_lights, "주 차단기로 건물 전기 끊고 되살리기")
+	fl.ac_zone_set(0)
+	fl.ac_press("power")
+	e.sel = 3
+	e.press("down")
+	var ac_off := not fl.ac_on
+	fl.ac_press("power")
+	var stays := not fl.ac_on
+	e.press("up")
+	_check(ac_off and stays, "에어컨 차단기 내리면 꺼지고 안 켜짐")
+	# fire
+	e.alarm_press()
+	await _wait(0.2)
+	_check(e._bell.playing and fl.ctrl._ticker_l.text.contains("화재"), "발신기 누르면 경종과 전광판 경보")
+	e.alarm_press()
+	_check(not e._bell.playing, "발신기 복구하면 경종 멈춤")
+	e.valve()
+	await _wait(2.0)
+	_check(e.alarm_valve and e._bell.playing and e._water.playing, "시험 밸브 열면 물소리 후 경종")
+	e.valve()
+	_check(not e._bell.playing and not e._water.playing, "시험 밸브 잠그면 멈춤")
+	# chairs in 상황실
+	fl.ctrl.set_active(true)
+	_look(Vector3(78.215, 0, 1.25), 0.0, -0.5)
+	await _wait(0.4)
+	main._update_focus()
+	_check(main.focus == "seat_a", "상황실 다른 의자도 앉기 (%s)" % main.focus)
+	main._enter_inspect("seat_a")
+	await _wait(1.6)
+	await _shot("seat_a")
+	main._set_mode("walk")
+	fl.ctrl.set_active(false)
+	# shots: EPS
+	fl.eps_open()
+	e.hydrant()
+	e.alarm_press()
+	await _wait(1.0)
+	await _cam_shot(ob + Vector3(3.5, 1.6, 0.2), ob + Vector3(4.9, 1.3, 1.3), "eps_room", 70.0)
+	await _cam_shot(ob + Vector3(4.45, 1.75, 0.47), ob + Vector3(5.0, 1.75, 0.47), "eps_meter", 40.0)
+	await _cam_shot(ob + Vector3(3.6, 1.45, 1.35), ob + Vector3(4.6, 1.45, 0.85), "eps_door_in", 55.0)
+	await _cam_shot(ob + Vector3(3.66, 1.5, 0.15), ob + Vector3(3.66, 1.5, -0.45), "eps_sheet", 45.0)
+	await _cam_shot(ob + Vector3(1.4, 1.5, 0.75), ob + Vector3(3.0, 1.3, 0.75), "eps_door", 64.0)
+	e.alarm_press()
+	_look(ob + Vector3(4.5, 0, 1.22), -90.0, 0.0)
+	main._enter_inspect("eps_panel")
+	await _wait(1.4)
+	e.press("next")
+	e.press("down")
+	await _wait(0.3)
+	await _shot("eps_panel")
+	e.press("up")
+	main._set_mode("walk")
+	# corridor fuse box, staff door, shelf post
+	fl.fuse_toggle()
+	await _wait(0.8)
+	await _cam_shot(Vector3(-1.75, 1.6, -3.2), Vector3(-0.886, 1.6, -3.2), "fuse_open", 50.0)
+	fl.open_door("staff")
+	await _wait(1.2)
+	await _cam_shot(Vector3(-1.9, 1.5, 0.4), Vector3(-2.35, 1.4, -1.6), "staff_open", 64.0)
+	await _cam_shot(Vector3(-1.5, 1.6, -2.7), Vector3(-2.4, 1.1, -1.15), "staff_corr", 64.0)
+	await _cam_shot(Vector3(-3.9, 1.3, 1.5), Vector3(-4.5, 1.1, 0.85), "shelf_post", 50.0)
+	# 2층: stair door both sides, ceiling tray, 놀이방 sign, lounge
+	await _cam_shot(o2 + Vector3(1.3, 1.5, 0.35), o2 + Vector3(2.6, 1.2, 0.35), "f3door_2f", 64.0)
+	fl.ctrl.door_go("a")
+	await _wait(0.6)
+	await _cam_shot(o2 + Vector3(1.6, 1.5, 1.3), o2 + Vector3(2.6, 1.1, 0.2), "f3door_2f_open", 64.0)
+	await _cam_shot(o3 + Vector3(-3.0, 1.5, 2.0), o3 + Vector3(-3.0, 1.2, 3.5), "f3door_3f", 64.0)
+	await _cam_shot(o2 + Vector3(1.0, 1.9, -0.9), o2 + Vector3(2.2, 2.75, -0.3), "f2_tray", 64.0)
+	await _cam_shot(o2 + Vector3(-1.5, 1.5, -0.6), o2 + Vector3(-1.95, 2.3, -2.4), "f2_sign", 64.0)
+	await _cam_shot(o2 + Vector3(0.5, 1.5, 0.6), o2 + Vector3(0.2, 0.9, -2.0), "f2_lounge", 70.0)
+	# the alley
+	main._go("street")
+	await _wait(1.6)
+	_check(fl.area_of(main.player.global_position) == "street", "관리자 밖으로 나가기 (골목)")
+	await _shot("street")
+	_look(Vector3(1.9, 0, 5.2), 0.0, 0.0)
+	await _wait(0.4)
+	main._update_focus()
+	_check(main.focus == "enter", "골목에서 가게로 들어가기 안내 (%s)" % main.focus)
+	await _shot("street_back")
+
+
+func v181b() -> void:
+	var fl: Floors = main.floors
+	main._start_walk()
+	await _wait(0.5)
+	fl.open_door("staff")
+	await _wait(1.2)
+	await _cam_shot(Vector3(-2.0, 1.45, -0.75), Vector3(-2.5, 1.45, -1.9), "staff_edge", 60.0)
+	await _cam_shot(Vector3(-2.15, 1.5, -2.35), Vector3(-2.52, 1.5, -1.55), "staff_edge2", 60.0)
+	await _cam_shot(Vector3(-2.0, 0.9, 0.6), Vector3(-2.3, 1.6, -1.6), "staff_low", 64.0)

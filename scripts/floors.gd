@@ -54,6 +54,9 @@ var lamp_groups: Dictionary = {}
 var fuse_pv: Node3D
 var fuse_open := false
 var eps_led: StandardMaterial3D
+## The working parts of EPS실 (1.8.1): breakers, meter, fire alarm, hydrant door, test valve.
+var eps: EpsRoom
+var _ac_cutting := false
 var keys_root: Node3D
 var keys_items: Array = []
 ## 내 방: places to put plushes, [position, scale]; and what the cursor walks over.
@@ -441,8 +444,9 @@ func _corridor() -> void:
 
 	# one bare bulb
 	Mk.cyl(self, 0.006, 0.18, Vector3(-1.35, 2.81, -2.5), Mk.mat(Color("#1b1c1f"), 0.5))
-	Mk.sph(self, 0.035, Vector3(-1.35, 2.69, -2.5), Mk.glow(Color("#ffe2b0"), 3.0), Vector3(1, 1.2, 1), 12)
+	Mk.sph(self, 0.035, Vector3(-1.35, 2.69, -2.5), lamp_glow("hall", Color("#ffe2b0"), 3.0), Vector3(1, 1.2, 1), 12)
 	_bulb = _light(Vector3(-1.35, 2.55, -2.5), 3.8, 0.72, Color(1.0, 0.88, 0.7))
+	lamp_add("hall", _bulb)
 
 	_block(Vector3(0.2, 3.0, 2.8), Vector3(-2.8, 1.5, -2.5))
 	_block(Vector3(0.2, 3.0, 0.17), Vector3(0.1, 1.5, -1.185))
@@ -770,13 +774,15 @@ func _second_floor() -> void:
 	for x in [-2.43, -1.37]:
 		Mk.box(self, Vector3(0.04, 2.08, 0.15), o + Vector3(x, 1.04, -2.45), trim)
 	Mk.box(self, Vector3(1.14, 0.04, 0.15), o + Vector3(-1.9, 2.1, -2.45), trim)
-	Mk.box(self, Vector3(1.0, 0.2, 0.02), o + Vector3(-1.9, 2.42, -2.39), Mk.mat(Color("#fbfaf6"), 0.9))
-	_text(self, "놀이방", o + Vector3(-1.9, 2.45, -2.379), 110, Color("#2b2723"), Mk.font_pen, 0.0006)
-	_text(self, "캡슐 · 사진 · 경품 · 게임", o + Vector3(-1.9, 2.36, -2.379), 44, Color("#2b2723"), Mk.font_b, 0.0005)
+	# under the duct's wall collar (which comes down to y 2.46)
+	Mk.box(self, Vector3(1.0, 0.2, 0.02), o + Vector3(-1.9, 2.285, -2.39), Mk.mat(Color("#fbfaf6"), 0.9))
+	_text(self, "놀이방", o + Vector3(-1.9, 2.32, -2.379), 165, Color("#2b2723"), Mk.font_pen, 0.0006)
+	_text(self, "캡슐 · 사진 · 경품 · 게임", o + Vector3(-1.9, 2.222, -2.379), 62, Color("#2b2723"), Mk.font_b, 0.0005)
 	Mk.box(self, Vector3(0.1, 2.8, 4.9), o + Vector3(-2.65, 1.4, 0), wall)
-	Mk.box(self, Vector3(0.1, 2.8, 2.4), o + Vector3(2.65, 1.4, -1.25), wall)
-	Mk.box(self, Vector3(0.1, 2.8, 1.7), o + Vector3(2.65, 1.4, 1.6), wall)
-	Mk.box(self, Vector3(0.1, 0.7, 0.8), o + Vector3(2.65, 2.45, 0.35), wall)
+	# the 3층 door's jambs (z -0.1..-0.05, 0.75..0.8) hide the wall's ends
+	Mk.box(self, Vector3(0.1, 2.8, 2.375), o + Vector3(2.65, 1.4, -1.2625), wall)
+	Mk.box(self, Vector3(0.1, 2.8, 1.675), o + Vector3(2.65, 1.4, 1.6125), wall)
+	Mk.box(self, Vector3(0.1, 0.7, 0.85), o + Vector3(2.65, 2.45, 0.35), wall)
 	Mk.box(self, Vector3(1.45, 2.8, 0.1), o + Vector3(-1.925, 1.4, 2.45), wall)
 	Mk.box(self, Vector3(2.65, 2.8, 0.1), o + Vector3(1.325, 1.4, 2.45), wall)
 	Mk.box(self, Vector3(1.2, 0.9, 0.1), o + Vector3(-0.6, 0.45, 2.45), wall)
@@ -1024,10 +1030,10 @@ func _storage() -> void:
 		for hx in [-2.2, -0.6, 1.0]:
 			Mk.box(self, Vector3(0.02, 0.11, 0.02), o + Vector3(hx, 2.55, pz), Mk.mat(Color("#2c2f36"), 0.5, 0.4))
 	Mk.cyl(self, 0.006, 0.36, o + Vector3(0, 2.43, 0), Mk.mat(Color("#1b1c1f"), 0.5))
-	Mk.sph(self, 0.04, o + Vector3(0, 2.22, 0), Mk.glow(Color("#ffe2b0"), 3.0), Vector3(1, 1.2, 1), 12)
-	_light(o + Vector3(0, 2.05, 0), 5.5, 0.75, Color(1.0, 0.88, 0.7))
+	Mk.sph(self, 0.04, o + Vector3(0, 2.22, 0), lamp_glow("b1", Color("#ffe2b0"), 3.0), Vector3(1, 1.2, 1), 12)
+	lamp_add("b1", _light(o + Vector3(0, 2.05, 0), 5.5, 0.75, Color(1.0, 0.88, 0.7)))
 	Mk.probe(self, o + Vector3(0, 1.3, 0), Vector3(6.0, 2.6, 4.5))
-	_light(o + Vector3(-2.4, 1.9, 0), 2.5, 0.25, Color(1.0, 0.85, 0.7))
+	lamp_add("b1", _light(o + Vector3(-2.4, 1.9, 0), 2.5, 0.25, Color(1.0, 0.85, 0.7)))
 
 	# EPS실 (1.8): a steel door with a card reader; only the admin account opens it (main.gd)
 	_eps_door(o)
@@ -2221,6 +2227,8 @@ func area_of(p: Vector3) -> String:
 		return "f2"
 	if p.x < -20.0:
 		return "dev" if in_dev_room(p) else "b1"
+	if p.z > 4.5:
+		return "street"
 	if p.z < -1.17:
 		return "corridor"
 	return "shop"
@@ -2888,6 +2896,10 @@ func _chev(n: Node3D, c: Vector2, ang: float, m: Material) -> void:
 
 
 func ac_press(what: String) -> void:
+	if not _ac_cutting and eps != null and not eps.powered(3 if ac_zone == 0 else 5):
+		Sfx.play("click")
+		eps.note.emit("에어컨 차단기가 내려가 있어서 켜지지 않아요")
+		return
 	Sfx.play("tick", -4.0, 1.7)
 	ac_used = true
 	match what:
@@ -3643,7 +3655,7 @@ func _ac_unit(ac: Vector3, dy: float) -> void:
 ## Light groups behind wall switches: lights hide, glowing materials go dark, rockers tip.
 func _lamp(id: String) -> Dictionary:
 	if not lamp_groups.has(id):
-		lamp_groups[id] = {"on": true, "items": [], "rockers": []}
+		lamp_groups[id] = {"on": true, "pw": true, "items": [], "rockers": []}
 	return lamp_groups[id]
 
 
@@ -3666,22 +3678,49 @@ func lamp_toggle(id: String) -> bool:
 	var g := _lamp(id)
 	var on := not bool(g.on)
 	g.on = on
-	for it in g.items:
-		if it is BaseMaterial3D:
-			(it as BaseMaterial3D).emission_enabled = on
-		elif it is Node3D:
-			(it as Node3D).visible = on
+	_lamp_apply(id)
 	for r in g.rockers:
 		(r as Node3D).rotation_degrees.x = 0.0 if on else 5.0
 	Sfx.play("click")
 	return on
 
 
+## A group is lit when its switch is on and its breaker in EPS실 is up.
+func _lamp_apply(id: String) -> void:
+	var g := _lamp(id)
+	var on := bool(g.on) and bool(g.pw)
+	for it in g.items:
+		if it is BaseMaterial3D:
+			(it as BaseMaterial3D).emission_enabled = on
+		elif it is Node3D:
+			(it as Node3D).visible = on
+
+
+func lamp_power(id: String, pw: bool) -> void:
+	_lamp(id).pw = pw
+	_lamp_apply(id)
+
+
+func lamp_cut(id: String) -> bool:
+	return not bool(_lamp(id).pw)
+
+
+## The breaker for an AC zone went down: the unit stops (and stays off when power comes back).
+func ac_cut(z: int) -> void:
+	var cur := ac_zone
+	ac_zone_set(z)
+	if ac_on:
+		_ac_cutting = true
+		ac_press("power")
+		_ac_cutting = false
+	ac_zone_set(cur)
+
+
 ## The corridor's electrical box: a steel enclosure on the stair wall whose door opens on the
 ## breakers and the wiring behind it.
 func _fuse_box() -> void:
 	var fb := Node3D.new()
-	fb.position = Vector3(-0.87, 1.6, -3.2)
+	fb.position = Vector3(-0.886, 1.6, -3.2)
 	fb.rotation_degrees.y = -90.0
 	add_child(fb)
 	var steel := Mk.mat(Color("#9a9ea5"), 0.5, 0.4)
@@ -3689,7 +3728,7 @@ func _fuse_box() -> void:
 	for sx in [-0.157, 0.157]:
 		Mk.box(fb, Vector3(0.006, 0.42, 0.112), Vector3(sx, 0, 0.056), steel)
 	for sy in [-0.207, 0.207]:
-		Mk.box(fb, Vector3(0.32, 0.006, 0.112), Vector3(0, sy, 0.056), steel)
+		Mk.box(fb, Vector3(0.308, 0.006, 0.112), Vector3(0, sy, 0.056), steel)
 	var gut := Node3D.new()
 	fb.add_child(gut)
 	_panel_guts(gut, 0.3, 0.4, 1, 7, false)
@@ -3708,7 +3747,7 @@ func _fuse_box() -> void:
 	_text(fuse_pv, "전기 분전함", Vector3(-0.16, 0.355, 0.0125), 44, Color("#c8323d"), Mk.dot_b, 0.0006)
 	Mk.box(fuse_pv, Vector3(0.11, 0.05, 0.002), Vector3(-0.16, 0.28, 0.013), Mk.mat(Color("#f2c230"), 0.6))
 	_text(fuse_pv, "감전 주의", Vector3(-0.16, 0.28, 0.0145), 34, Color("#1c1d20"), Mk.dot_b, 0.0006)
-	var cl := _text(fuse_pv, "1  매장 조명\n2  기계 콘센트\n3  에어컨\n4  2층\n5  창고·지하\n6  예비", Vector3(-0.16, 0.22, -0.0015), 38, Color("#2b2723"), Mk.font_pen, 0.0006, 180.0)
+	var cl := _text(fuse_pv, "1  매장 조명\n2  기계 콘센트\n3  에어컨\n4  2층\n5  창고·지하\n6  예비", Vector3(-0.08, 0.22, -0.0035), 46, Color("#2b2723"), Mk.font_pen, 0.0006, 180.0)
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	Mk.box(fuse_pv, Vector3(0.2, 0.2, 0.002), Vector3(-0.16, 0.22, -0.001), Mk.mat(Color("#fbfaf6"), 0.95))
 	_usable("fuse", Vector3(0.06, 0.42, 0.32), Vector3(-1.02, 1.6, -3.2))
@@ -3724,7 +3763,9 @@ func fuse_toggle() -> void:
 ## Breakers on a DIN rail, the coloured wires from their terminals, and the neutral and earth bars
 ## of an open panel. Built in n, whose back plate is at z 0 with the inside toward +z; w × h is
 ## the inside. Panels with ducts route the wires through slotted trunking between the rows.
-func _panel_guts(n: Node3D, w: float, h: float, rows: int, sd: int, ducts: bool) -> void:
+## skip: leave out the levers of the main breaker and the first skip - 1 branch breakers of the top
+## row (EpsRoom puts moving ones there).
+func _panel_guts(n: Node3D, w: float, h: float, rows: int, sd: int, ducts: bool, skip := 0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd
 	var body := Mk.mat(Color("#f1f0ea"), 0.5)
@@ -3747,7 +3788,8 @@ func _panel_guts(n: Node3D, w: float, h: float, rows: int, sd: int, ducts: bool)
 		if r == 0:
 			# main breaker, wider, fed by a thick cable from the top
 			Mk.box(n, Vector3(0.054, 0.09, 0.066), Vector3(x + 0.027, y, 0.043), Mk.mat(Color("#e9e8e2"), 0.5))
-			Mk.box(n, Vector3(0.03, 0.02, 0.016), Vector3(x + 0.027, y + 0.008, 0.083), lever)
+			if skip == 0:
+				Mk.box(n, Vector3(0.03, 0.02, 0.016), Vector3(x + 0.027, y + 0.008, 0.083), lever)
 			Mk.box(n, Vector3(0.01, 0.008, 0.004), Vector3(x + 0.045, y - 0.03, 0.077), Mk.mat(Color("#e0b23a"), 0.5))
 			for k in 3:
 				var bx := x + 0.01 + k * 0.017
@@ -3759,7 +3801,8 @@ func _panel_guts(n: Node3D, w: float, h: float, rows: int, sd: int, ducts: bool)
 			var on := rng.randf() > 0.12
 			Mk.box(n, Vector3(mw - 0.0015, 0.075, 0.056), Vector3(bx, y, 0.038), body)
 			Mk.box(n, Vector3(mw - 0.0015, 0.036, 0.012), Vector3(bx, y, 0.072), body)
-			Mk.box(n, Vector3(mw * 0.45, 0.015, 0.012), Vector3(bx, y + (0.007 if on else -0.007), 0.082), lever)
+			if r > 0 or i >= skip - 1:
+				Mk.box(n, Vector3(mw * 0.45, 0.015, 0.012), Vector3(bx, y + (0.007 if on else -0.007), 0.082), lever)
 			Mk.box(n, Vector3(mw * 0.65, 0.006, 0.002), Vector3(bx, y - 0.028, 0.067), tag)
 			var m: Material = wire[i % 3]
 			var j := rng.randf_range(-0.004, 0.004)
@@ -3842,7 +3885,7 @@ func _eps_room(o: Vector3) -> void:
 	Mk.box(self, Vector3(2.1, 0.06, 2.5), c + Vector3(0, 2.63, 0), Mk.mat(Color("#3a3c3f"), 0.95))
 	Mk.box(self, Vector3(0.1, 2.6, 2.6), c + Vector3(1.05, 1.3, 0), paint)
 	for sz in [-1.25, 1.25]:
-		Mk.box(self, Vector3(2.2, 2.6, 0.1), c + Vector3(0, 1.3, sz), paint)
+		Mk.box(self, Vector3(2.1, 2.6, 0.1), c + Vector3(0.05, 1.3, sz), paint)
 	_block(Vector3(0.2, 3.0, 2.8), c + Vector3(1.1, 1.5, 0))
 	_block(Vector3(2.4, 3.0, 0.2), c + Vector3(0, 1.5, -1.3))
 	_block(Vector3(2.4, 3.0, 0.2), c + Vector3(0, 1.5, 1.3))
@@ -3862,12 +3905,6 @@ func _eps_room(o: Vector3) -> void:
 		Mk.box(self, Vector3(0.14, 0.06, 0.48), o + Vector3(4.98, fy, -0.1), Mk.mat(Color("#b04a3a"), 0.9))
 	_text(self, "내화 충전", o + Vector3(4.906, 0.09, -0.1), 30, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
 	# meter box with the kWh meter, comms cabinet, earth terminal box
-	Mk.box(self, Vector3(0.12, 0.36, 0.3), o + Vector3(5.04, 1.75, 0.47), Mk.mat(Color("#b9bcc0"), 0.5, 0.3))
-	Mk.box(self, Vector3(0.004, 0.24, 0.2), o + Vector3(4.978, 1.77, 0.47), Mk.glass(Color(0.8, 0.85, 0.9, 0.25)))
-	Mk.box(self, Vector3(0.02, 0.16, 0.13), o + Vector3(4.99, 1.77, 0.47), dark)
-	Mk.box(self, Vector3(0.003, 0.03, 0.08), o + Vector3(4.979, 1.8, 0.47), Mk.glow(Color("#b9e6a8"), 0.6))
-	_text(self, "04821.7 kWh", o + Vector3(4.976, 1.8, 0.47), 28, Color("#1a2a1a"), Mk.dot_b, 0.0006, -90.0, false)
-	_text(self, "전력량계", o + Vector3(4.976, 1.62, 0.47), 32, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
 	Mk.box(self, Vector3(0.1, 0.42, 0.34), o + Vector3(5.05, 0.98, 0.5), Mk.mat(Color("#d9d4c7"), 0.6))
 	_text(self, "통신 단자함", o + Vector3(4.998, 1.14, 0.5), 36, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
 	for k in 3:
@@ -3875,60 +3912,21 @@ func _eps_room(o: Vector3) -> void:
 	Mk.box(self, Vector3(0.06, 0.16, 0.14), o + Vector3(5.07, 0.42, 0.75), Mk.mat(Color("#b9bcc0"), 0.5, 0.3))
 	_text(self, "접지 단자함", o + Vector3(5.038, 0.47, 0.75), 26, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
 	Mk.tube(self, [o + Vector3(5.06, 0.34, 0.75), o + Vector3(5.05, 0.15, 0.78), o + Vector3(5.04, 0.03, 0.9)], 0.005, Mk.mat(Color("#4f9a3a"), 0.5))
-	# lighting and power panel, door open on its hinges
-	var pn := Node3D.new()
-	pn.position = o + Vector3(5.1, 1.45, 1.25)
-	pn.rotation_degrees.y = -90.0
-	add_child(pn)
-	var pm := Mk.mat(Color("#b5b9bd"), 0.5, 0.35)
-	Mk.box(pn, Vector3(0.58, 0.82, 0.006), Vector3(0, 0, 0.003), pm)
-	for sx in [-0.287, 0.287]:
-		Mk.box(pn, Vector3(0.006, 0.82, 0.16), Vector3(sx, 0, 0.08), pm)
-	for sy in [-0.407, 0.407]:
-		Mk.box(pn, Vector3(0.58, 0.006, 0.16), Vector3(0, sy, 0.08), pm)
-	_panel_guts(pn, 0.56, 0.8, 3, 11, true)
-	var pd := Node3D.new()
-	pd.position = Vector3(0.29, -0.41, 0.16)
-	pd.rotation_degrees.y = 105.0
-	pn.add_child(pd)
-	Mk.box(pd, Vector3(0.58, 0.82, 0.014), Vector3(-0.29, 0.41, 0.007), pm)
-	Mk.box(pd, Vector3(0.36, 0.08, 0.002), Vector3(-0.29, 0.68, 0.015), Mk.mat(Color("#fbfaf6"), 0.9))
-	_text(pd, "전등·전열 분전반", Vector3(-0.29, 0.68, 0.0165), 40, Color("#2b2723"), Mk.dot_b, 0.0006)
-	Mk.box(pd, Vector3(0.12, 0.06, 0.002), Vector3(-0.29, 0.56, 0.015), Mk.mat(Color("#f2c230"), 0.6))
-	_text(pd, "감전 주의", Vector3(-0.29, 0.56, 0.0165), 32, Color("#1c1d20"), Mk.dot_b, 0.0006)
-	Mk.box(pd, Vector3(0.28, 0.34, 0.002), Vector3(-0.29, 0.38, -0.001), Mk.mat(Color("#fbfaf6"), 0.95))
-	var sch := _text(pd, "분전반 회로\n1  1층 매장 조명\n2  1층 콘센트\n3  기계 1–4번\n4  기계 5–8번\n5  2층 조명\n6  2층 콘센트\n7  에어컨 실외기\n8  3층 상황실\n9  지하 창고\n10 예비", Vector3(-0.29, 0.38, -0.0025), 30, Color("#2b2723"), Mk.dot, 0.0006, 180.0)
-	sch.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	Mk.merge(pn)
+	# lighting and power panel: built by EpsRoom with working breakers
 	# indoor fire hydrant cabinet with its alarm lamp, push button and bell
 	var hy := o + Vector3(4.4, 0, 1.86)
 	# hollow steel cabinet: back, sides, top and bottom, a front frame round the glass window
-	Mk.box(self, Vector3(0.7, 1.1, 0.02), hy + Vector3(0, 0.95, 0.08), Mk.mat(Color("#5a1d20"), 0.6))
+	Mk.box(self, Vector3(0.66, 1.06, 0.02), hy + Vector3(0, 0.95, 0.08), Mk.mat(Color("#5a1d20"), 0.6))
 	for sx in [-0.34, 0.34]:
-		Mk.box(self, Vector3(0.02, 1.1, 0.18), hy + Vector3(sx, 0.95, 0), red)
+		Mk.box(self, Vector3(0.02, 1.1, 0.165), hy + Vector3(sx, 0.95, 0.0075), red)
 	for sy in [0.41, 1.49]:
-		Mk.box(self, Vector3(0.7, 0.02, 0.18), hy + Vector3(0, sy, 0), red)
-	Mk.box(self, Vector3(0.7, 0.17, 0.015), hy + Vector3(0, 0.485, -0.083), red)
-	Mk.box(self, Vector3(0.7, 0.43, 0.015), hy + Vector3(0, 1.285, -0.083), red)
-	for sx in [-0.315, 0.315]:
-		Mk.box(self, Vector3(0.07, 0.5, 0.015), hy + Vector3(sx, 0.82, -0.083), red)
-	Mk.box(self, Vector3(0.56, 0.5, 0.004), hy + Vector3(0, 0.82, -0.088), Mk.glass(Color(0.8, 0.85, 0.9, 0.22)))
+		Mk.box(self, Vector3(0.66, 0.02, 0.165), hy + Vector3(0, sy, 0.0075), red)
 	Mk.cyl(self, 0.2, 0.07, hy + Vector3(-0.05, 0.82, 0.02), Mk.mat(Color("#e8dcc0"), 0.7), Vector3(90, 0, 0), 0.2, 24)
 	for k in 4:
 		Mk.tube(self, [hy + Vector3(-0.05 + 0.19 * cos(k * 0.5), 0.82 + 0.19 * sin(k * 0.5), -0.017), hy + Vector3(-0.05 + 0.19 * cos(k * 0.5 + 0.25), 0.82 + 0.19 * sin(k * 0.5 + 0.25), -0.017)], 0.004, Mk.mat(Color("#cfc2a4"), 0.7))
 	Mk.cyl(self, 0.08, 0.072, hy + Vector3(-0.05, 0.82, 0.02), Mk.mat(Color("#b8322e"), 0.5), Vector3(90, 0, 0), -1.0, 18)
 	Mk.cyl(self, 0.03, 0.12, hy + Vector3(0.22, 0.7, 0.0), Mk.mat(Color("#c9a24a"), 0.3, 0.8), Vector3.ZERO, -1.0, 12)
 	Mk.cyl(self, 0.016, 0.16, hy + Vector3(0.22, 0.86, 0.0), Mk.mat(Color("#2b2d31"), 0.5), Vector3.ZERO, 0.026, 12)
-	_text(self, "소화전", hy + Vector3(0, 1.22, -0.092), 120, Color("#fbfaf6"), Mk.dot_b, 0.0006, 180.0)
-	_text(self, "옥내 소화전 · 사용 시 문을 여세요", hy + Vector3(0, 1.15, -0.092), 30, Color("#fbfaf6"), Mk.dot, 0.0006, 180.0)
-	Mk.box(self, Vector3(0.66, 0.003, 0.004), hy + Vector3(0, 1.1, -0.091), Mk.mat(Color("#fbfaf6"), 0.6))
-	Mk.sph(self, 0.035, hy + Vector3(0, 1.62, -0.06), Mk.glow(Color("#ff3b30"), 2.2), Vector3(1, 1, 0.6), 14)
-	Mk.box(self, Vector3(0.12, 0.12, 0.04), hy + Vector3(-0.18, 1.62, -0.07), red)
-	Mk.cyl(self, 0.025, 0.012, hy + Vector3(-0.18, 1.625, -0.093), Mk.mat(Color("#f4f4f2"), 0.5), Vector3(90, 0, 0), -1.0, 16)
-	_text(self, "누르시오", hy + Vector3(-0.18, 1.585, -0.091), 22, Color("#fbfaf6"), Mk.dot_b, 0.0006, 180.0)
-	Mk.cyl(self, 0.07, 0.04, hy + Vector3(0.18, 1.62, -0.065), red, Vector3(90, 0, 0), -1.0, 20)
-	Mk.sph(self, 0.012, hy + Vector3(0.18, 1.62, -0.088), Mk.chrome(), Vector3.ONE, 8)
-	_text(self, "발신기 · 표시등 · 경종", hy + Vector3(0, 1.72, -0.06), 26, Color("#2b2723"), Mk.dot, 0.0006, 180.0)
 	_block(Vector3(0.75, 1.7, 0.25), hy + Vector3(0, 0.85, 0))
 	# sprinkler riser: alarm valve with gauges, gate valve with its wheel, drain
 	var rp := o + Vector3(4.1, 0, -0.27)
@@ -3941,7 +3939,8 @@ func _eps_room(o: Vector3) -> void:
 		Mk.cyl(self, 0.008, 0.06, gp + Vector3(0.03, 0, 0), Mk.mat(Color("#c9a24a"), 0.3, 0.8), Vector3(0, 0, 90), -1.0, 8)
 		Mk.cyl(self, 0.035, 0.02, gp, Mk.chrome(), Vector3(0, 0, 90), -1.0, 18)
 		Mk.cyl(self, 0.03, 0.002, gp + Vector3(-0.011, 0, 0), Mk.mat(Color("#f6f5f0"), 0.5), Vector3(0, 0, 90), -1.0, 18)
-		Mk.box(self, Vector3(0.002, 0.003, 0.024), gp + Vector3(-0.013, 0.005, 0.004), dark, Vector3(40, 0, 0))
+		if float(g[0]) > 1.0:
+			Mk.box(self, Vector3(0.002, 0.003, 0.024), gp + Vector3(-0.013, 0.005, 0.004), dark, Vector3(40, 0, 0))
 	Mk.cyl(self, 0.07, 0.16, rp + Vector3(0, 0.6, 0), red, Vector3.ZERO, -1.0, 18)
 	Mk.cyl(self, 0.008, 0.2, rp + Vector3(0, 0.78, 0), Mk.chrome(), Vector3.ZERO, -1.0, 8)
 	var ring: Array = []
@@ -3963,9 +3962,13 @@ func _eps_room(o: Vector3) -> void:
 	_sprinkler(c + Vector3(0.4, 2.6, -0.5), Mk.mat(Color("#c9a24a"), 0.3, 0.8))
 	Mk.box(self, Vector3(0.03, 0.14, 0.34), o + Vector3(3.125, 2.25, 0.75), Mk.glow(Color("#1fbf5a"), 1.6))
 	_text(self, "비상구", o + Vector3(3.142, 2.25, 0.75), 70, Color("#f4fff6"), Mk.dot_b, 0.0006, 90.0)
-	Mk.box(self, Vector3(0.21, 0.3, 0.003), o + Vector3(3.65, 1.5, -0.448), Mk.mat(Color("#fbfaf6"), 0.95))
-	var ck := _text(self, "소방 시설 점검표\n\n소화기 압력   정상\n소화전 표시등   정상\n알람 밸브   열림\n감지기   정상\n\n매월 1일 점검", o + Vector3(3.65, 1.5, -0.445), 30, Color("#2b2723"), Mk.font_pen, 0.0006)
+	Mk.box(self, Vector3(0.26, 0.3, 0.003), o + Vector3(3.66, 1.5, -0.448), Mk.mat(Color("#fbfaf6"), 0.95))
+	var ck := _text(self, "소방 시설 점검표\n\n소화기 압력   정상\n소화전 표시등   정상\n알람 밸브   열림\n감지기   정상\n\n매월 1일 점검", o + Vector3(3.555, 1.5, -0.4455), 40, Color("#2b2723"), Mk.font_pen, 0.0006)
 	ck.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	eps = EpsRoom.new()
+	eps.fl = self
+	add_child(eps)
+	eps.build(o)
 
 
 ## A sagging wire between two points.
@@ -4094,3 +4097,15 @@ func _street_props() -> void:
 		Mk.tube(sp, _sag(Vector3(0.0, 3.28, 5.6), e, 0.35), 0.007, wire)
 	Mk.merge(sp)
 	_layer_all(sp)
+	# the alley is walkable for the admin account (main.gd "exit"): its edges and the bigger things in it
+	_block(Vector3(18.0, 3.0, 0.3), Vector3(0.3, 1.5, 9.45))
+	_block(Vector3(0.3, 3.0, 5.4), Vector3(-7.6, 1.5, 7.0))
+	_block(Vector3(0.3, 3.0, 5.4), Vector3(8.4, 1.5, 7.0))
+	_block(Vector3(3.4, 3.0, 0.3), Vector3(-6.45, 1.5, 4.75))
+	_block(Vector3(3.8, 3.0, 0.3), Vector3(6.95, 1.5, 4.75))
+	for bp in [Vector3(0.0, 1.5, 5.6), Vector3(-4.4, 1.5, 5.7)]:
+		_block(Vector3(0.2, 3.0, 0.2), bp)
+	_block(Vector3(1.3, 1.2, 0.45), Vector3(-2.8, 0.6, 5.2))
+	_block(Vector3(0.8, 0.8, 0.45), Vector3(5.62, 0.4, 5.5))
+	_block(Vector3(1.0, 0.8, 0.6), Vector3(-5.4, 0.4, 5.5))
+	_usable("enter", Vector3(0.9, 2.0, 0.08), Vector3(1.9, 1.05, 4.64))

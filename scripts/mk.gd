@@ -556,7 +556,8 @@ static func merge(root: Node3D) -> MeshInstance3D:
 		var mi: MeshInstance3D = k[0]
 		var xf: Transform3D = k[1]
 		var m: Material = mi.material_override
-		var id := m.get_instance_id()
+		var fmt := str((mi.mesh as ArrayMesh).surface_get_format(0)) if mi.mesh is ArrayMesh else "p"
+		var id := str(m.get_instance_id()) + ":" + fmt
 		if not groups.has(id):
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)

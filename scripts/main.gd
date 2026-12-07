@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.8.0"
+const VERSION := "1.8.1"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -38,9 +38,16 @@ const VIEWS := {
 	"figures": [Vector3(41.75, 1.25, -7.0), Vector3(41.75, 1.05, -8.17)],
 	"ac2": [Vector3(42.25, 1.53, 1.05), Vector3(42.6, 1.53, 1.05)],
 	"cctv": [Vector3(80.0, 1.24, 0.12), Vector3(80.0, 1.16, -0.85)],
+	# the other four desks in 상황실 (chair eye → their monitors)
+	"seat_a": [Vector3(78.215, 1.24, 0.249), Vector3(78.383, 1.12, -0.706)],
+	"seat_b": [Vector3(81.785, 1.24, 0.249), Vector3(81.617, 1.12, -0.706)],
+	"seat_c": [Vector3(79.087, 1.24, 2.467), Vector3(79.172, 1.12, 1.501)],
+	"seat_d": [Vector3(80.913, 1.24, 2.467), Vector3(80.828, 1.12, 1.501)],
+	# EPS실 lighting and power panel, at its top row of breakers
+	"eps_panel": [Vector3(-35.5, 1.62, 1.22), Vector3(-34.9, 1.62, 1.22)],
 }
 ## Field of view for the close looks that need more than the default 50°.
-const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "cctv": 30.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
+const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "seat_d": 56.0, "eps_panel": 45.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
@@ -65,6 +72,15 @@ const PROMPTS := {
 	"cctv": [["E"], "관제 콘솔 앉기"],
 	"f3_up": [["E"], "3층 상황실로 올라가기"],
 	"f3_down": [["E"], "2층으로 내려가기"],
+	"seat_a": [["E"], "의자에 앉기"],
+	"seat_b": [["E"], "의자에 앉기"],
+	"seat_c": [["E"], "의자에 앉기"],
+	"seat_d": [["E"], "의자에 앉기"],
+	"enter": [["E"], "가게로 들어가기"],
+	"eps_panel": [["E"], "분전반 차단기 보기"],
+	"eps_alarm": [["E"], "발신기 누르기"],
+	"eps_hydrant": [["E"], "소화전 문 열고 닫기"],
+	"eps_valve": [["E"], "시험 밸브 열고 잠그기"],
 	"fuse": [["E"], "전기 분전함 열고 닫기"],
 	"changer": [["E"], "동전 교환기 쓰기"],
 	"exit": [["E"], "문 열어 보기"],
@@ -111,7 +127,7 @@ const GATE_MSG := {
 	"up": "도감 %d종! STAFF 상위 키를 받았어요. 2층 문이 열려요",
 	"dev": "도감 %d종! 지하 창고 안쪽 문이 열려요",
 }
-const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실"}
+const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목"}
 const WEATHER_NAME := {"clear": "맑음", "cloudy": "흐림", "rain": "비", "snow": "눈"}
 const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
 ## Seoul's weather now (no key needed); only fixed coordinates are sent.
@@ -258,6 +274,8 @@ func _ready() -> void:
 	eggbook.refresh()
 	floors.ac_note.connect(func(m: String) -> void: hud.toast_msg(m, 3.5))
 	floors.ctrl.note.connect(func(m: String) -> void: hud.toast_msg(m, 2.5))
+	floors.eps.note.connect(func(m: String) -> void: hud.toast_msg(m, 2.5))
+	floors.eps.power.connect(func(k: int, _on: bool) -> void: _apply_light(k - 1))
 	_frame_load()
 	_build_player()
 	_build_blockers()
@@ -417,9 +435,10 @@ func _build_room() -> void:
 	var low := Mk.mat(Color("#25313f"), 0.7)
 	var rail := Mk.mat(Color("#d8d1c4"), 0.6)
 	# back wall, with the STAFF door's opening at x -2.55 … -1.85
-	Mk.box(self, Vector3(2.45, 3.2, 0.1), Vector3(-3.775, 1.6, -1.12), wall)
-	Mk.box(self, Vector3(6.85, 3.2, 0.1), Vector3(1.575, 1.6, -1.12), wall)
-	Mk.box(self, Vector3(0.7, 1.15, 0.1), Vector3(-2.2, 2.625, -1.12), wall)
+	# (the wall's ends stop inside the steel frame, so their faces never meet the frame's inner faces)
+	Mk.box(self, Vector3(2.43, 3.2, 0.1), Vector3(-3.785, 1.6, -1.12), wall)
+	Mk.box(self, Vector3(6.83, 3.2, 0.1), Vector3(1.585, 1.6, -1.12), wall)
+	Mk.box(self, Vector3(0.74, 1.13, 0.1), Vector3(-2.2, 2.635, -1.12), wall)
 	Mk.box(self, Vector3(2.38, 0.9, 0.02), Vector3(-3.81, 0.45, -1.06), low)
 	Mk.box(self, Vector3(6.78, 0.9, 0.02), Vector3(1.61, 0.45, -1.06), low)
 	Mk.box(self, Vector3(2.38, 0.03, 0.03), Vector3(-3.81, 0.915, -1.055), rail)
@@ -1158,7 +1177,7 @@ static func _short_place(g: Variant) -> String:
 func _outside_changed() -> void:
 	_set_board()
 	if mode != "intro":
-		Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0}.get(area, -80.0))
+		Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0}.get(area, -80.0))
 
 
 # --- modes and camera ------------------------------------------------------------
@@ -1182,6 +1201,7 @@ func _set_mode(m: String) -> void:
 		arcade.on_mode(m)
 	if floors != null and floors.ctrl != null:
 		floors.ctrl.on_mode(m, inspect)
+		floors.eps.on_mode(m, inspect)
 
 
 func _set_view(v: String) -> void:
@@ -1407,6 +1427,8 @@ func _keys() -> Array:
 				return [[["←", "↑", "↓", "→"], "고르기", ""], [["A"] if pad_mode else ["E"], "자세히 보기", "detail"], [["LB"] if pad_mode else ["PgUp"], "이전 쪽", "prev"], [["RB"] if pad_mode else ["PgDn"], "다음 쪽", "next"], bk]
 			if inspect == "cctv":
 				return floors.ctrl.keys(pad_mode)
+			if inspect == "eps_panel":
+				return floors.eps.keys(pad_mode)
 			if inspect in ["ac", "ac2"]:
 				return [[["A"] if pad_mode else ["E"], "전원", "ac_power"], [["↑", "↓"], "온도", ""], [["←", "→"], "운전 모드", ""], [["Y"] if pad_mode else ["C"], "바람", "ac_fan"], [["LB"] if pad_mode else ["Space"], "스윙", "ac_swing"], [["RB"] if pad_mode else ["F"], "예약", "ac_timer"], bk]
 			if inspect == "room":
@@ -1439,6 +1461,8 @@ func _touch_buttons() -> Array:
 				return [["next", "다음 쪽"], ["prev", "이전 쪽"], ["back", "돌아가기"]]
 			if inspect == "cctv":
 				return floors.ctrl.touch_buttons()
+			if inspect == "eps_panel":
+				return floors.eps.touch_buttons()
 			if inspect in ["ac", "ac2"]:
 				return [["ac_power", "전원"], ["ac_up", "온도 +"], ["ac_down", "온도 -"], ["ac_mode", "모드"], ["ac_fan", "바람"], ["ac_swing", "스윙"], ["ac_timer", "예약"], ["back", "돌아가기"]]
 			if inspect == "room":
@@ -1500,6 +1524,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			if inspect in ["ac", "ac2"] and _ac_key(e):
 				return
 			if inspect == "cctv" and floors.ctrl.input(e):
+				return
+			if inspect == "eps_panel" and floors.eps.input(e):
 				return
 			var pick := not _items().is_empty()
 			if e.is_action_pressed("menu"):
@@ -1612,6 +1638,8 @@ func _touch_btn(id: String) -> void:
 			floors.ac_press("mode+")
 		"cc_prev", "cc_next", "cc_l", "cc_r", "cc_u", "cc_d", "cc_zoom", "cc_home":
 			floors.ctrl.press(id.substr(3))
+		"eps_prev", "eps_next", "eps_flip":
+			floors.eps.press(id.substr(4))
 
 
 func _touch_look(rel: Vector2) -> void:
@@ -1673,11 +1701,25 @@ func _use(id: String) -> void:
 			floors.ac_zone_set(1)
 			_enter_inspect("ac2")
 		"sw_f2", "sw_play", "sw_dev":
-			floors.lamp_toggle({"sw_f2": "f2", "sw_play": "play", "sw_dev": "dev"}[kind])
+			var gid: String = {"sw_f2": "f2", "sw_play": "play", "sw_dev": "dev"}[kind]
+			if floors.lamp_toggle(gid) and floors.lamp_cut(gid):
+				hud.toast_msg("스위치를 켰지만 차단기가 내려가 있어요", 1.6)
 		"sw_f3":
-			floors.ctrl.toggle_lights()
+			if floors.ctrl.toggle_lights() and not floors.eps.powered(6):
+				hud.toast_msg("스위치를 켰지만 차단기가 내려가 있어요", 1.6)
 		"cctv":
 			_enter_inspect("cctv")
+		"seat_a", "seat_b", "seat_c", "seat_d", "eps_panel":
+			_enter_inspect(kind)
+		"eps_alarm":
+			floors.eps.alarm_press()
+		"eps_hydrant":
+			floors.eps.hydrant()
+		"eps_valve":
+			floors.eps.valve()
+		"enter":
+			Sfx.play("door")
+			_go("shop_in")
 		"fuse":
 			floors.fuse_toggle()
 		"f3_up":
@@ -1701,6 +1743,11 @@ func _use(id: String) -> void:
 			Sfx.play("click")
 			_pause("changer")
 		"exit":
+			if Save.is_admin():
+				Sfx.play("door")
+				hud.toast_msg("관리자 계정이라 밖으로 나갈 수 있어요", 2.5)
+				_go("street")
+				return
 			var out := "밖은 늦은 밤이에요"
 			if floors.phase == "dawn":
 				out = "벌써 새벽이에요"
@@ -2249,6 +2296,10 @@ func _spot(dest: String) -> Array:
 			var p3 := ControlRoom.O3 + Vector3(-3.0, 0, 2.7)
 			var t3 := ControlRoom.O3 + Vector3(0, 0, -3.1)
 			return [p3, atan2(-(t3.x - p3.x), -(t3.z - p3.z))]
+		"street":
+			return [Vector3(1.9, 0.0, 5.25), PI]
+		"shop_in":
+			return [Vector3(1.9, 0.0, 3.75), 0.0]
 		"f2_3":
 			return [Floors.O2 + Vector3(1.9, 0, 0.35), PI / 2.0]
 		"corridor_down":
@@ -2280,7 +2331,7 @@ func _area_changed() -> void:
 	var nm: String = AREA_NAME.get(area, "")
 	if mode != "machine":
 		hud.menu_sub.text = "골목 뽑기방" + ((" · " + nm) if nm != "" else "")
-	Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0}.get(area, -80.0))
+	Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0}.get(area, -80.0))
 	floors.ctrl.set_active(area == "f3")
 	if area == "dev" and not bool(Save.data.dev):
 		Save.data.dev = true
@@ -2747,13 +2798,24 @@ func _switch(i: int) -> void:
 	lights[i] = not lights[i]
 	var on: bool = lights[i]
 	Sfx.play("click")
+	_apply_light(i)
+	(floors.sw_keys[i] as Node3D).rotation_degrees.x = 0.0 if on else 5.0
+	var s := ("천장 등을 " if i == 0 else "스포트 조명을 ") + ("켰어요" if on else "껐어요")
+	if on and not floors.eps.powered(i + 1):
+		s = "스위치를 켰지만 차단기가 내려가 있어요"
+	hud.toast_msg(s, 1.6)
+
+
+## 1층 lights are on when their switch is on and their breaker in EPS실 is up.
+func _apply_light(i: int) -> void:
+	if i < 0 or i > 1:
+		return
+	var on: bool = lights[i] and floors.eps.powered(i + 1)
 	var m: StandardMaterial3D = ceil_glow if i == 0 else floors.spot_glow
 	m.emission_energy_multiplier = (2.4 if i == 0 else 2.0) if on else 0.0
 	m.albedo_color = (Color("#f4f7ff") if i == 0 else Color("#fff2dc")) if on else Color("#5d6066")
 	for om in (ceil_omni if i == 0 else spot_omni):
 		(om as OmniLight3D).visible = on
-	(floors.sw_keys[i] as Node3D).rotation_degrees.x = 0.0 if on else 5.0
-	hud.toast_msg(("천장 등을 " if i == 0 else "스포트 조명을 ") + ("켰어요" if on else "껐어요"), 1.4)
 
 
 ## Keys while looking at the air conditioner's controller.

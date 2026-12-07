@@ -20,13 +20,13 @@ func build() -> void:
 	var wood := Mk.mat(Color("#9b6b43"), 0.7)
 	var wood_d := Mk.mat(Color("#6c4a2d"), 0.75)
 	var h := TOP - BASE
-	Mk.box(self, Vector3(W + 0.06, h, 0.02), Vector3(0, BASE + h / 2.0, 0.01), Mk.mat(Color("#d9cdb9"), 0.92))
+	Mk.box(self, Vector3(W + 0.04, h, 0.02), Vector3(0, BASE + h / 2.0, 0.01), Mk.mat(Color("#d9cdb9"), 0.92))
 	for sx in [-1.0, 1.0]:
 		Mk.box(self, Vector3(0.03, h + 0.02, 0.27), Vector3(sx * (W / 2.0 + 0.015), BASE + h / 2.0, 0.135), wood_d)
 	for y in ROWS:
 		Mk.box(self, Vector3(W, 0.025, 0.26), Vector3(0, y, 0.13), wood)
 		Mk.box(self, Vector3(W, 0.03, 0.006), Vector3(0, y - 0.014, 0.262), wood_d)
-	Mk.box(self, Vector3(W + 0.06, 0.03, 0.27), Vector3(0, TOP + 0.015, 0.135), wood_d)
+	Mk.box(self, Vector3(W + 0.07, 0.03, 0.28), Vector3(0, TOP + 0.015, 0.14), wood_d)
 	var plaque := Mk.box(self, Vector3(0.5, 0.11, 0.012), Vector3(0, TOP + 0.165, 0.028), Mk.mat(Color("#fbfaf6"), 0.95))
 	plaque.rotation_degrees = Vector3(0, 0, 1.5)
 	var t := Mk.label(self, "내가 뽑은 인형", Vector3(0, TOP + 0.183, 0.035), 120, Color("#2b2723"), Mk.font_pen, 0.0006)

@@ -52,6 +52,8 @@ var sel := 0
 var active := false
 var ins := false
 var lights_on := true
+var _pw_lights := true
+var _seat := 0
 var sel_mat: ShaderMaterial
 var _panel_mats: Array = []
 var _panels: Array = []
@@ -378,14 +380,43 @@ func press(k: String) -> void:
 
 func toggle_lights() -> bool:
 	lights_on = not lights_on
-	_lamp_mat.emission_enabled = lights_on
-	_lamp_mat.albedo_color = Color("#fff6e6") if lights_on else Color("#bdbab2")
-	for l in _lamps:
-		(l as Light3D).visible = lights_on
+	_apply_lights()
 	for r in _rockers:
 		(r as Node3D).rotation_degrees.x = 0.0 if lights_on else 5.0
 	Sfx.play("click")
 	return lights_on
+
+
+## Lights are on when the switch is on and the 3층 breaker in EPS실 is up.
+func _apply_lights() -> void:
+	var on := lights_on and _pw_lights
+	_lamp_mat.emission_enabled = on
+	_lamp_mat.albedo_color = Color("#fff6e6") if on else Color("#bdbab2")
+	for l in _lamps:
+		(l as Light3D).visible = on
+
+
+## Breakers in EPS실: the room's lights, and the cameras with the video wall and monitors.
+func set_power(lights_ok: bool, cams_ok: bool) -> void:
+	_pw_lights = lights_ok
+	_apply_lights()
+	var lit := 1.15 if cams_ok else 0.0
+	for f in feeds:
+		(f.mat as ShaderMaterial).set_shader_parameter("lit", lit)
+		(f.ov as Control).visible = cams_ok
+	sel_mat.set_shader_parameter("lit", lit)
+	for m in _panel_mats:
+		if m is BaseMaterial3D:
+			(m as BaseMaterial3D).albedo_color = Color.WHITE if cams_ok else Color.BLACK
+
+
+## A fire alarm somewhere in the building: the scrolling sign says where, in red.
+func set_alarm(on: bool, msg := "") -> void:
+	_ticker_l.text = msg if on else TICKER % CAMS.size()
+	_ticker_l.add_theme_color_override("font_color", Color("#ff3b30") if on else Color("#ff9a2a"))
+	_ticker_l.position.x = 40.0
+	if on and active:
+		note.emit("상황실 전광판: " + msg.get_slice("   ", 0))
 
 
 ## Opens a stair door, and closes it again once you have gone through.
@@ -768,6 +799,13 @@ func _console(pos: Vector3, rot: float, mons: Array, main_desk: bool) -> void:
 		Mk.box(n, Vector3(0.21, 0.004, 0.3), Vector3(0.2, 0.762, -0.1), Mk.mat(Color("#f6f4ee"), 0.9), Vector3(0, 8, 0))
 	_chair(n, Vector3(0, 0, 0.72))
 	var q := Basis(Vector3.UP, deg_to_rad(rot))
+	# every chair can be sat in: the main desk's is the camera console, the others look at their monitors
+	var cp := n.position + q * Vector3(0, 0.55, 0.72)
+	if main_desk:
+		fl._usable("cctv", Vector3(0.6, 1.1, 0.6), cp, rot)
+	else:
+		fl._usable("seat_" + "abcd"[_seat], Vector3(0.6, 1.1, 0.6), cp, rot)
+		_seat += 1
 	fl._block(Vector3(1.55, 1.2, 0.85), n.position + q * Vector3(0, 0.6, -0.02), rot)
 	fl._block(Vector3(0.5, 1.0, 0.5), n.position + q * Vector3(0, 0.5, 0.74), rot)
 

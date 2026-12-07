@@ -734,6 +734,16 @@ func _lounge() -> void:
 	Mk.box(vn, Vector3(0.03, 0.012, 0.03), Vector3(0.33, 1.2, 0.365), chr)
 	Mk.box(vn, Vector3(0.1, 0.07, 0.004), Vector3(0.33, 1.04, 0.352), Mk.mat(Color("#2a2c31"), 0.4))
 	Mk.box(vn, Vector3(0.08, 0.05, 0.01), Vector3(0.33, 0.85, 0.352), dark)
+	# the cabinet's finish (1.8.1): a cap over the top, blue side panels, the door lock, a vented kick plate
+	Mk.box(vn, Vector3(0.89, 0.035, 0.72), Vector3(0, 1.8775, 0.0), Mk.mat(Color("#d9dcdf"), 0.35, 0.2))
+	var side := Mk.mat(Color("#2f6fb3"), 0.45)
+	for sx in [-1.0, 1.0]:
+		Mk.box(vn, Vector3(0.004, 1.1, 0.5), Vector3(sx * 0.4322, 1.24, -0.06), side)
+		Mk.box(vn, Vector3(0.004, 0.02, 0.5), Vector3(sx * 0.4322, 0.67, -0.06), side)
+	Mk.cyl(vn, 0.014, 0.012, Vector3(0.39, 0.72, 0.356), chr, Vector3(90, 0, 0), -1.0, 14)
+	Mk.box(vn, Vector3(0.003, 0.012, 0.002), Vector3(0.39, 0.72, 0.3625), dark)
+	for i in 5:
+		Mk.box(vn, Vector3(0.46, 0.008, 0.003), Vector3(-0.07, 0.07 + i * 0.022, 0.3515), dark)
 	can_out = Node3D.new()
 	vn.add_child(can_out)
 	can_mat = Mk.mat(Color.WHITE, 0.4).duplicate() as StandardMaterial3D
@@ -769,6 +779,14 @@ func _lounge() -> void:
 	Mk.box(wn, Vector3(0.04, 0.03, 0.03), Vector3(-0.175, 0.86, 0.06), wc)
 	Mk.cyl(wn, 0.042, 0.24, Vector3(-0.2, 0.74, 0.06), Mk.glass(Color(0.9, 0.92, 0.95, 0.35)), Vector3.ZERO, -1.0, 18)
 	Mk.cyl(wn, 0.036, 0.2, Vector3(-0.2, 0.74, 0.06), Mk.mat(Color("#fbfaf6"), 0.8), Vector3.ZERO, 0.03, 18)
+	# side vents, the lower cabinet door and its handle, feet
+	for sx in [-1.0, 1.0]:
+		for i in 5:
+			Mk.box(wn, Vector3(0.003, 0.012, 0.16), Vector3(sx * 0.1615, 0.22 + i * 0.035, -0.02), dark)
+	Mk.box(wn, Vector3(0.24, 0.42, 0.003), Vector3(0, 0.33, 0.1715), Mk.mat(Color("#e4e6e3"), 0.5))
+	Mk.box(wn, Vector3(0.1, 0.012, 0.012), Vector3(0, 0.5, 0.179), Mk.mat(Color("#c9ccd2"), 0.4, 0.4))
+	Mk.box(wn, Vector3(0.05, 0.018, 0.002), Vector3(-0.05, 0.925, 0.1715), Mk.mat(Color("#d8453f"), 0.5))
+	fl._text(wn, "뜨거운 물", Vector3(-0.05, 0.925, 0.173), 16, Color("#fbfaf6"), Mk.dot_b, 0.0006)
 	fl._block(Vector3(0.4, 1.5, 0.36), P(Vector3(0.1, 0.75, -2.2)))
 	fl._usable("water", Vector3(0.3, 0.4, 0.1), P(Vector3(0.12, 0.8, -1.99)))
 	# sofa: base, two seat and two back cushions, rounded arms, short legs, two throw pillows
@@ -786,6 +804,10 @@ func _lounge() -> void:
 	for x in [-0.6, 0.6]:
 		for z in [-0.32, 0.32]:
 			Mk.cyl(self, 0.022, 0.09, s + Vector3(x, 0.045, z), legm, Vector3.ZERO, 0.016, 10)
+	# rolled tops on the arms, a wooden plinth rail under the front
+	for x in [-0.615, 0.615]:
+		Mk.cyl(self, 0.072, 0.8, s + Vector3(x, 0.6, 0), fab2, Vector3(90, 0, 0), -1.0, 20)
+	Mk.box(self, Vector3(1.24, 0.03, 0.02), s + Vector3(0, 0.105, 0.4), legm)
 	var pil := Mk.pillow_mesh(0.34, 0.34, 0.12)
 	Mk.part(self, pil, s + Vector3(0.4, 0.6, -0.08), Mk.fabric(Color("#d9a441")), Vector3(-14, -18, 6))
 	Mk.part(self, pil, s + Vector3(-0.42, 0.58, -0.09), Mk.fabric(Color("#e8e2d4")), Vector3(-12, 16, -5))
@@ -802,6 +824,9 @@ func _lounge() -> void:
 	Mk.box(self, Vector3(0.21, 0.006, 0.28), t + Vector3(-0.18, 0.4205, 0.02), Mk.mat(Color("#e8665a"), 0.7), Vector3(0, 12, 0))
 	Mk.cyl(self, 0.032, 0.115, t + Vector3(0.24, 0.475, 0.06), Mk.mat(Color("#7fc8e8"), 0.4), Vector3.ZERO, -1.0, 16)
 	Mk.cyl(self, 0.028, 0.004, t + Vector3(0.24, 0.534, 0.06), Mk.mat(Color("#c9ccd2"), 0.3, 0.8), Vector3.ZERO, -1.0, 16)
+	Mk.box(self, Vector3(0.22, 0.008, 0.29), t + Vector3(0.16, 0.143, 0.0), Mk.mat(Color("#3a6a8a"), 0.6), Vector3(0, 8, 0))
+	Mk.box(self, Vector3(0.2, 0.006, 0.27), t + Vector3(-0.17, 0.142, 0.02), Mk.mat(Color("#e8e2d4"), 0.7), Vector3(0, -6, 0))
+	Mk.cyl(self, 0.045, 0.004, t + Vector3(0.24, 0.4195, 0.06), Mk.mat(Color("#6b4a32"), 0.8), Vector3.ZERO, -1.0, 20)
 	fl._block(Vector3(0.92, 0.45, 0.48), t + Vector3(0, 0.22, 0))
 	Mk.box(self, Vector3(1.5, 0.006, 1.25), P(Vector3(0.95, 0.003, -1.35)), Mk.tex_mat(Mk.dots(Color("#d9c6a3"), Color("#c4ad86"), 128), 0.95, Vector3(3, 3, 1)))
 	var pm := Mk.glow(Color("#ffe2b0"), 2.4).duplicate() as StandardMaterial3D
@@ -829,7 +854,7 @@ func _lounge() -> void:
 	fl._block(Vector3(0.26, 0.75, 0.32), bn + Vector3(0, 0.37, 0))
 	# sign over the drink machine
 	Mk.box(self, Vector3(0.5, 0.16, 0.012), P(Vector3(-0.6, 2.2, -2.394)), Mk.mat(Color("#fbfaf6"), 0.9))
-	fl._text(self, "쉼터", P(Vector3(-0.6, 2.2, -2.386)), 100, Color("#2b2723"), Mk.font_pen, 0.0006)
+	fl._text(self, "쉼터", P(Vector3(-0.6, 2.2, -2.386)), 150, Color("#2b2723"), Mk.font_pen, 0.0006)
 
 
 ## A can rolls into the drink machine's tray, then is gone (you drank it).
@@ -871,12 +896,14 @@ func _ceiling() -> void:
 		Mk.cyl(self, 0.06, 0.03, P(Vector3(-2.2, 2.416, z)), white, Vector3.ZERO, -1.0, 20)
 	# sprinkler mains across each room with heads, hung from the slab
 	for z in [-0.3, -4.0, -6.9]:
-		Mk.cyl(self, 0.025, 4.5, P(Vector3(0.35, 2.76, z)), red, Vector3(0, 0, 90), -1.0, 12)
+		# ends with a cap short of the cable tray on the right
+		Mk.cyl(self, 0.025, 3.88, P(Vector3(0.04, 2.76, z)), red, Vector3(0, 0, 90), -1.0, 12)
+		Mk.cyl(self, 0.029, 0.03, P(Vector3(1.995, 2.76, z)), red, Vector3(0, 0, 90), -1.0, 12)
 		Mk.cyl(self, 0.025, 0.06, P(Vector3(-1.9, 2.79, z)), red, Vector3.ZERO, -1.0, 12)
 		for x in [-1.2, 0.3, 1.8]:
 			Mk.cyl(self, 0.012, 0.03, P(Vector3(x, 2.725, z)), red, Vector3.ZERO, -1.0, 10)
 			fl._sprinkler(P(Vector3(x, 2.71, z)), brass)
-		for x in [-1.6, 0.9, 2.4]:
+		for x in [-1.6, 0.9, 1.6]:
 			Mk.box(self, Vector3(0.004, 0.05, 0.004), P(Vector3(x, 2.8, z)), black)
 			Mk.box(self, Vector3(0.012, 0.012, 0.06), P(Vector3(x, 2.785, z)), black)
 	# cable tray on the right, on trapeze hangers

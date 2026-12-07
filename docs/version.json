@@ -1,17 +1,17 @@
 {
-  "version": "1.8.0",
+  "version": "1.8.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "3층 CCTV 상황실, 2층 새 단장, 전기 분전함 열기, 골목 풍경, 겹침 수정",
+  "notes": "지하 EPS실 분전반 · 소방 설비 작동, 상황실 의자, 관리자 골목 나가기, 겹침 수정",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.8.0/GolmokClaw-1.8.0-windows.zip",
-      "sha256": "67250d4ae99c641d5bd206b905b553973a56de9fe29fba8e2742f3a72213ecce",
-      "size": 52790708
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.8.1/GolmokClaw-1.8.1-windows.zip",
+      "sha256": "d8ab87a03fc19b5d01fb3835fad375509f440fae4fc24a40156988a3d62c1905",
+      "size": 52808830
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.8.0/GolmokClaw-1.8.0.apk",
-      "sha256": "24e9c4b9271fe69a78372adcf4488187cb07107ccb99ee61084346d575342b2c",
-      "size": 41496992
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.8.1/GolmokClaw-1.8.1.apk",
+      "sha256": "62f2bfad918325f20e69dcb8bfcb00c280f2918b6ded94e0ae7d7ff01e874716",
+      "size": 41517613
     }
   }
 }
