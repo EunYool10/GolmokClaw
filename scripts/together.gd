@@ -294,6 +294,7 @@ func act(a: String) -> void:
 		var id := a.substr(8)
 		if id == "dog" or Plush.has_id(id) or (Plush.is_staff(id) and Save.staff_has(id)):
 			Save.data["look"] = id
+			Save.data["look_asked"] = true
 			Save.save()
 			Sfx.play("click")
 			if in_room():

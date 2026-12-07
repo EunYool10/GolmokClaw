@@ -1,16 +1,16 @@
 {
-  "version": "1.11.2",
+  "version": "1.11.3",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "캐릭터를 그림 카드로 골라요 · 운영진 인형도 선물 코드로 주고받아요",
+  "notes": "시작할 때 혼자 놀기 · 같이 놀기를 골라요",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.2/GolmokClaw-1.11.2-windows.zip",
-      "sha256": "c54e6c744d79440f9632af87630289a4e0ef7894a0057b85c3a52fa53d828af4",
-      "size": 52920456
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.3/GolmokClaw-1.11.3-windows.zip",
+      "sha256": "3324416871713e880443b7bd681a1a8576694c8d06475bc8c0e86a5908ec274f",
+      "size": 52921207
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.2/GolmokClaw-1.11.2.apk",
-      "sha256": "1c2a459f2f212f325c3c711b79d25f43378823fef7a70a6b73f20dea4d1d7881",
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.3/GolmokClaw-1.11.3.apk",
+      "sha256": "84b36c516e50cc17ebc037267c5badad0e778470ef6a0d4478f39e9842604001",
       "size": 41633185
     }
   }

@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.11.2"
+const VERSION := "1.11.3"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -1015,10 +1015,20 @@ func _end_intro(fast := false) -> void:
 	_check_update()
 
 
-func _start_walk() -> void:
+## 제목 화면에서 들어갈 때: 혼자 놀기(일반)와 같이 놀기(멀티) 중에서 고른다.
+func _title_go() -> void:
+	Sfx.play("click")
+	_pause("start")
+
+
+## multi: 가게에 들어서자마자 같이 놀기 화면을 연다 (캐릭터는 방에 들어갈 때 고른다).
+func _start_walk(multi := false) -> void:
 	Sfx.play("click")
 	_set_mode("walk")
-	if not testing and not bool(Save.data.get("look_asked", false)):
+	if multi:
+		hud.page_note = ""
+		_pause("together")
+	elif not testing and not bool(Save.data.get("look_asked", false)):
 		get_tree().create_timer(0.5).timeout.connect(_ask_look)
 	if _welcomed:
 		return
@@ -1554,7 +1564,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				_skip_intro()
 		"title":
 			if _is_press(e):
-				_start_walk()
+				_title_go()
 		"walk":
 			_walk_input(e)
 		"inspect":
@@ -2784,6 +2794,11 @@ func _on_act(a: String) -> void:
 		"together":
 			hud.page_note = ""
 			hud.show_menu("together")
+		"start_solo", "start_multi":
+			Save.data["start_multi"] = a == "start_multi"
+			Save.save()
+			_unpause()
+			_start_walk(a == "start_multi")
 		"dex":
 			hud.hide_menu()
 			dex.open(true)
@@ -3038,7 +3053,7 @@ func _login_choice(kind: String) -> void:
 		"guest", "start":
 			hud.hide_login()
 			if mode == "title":
-				_start_walk()
+				_title_go()
 		"logout":
 			Save.logout()
 			cloud.forget()
@@ -3068,7 +3083,7 @@ func _google_done(ok: bool, email: String, err: String) -> void:
 	Sfx.play("chime")
 	if hud.login_ctx == "title" and mode == "title":
 		hud.hide_login()
-		_start_walk()
+		_title_go()
 	else:
 		hud.hide_login()
 	hud.toast_msg("관리자 계정으로 로그인했어요. 모든 인형을 도감에 넣었어요" if admin else "%s 계정으로 로그인했어요" % email.get_slice("@", 0), 4.5)

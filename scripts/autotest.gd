@@ -93,6 +93,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1111()
 	if args.has("v1112"):
 		await v1112()
+	if args.has("v1113"):
+		await v1113()
 	if args.has("mp"):
 		await mp(str(args.mp))
 	if args.has("mp2"):
@@ -1842,6 +1844,22 @@ func v1110() -> void:
 
 
 ## 1.11.1: 거울 속 내 이름표, 상황실에서 모든 문 열고 닫기.
+func v1113() -> void:
+	await _wait(0.6)
+	_check(main.mode == "title", "제목 화면에서 시작")
+	main._title_go()
+	await _wait(0.6)
+	_check(main.hud.menu_open() and main.hud.page == "start", "제목 다음에 혼자 놀기 · 같이 놀기 고르기")
+	await _shot("start_pick")
+	main._on_act("start_multi")
+	await _wait(1.2)
+	_check(main.mode == "walk" and main.hud.menu_open() and main.hud.page == "together", "같이 놀기를 고르면 가게에 들어가 같이 놀기 화면이 열림")
+	_check(bool(Save.data.start_multi), "고른 쪽을 기억함")
+	await _shot("start_multi")
+	main.hud.hide_menu()
+	main._unpause()
+
+
 func v1112() -> void:
 	main._start_walk()
 	await _wait(0.8)
