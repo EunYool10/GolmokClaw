@@ -118,7 +118,7 @@ func defaults() -> Dictionary:
 		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "tag_font": 0, "tag_col": 0, "voice_listen": true,
+		"gifts_in": [], "staff_got": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "tag_font": 0, "tag_col": 0, "voice_listen": true,
 	}
 
 
@@ -259,6 +259,11 @@ func _read(d: Dictionary) -> void:
 		for k in (gi as Array):
 			if k is String and k.length() <= 16:
 				data.gifts_in.append(k)
+	var sg: Variant = d.get("staff_got", {})
+	if sg is Dictionary:
+		for k in (sg as Dictionary):
+			if k is String and Plush.is_staff(k):
+				data.staff_got[k] = clampi(int(_num(sg[k], 0)), 0, 999)
 	for k in ["big", "drinks"]:
 		var bl: Variant = d.get(k, [])
 		if bl is Array:
@@ -742,7 +747,7 @@ func parse_gift(code: String) -> Dictionary:
 	if (body + "golmok").sha256_text().substr(0, 8) != c.substr(cut + 1):
 		return {}
 	var j: Variant = JSON.parse_string(Marshalls.base64_to_utf8(body))
-	if not (j is Dictionary) or not (j.get("id") is String) or not Plush.has_id(j.id) or not (j.get("n") is String):
+	if not (j is Dictionary) or not (j.get("id") is String) or not (Plush.has_id(j.id) or Plush.is_staff(j.id)) or not (j.get("n") is String):
 		return {}
 	if (data.gifts_in as Array).has(j.n):
 		return {"used": true}
@@ -753,7 +758,17 @@ func take_gift(g: Dictionary) -> String:
 	data.gifts_in.append(g.n)
 	if (data.gifts_in as Array).size() > 300:
 		data.gifts_in = (data.gifts_in as Array).slice(-300)
+	if Plush.is_staff(g.id):
+		data.staff_got[g.id] = int(data.staff_got.get(g.id, 0)) + 1
+		save()
+		changed.emit()
+		return ""
 	return add_item(g.id)
+
+
+## 운영진 인형을 가졌는지: 운영진 계정이거나 운영진 선물 코드로 받았을 때.
+func staff_has(id: String) -> bool:
+	return is_admin() or int(data.staff_got.get(id, 0)) > 0
 
 
 ## Seconds until the coin changer's hourly gift is ready (0 = ready now).
@@ -920,7 +935,7 @@ func take_coin_gift(g: Dictionary) -> bool:
 
 ## Admin: a gift code for any plush, as many as wanted; nothing leaves the collection.
 func gift_code_admin(id: String) -> String:
-	if not is_admin() or not Plush.has_id(id):
+	if not is_admin() or not (Plush.has_id(id) or Plush.is_staff(id)):
 		return ""
 	var nonce := "%08x%04x" % [randi() & 0x7fffffff, randi() & 0xffff]
 	var body := Marshalls.utf8_to_base64(JSON.stringify({"id": id, "n": nonce, "d": today()}))

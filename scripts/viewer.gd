@@ -226,18 +226,19 @@ func show_plush(t: Dictionary, n: int, first: String, pos: int, total: int, head
 	cam.look_at(look)
 	pivot.rotation.y = deg_to_rad(-20.0)
 	_spin_v = 0.0
-	set_l.text = Plush.SETS[Plush.set_of(t)] + "    %d / %d" % [pos + 1, total]
+	var staff := Plush.set_of(t) == "staff"
+	set_l.text = str(Plush.SETS.get(Plush.set_of(t), "운영진")) + "    %d / %d" % [pos + 1, total]
 	if n > 0:
 		name_l.text = str(t.name)
-		desc_l.text = Plush.desc(t)
-		info_l.text = "처음 뽑은 날  %s" % (first if first != "" else "기록 전")
+		desc_l.text = "운영진 인형이에요. 뽑기에서는 나오지 않고, 운영진이 만든 선물 코드로 받을 수 있어요." if staff else Plush.desc(t)
+		info_l.text = "운영진 선물" if staff else "처음 뽑은 날  %s" % (first if first != "" else "기록 전")
 		count_l.text = "가지고 있는 개수  %d개" % n
 	else:
 		name_l.text = "???"
 		desc_l.text = "아직 뽑지 못한 인형이에요. 어떤 인형일까요?"
 		info_l.text = ""
 		count_l.text = ""
-	tag_l.text = "잘 안 나오는 인형" if Plush.rare(t) else ""
+	tag_l.text = "잘 안 나오는 인형" if not staff and Plush.rare(t) else ""
 	tag_l.visible = tag_l.text != ""
 	visible = true
 

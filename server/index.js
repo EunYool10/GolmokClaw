@@ -58,10 +58,10 @@ async function isAdmin(tok) {
     return false;
   }
 }
-// 캐릭터 이름. "staff_"로 시작하는 운영진 인형은 운영자만 쓸 수 있다.
-function look(s, adm) {
-  const v = typeof s === "string" && /^[a-z0-9_]{1,24}$/.test(s) ? s : "cat";
-  return v.startsWith("staff_") && !adm ? "cat" : v;
+// 캐릭터 이름. 운영진 인형("staff_")은 운영진이 만든 선물 코드로 받은 사람도 쓸 수 있다.
+// [운영자] 표시는 캐릭터와 상관없이 로그인 확인으로만 붙는다.
+function look(s) {
+  return typeof s === "string" && /^[a-z0-9_]{1,24}$/.test(s) ? s : "cat";
 }
 
 // 채팅: 제어 문자를 빼고 80자로 자른 뒤, 욕설은 별표로 가린다 (글자 사이에 띄어쓰기 · 기호를 넣어도 잡는다).
@@ -133,7 +133,7 @@ function freeColor(room) {
 
 function profile(peer, m) {
   peer.name = cleanName(m.n, 12, "손님");
-  peer.look = look(m.a, peer.adm);
+  peer.look = look(m.a);
   peer.tf = int(m.tf, 0, 7, 0);
   peer.tc = int(m.tc, 0, 15, 0);
 }
@@ -195,7 +195,7 @@ async function handle(peer, m) {
   const lead = room.leader === peer.id;
   switch (m.t) {
     case "me":
-      peer.look = look(m.a, peer.adm);
+      peer.look = look(m.a);
       peer.tf = int(m.tf, 0, 7, 0);
       peer.tc = int(m.tc, 0, 15, 0);
       cast(room, { t: "pf", id: peer.id, a: peer.look, tf: peer.tf, tc: peer.tc }, peer);

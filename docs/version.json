@@ -1,17 +1,17 @@
 {
-  "version": "1.11.1",
+  "version": "1.11.2",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "처음 캐릭터 고르기 한 번 더, 거울 속 내 이름표, 상황실에서 모든 문 열고 닫기",
+  "notes": "캐릭터를 그림 카드로 골라요 · 운영진 인형도 선물 코드로 주고받아요",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.1/GolmokClaw-1.11.1-windows.zip",
-      "sha256": "203a84a8631fbc61cf9e94f7b1d3d2b72708529c001c128ccacc1b61a3af6d98",
-      "size": 52913494
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.2/GolmokClaw-1.11.2-windows.zip",
+      "sha256": "c54e6c744d79440f9632af87630289a4e0ef7894a0057b85c3a52fa53d828af4",
+      "size": 52920456
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.1/GolmokClaw-1.11.1.apk",
-      "sha256": "4909d48c50c0a8aeaad679cfcd3ee23ef65fe12a3a4e11eb685830638a77f481",
-      "size": 41624842
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.2/GolmokClaw-1.11.2.apk",
+      "sha256": "1c2a459f2f212f325c3c711b79d25f43378823fef7a70a6b73f20dea4d1d7881",
+      "size": 41633185
     }
   }
 }

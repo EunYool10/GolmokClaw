@@ -156,7 +156,7 @@ static func items(c: String) -> Array:
 
 static func have(t: Dictionary) -> int:
 	if Plush.set_of(t) == "staff":
-		return 1 if Save.is_admin() else 0
+		return 1 if Save.is_admin() else int(Save.data.staff_got.get(t.id, 0))
 	return int(Save.data.owned.get(t.id, 0))
 
 
@@ -273,7 +273,7 @@ func _card(t: Dictionary) -> Button:
 	v.add_child(nl)
 	var cl := _label(("%d개" % n) if n > 0 else "아직 없음", 14, SUB)
 	if Plush.set_of(t) == "staff":
-		cl.text = "운영진 소속" if n > 0 else "운영진 전용"
+		cl.text = ("운영진 소속" if Save.is_admin() else ("선물 %d개" % n)) if n > 0 else "운영진 전용"
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(cl)
 	b.pressed.connect(_select.bind(str(t.id)))
@@ -296,15 +296,18 @@ func _select(id: String) -> void:
 	_d_name.text = str(t.name)
 	var staff := Plush.set_of(t) == "staff"
 	_d_set.text = "운영진" if staff else str(Plush.SETS.get(Plush.set_of(t), ""))
-	_d_desc.text = "운영진에게만 주어지는 인형이에요. 뽑기에서는 나오지 않아요." if staff else Plush.desc(t)
+	_d_desc.text = "운영진 인형이에요. 뽑기에서는 나오지 않고, 운영진이 만든 선물 코드로 받을 수 있어요." if staff else Plush.desc(t)
 	if staff:
-		_d_have.text = "운영진 계정에 있어요" if n > 0 else "운영진 계정에만 있어요"
+		if Save.is_admin():
+			_d_have.text = "운영진 계정에 있어요"
+		else:
+			_d_have.text = ("선물로 받았어요  %d개" % n) if n > 0 else "아직 없어요"
 	else:
 		_d_have.text = ("가진 수  %d개" % n) if n > 0 else "아직 없어요"
 	var admin := Save.is_admin()
-	_d_gift.visible = not staff
+	_d_gift.visible = not staff or admin
 	_d_gift.disabled = not (admin or n >= 2)
-	_d_look.visible = (staff and admin) or (not staff and Plush.avatar_ok(t) and (n > 0 or id == "cat"))
+	_d_look.visible = (staff and n > 0) or (not staff and Plush.avatar_ok(t) and (n > 0 or id == "cat"))
 	if _d_gift.visible:
 		_d_note.text = "운영진은 횟수 제한 없이 만들 수 있어요. 도감에서 빠지지 않아요." if admin \
 			else "2개 이상 있을 때 하나를 선물 코드로 만들어요. 만들면 내 기록에서 하나 빠져요."
@@ -312,7 +315,7 @@ func _select(id: String) -> void:
 
 func _gift() -> void:
 	var t := _find(sel)
-	if t.is_empty() or Plush.set_of(t) == "staff":
+	if t.is_empty() or (Plush.set_of(t) == "staff" and not Save.is_admin()):
 		return
 	var code := Save.gift_code_admin(sel) if Save.is_admin() else Save.gift_code(sel)
 	if code == "":
@@ -329,7 +332,7 @@ func _gift() -> void:
 
 func _use_look() -> void:
 	var id := sel
-	if not (id == "cat" or Plush.has_id(id) or (Plush.is_staff(id) and Save.is_admin())):
+	if not (id == "cat" or Plush.has_id(id) or (Plush.is_staff(id) and Save.staff_has(id))):
 		return
 	Save.data["look"] = id
 	Save.save()

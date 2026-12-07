@@ -91,6 +91,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1110()
 	if args.has("v1111"):
 		await v1111()
+	if args.has("v1112"):
+		await v1112()
 	if args.has("mp"):
 		await mp(str(args.mp))
 	if args.has("mp2"):
@@ -1840,6 +1842,59 @@ func v1110() -> void:
 
 
 ## 1.11.1: 거울 속 내 이름표, 상황실에서 모든 문 열고 닫기.
+func v1112() -> void:
+	main._start_walk()
+	await _wait(0.8)
+	# 처음 고르는 창: 고양이 · 강아지를 그림 카드로
+	Save.data.look = ""
+	Save.data.look_asked = false
+	main._ask_look()
+	await _wait(1.0)
+	_check(main.hud.menu_open() and LookShot.cache.has("cat") and LookShot.cache.has("dog"), "캐릭터 고르기 창에 고양이 · 강아지 그림")
+	await _shot("look_cards")
+	main.hud.hide_menu()
+	main._unpause()
+	await _wait(0.3)
+	# 운영진 인형 선물 코드 (운영진이 도감에서 만든 코드와 같은 모양)
+	_check(Save.gift_code_admin("staff_bear") == "", "일반 계정은 운영진 인형 코드를 못 만듦")
+	_check(not main.together.look_choices().has("staff_bear"), "받기 전에는 운영진 인형을 못 고름")
+	var body := Marshalls.utf8_to_base64(JSON.stringify({"id": "staff_bear", "n": "t1112abcd", "d": Save.today()}))
+	var code := Save.GIFT_HEAD + body + "-" + (body + "golmok").sha256_text().substr(0, 8)
+	var kinds0 := Save.kinds()
+	main._redeem(code, "gift_redeem")
+	await _wait(1.2)
+	_check(Save.staff_has("staff_bear") and Dex.have(Plush.staff_by("staff_bear")) == 1 and Save.kinds() == kinds0, "운영진 인형 선물을 받으면 도감 운영진 묶음에 들어감")
+	_check(main.together.look_choices().has("staff_bear") and not main.together.look_choices().has("staff_cat"), "받은 운영진 인형만 내 캐릭터로 고를 수 있음")
+	await _shot("staff_gift")
+	main.hud.viewer.close()
+	await _wait(0.3)
+	main._redeem(code, "gift_redeem")
+	await _wait(0.4)
+	_check(int(Save.data.staff_got.get("staff_bear", 0)) == 1, "같은 코드는 두 번 못 받음")
+	var mg: Dictionary = Cloud.merge({"owned": {}, "first": {}}, Save.data)[0]
+	_check(int((mg.get("staff_got", {}) as Dictionary).get("staff_bear", 0)) == 1, "받은 운영진 인형도 다른 기기로 동기화")
+	main.hud.hide_menu()
+	main._unpause()
+	await _wait(0.3)
+	# 메뉴의 내 캐릭터: 인형이 많으면 작은 카드로 여러 줄
+	var n := 0
+	for t in Plush.TYPES:
+		if n < 7 and Plush.avatar_ok(t) and str(t.id) not in ["cat"]:
+			Save.data.owned[t.id] = maxi(1, int(Save.data.owned.get(t.id, 0)))
+			n += 1
+	main._pause("main")
+	main.hud.looks_back = "main"
+	main.hud.show_menu("tg_looks")
+	await _wait(1.2)
+	await _shot("look_cards_many")
+	main._on_act("tg_look:staff_bear")
+	await _wait(0.4)
+	_check(str(Save.data.look) == "staff_bear", "받은 운영진 인형을 내 캐릭터로 바꿈")
+	await _shot("look_cards_after")
+	main.hud.hide_menu()
+	main._unpause()
+
+
 func v1111() -> void:
 	var fl: Floors = main.floors
 	var cr: ControlRoom = fl.ctrl

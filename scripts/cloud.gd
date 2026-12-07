@@ -217,6 +217,14 @@ static func merge(base: Dictionary, other: Dictionary) -> Array:
 		if int(oo[id]) > int(d.owned.get(id, 0)):
 			d.owned[id] = int(oo[id])
 			extra = true
+	var og: Variant = other.get("staff_got", {})
+	if og is Dictionary:
+		if not (d.get("staff_got") is Dictionary):
+			d["staff_got"] = {}
+		for id in (og as Dictionary):
+			if int(og[id]) > int(d.staff_got.get(id, 0)):
+				d.staff_got[id] = int(og[id])
+				extra = true
 	var of: Dictionary = other.get("first", {})
 	for id in of:
 		if not d.first.has(id):

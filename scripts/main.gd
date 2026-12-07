@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.11.1"
+const VERSION := "1.11.2"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -2535,16 +2535,20 @@ func _redeem(code: String, from: String) -> void:
 		hud.page_note = "이미 받은 선물이에요."
 		hud.show_menu("giftbox", "", from)
 	else:
-		var gt := Plush.by_id(g.id)
+		var sg := Plush.is_staff(str(g.id))
+		var gt := Plush.staff_by(g.id) if sg else Plush.by_id(g.id)
 		var first := int(Save.data.owned.get(gt.id, 0)) == 0
 		var done := Save.take_gift(g)
 		hud.hide_menu()
 		Sfx.play("win")
 		_detail_list = [gt]
 		_detail_i = 0
-		hud.viewer.show_plush(gt, int(Save.data.owned.get(gt.id, 0)), str(Save.data.first.get(gt.id, "")), 0, 1, "선물로 받았어요!" + (" 처음 보는 인형이에요" if first else ""))
+		if sg:
+			hud.viewer.show_plush(gt, int(Save.data.staff_got.get(gt.id, 0)), "", 0, 1, "운영진 인형을 선물로 받았어요! 도감 운영진 묶음에 들어갔고, 내 캐릭터로도 쓸 수 있어요")
+		else:
+			hud.viewer.show_plush(gt, int(Save.data.owned.get(gt.id, 0)), str(Save.data.first.get(gt.id, "")), 0, 1, "선물로 받았어요!" + (" 처음 보는 인형이에요" if first else ""))
 		_card("gift")
-		if first:
+		if first and not sg:
 			_card("new_kind")
 		_after_gain(done, 1.0)
 

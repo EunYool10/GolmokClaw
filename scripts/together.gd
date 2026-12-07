@@ -148,11 +148,11 @@ static func look_name(id: String) -> String:
 	return n if n != "" else "고르기"
 
 
-## 고양이 · 강아지는 늘 고를 수 있고, 뽑은 인형으로도 바꿀 수 있다. 운영진은 운영진 인형도.
+## 고양이 · 강아지는 늘 고를 수 있고, 뽑은 인형으로도 바꿀 수 있다. 운영진 인형은 운영진이거나 선물로 받았을 때.
 func look_choices() -> Array:
 	var out: Array = ["cat", "dog"]
-	if Save.is_admin():
-		for t in Plush.STAFF:
+	for t in Plush.STAFF:
+		if Save.staff_has(str(t.id)):
 			out.append(str(t.id))
 	for t in Plush.TYPES:
 		if int(Save.data.owned.get(t.id, 0)) > 0 and Plush.avatar_ok(t) and not out.has(str(t.id)):
@@ -292,7 +292,7 @@ func act(a: String) -> void:
 	var hud = main.hud
 	if a.begins_with("tg_look:"):
 		var id := a.substr(8)
-		if id == "dog" or Plush.has_id(id) or (Plush.is_staff(id) and Save.is_admin()):
+		if id == "dog" or Plush.has_id(id) or (Plush.is_staff(id) and Save.staff_has(id)):
 			Save.data["look"] = id
 			Save.save()
 			Sfx.play("click")
@@ -1227,7 +1227,7 @@ func _move_me(dt: float) -> void:
 	if main.player == null:
 		return
 	var lk := look() if look() != "" else "cat"
-	if Plush.is_staff(lk) and not Save.is_admin():
+	if Plush.is_staff(lk) and not Save.staff_has(lk):
 		lk = "cat"
 	if _me == null or lk != _me_look:
 		if _me != null:

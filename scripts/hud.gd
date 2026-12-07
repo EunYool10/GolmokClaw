@@ -883,10 +883,32 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			elif looks_back != "close":
 				_note("고양이 · 강아지나 뽑은 인형 중에서 골라요. 거울에 비치고, 같이 놀기에서 이 모습으로 보여요.")
 			var cur := tg4.look()
-			for id in tg4.look_choices():
-				var lb := _row(_pair(Together.look_name(id), "지금 모습" if id == cur else ("운영진" if Plush.is_staff(str(id)) else "")), "tg_look:" + str(id))
-				if first == null:
-					first = lb
+			var ids := tg4.look_choices()
+			var big := ids.size() <= 3
+			var px := 168 if big else 100
+			var cols := mini(ids.size(), 3)
+			var grid := GridContainer.new()
+			grid.columns = cols
+			grid.add_theme_constant_override("h_separation", 10)
+			grid.add_theme_constant_override("v_separation", 10)
+			for id in ids:
+				var card := _look_card(str(id), str(id) == cur, px)
+				grid.add_child(card)
+				if first == null or str(id) == cur:
+					first = card
+			var cc := CenterContainer.new()
+			cc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cc.add_child(grid)
+			var sc := ScrollContainer.new()
+			sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			sc.follow_focus = true
+			var rows := ceili(ids.size() / float(cols))
+			var ch := px + 74
+			sc.custom_minimum_size = Vector2(0, mini(rows, 2) * (ch + 10) - 10 + (ch / 3 if rows > 2 else 0))
+			sc.add_child(cc)
+			_gap(4)
+			list.add_child(sc)
+			_gap(6)
 			_row(("이대로 할게요" if cur != "" else "나중에 고르기") if looks_back == "close" else "돌아가기", "tg_back")
 		"tg_mem":
 			var tg3: Together = get_parent().together
@@ -1243,6 +1265,71 @@ func _note(t: String) -> void:
 	_style(l, Mk.ui, 22, AMBER_DIM)
 	list.add_child(l)
 	_gap(6)
+
+
+var _shot: LookShot
+
+
+## 캐릭터 고르기 카드: 그림 위, 이름 아래. 누르면 그 캐릭터로 바꾼다.
+func _look_card(id: String, now: bool, px: int) -> Button:
+	if _shot == null:
+		_shot = LookShot.new()
+		add_child(_shot)
+	var b := Button.new()
+	b.set_meta("action", "tg_look:" + id)
+	b.custom_minimum_size = Vector2(px + 64, px + 74)
+	var base := StyleBoxFlat.new()
+	base.bg_color = Color(AMBER, 0.1 if now else 0.03)
+	base.border_color = Color(AMBER, 0.75) if now else Color(AMBER_DIM, 0.35)
+	base.set_border_width_all(1)
+	base.set_corner_radius_all(3)
+	var lit := base.duplicate() as StyleBoxFlat
+	lit.bg_color = Color(AMBER, 0.14)
+	var ring := StyleBoxFlat.new()
+	ring.draw_center = false
+	ring.border_color = AMBER
+	ring.set_border_width_all(3)
+	ring.set_corner_radius_all(3)
+	b.add_theme_stylebox_override("normal", base)
+	b.add_theme_stylebox_override("hover", lit)
+	b.add_theme_stylebox_override("pressed", lit)
+	b.add_theme_stylebox_override("hover_pressed", lit)
+	b.add_theme_stylebox_override("focus", ring)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 6
+	vb.offset_right = -6
+	vb.offset_top = 8
+	vb.offset_bottom = -6
+	vb.add_theme_constant_override("separation", 2)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(vb)
+	var tr := TextureRect.new()
+	tr.custom_minimum_size = Vector2(px, px)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(tr)
+	_shot.show_on(id, tr)
+	var nl := Label.new()
+	nl.text = Together.look_name(id)
+	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nl.clip_text = true
+	nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style(nl, Mk.ui_b if px > 120 else Mk.ui, 26 if px > 120 else 21, AMBER)
+	vb.add_child(nl)
+	var ml := Label.new()
+	ml.text = "지금 모습" if now else ("운영진" if Plush.is_staff(id) else " ")
+	ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ml.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style(ml, Mk.ui, 17, AMBER_DIM)
+	vb.add_child(ml)
+	b.mouse_entered.connect(b.grab_focus)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		act.emit("tg_look:" + id))
+	return b
 
 
 func _gap(h: int) -> void:
