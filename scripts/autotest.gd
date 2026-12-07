@@ -83,6 +83,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await chute()
 	if args.has("v170"):
 		await v170()
+	if args.has("v180"):
+		await v180()
 	if args.has("site17"):
 		await site17()
 	if args.has("eggshot"):
@@ -1386,6 +1388,95 @@ func _cam_shot(at: Vector3, look: Vector3, sname: String, fov := 64.0) -> void:
 	main.hud.root.visible = true
 	c.queue_free()
 	main.cam.make_current()
+
+
+## 1.8.0: 3층 상황실 and its CCTV, 2층 renewal, EPS실, fuse box, dev room, shelf, outside.
+func v180() -> void:
+	var fl: Floors = main.floors
+	var o2 := Floors.O2
+	var o3 := ControlRoom.O3
+	var ob := Floors.OB
+	main._start_walk()
+	await _wait(0.5)
+	# air conditioner zones are independent
+	fl.ac_zone_set(1)
+	fl.ac_press("power")
+	var on2 := fl.ac_on
+	fl.ac_zone_set(0)
+	_check(on2 and not fl.ac_on, "2층 에어컨은 1층과 따로 켜짐")
+	fl.ac_zone_set(1)
+	fl.ac_press("power")
+	fl.ac_zone_set(0)
+	# light switches
+	_check(not fl.lamp_toggle("f2") and fl.lamp_toggle("f2"), "2층 불 스위치 끄고 켜기")
+	# a wall hides prompts behind it: by the fuse box, 내 방 must not show
+	_look(Vector3(-1.45, 0, -3.7), -90.0, 0.0)
+	await _wait(0.3)
+	main._update_focus()
+	_check(main.focus != "myroom", "전기함 앞에서 벽 너머 '내 방'이 안 보임 (%s)" % main.focus)
+	_look(Vector3(-1.5, 0, -3.2), -90.0, 0.0)
+	await _wait(0.3)
+	main._update_focus()
+	_check(main.focus == "fuse", "전기함 바라보면 전기함 안내 (%s)" % main.focus)
+	# 3층
+	fl.ctrl.set_active(true)
+	main.player.global_position = o3 + Vector3(0, 0, 0.6)
+	await _wait(1.5)
+	await _cam_shot(o3 + Vector3(-3.0, 1.65, 2.9), o3 + Vector3(0.2, 1.5, -3.1), "f3_room", 70.0)
+	await _cam_shot(o3 + Vector3(0, 1.45, 1.4), o3 + Vector3(0, 1.75, -3.1), "f3_wall", 70.0)
+	await _cam_shot(o3 + Vector3(2.8, 1.6, -1.0), o3 + Vector3(-3.0, 1.0, 3.0), "f3_back", 70.0)
+	_look(o3 + Vector3(0, 0, 0.35), 0.0)
+	main._enter_inspect("cctv")
+	await _wait(1.6)
+	await _shot("f3_console")
+	fl.ctrl.press("next")
+	fl.ctrl.press("zoom")
+	fl.ctrl.press("l")
+	fl.ctrl.press("l")
+	await _wait(1.0)
+	await _shot("f3_console_cam2")
+	main._set_mode("walk")
+	await _wait(0.4)
+	# 2층
+	await _cam_shot(o2 + Vector3(-1.4, 1.6, 0.6), o2 + Vector3(1.2, 1.0, -2.0), "f2_lounge", 66.0)
+	await _cam_shot(o2 + Vector3(0.0, 1.6, -0.6), o2 + Vector3(1.6, 1.1, 1.85), "f2_machine5", 66.0)
+	await _cam_shot(o2 + Vector3(-1.0, 1.3, 0.8), o2 + Vector3(0.6, 2.7, -4.0), "f2_ceiling", 70.0)
+	await _cam_shot(o2 + Vector3(0.6, 1.6, 0.35), o2 + Vector3(2.65, 1.1, 0.35), "f2_door3", 66.0)
+	await _cam_shot(o2 + Vector3(1.75, 1.45, -6.9), o2 + Vector3(1.75, 1.0, -8.2), "f2_figures", 60.0)
+	await _cam_shot(o2 + Vector3(0.4, 1.6, -4.85), o2 + Vector3(2.25, 1.3, -4.85), "f2_rhythm", 60.0)
+	main.floors.open_door("locker_door")
+	main.arcade.locker(0)
+	await _wait(0.6)
+	await _cam_shot(o2 + Vector3(3.6, 1.5, -7.3), o2 + Vector3(3.6, 1.3, -8.44), "f2_aprons", 66.0)
+	# EPS실 (opened as the admin would)
+	fl.eps_open()
+	await _wait(1.0)
+	await _cam_shot(ob + Vector3(1.8, 1.6, 0.75), ob + Vector3(3.6, 1.2, 0.75), "eps_door", 66.0)
+	await _cam_shot(ob + Vector3(3.3, 1.6, 0.9), ob + Vector3(5.1, 1.2, 0.6), "eps_in", 74.0)
+	await _cam_shot(ob + Vector3(4.5, 1.6, 0.2), ob + Vector3(3.6, 1.0, -0.45), "eps_riser", 74.0)
+	await _cam_shot(ob + Vector3(3.6, 1.5, 0.4), ob + Vector3(4.6, 1.2, 1.95), "eps_hydrant", 74.0)
+	# fuse box, staff door, dev room, shelf, outside
+	fl.fuse_toggle()
+	await _wait(0.8)
+	await _cam_shot(Vector3(-1.7, 1.6, -2.7), Vector3(-0.9, 1.6, -3.2), "fuse_open", 60.0)
+	fl.open_door("staff")
+	await _wait(1.0)
+	await _cam_shot(Vector3(-1.4, 1.6, -2.4), Vector3(-2.55, 1.2, -1.0), "staff_door", 66.0)
+	await _cam_shot(Vector3(-1.9, 1.6, 0.6), Vector3(-2.55, 1.0, -1.2), "staff_door_shop", 66.0)
+	await _cam_shot(ob + Vector3(-5.0, 1.55, 0.6), ob + Vector3(-6.4, 1.4, 0.8), "dev_closet", 66.0)
+	await _cam_shot(ob + Vector3(-5.95, 1.5, 0.75), ob + Vector3(-5.95, 1.45, 1.8), "dev_pockets", 60.0)
+	await _cam_shot(ob + Vector3(-4.3, 1.5, -0.62), ob + Vector3(-3.1, 1.25, -0.62), "dev_switch", 50.0)
+	for t in Plush.in_set("land") + Plush.in_set("sea") + Plush.in_set("egg"):
+		Save.data.owned[t.id] = 1
+	Save.changed.emit()
+	await _wait(0.5)
+	main._enter_inspect("shelf")
+	await _wait(1.4)
+	await _shot("shelf_full")
+	main._set_mode("walk")
+	await _cam_shot(Vector3(2.0, 1.6, -2.85), Vector3(8.0, 2.4, -3.2), "room_window", 64.0)
+	await _cam_shot(Vector3(0.6, 1.6, 3.6), Vector3(-1.0, 0.8, 8.0), "street", 70.0)
+	await _cam_shot(Vector3(3.0, 1.6, 6.4), Vector3(-3.0, 1.2, 5.4), "street_side", 70.0)
 
 
 func v170() -> void:

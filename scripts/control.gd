@@ -1,0 +1,964 @@
+class_name ControlRoom
+extends Node3D
+## 3층 상황실 (1.8). CCTV cameras all round the building, a video wall that shows them live and the
+## operator's console, where one camera at a time can be turned and zoomed. Each camera is a
+## SubViewport with its own Camera3D. While you are on 3층 they are redrawn one per frame; the one
+## on the console is redrawn every frame while you sit at it. Elsewhere none of them draw.
+
+signal note(msg: String)
+
+const O3 := Vector3(80, 0, 0)
+const BASE_FOV := 54.0
+const SMALL := Vector2i(320, 180)
+const BIG := Vector2i(768, 432)
+## [name, kind, mount point, which way the surface faces, looks at, pan range in degrees
+## (0 = fixed), pendant length for ceiling mounts]
+const CAMS := [
+	["1층 매장 입구", "bullet", Vector3(4.6, 2.8, 4.445), Vector3(0, 0, -1), Vector3(0.6, 1.0, 1.4), 60.0],
+	["1층 매장 안쪽", "dome", Vector3(-4.1, 2.72, 2.5), Vector3(0, -1, 0), Vector3(0.8, 0.9, -0.3), 170.0, 0.8],
+	["직원 통로", "dome", Vector3(-1.5, 2.9, -3.55), Vector3(0, -1, 0), Vector3(-1.1, 0.9, -1.3), 170.0],
+	["지하 창고", "bullet", Vector3(-42.998, 2.3, -1.95), Vector3(1, 0, 0), Vector3(-38.6, 0.6, 1.2), 60.0],
+	["2층 쉼터", "turret", Vector3(42.3, 2.8, 2.1), Vector3(0, -1, 0), Vector3(39.0, 0.8, -1.6), 170.0],
+	["2층 놀이방", "dome", Vector3(38.4, 2.8, -8.15), Vector3(0, -1, 0), Vector3(41.0, 0.8, -4.0), 170.0],
+	["경품 카운터", "pinhole", Vector3(41.55, 2.3, -8.448), Vector3(0, 0, 1), Vector3(40.0, 1.0, -6.6), 0.0],
+	["가게 앞 골목", "housing", Vector3(4.3, 2.95, 4.578), Vector3(0, 0, 1), Vector3(-2.5, 0.6, 7.2), 70.0],
+	["골목 전봇대", "bullet", Vector3(-0.045, 2.95, 5.6), Vector3(-1, 0, 0), Vector3(-6.5, 0.5, 6.6), 60.0],
+	["EPS실", "dome", Vector3(-35.3, 2.6, 0.0), Vector3(0, -1, 0), Vector3(-36.8, 0.8, 1.3), 170.0],
+	["3층 상황실", "dome", Vector3(83.4, 3.0, 2.9), Vector3(0, -1, 0), Vector3(80.0, 1.0, -2.0), 170.0],
+]
+const TICKER := "골목 뽑기방 통합 관제 상황실   ·   카메라 %d대 실시간 녹화 중   ·   이상 없음   ·   오늘도 안전한 하루 되세요"
+const FEED_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_back;
+uniform sampler2D feed : source_color, filter_linear;
+uniform float seed = 0.0;
+uniform float lit = 1.15;
+void fragment() {
+	vec3 c = texture(feed, UV).rgb;
+	float l = dot(c, vec3(0.299, 0.587, 0.114));
+	c = mix(vec3(l), c, 0.82);
+	vec2 g = floor(UV * vec2(320.0, 180.0));
+	float n = fract(sin(dot(g + vec2(floor(TIME * 20.0) * 3.17, seed), vec2(12.9898, 78.233))) * 43758.5453);
+	c += (n - 0.5) * 0.04;
+	vec2 d = UV - 0.5;
+	c *= 1.0 - dot(d, d) * 0.4;
+	ALBEDO = c * lit;
+}
+"""
+
+var fl: Floors
+var feeds: Array = []
+var sel := 0
+var active := false
+var ins := false
+var lights_on := true
+var sel_mat: ShaderMaterial
+var _panel_mats: Array = []
+var _panels: Array = []
+var _lamps: Array = []
+var _lamp_mat: StandardMaterial3D
+var _rockers: Array = []
+var _ticker_vp: SubViewport
+var _ticker_l: Label
+var _clock_l: Label3D
+var _blink: Array = []
+var _doors: Dictionary = {}
+var _bars: Array = []
+var _rng := RandomNumberGenerator.new()
+var _next := 0
+var _frame := 0
+var _sec := 0.0
+var _blink_t := 0.0
+static var _sh: Shader
+
+
+static func P(v: Vector3) -> Vector3:
+	return O3 + v
+
+
+func build() -> void:
+	Mk.load_fonts()
+	_rng.seed = 1808
+	for i in CAMS.size():
+		_camera(i)
+		_bars.append(_rng.randf_range(0.3, 0.9))
+	sel_mat = _feed_mat((feeds[0].vp as SubViewport).get_texture(), 99.0)
+	for k in ["status", "map", "rec"]:
+		_panel_mats.append(_panel(k))
+	_room()
+	_wall()
+	_consoles()
+	_rack()
+	_stair_doors()
+	_pole_box()
+
+
+# --- cameras ------------------------------------------------------------------------------
+
+static func _surface(nrm: Vector3) -> Basis:
+	var z := nrm.normalized()
+	var y := Vector3.UP if absf(z.y) < 0.9 else Vector3(0, 0, -1)
+	var x := y.cross(z).normalized()
+	return Basis(x, z.cross(x), z)
+
+
+func _camera(i: int) -> void:
+	var c: Array = CAMS[i]
+	var kind: String = c[1]
+	var at: Vector3 = c[2]
+	var nrm: Vector3 = c[3]
+	var white := Mk.mat(Color("#eceeef"), 0.4)
+	var grey := Mk.mat(Color("#b9bdc2"), 0.4, 0.3)
+	var black := Mk.mat(Color("#141518"), 0.35, 0.2)
+	var lens := Mk.mat(Color("#0b1020"), 0.05, 0.6)
+	var ir := Mk.mat(Color("#3a0d10"), 0.2)
+	var root := Node3D.new()
+	add_child(root)
+	var mn := Node3D.new()
+	mn.position = at
+	mn.basis = _surface(nrm)
+	root.add_child(mn)
+	var head := Node3D.new()
+	root.add_child(head)
+	var lens_off := Vector3(0, 0, -0.07)
+	var tmin := -60.0
+	var tmax := 10.0
+	match kind:
+		"dome":
+			var drop: float = c[6] if c.size() > 6 else 0.0
+			if drop > 0.0:
+				Mk.cyl(mn, 0.018, drop, Vector3(0, 0, -drop / 2.0), white, Vector3(90, 0, 0), -1.0, 12)
+				Mk.cyl(mn, 0.076, 0.02, Vector3(0, 0, -0.01), white, Vector3(90, 0, 0), -1.0, 28)
+			Mk.cyl(mn, 0.078, 0.045, Vector3(0, 0, 0.0225), white, Vector3(90, 0, 0), -1.0, 32)
+			Mk.cyl(mn, 0.07, 0.006, Vector3(0, 0, 0.046), grey, Vector3(90, 0, 0), -1.0, 32)
+			Mk.sph(mn, 0.062, Vector3(0, 0, 0.045), Mk.glass(Color(0.06, 0.06, 0.08, 0.62)), Vector3.ONE, 24)
+			head.position = at + mn.basis * Vector3(0, 0, 0.06)
+			Mk.sph(head, 0.03, Vector3.ZERO, black, Vector3.ONE, 16)
+			Mk.cyl(head, 0.016, 0.022, Vector3(0, 0, -0.028), black, Vector3(90, 0, 0), -1.0, 16)
+			Mk.cyl(head, 0.011, 0.002, Vector3(0, 0, -0.04), lens, Vector3(90, 0, 0), -1.0, 16)
+			lens_off = Vector3(0, 0, -0.08)
+			tmin = -88.0
+			tmax = -3.0
+		"turret":
+			Mk.cyl(mn, 0.072, 0.022, Vector3(0, 0, 0.011), white, Vector3(90, 0, 0), -1.0, 32)
+			Mk.cyl(mn, 0.066, 0.03, Vector3(0, 0, 0.037), white, Vector3(90, 0, 0), -1.0, 32)
+			head.position = at + mn.basis * Vector3(0, 0, 0.068)
+			Mk.sph(head, 0.046, Vector3.ZERO, Mk.mat(Color("#e4e6e8"), 0.35), Vector3.ONE, 22)
+			Mk.cyl(head, 0.033, 0.014, Vector3(0, 0, -0.04), black, Vector3(90, 0, 0), -1.0, 22)
+			Mk.cyl(head, 0.017, 0.003, Vector3(0, 0, -0.048), lens, Vector3(90, 0, 0), -1.0, 18)
+			for k in 6:
+				var a := TAU * k / 6.0
+				Mk.sph(head, 0.0035, Vector3(cos(a) * 0.025, sin(a) * 0.025, -0.0475), ir, Vector3.ONE, 6)
+			lens_off = Vector3(0, 0, -0.065)
+			tmin = -88.0
+			tmax = 0.0
+		"bullet":
+			Mk.cyl(mn, 0.042, 0.012, Vector3(0, 0, 0.006), white, Vector3(90, 0, 0), -1.0, 24)
+			Mk.cyl(mn, 0.012, 0.12, Vector3(0, 0, 0.07), white, Vector3(90, 0, 0), -1.0, 12)
+			Mk.sph(mn, 0.018, Vector3(0, 0, 0.135), grey, Vector3.ONE, 12)
+			head.position = at + mn.basis * Vector3(0, 0, 0.135)
+			Mk.box(head, Vector3(0.02, 0.03, 0.02), Vector3(0, 0.02, 0), white)
+			Mk.cyl(head, 0.034, 0.21, Vector3(0, 0.052, -0.05), white, Vector3(90, 0, 0), -1.0, 24)
+			Mk.box(head, Vector3(0.082, 0.005, 0.25), Vector3(0, 0.09, -0.065), white)
+			Mk.cyl(head, 0.031, 0.008, Vector3(0, 0.052, -0.156), black, Vector3(90, 0, 0), -1.0, 24)
+			Mk.cyl(head, 0.013, 0.003, Vector3(0, 0.052, -0.161), lens, Vector3(90, 0, 0), -1.0, 18)
+			for k in 6:
+				var a := TAU * k / 6.0 + 0.5
+				Mk.sph(head, 0.003, Vector3(cos(a) * 0.022, 0.052 + sin(a) * 0.022, -0.1605), ir, Vector3.ONE, 6)
+			lens_off = Vector3(0, 0.052, -0.17)
+			tmin = -70.0
+		"housing":
+			Mk.box(mn, Vector3(0.07, 0.12, 0.012), Vector3(0, 0, 0.006), grey)
+			Mk.box(mn, Vector3(0.03, 0.03, 0.24), Vector3(0, -0.02, 0.13), grey)
+			Mk.box(mn, Vector3(0.026, 0.06, 0.026), Vector3(0, 0.0, 0.24), grey)
+			Mk.sph(mn, 0.016, Vector3(0, 0.035, 0.24), grey, Vector3.ONE, 12)
+			head.position = at + mn.basis * Vector3(0, 0.035, 0.24)
+			Mk.box(head, Vector3(0.03, 0.025, 0.05), Vector3(0, 0.018, 0), grey)
+			Mk.box(head, Vector3(0.1, 0.09, 0.3), Vector3(0, 0.075, -0.06), Mk.mat(Color("#d9dcdf"), 0.45))
+			Mk.box(head, Vector3(0.13, 0.008, 0.36), Vector3(0, 0.124, -0.08), white)
+			Mk.box(head, Vector3(0.084, 0.072, 0.004), Vector3(0, 0.075, -0.211), black)
+			Mk.cyl(head, 0.022, 0.004, Vector3(0, 0.075, -0.213), lens, Vector3(90, 0, 0), -1.0, 20)
+			Mk.cyl(head, 0.007, 0.03, Vector3(0, 0.06, 0.1), black, Vector3(90, 0, 0), -1.0, 10)
+			lens_off = Vector3(0, 0.075, -0.225)
+		"pinhole":
+			Mk.box(mn, Vector3(0.034, 0.034, 0.004), Vector3(0, 0, 0.002), Mk.mat(Color("#2b2c30"), 0.5))
+			Mk.cyl(mn, 0.0045, 0.006, Vector3(0, 0, 0.007), black, Vector3(90, 0, 0), -1.0, 12)
+			Mk.sph(mn, 0.0028, Vector3(0, 0, 0.0095), lens, Vector3.ONE, 8)
+			head.position = at + mn.basis * Vector3(0, 0, 0.012)
+			lens_off = Vector3(0, 0, -0.01)
+			tmin = -45.0
+			tmax = 5.0
+	if at.z > 4.5 and absf(at.x) < 20.0:
+		fl._layer_all(root)
+	var dir := ((c[4] as Vector3) - head.position).normalized()
+	# the feed
+	var vp := SubViewport.new()
+	vp.size = SMALL
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	vp.positional_shadow_atlas_size = 0
+	vp.mesh_lod_threshold = 4.0
+	add_child(vp)
+	var cam := Camera3D.new()
+	cam.near = 0.02
+	cam.far = 30.0
+	vp.add_child(cam)
+	cam.current = true
+	var ov := Control.new()
+	ov.size = Vector2(SMALL)
+	ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vp.add_child(ov)
+	_osd(ov, "CAM %02d  %s" % [i + 1, c[0]], Vector2(8, 5), HORIZONTAL_ALIGNMENT_LEFT, Color.WHITE)
+	var tl := _osd(ov, "", Vector2(8, 5), HORIZONTAL_ALIGNMENT_RIGHT, Color.WHITE)
+	var rec := _osd(ov, "● REC", Vector2(8, 156), HORIZONTAL_ALIGNMENT_LEFT, Color("#ff5a4a"))
+	var pz := _osd(ov, "", Vector2(8, 156), HORIZONTAL_ALIGNMENT_RIGHT, Color("#ffd65a"))
+	var f := {"vp": vp, "cam": cam, "ov": ov, "head": head, "lens": lens_off, "tl": tl, "rec": rec, "pz": pz,
+		"yaw0": atan2(-dir.x, -dir.z), "pan": 0.0, "tilt0": rad_to_deg(asin(clampf(dir.y, -1.0, 1.0))), "zoom": 1,
+		"tmin": tmin, "tmax": tmax, "range": float(c[5])}
+	f.tilt = f.tilt0
+	f.mat = _feed_mat(vp.get_texture(), float(i) * 7.3)
+	feeds.append(f)
+	_aim(i)
+
+
+func _osd(par: Control, text: String, pos: Vector2, al: HorizontalAlignment, col: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.position = pos
+	l.size = Vector2(304, 18)
+	l.horizontal_alignment = al
+	l.add_theme_font_override("font", Mk.dot_b if Mk.dot_b != null else Mk.ui)
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("outline_size", 4)
+	par.add_child(l)
+	return l
+
+
+func _feed_mat(tex: Texture2D, seed: float) -> ShaderMaterial:
+	if _sh == null:
+		_sh = Shader.new()
+		_sh.code = FEED_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = _sh
+	m.set_shader_parameter("feed", tex)
+	m.set_shader_parameter("seed", seed)
+	return m
+
+
+## Points camera i where its pan and tilt say, and its feed with it.
+func _aim(i: int) -> void:
+	var f: Dictionary = feeds[i]
+	var b := Basis.from_euler(Vector3(deg_to_rad(float(f.tilt)), float(f.yaw0) + deg_to_rad(float(f.pan)), 0.0))
+	var head: Node3D = f.head
+	head.basis = b
+	var cam: Camera3D = f.cam
+	cam.global_transform = Transform3D(b, head.position + b * (f.lens as Vector3))
+	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(BASE_FOV) / 2.0) / float(f.zoom)))
+	var pz: Label = f.pz
+	if ins and i == sel:
+		if float(f.range) <= 0.0:
+			pz.text = "고정 카메라  ×%d" % int(f.zoom)
+		else:
+			pz.text = "좌우 %+d°  상하 %d°  ×%d" % [roundi(float(f.pan)), roundi(float(f.tilt)), int(f.zoom)]
+	else:
+		pz.text = ""
+
+
+func _turn(dp: float, dt: float) -> bool:
+	var f: Dictionary = feeds[sel]
+	var r: float = f.range
+	if r <= 0.0:
+		return false
+	f.pan = clampf(float(f.pan) + dp, -r, r)
+	f.tilt = clampf(float(f.tilt) + dt, float(f.tmin), float(f.tmax))
+	_aim(sel)
+	return true
+
+
+func select(i: int) -> void:
+	var old := sel
+	sel = posmod(i, feeds.size())
+	sel_mat.set_shader_parameter("feed", (feeds[sel].vp as SubViewport).get_texture())
+	_size(old)
+	_size(sel)
+	_aim(old)
+	_aim(sel)
+	Sfx.play("click")
+	_redraw_panels()
+
+
+func _size(i: int) -> void:
+	var f: Dictionary = feeds[i]
+	var vp: SubViewport = f.vp
+	var ov: Control = f.ov
+	if ins and i == sel:
+		vp.size = BIG
+		ov.scale = Vector2.ONE * (float(BIG.x) / SMALL.x)
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	else:
+		vp.size = SMALL
+		ov.scale = Vector2.ONE
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE if active else SubViewport.UPDATE_DISABLED
+
+
+# --- what main.gd calls ---------------------------------------------------------------------
+
+## You came up to 3층 or left it: the feeds only draw while you are here.
+func set_active(on: bool) -> void:
+	if on == active:
+		return
+	active = on
+	for f in feeds:
+		(f.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE if on else SubViewport.UPDATE_DISABLED
+	_ticker_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if on:
+		_tick_second()
+
+
+func on_mode(m: String, what: String) -> void:
+	var was := ins
+	ins = m == "inspect" and what == "cctv"
+	if ins != was:
+		_size(sel)
+		_aim(sel)
+
+
+func keys(pad: bool) -> Array:
+	var out: Array = [[["←", "↑", "↓", "→"], "방향 돌리기", ""], [["A"] if pad else ["E"], "다음 카메라", "cc_next"], [["LB"] if pad else ["PgUp"], "이전 카메라", "cc_prev"], [["Y"] if pad else ["C"], "확대", "cc_zoom"]]
+	if not pad:
+		out.append([["F"], "처음 방향", "cc_home"])
+	out.append([["B"] if pad else ["Q"], "돌아가기", "back"])
+	return out
+
+
+func touch_buttons() -> Array:
+	return [["cc_prev", "◀ 카메라"], ["cc_next", "카메라 ▶"], ["cc_l", "←"], ["cc_r", "→"], ["cc_u", "↑"], ["cc_d", "↓"], ["cc_zoom", "확대"], ["back", "돌아가기"]]
+
+
+## Keys at the console. True when the key was used here.
+func input(e: InputEvent) -> bool:
+	for p in [["use", "next"], ["page_next", "next"], ["page_prev", "prev"], ["view", "zoom"], ["take", "home"]]:
+		if e.is_action_pressed(p[0]):
+			press(p[1])
+			return true
+	for a in ["m_left", "m_right", "m_fwd", "m_back"]:
+		if e.is_action_pressed(a):
+			if float(feeds[sel].range) <= 0.0:
+				note.emit("이 카메라는 방향을 바꿀 수 없어요")
+			return true
+		if e.is_action_released(a):
+			return true
+	return false
+
+
+func press(k: String) -> void:
+	var f: Dictionary = feeds[sel]
+	match k:
+		"next":
+			select(sel + 1)
+		"prev":
+			select(sel - 1)
+		"zoom":
+			f.zoom = int(f.zoom) % 4 + 1
+			_aim(sel)
+			Sfx.play("click", -6.0, 1.3)
+		"home":
+			f.pan = 0.0
+			f.tilt = f.tilt0
+			f.zoom = 1
+			_aim(sel)
+			Sfx.play("click", -6.0, 0.9)
+		"l", "r", "u", "d":
+			var dp := {"l": 10.0, "r": -10.0}.get(k, 0.0) as float
+			var dt := {"u": 6.0, "d": -6.0}.get(k, 0.0) as float
+			if not _turn(dp / float(f.zoom), dt / float(f.zoom)):
+				note.emit("이 카메라는 방향을 바꿀 수 없어요")
+
+
+func toggle_lights() -> bool:
+	lights_on = not lights_on
+	_lamp_mat.emission_enabled = lights_on
+	_lamp_mat.albedo_color = Color("#fff6e6") if lights_on else Color("#bdbab2")
+	for l in _lamps:
+		(l as Light3D).visible = lights_on
+	for r in _rockers:
+		(r as Node3D).rotation_degrees.x = 0.0 if lights_on else 5.0
+	Sfx.play("click")
+	return lights_on
+
+
+## Opens a stair door, and closes it again once you have gone through.
+func door_go(id: String) -> void:
+	var d: Array = _doors[id]
+	var pv: Node3D = d[0]
+	var r: float = d[1]
+	Sfx.play("door")
+	var tw := create_tween()
+	tw.tween_property(pv, "rotation_degrees:y", r + 80.0, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_interval(1.5)
+	tw.tween_property(pv, "rotation_degrees:y", r, 0.6).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+
+
+func _process(dt: float) -> void:
+	if not active:
+		return
+	_frame += 1
+	if not ins or _frame % 2 == 0:
+		var k := _next % feeds.size()
+		_next += 1
+		if not (ins and k == sel):
+			(feeds[k].vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+	if ins:
+		var h := Input.get_axis("m_left", "m_right")
+		var v := Input.get_axis("m_back", "m_fwd")
+		if absf(h) > 0.15 or absf(v) > 0.15:
+			var z := float(feeds[sel].zoom)
+			_turn(-h * 40.0 * dt / z, v * 28.0 * dt / z)
+	_ticker_l.position.x -= dt * 110.0
+	if _ticker_l.position.x < -_ticker_l.size.x:
+		_ticker_l.position.x = 1024.0
+	_sec -= dt
+	if _sec <= 0.0:
+		_sec = 1.0
+		_tick_second()
+	_blink_t -= dt
+	if _blink_t <= 0.0:
+		_blink_t = 0.12
+		for m in _blink:
+			(m as StandardMaterial3D).emission_energy_multiplier = 2.6 if _rng.randf() > 0.35 else 0.15
+
+
+static func _now() -> String:
+	var d := Time.get_datetime_dict_from_system()
+	return "%04d-%02d-%02d %02d:%02d:%02d" % [d.year, d.month, d.day, d.hour, d.minute, d.second]
+
+
+func _tick_second() -> void:
+	var t := _now()
+	var on := int(Time.get_ticks_msec() / 1000) % 2 == 0
+	for f in feeds:
+		(f.tl as Label).text = t
+		(f.rec as Label).visible = on
+	if _clock_l != null:
+		_clock_l.text = t.substr(11)
+	for i in _bars.size():
+		_bars[i] = clampf(float(_bars[i]) + _rng.randf_range(-0.08, 0.08), 0.2, 0.95)
+	_redraw_panels()
+
+
+func _redraw_panels() -> void:
+	for p in _panels:
+		(p[1] as Control).queue_redraw()
+		(p[0] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+# --- the info tiles on the wall ---------------------------------------------------------------
+
+func _panel(kind: String) -> Material:
+	var vp := SubViewport.new()
+	vp.size = SMALL
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(vp)
+	var cv := Control.new()
+	cv.size = Vector2(SMALL)
+	vp.add_child(cv)
+	cv.draw.connect(_draw_panel.bind(cv, kind))
+	_panels.append([vp, cv])
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = vp.get_texture()
+	return m
+
+
+func _draw_panel(cv: Control, kind: String) -> void:
+	var f: Font = Mk.dot_b if Mk.dot_b != null else Mk.ui
+	var txt := Color("#d6e2ee")
+	var ok := Color("#3ddc84")
+	var hi := Color("#ffd65a")
+	cv.draw_rect(Rect2(0, 0, 320, 180), Color("#0c1520"))
+	cv.draw_rect(Rect2(0, 0, 320, 20), Color("#17324a"))
+	var title: String = {"status": "관제 현황", "map": "건물 배치도", "rec": "녹화 · 저장 공간"}[kind]
+	cv.draw_string(f, Vector2(8, 15), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e8f1fa"))
+	cv.draw_string(f, Vector2(8, 15), _now().substr(11), HORIZONTAL_ALIGNMENT_RIGHT, 304, 12, Color("#9cc3e6"))
+	match kind:
+		"status":
+			for i in CAMS.size():
+				var y := 33.0 + i * 13.0
+				cv.draw_circle(Vector2(13, y - 4), 3.0, ok)
+				cv.draw_string(f, Vector2(21, y), "CAM %02d  %s" % [i + 1, CAMS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, hi if i == sel else txt)
+				cv.draw_string(f, Vector2(8, y), "녹화 중", HORIZONTAL_ALIGNMENT_RIGHT, 304, 11, ok)
+		"map":
+			var names := ["3층", "2층", "1층", "지하"]
+			for b in 4:
+				var y0 := 26.0 + b * 38.0
+				cv.draw_rect(Rect2(40, y0, 204, 32), Color("#2a5a80"), false, 1.0)
+				cv.draw_string(f, Vector2(8, y0 + 20), names[b], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9cc3e6"))
+			cv.draw_rect(Rect2(250, 102, 62, 32), Color("#3c6a38"), false, 1.0)
+			cv.draw_string(f, Vector2(254, 98), "골목", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9cc3e6"))
+			for i in CAMS.size():
+				var p: Vector3 = CAMS[i][2]
+				var b := 0 if p.x > 60.0 else (1 if p.x > 20.0 else (2 if p.x > -20.0 else 3))
+				var lx: float = p.x - [80.0, 40.0, 0.0, -40.0][b]
+				var y0 := 26.0 + b * 38.0
+				var pt: Vector2
+				if b == 2 and p.z > 4.5:
+					pt = Vector2(258.0 + clampf((lx + 5.0) / 10.0, 0.0, 1.0) * 46.0, y0 + 16.0)
+				else:
+					pt = Vector2(46.0 + clampf((p.z + 9.0) / 14.0, 0.0, 1.0) * 190.0, y0 + 5.0 + clampf((lx + 5.0) / 10.0, 0.0, 1.0) * 22.0)
+				cv.draw_circle(pt, 4.0 if i == sel else 3.0, hi if i == sel else ok)
+				cv.draw_string(f, pt + Vector2(5, 4), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, txt)
+		"rec":
+			for i in _bars.size():
+				var x := 14.0 + i * 27.0
+				var h := float(_bars[i]) * 92.0
+				cv.draw_rect(Rect2(x, 128.0 - h, 16, h), hi if i == sel else Color("#e0b84a"))
+				cv.draw_string(f, Vector2(x, 142), "%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, txt)
+			cv.draw_rect(Rect2(10, 152, 300, 12), Color("#1d3a55"))
+			cv.draw_rect(Rect2(10, 152, 300 * 0.63, 12), Color("#4aa3ff"))
+			cv.draw_string(f, Vector2(10, 176), "저장 공간 63%  ·  30일 보관", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
+
+
+func _mat_for(k: int) -> Material:
+	if k >= 0:
+		return feeds[k].mat
+	if k == -1:
+		return sel_mat
+	return _panel_mats[-k - 2]
+
+
+func _screen(par: Node3D, size: Vector2, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = pos
+	mi.rotation_degrees = rot
+	par.add_child(mi)
+	return mi
+
+
+# --- the room ---------------------------------------------------------------------------------
+
+func _room() -> void:
+	var wall := Mk.mat(Color("#d9d5cc"), 0.85)
+	var back := Mk.mat(Color("#b9ad97"), 0.8)
+	var base := Mk.mat(Color("#3a3d42"), 0.6)
+	var white := Mk.mat(Color("#f0efea"), 0.7)
+	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
+	var flm := Mk.tex_mat(Mk.tiles(Color("#3d434b"), Color("#383d45"), Color("#2c3036")), 0.95, Vector3(8, 7, 1))
+	Mk.box(self, Vector3(8.0, 0.02, 7.0), P(Vector3(0, -0.01, 0)), flm)
+	Mk.box(self, Vector3(0.1, 3.2, 7.2), P(Vector3(-4.05, 1.6, 0)), wall)
+	Mk.box(self, Vector3(0.1, 3.2, 7.2), P(Vector3(4.05, 1.6, 0)), wall)
+	Mk.box(self, Vector3(8.2, 3.2, 0.1), P(Vector3(0, 1.6, -3.55)), back)
+	Mk.box(self, Vector3(6.0, 2.3, 0.02), P(Vector3(0, 1.55, -3.49)), Mk.mat(Color("#1d2024"), 0.8))
+	# front wall with the stair door (x -3.45..-2.55)
+	Mk.box(self, Vector3(0.65, 3.2, 0.1), P(Vector3(-3.775, 1.6, 3.55)), wall)
+	Mk.box(self, Vector3(6.65, 3.2, 0.1), P(Vector3(0.775, 1.6, 3.55)), wall)
+	Mk.box(self, Vector3(0.9, 1.1, 0.1), P(Vector3(-3.0, 2.65, 3.55)), wall)
+	for x in [-3.425, -2.575]:
+		Mk.box(self, Vector3(0.05, 2.1, 0.1), P(Vector3(x, 1.05, 3.55)), trim)
+	for x in [-3.485, -2.515]:
+		Mk.box(self, Vector3(0.07, 2.17, 0.02), P(Vector3(x, 1.085, 3.49)), trim)
+	Mk.box(self, Vector3(1.04, 0.07, 0.02), P(Vector3(-3.0, 2.135, 3.49)), trim)
+	for p in [[Vector3(0.02, 0.1, 7.0), Vector3(-3.99, 0.05, 0)], [Vector3(0.02, 0.1, 7.0), Vector3(3.99, 0.05, 0)], [Vector3(0.53, 0.1, 0.02), Vector3(-3.735, 0.05, 3.49)], [Vector3(6.43, 0.1, 0.02), Vector3(0.735, 0.05, 3.49)]]:
+		Mk.box(self, p[0], P(p[1]), base)
+	# ceiling: slab, a dropped grid with downlights, and a lower band over the wall with a green cove
+	Mk.box(self, Vector3(8.2, 0.06, 7.2), P(Vector3(0, 3.23, 0)), Mk.mat(Color("#1b1e24"), 0.9))
+	var ct := Mk.tex_mat(Mk.tiles(Color("#efeee9"), Color("#ebeae4"), Color("#c3c4c0")), 0.85, Vector3(13, 10, 1))
+	Mk.box(self, Vector3(8.0, 0.02, 6.12), P(Vector3(0, 3.0, 0.44)), ct)
+	Mk.box(self, Vector3(8.0, 0.02, 0.75), P(Vector3(0, 2.86, -3.125)), white)
+	Mk.box(self, Vector3(8.0, 0.16, 0.02), P(Vector3(0, 2.93, -2.75)), white)
+	Mk.box(self, Vector3(7.8, 0.02, 0.04), P(Vector3(0, 3.06, -2.69)), Mk.glow(Color("#5fe08e"), 2.2))
+	for x in [-2.4, 0.0, 2.4]:
+		var g := OmniLight3D.new()
+		g.position = P(Vector3(x, 3.08, -2.68))
+		g.omni_range = 1.4
+		g.light_energy = 0.5
+		g.light_color = Color("#6be38f")
+		add_child(g)
+	_lamp_mat = Mk.glow(Color("#fff6e6"), 3.0).duplicate()
+	var rim := Mk.mat(Color("#f4f4f2"), 0.4)
+	for x in [-3.0, -1.0, 1.0, 3.0]:
+		for z in [-2.0, 0.0, 2.0]:
+			Mk.cyl(self, 0.085, 0.01, P(Vector3(x, 2.988, z)), rim, Vector3.ZERO, -1.0, 24)
+			Mk.cyl(self, 0.066, 0.004, P(Vector3(x, 2.982, z)), _lamp_mat, Vector3.ZERO, -1.0, 24)
+	for x in [-3.0, -1.0, 1.0, 3.0]:
+		Mk.cyl(self, 0.06, 0.004, P(Vector3(x, 2.856, -3.15)), _lamp_mat, Vector3.ZERO, -1.0, 20)
+	for p in [Vector3(-2.0, 2.7, -1.0), Vector3(2.0, 2.7, -1.0), Vector3(-2.0, 2.7, 2.0), Vector3(2.0, 2.7, 2.0)]:
+		var om := OmniLight3D.new()
+		om.position = P(p)
+		om.omni_range = 4.8
+		om.light_energy = 0.6
+		om.light_color = Color(1.0, 0.95, 0.88)
+		add_child(om)
+		_lamps.append(om)
+	var grille := Mk.mat(Color("#dcdcd8"), 0.5)
+	for z in [-1.0, 1.0]:
+		Mk.box(self, Vector3(0.5, 0.01, 0.5), P(Vector3(0, 2.986, z)), grille)
+		Mk.box(self, Vector3(0.38, 0.012, 0.38), P(Vector3(0, 2.984, z)), Mk.mat(Color("#8f9295"), 0.6))
+		Mk.box(self, Vector3(0.26, 0.014, 0.26), P(Vector3(0, 2.982, z)), grille)
+	Mk.cyl(self, 0.055, 0.03, P(Vector3(-2.0, 2.975, 1.0)), white, Vector3.ZERO, -1.0, 24)
+	Mk.sph(self, 0.004, P(Vector3(-1.97, 2.958, 1.0)), Mk.glow(Color("#ff3b30"), 2.0), Vector3.ONE, 6)
+	Mk.cyl(self, 0.1, 0.008, P(Vector3(2.0, 2.985, 1.0)), Mk.tex_mat(Mk.dots(Color("#ececea"), Color("#8b8d90")), 0.6, Vector3(3, 3, 1)), Vector3.ZERO, -1.0, 28)
+	var brass := Mk.mat(Color("#c9a24a"), 0.3, 0.8)
+	for p in [Vector3(-2.0, 2.99, -1.0), Vector3(2.0, 2.99, 0.0), Vector3(-1.0, 2.99, 2.6), Vector3(1.2, 2.99, 2.6)]:
+		fl._sprinkler(P(p), brass)
+	Mk.probe(self, P(Vector3(0, 1.5, 0)), Vector3(8.0, 3.0, 7.0))
+	# left wall: duty board; right wall: a map of the alley; the light switch by the door
+	var frame := Mk.mat(Color("#b8bcc0"), 0.3, 0.7)
+	Mk.box(self, Vector3(0.02, 0.9, 1.3), P(Vector3(-3.985, 1.5, 1.4)), Mk.mat(Color("#f7f7f4"), 0.25))
+	for y in [1.05, 1.95]:
+		Mk.box(self, Vector3(0.03, 0.025, 1.34), P(Vector3(-3.98, y, 1.4)), frame)
+	for z in [0.75, 2.05]:
+		Mk.box(self, Vector3(0.03, 0.92, 0.025), P(Vector3(-3.98, 1.5, z)), frame)
+	Mk.box(self, Vector3(0.07, 0.02, 0.6), P(Vector3(-3.95, 1.03, 1.4)), frame)
+	for k in 3:
+		Mk.cyl(self, 0.008, 0.12, P(Vector3(-3.95, 1.05, 1.2 + k * 0.08)), Mk.mat([Color("#1d4fd6"), Color("#d6331d"), Color("#1d1f23")][k], 0.5), Vector3(90, 0, 0), -1.0, 10)
+	var ink := Color("#1d2a6b")
+	fl._text(self, "근무 일지", P(Vector3(-3.972, 1.84, 1.4)), 72, ink, Mk.font_hand, 0.0011, 90.0)
+	fl._text(self, "주간  1조   ·   야간  2조\n카메라 %d대 녹화 확인\n매월 첫째 주 정기 점검\n이상 있으면 바로 무전" % CAMS.size(), P(Vector3(-3.972, 1.48, 1.4)), 52, ink, Mk.font_hand, 0.0011, 90.0)
+	Mk.box(self, Vector3(0.02, 0.62, 0.92), P(Vector3(3.985, 1.55, -0.4)), Mk.mat(Color("#f4f1e6"), 0.6))
+	Mk.box(self, Vector3(0.024, 0.64, 0.94), P(Vector3(3.99, 1.55, -0.4)), frame)
+	fl._text(self, "관할 구역 안내", P(Vector3(3.972, 1.78, -0.4)), 60, Color("#2b2723"), Mk.font_b, 0.0009, -90.0)
+	var streets := Mk.mat(Color("#d9cfb4"), 0.8)
+	Mk.box(self, Vector3(0.004, 0.05, 0.8), P(Vector3(3.973, 1.5, -0.4)), streets)
+	Mk.box(self, Vector3(0.004, 0.42, 0.05), P(Vector3(3.973, 1.5, -0.55)), streets)
+	Mk.box(self, Vector3(0.004, 0.3, 0.04), P(Vector3(3.973, 1.45, -0.15)), streets)
+	for p in [Vector2(1.58, -0.7), Vector2(1.62, -0.3), Vector2(1.38, -0.5), Vector2(1.42, -0.2), Vector2(1.66, -0.08)]:
+		Mk.sph(self, 0.012, P(Vector3(3.972, p.x, p.y)), Mk.mat(Color("#c8323d"), 0.5), Vector3(0.4, 1, 1), 8)
+	_rockers = fl._plate(P(Vector3(-3.75, 1.25, 3.5)), "switch1", 0.0)
+	fl._usable("sw_f3", Vector3(0.1, 0.14, 0.06), P(Vector3(-3.75, 1.25, 3.47)))
+	fl._extinguisher(P(Vector3(-2.2, 0, 3.32)))
+	fl._block(Vector3(0.3, 1.0, 0.3), P(Vector3(-2.2, 0.5, 3.32)))
+	for b in [[Vector3(0.2, 3.2, 7.4), Vector3(-4.05, 1.6, 0)], [Vector3(0.2, 3.2, 7.4), Vector3(4.05, 1.6, 0)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, -3.55)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, 3.55)]]:
+		fl._block(b[0], P(b[1]))
+
+
+## The video wall: three panels of 2 × 3 screens, the side ones turned in, the middle top four
+## one big picture of the camera on the console, a scrolling sign above.
+func _wall() -> void:
+	var W := 0.88
+	var H := 0.495
+	var bez := Mk.mat(Color("#0b0c0e"), 0.5, 0.2)
+	var frame := Mk.mat(Color("#2b2e33"), 0.6, 0.3)
+	var cab := Mk.mat(Color("#25282d"), 0.7)
+	var segs: Array = []
+	for s in 3:
+		var n := Node3D.new()
+		n.position = P(Vector3([-0.88, 0.0, 0.88][s], 0, -3.3))
+		n.rotation_degrees.y = [14.0, 0.0, -14.0][s]
+		add_child(n)
+		segs.append(n)
+		var cx: float = [-0.88, 0.0, 0.88][s]
+		Mk.box(n, Vector3(1.76, 0.94, 0.42), Vector3(cx, 0.47, -0.12), cab)
+		Mk.box(n, Vector3(1.78, 0.02, 0.44), Vector3(cx, 0.95, -0.12), frame)
+		Mk.box(n, Vector3(1.78, H * 3.0 + 0.03, 0.12), Vector3(cx, 0.95 + H * 1.5, -0.08), frame)
+		for k in 6:
+			Mk.box(n, Vector3(0.2, 0.012, 0.004), Vector3(cx - 0.6 + k * 0.24, 0.72, 0.092), Mk.mat(Color("#121316"), 0.8))
+		Mk.box(n, Vector3(1.78, 0.17, 0.08), Vector3(cx, 2.56, -0.04), bez if s == 1 else frame)
+	var lx := [-1.32, -0.44, -0.44, 0.44, 0.44, 1.32]
+	var order := [0, 1, 4, 5, 2, 3, 7, 8, 9, -2, -3, 10, 6, -4]
+	var slot := 0
+	for r in 3:
+		for col in 6:
+			if r < 2 and (col == 2 or col == 3):
+				continue
+			var s := 0 if col < 2 else (1 if col < 4 else 2)
+			var y := 0.95 + H * (2.5 - r)
+			Mk.box(segs[s], Vector3(W - 0.003, H - 0.003, 0.05), Vector3(lx[col], y, -0.025), bez)
+			_screen(segs[s], Vector2(W - 0.014, H - 0.014), Vector3(lx[col], y, 0.0015), _mat_for(order[slot]))
+			slot += 1
+	Mk.box(segs[1], Vector3(W * 2.0 - 0.003, H * 2.0 - 0.003, 0.05), Vector3(0, 0.95 + H * 2.0, -0.025), bez)
+	_screen(segs[1], Vector2(W * 2.0 - 0.014, H * 2.0 - 0.014), Vector3(0, 0.95 + H * 2.0, 0.0015), sel_mat)
+	# the scrolling sign
+	_ticker_vp = SubViewport.new()
+	_ticker_vp.size = Vector2i(1024, 68)
+	_ticker_vp.disable_3d = true
+	_ticker_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_ticker_vp)
+	var bg := ColorRect.new()
+	bg.color = Color("#050505")
+	bg.size = Vector2(1024, 68)
+	_ticker_vp.add_child(bg)
+	_ticker_l = Label.new()
+	_ticker_l.text = TICKER % CAMS.size()
+	_ticker_l.position = Vector2(40, 6)
+	_ticker_l.add_theme_font_override("font", Mk.dot_b if Mk.dot_b != null else Mk.ui)
+	_ticker_l.add_theme_font_size_override("font_size", 46)
+	_ticker_l.add_theme_color_override("font_color", Color("#ff9a2a"))
+	_ticker_vp.add_child(_ticker_l)
+	var tm := StandardMaterial3D.new()
+	tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tm.albedo_texture = _ticker_vp.get_texture()
+	_screen(segs[1], Vector2(1.74, 0.115), Vector3(0, 2.56, 0.0015), tm)
+	Mk.label(segs[0], "골목 뽑기방 상황실", Vector3(-0.88, 2.56, 0.002), 64, Color("#e8ecef"), Mk.font_b, 0.0012)
+	_clock_l = Mk.label(segs[2], "00:00:00", Vector3(0.88, 2.56, 0.002), 90, Color("#ff5a3a"), Mk.dot_b, 0.0012)
+	_clock_l.shaded = false
+	fl._block(Vector3(5.6, 2.7, 0.75), P(Vector3(0, 1.35, -3.12)))
+
+
+func _consoles() -> void:
+	for c in [[Vector3(-1.66, 0, -0.46), -10.0, [3, 4, 5], false], [Vector3(0, 0, -0.6), 0.0, [0, -1, 1], true],
+			[Vector3(1.66, 0, -0.46), 10.0, [7, 8, 9], false], [Vector3(-0.85, 0, 1.75), -5.0, [10, 2, 6], false],
+			[Vector3(0.85, 0, 1.75), 5.0, [-2, -3, -4], false]]:
+		_console(c[0], c[1], c[2], c[3])
+	fl._usable("cctv", Vector3(1.0, 0.5, 0.4), P(Vector3(0, 1.12, -0.86)))
+
+
+func _console(pos: Vector3, rot: float, mons: Array, main_desk: bool) -> void:
+	var n := Node3D.new()
+	n.position = P(pos)
+	n.rotation_degrees.y = rot
+	add_child(n)
+	var top := Mk.mat(Color("#34373d"), 0.55)
+	var side := Mk.mat(Color("#c3c7cc"), 0.6, 0.1)
+	var blk := Mk.mat(Color("#141518"), 0.4, 0.2)
+	var alu := Mk.mat(Color("#8d9196"), 0.35, 0.6)
+	Mk.box(n, Vector3(1.5, 0.035, 0.8), Vector3(0, 0.7425, 0), top)
+	Mk.cyl(n, 0.019, 1.5, Vector3(0, 0.742, 0.4), Mk.mat(Color("#1d1e21"), 0.7), Vector3(0, 0, 90), -1.0, 12)
+	for sx in [-0.73, 0.73]:
+		Mk.box(n, Vector3(0.035, 0.725, 0.78), Vector3(sx, 0.3625, -0.01), side)
+	Mk.box(n, Vector3(1.43, 0.6, 0.02), Vector3(0, 0.42, -0.37), side)
+	Mk.box(n, Vector3(0.3, 0.42, 0.5), Vector3(-0.5, 0.21, -0.1), side)
+	Mk.box(n, Vector3(0.004, 0.36, 0.12), Vector3(-0.348, 0.21, 0.152), Mk.mat(Color("#111214"), 0.5))
+	for k in 3:
+		Mk.sph(n, 0.004, Vector3(-0.346, 0.34 - k * 0.012, 0.13), Mk.glow(Color("#3ddc84"), 2.2), Vector3.ONE, 6)
+	# monitors on one arm bar
+	Mk.cyl(n, 0.022, 0.42, Vector3(0, 0.97, -0.33), alu, Vector3.ZERO, -1.0, 16)
+	Mk.box(n, Vector3(0.14, 0.012, 0.1), Vector3(0, 0.766, -0.33), alu)
+	Mk.box(n, Vector3(1.24, 0.035, 0.035), Vector3(0, 1.17, -0.33), alu)
+	for k in 3:
+		var mx: float = [-0.56, 0.0, 0.56][k]
+		var m := Node3D.new()
+		m.position = Vector3(mx, 1.17, -0.29 + absf(mx) * 0.2)
+		m.rotation_degrees.y = -signf(mx) * 20.0
+		n.add_child(m)
+		Mk.box(m, Vector3(0.54, 0.33, 0.028), Vector3.ZERO, blk)
+		Mk.box(m, Vector3(0.1, 0.1, 0.03), Vector3(0, 0, -0.028), blk)
+		_screen(m, Vector2(0.522, 0.302), Vector3(0, 0.005, 0.0145), _mat_for(mons[k]))
+		Mk.sph(m, 0.003, Vector3(0.24, -0.158, 0.015), Mk.glow(Color("#4aa3ff"), 2.0), Vector3.ONE, 6)
+	# keyboard, mouse, the rest
+	var keys := Mk.tex_mat(Mk.tiles(Color("#2a2b2f"), Color("#26272b"), Color("#0e0f11"), 128), 0.7, Vector3(16, 5, 1))
+	Mk.box(n, Vector3(0.44, 0.02, 0.15), Vector3(0, 0.77, 0.14), blk)
+	Mk.box(n, Vector3(0.42, 0.004, 0.13), Vector3(0, 0.781, 0.14), keys)
+	Mk.box(n, Vector3(0.24, 0.003, 0.2), Vector3(0.34, 0.7615, 0.14), Mk.mat(Color("#1f2a3a"), 0.9))
+	Mk.sph(n, 0.03, Vector3(0.34, 0.772, 0.15), blk, Vector3(0.62, 0.4, 1.0), 12)
+	if main_desk:
+		# the camera controller: joystick, keys, a small screen
+		Mk.box(n, Vector3(0.32, 0.045, 0.17), Vector3(-0.45, 0.7625, 0.14), blk, Vector3(-4, 0, 0))
+		Mk.cyl(n, 0.024, 0.014, Vector3(-0.37, 0.792, 0.14), Mk.mat(Color("#222326"), 0.9), Vector3.ZERO, -1.0, 16)
+		Mk.cyl(n, 0.008, 0.06, Vector3(-0.37, 0.82, 0.14), blk, Vector3.ZERO, -1.0, 10)
+		Mk.sph(n, 0.022, Vector3(-0.37, 0.856, 0.14), Mk.mat(Color("#2a2b2f"), 0.8), Vector3(1, 1.2, 1), 14)
+		for bx in 4:
+			for bz in 2:
+				Mk.cyl(n, 0.009, 0.006, Vector3(-0.585 + bx * 0.028, 0.788, 0.17 + bz * 0.03), Mk.mat(Color("#3a3c41"), 0.5), Vector3.ZERO, -1.0, 10)
+		Mk.box(n, Vector3(0.1, 0.003, 0.035), Vector3(-0.54, 0.789, 0.1), Mk.glow(Color("#7fd0ff"), 1.4))
+		Mk.cyl(n, 0.04, 0.012, Vector3(0.6, 0.766, -0.2), blk, Vector3.ZERO, -1.0, 16)
+		Mk.tube(n, [Vector3(0.6, 0.77, -0.2), Vector3(0.6, 0.92, -0.2), Vector3(0.55, 1.0, -0.1), Vector3(0.5, 1.0, -0.02)], 0.006, blk)
+		Mk.cyl(n, 0.012, 0.06, Vector3(0.49, 0.995, 0.0), blk, Vector3(90, 30, 0), -1.0, 10)
+		Mk.cyl(n, 0.0125, 0.008, Vector3(0.476, 0.995, 0.024), Mk.glow(Color("#ff3b30"), 1.6), Vector3(90, 30, 0), -1.0, 10)
+	else:
+		Mk.box(n, Vector3(0.2, 0.05, 0.2), Vector3(-0.5, 0.775, 0.0), Mk.mat(Color("#2a2c30"), 0.5), Vector3(-10, 0, 0))
+		Mk.cap(n, 0.022, 0.2, Vector3(-0.585, 0.81, 0.0), blk, Vector3(90, 0, 0))
+		Mk.box(n, Vector3(0.06, 0.002, 0.03), Vector3(-0.46, 0.805, -0.05), Mk.glow(Color("#9fe0b0"), 1.0))
+		Mk.cyl(n, 0.04, 0.1, Vector3(0.6, 0.81, -0.05), Mk.mat(Color("#eae6dc"), 0.4), Vector3.ZERO, -1.0, 18)
+		Mk.box(n, Vector3(0.21, 0.004, 0.3), Vector3(0.2, 0.762, -0.1), Mk.mat(Color("#f6f4ee"), 0.9), Vector3(0, 8, 0))
+	_chair(n, Vector3(0, 0, 0.72))
+	var q := Basis(Vector3.UP, deg_to_rad(rot))
+	fl._block(Vector3(1.55, 1.2, 0.85), n.position + q * Vector3(0, 0.6, -0.02), rot)
+	fl._block(Vector3(0.5, 1.0, 0.5), n.position + q * Vector3(0, 0.5, 0.74), rot)
+
+
+func _chair(par: Node3D, pos: Vector3) -> void:
+	var c := Node3D.new()
+	c.position = pos
+	par.add_child(c)
+	var blk := Mk.mat(Color("#1b1c1f"), 0.5, 0.3)
+	var cloth := Mk.fabric(Color("#2d3036"))
+	for k in 5:
+		var a := TAU * k / 5.0
+		var d := Vector3(sin(a), 0, cos(a))
+		var leg := Mk.box(c, Vector3(0.04, 0.03, 0.3), d * 0.15 + Vector3(0, 0.075, 0), blk)
+		leg.rotation.y = a
+		Mk.sph(c, 0.025, d * 0.29 + Vector3(0, 0.028, 0), blk, Vector3(1, 1, 0.7), 10)
+	Mk.cyl(c, 0.03, 0.06, Vector3(0, 0.09, 0), blk, Vector3.ZERO, -1.0, 14)
+	Mk.cyl(c, 0.022, 0.3, Vector3(0, 0.25, 0), Mk.chrome(), Vector3.ZERO, -1.0, 14)
+	Mk.box(c, Vector3(0.3, 0.04, 0.3), Vector3(0, 0.41, 0), blk)
+	Mk.soft(c, Vector3(0.5, 0.08, 0.48), Vector3(0, 0.47, 0), cloth, 0.03, Vector3.ZERO, 0.01)
+	Mk.box(c, Vector3(0.06, 0.34, 0.03), Vector3(0, 0.62, 0.26), blk, Vector3(8, 0, 0))
+	Mk.soft(c, Vector3(0.46, 0.56, 0.07), Vector3(0, 0.9, 0.29), cloth, 0.03, Vector3(8, 0, 0), 0.012)
+	for sx in [-0.27, 0.27]:
+		Mk.box(c, Vector3(0.03, 0.18, 0.03), Vector3(sx, 0.56, 0.05), blk)
+		Mk.soft(c, Vector3(0.06, 0.03, 0.24), Vector3(sx, 0.665, 0.02), blk, 0.012)
+
+
+## The recorder rack in the corner: patch panel, switch, three recorders, a console drawer and a UPS.
+func _rack() -> void:
+	var n := Node3D.new()
+	n.position = P(Vector3(3.55, 0, 2.6))
+	n.rotation_degrees.y = -90.0
+	add_child(n)
+	var blk := Mk.mat(Color("#16171a"), 0.5, 0.4)
+	var silver := Mk.mat(Color("#a7abb0"), 0.35, 0.6)
+	var dk := Mk.mat(Color("#232529"), 0.5, 0.3)
+	Mk.box(n, Vector3(0.6, 0.04, 0.8), Vector3(0, 1.98, 0), blk)
+	Mk.box(n, Vector3(0.6, 0.08, 0.8), Vector3(0, 0.04, 0), blk)
+	for sx in [-0.285, 0.285]:
+		Mk.box(n, Vector3(0.03, 2.0, 0.8), Vector3(sx, 1.0, 0), blk)
+	Mk.box(n, Vector3(0.54, 1.9, 0.02), Vector3(0, 1.0, -0.39), dk)
+	for sx in [-0.235, 0.235]:
+		Mk.box(n, Vector3(0.02, 1.86, 0.02), Vector3(sx, 1.0, 0.33), Mk.mat(Color("#55585d"), 0.4, 0.5))
+	var units := [[1.82, 0.044, "patch"], [1.765, 0.044, "switch"], [1.64, 0.088, "nvr"], [1.53, 0.088, "nvr"], [1.42, 0.088, "nvr"], [1.2, 0.04, "drawer"], [0.34, 0.26, "ups"]]
+	for u in units:
+		var y: float = u[0]
+		var h: float = u[1]
+		var kind: String = u[2]
+		Mk.box(n, Vector3(0.48, h - 0.004, 0.55), Vector3(0, y, 0.06), silver if kind == "nvr" else dk)
+		var fz := 0.337
+		match kind:
+			"patch", "switch":
+				for k in 24:
+					var px := -0.2 + (k % 12) * 0.031
+					var py := y + (0.009 if k < 12 else -0.009)
+					Mk.box(n, Vector3(0.02, 0.012, 0.004), Vector3(px, py, fz), Mk.mat(Color("#0b0c0e"), 0.8))
+					if kind == "switch":
+						var g: StandardMaterial3D = Mk.glow(Color("#3ddc84"), 2.6).duplicate()
+						_blink.append(g)
+						Mk.box(n, Vector3(0.004, 0.003, 0.002), Vector3(px + 0.007, py + 0.006, fz + 0.002), g)
+					elif k % 3 != 2:
+						Mk.tube(n, [Vector3(px, py, fz + 0.004), Vector3(px, py - 0.01, fz + 0.04), Vector3(px + 0.01, y - 0.05, fz + 0.06)], 0.0025, Mk.mat([Color("#2f6fd6"), Color("#e0b84a"), Color("#d6331d")][int(k / 4.0) % 3], 0.6))
+			"nvr":
+				for k in 4:
+					Mk.box(n, Vector3(0.09, 0.05, 0.003), Vector3(0.02 + k * 0.1, y, fz), Mk.mat(Color("#7d8187"), 0.4, 0.5))
+				Mk.sph(n, 0.004, Vector3(-0.2, y + 0.015, fz), Mk.glow(Color("#3ddc84"), 2.6), Vector3.ONE, 6)
+				var hdd: StandardMaterial3D = Mk.glow(Color("#4aa3ff"), 2.6).duplicate()
+				_blink.append(hdd)
+				Mk.sph(n, 0.004, Vector3(-0.2, y - 0.008, fz), hdd, Vector3.ONE, 6)
+				Mk.box(n, Vector3(0.08, 0.004, 0.002), Vector3(-0.13, y + 0.025, fz), Mk.mat(Color("#2a2c30"), 0.5))
+			"drawer":
+				Mk.box(n, Vector3(0.1, 0.012, 0.01), Vector3(0, y, fz + 0.004), silver)
+			"ups":
+				Mk.box(n, Vector3(0.09, 0.05, 0.003), Vector3(0.12, y + 0.06, fz), Mk.glow(Color("#6fd08a"), 1.2))
+				Mk.cyl(n, 0.012, 0.006, Vector3(0.12, y - 0.02, fz), Mk.mat(Color("#3a3c41"), 0.5), Vector3(90, 0, 0), -1.0, 12)
+				for k in 8:
+					Mk.box(n, Vector3(0.3, 0.006, 0.003), Vector3(-0.08, y - 0.1 + k * 0.025, fz), Mk.mat(Color("#0b0c0e"), 0.8))
+	Mk.box(n, Vector3(0.56, 1.92, 0.01), Vector3(0, 1.0, 0.405), Mk.glass(Color(0.12, 0.14, 0.16, 0.35)))
+	Mk.box(n, Vector3(0.02, 0.2, 0.02), Vector3(0.24, 1.1, 0.42), Mk.chrome())
+	Mk.box(n, Vector3(0.24, 0.07, 0.002), Vector3(-0.1, 1.88, 0.411), Mk.mat(Color("#f4f1e6"), 0.6))
+	Mk.label(n, "녹화기 · 네트워크", Vector3(-0.1, 1.88, 0.413), 40, Color("#2b2723"), Mk.font_b, 0.0008)
+	fl._block(Vector3(0.82, 2.0, 0.62), P(Vector3(3.55, 1.0, 2.6)))
+
+
+# --- the stairs between 2층 and 3층 ------------------------------------------------------------
+
+func _leaf(hinge: Vector3, rot_y: float, w: float, h: float, m: Material, sign_text: String) -> Node3D:
+	var pv := Node3D.new()
+	pv.position = hinge
+	pv.rotation_degrees.y = rot_y
+	add_child(pv)
+	# the pivot is the hinge edge of the room-side face, so the leaf never swings into its frame
+	Mk.box(pv, Vector3(w - 0.01, h, 0.045), Vector3(w / 2.0, h / 2.0, 0.0225), m)
+	var chr := Mk.chrome()
+	for zs in [-1.0, 1.0]:
+		var z0: float = 0.0 if zs < 0.0 else 0.045
+		Mk.box(pv, Vector3(0.04, 0.2, 0.008), Vector3(w - 0.09, 1.0, z0 + zs * 0.004), chr)
+		Mk.cyl(pv, 0.009, 0.05, Vector3(w - 0.09, 1.04, z0 + zs * 0.025), chr, Vector3(90, 0, 0), -1.0, 12)
+		Mk.box(pv, Vector3(0.12, 0.016, 0.016), Vector3(w - 0.14, 1.04, z0 + zs * 0.05), chr)
+	for y in [0.25, 1.0, 1.8]:
+		Mk.cyl(pv, 0.008, 0.1, Vector3(0.0, y, 0.0), chr, Vector3.ZERO, -1.0, 10)
+	Mk.box(pv, Vector3(w - 0.06, 0.2, 0.004), Vector3(w / 2.0, 0.12, -0.002), Mk.mat(Color("#b8bdc2"), 0.3, 0.8))
+	Mk.box(pv, Vector3(0.3, 0.1, 0.003), Vector3(w / 2.0, 1.55, -0.0015), Mk.mat(Color("#f4f1e6"), 0.6))
+	var l := Mk.label(pv, sign_text, Vector3(w / 2.0, 1.55, -0.0035), 48, Color("#2b2723"), Mk.font_b, 0.0008)
+	l.rotation_degrees.y = 180.0
+	return pv
+
+
+func _stair_doors() -> void:
+	var steel := Mk.mat(Color("#8e979d"), 0.45, 0.35)
+	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
+	var conc := Mk.mat(Color("#8b8a86"), 0.85)
+	var wl := Mk.mat(Color("#c9c6bd"), 0.9)
+	var nose := Mk.mat(Color("#d9b43a"), 0.6)
+	var o2 := Floors.O2
+	# 2층: in the right wall by the stairs down, opening into the room
+	for z in [-0.075, 0.775]:
+		Mk.box(self, Vector3(0.1, 2.1, 0.05), o2 + Vector3(2.65, 1.05, z), trim)
+	for z in [-0.085, 0.785]:
+		Mk.box(self, Vector3(0.02, 2.17, 0.07), o2 + Vector3(2.59, 1.085, z), trim)
+	Mk.box(self, Vector3(0.02, 0.07, 1.04), o2 + Vector3(2.59, 2.135, 0.35), trim)
+	_doors["a"] = [_leaf(o2 + Vector3(2.6, 0, 0.75), 90.0, 0.8, 2.08, steel, "3층 상황실"), 90.0]
+	Mk.box(self, Vector3(0.006, 0.17, 0.56), o2 + Vector3(2.597, 2.4, 0.35), Mk.mat(Color("#fbfaf6"), 0.8))
+	fl._text(self, "3층 상황실 ↑", o2 + Vector3(2.592, 2.4, 0.35), 76, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
+	Mk.box(self, Vector3(1.1, 0.02, 1.0), o2 + Vector3(3.2, -0.01, 0.35), conc)
+	Mk.box(self, Vector3(1.1, 3.0, 0.1), o2 + Vector3(3.2, 1.5, -0.2), wl)
+	Mk.box(self, Vector3(1.1, 3.0, 0.1), o2 + Vector3(3.2, 1.5, 0.9), wl)
+	Mk.box(self, Vector3(0.1, 3.0, 1.2), o2 + Vector3(3.8, 1.5, 0.35), wl)
+	Mk.box(self, Vector3(1.1, 0.06, 1.2), o2 + Vector3(3.2, 2.83, 0.35), wl)
+	for i in 3:
+		var t := 0.17 * (i + 1)
+		Mk.box(self, Vector3(0.22, t, 0.9), o2 + Vector3(3.14 + 0.22 * i, t / 2.0, 0.35), conc)
+		Mk.box(self, Vector3(0.03, 0.012, 0.9), o2 + Vector3(3.045 + 0.22 * i, t + 0.006, 0.35), nose)
+	fl._text(self, "3층 ↑", o2 + Vector3(3.745, 1.6, 0.35), 90, Color("#2b2723"), Mk.dot_b, 0.0008, -90.0)
+	var l2 := OmniLight3D.new()
+	l2.position = o2 + Vector3(3.2, 2.5, 0.35)
+	l2.omni_range = 2.2
+	l2.light_energy = 0.5
+	add_child(l2)
+	fl._usable("f3_up", Vector3(0.1, 2.0, 0.8), o2 + Vector3(2.56, 1.0, 0.35))
+	# 3층: in the front wall, opening into the room
+	_doors["b"] = [_leaf(P(Vector3(-3.4, 0, 3.5)), 0.0, 0.8, 2.08, steel, "2층 ↓"), 0.0]
+	Mk.box(self, Vector3(1.1, 0.02, 0.5), P(Vector3(-3.0, -0.01, 3.85)), conc)
+	for x in [-3.55, -2.45]:
+		Mk.box(self, Vector3(0.1, 3.2, 1.2), P(Vector3(x, 1.6, 4.2)), wl)
+	Mk.box(self, Vector3(1.2, 3.2, 0.1), P(Vector3(-3.0, 1.6, 4.85)), wl)
+	Mk.box(self, Vector3(1.2, 0.06, 1.3), P(Vector3(-3.0, 3.0, 4.2)), wl)
+	for i in 3:
+		var top := -0.17 * (i + 1)
+		Mk.box(self, Vector3(1.0, 0.17, 0.22), P(Vector3(-3.0, top - 0.085, 4.21 + 0.22 * i)), conc)
+		Mk.box(self, Vector3(1.0, 0.012, 0.03), P(Vector3(-3.0, top + 0.006, 4.115 + 0.22 * i)), nose)
+	fl._text(self, "2층 ↓", P(Vector3(-3.0, 1.6, 4.795)), 90, Color("#2b2723"), Mk.dot_b, 0.0008, 180.0)
+	var l3 := OmniLight3D.new()
+	l3.position = P(Vector3(-3.0, 2.5, 4.2))
+	l3.omni_range = 2.2
+	l3.light_energy = 0.4
+	add_child(l3)
+	fl._usable("f3_down", Vector3(0.8, 2.0, 0.1), P(Vector3(-3.0, 1.0, 3.45)))
+
+
+## The CCTV junction box on the street light pole, with its sign and pipes.
+func _pole_box() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var grey := Mk.mat(Color("#9ea4a8"), 0.5, 0.4)
+	var dk := Mk.mat(Color("#3a3d42"), 0.5, 0.4)
+	var bp := Vector3(0.0, 2.15, 5.47)
+	Mk.box(root, Vector3(0.06, 0.36, 0.05), Vector3(0, 2.15, 5.53), dk)
+	for y in [2.02, 2.28]:
+		Mk.cyl(root, 0.052, 0.022, Vector3(0, y, 5.6), dk, Vector3.ZERO, -1.0, 16)
+	Mk.box(root, Vector3(0.3, 0.42, 0.12), bp, grey)
+	Mk.box(root, Vector3(0.34, 0.022, 0.16), bp + Vector3(0, 0.222, -0.006), grey)
+	for p in [[Vector3(0.27, 0.004, 0.002), Vector3(0, 0.19, -0.061)], [Vector3(0.27, 0.004, 0.002), Vector3(0, -0.19, -0.061)], [Vector3(0.004, 0.38, 0.002), Vector3(-0.135, 0, -0.061)], [Vector3(0.004, 0.38, 0.002), Vector3(0.135, 0, -0.061)]]:
+		Mk.box(root, p[0], bp + p[1], dk)
+	for y in [-0.12, 0.12]:
+		Mk.box(root, Vector3(0.012, 0.05, 0.012), bp + Vector3(-0.152, y, -0.05), dk)
+	Mk.cyl(root, 0.01, 0.012, bp + Vector3(0.11, 0, -0.064), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
+	for k in 4:
+		Mk.box(root, Vector3(0.12, 0.007, 0.006), bp + Vector3(0, -0.15 + k * 0.02, -0.062), dk)
+	var l := Mk.label(root, "CCTV 분배함", bp + Vector3(0, 0.12, -0.0625), 44, Color("#1d1f23"), Mk.font_b, 0.0011)
+	l.rotation_degrees.y = 180.0
+	Mk.box(root, Vector3(0.08, 0.05, 0.002), bp + Vector3(-0.06, 0.03, -0.0615), Mk.mat(Color("#f2c230"), 0.6))
+	var l2 := Mk.label(root, "감전 주의", bp + Vector3(-0.06, 0.03, -0.063), 30, Color("#1d1f23"), Mk.font_b, 0.0007)
+	l2.rotation_degrees.y = 180.0
+	Mk.tube(root, [bp + Vector3(0.1, 0.21, 0.0), Vector3(0.07, 2.5, 5.6), Vector3(0.06, 2.82, 5.6), Vector3(0.0, 2.92, 5.655), Vector3(-0.05, 2.95, 5.64)], 0.011, dk)
+	Mk.cyl(root, 0.014, 1.94, Vector3(-0.07, 0.97, 5.5), dk, Vector3.ZERO, -1.0, 10)
+	# the sign that says so
+	Mk.box(root, Vector3(0.3, 0.2, 0.006), Vector3(0, 2.62, 5.548), Mk.mat(Color("#fbfaf6"), 0.5))
+	Mk.box(root, Vector3(0.3, 0.04, 0.007), Vector3(0, 2.7, 5.548), Mk.mat(Color("#c8323d"), 0.5))
+	var s1 := Mk.label(root, "CCTV 촬영 중", Vector3(0, 2.61, 5.5435), 60, Color("#1d1f23"), Mk.font_b, 0.0011)
+	s1.rotation_degrees.y = 180.0
+	var s2 := Mk.label(root, "24시간 녹화", Vector3(0, 2.555, 5.5435), 34, Color("#c8323d"), Mk.font_b, 0.0011)
+	s2.rotation_degrees.y = 180.0
+	fl._layer_all(root)

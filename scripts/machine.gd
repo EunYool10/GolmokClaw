@@ -851,7 +851,7 @@ func panel_basis() -> Basis:
 func led(coins: int, next_s: float) -> void:
 	if decor:
 		return
-	var info := "연습 중 · 코인 안 써요" if practice else "코인 %d" % coins
+	var info := "연습 중 · 코인 안 써요" if practice else ("코인 ∞" if bool(Save.data.get("free", false)) else "코인 %d" % coins)
 	if state == S.PLAY:
 		info += "    남은 시간 %d초" % maxi(0, ceili(time_left))
 	elif coins <= 0 and not practice:
@@ -1241,13 +1241,37 @@ func _make_yool() -> void:
 	yool.add_child(cs)
 	var vis := Node3D.new()
 	yool.add_child(vis)
-	Mk.sph(vis, 0.11, Vector3.ZERO, Mk.fabric(Color("#f5f1e8")), Vector3(1.0, 0.44, 0.4), 28)
+	# a small pillow plush: two puffed faces sewn together with piping all round, pointed corners,
+	# a cloth tag in the side seam and the maker's name stitched on the front
+	var pw := 0.21
+	var ph := 0.1
+	var pt := 0.084
+	Mk.part(vis, Mk.pillow_mesh(pw, ph, pt), Vector3.ZERO, Mk.fabric(Color("#f7f0e3")))
+	var seam: Array = []
+	for k in 48:
+		var a := k / 48.0 * 4.0
+		var u := 0.0
+		var v := 0.0
+		if a < 1.0:
+			u = -1.0 + 2.0 * a
+			v = -1.0
+		elif a < 2.0:
+			u = 1.0
+			v = -1.0 + 2.0 * (a - 1.0)
+		elif a < 3.0:
+			u = 1.0 - 2.0 * (a - 2.0)
+			v = 1.0
+		else:
+			u = -1.0
+			v = 1.0 - 2.0 * (a - 3.0)
+		seam.append(Mk.pillow_pt(pw, ph, pt, u * 0.985, v * 0.97, 0.0))
+	Mk.tube(vis, seam, 0.0042, Mk.fabric(Color("#dcc8a8")), true)
+	Mk.box(vis, Vector3(0.024, 0.03, 0.0016), Vector3(0.113, -0.022, 0), Mk.mat(Color("#f4f3ee"), 0.8), Vector3(0, 0, -12))
+	Mk.box(vis, Vector3(0.012, 0.003, 0.0018), Vector3(0.115, -0.018, 0), Mk.mat(Color("#c8323d"), 0.7), Vector3(0, 0, -12))
 	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			Mk.sph(vis, 0.012, Vector3(sx * 0.098, sy * 0.034, 0), Mk.fabric(Color("#e9e2d4")), Vector3(1, 1, 0.8), 10)
-	Mk.box(vis, Vector3(0.016, 0.022, 0.0016), Vector3(0.09, -0.04, 0.03), Mk.mat(Color("#f4f3ee"), 0.8), Vector3(0, 0, -20))
+		Mk.sph(vis, 0.006, Vector3(sx * 0.055, -0.026, pt * 0.5 - 0.002), Mk.fabric(Color("#f2b8c0")), Vector3(1.3, 0.8, 0.3), 10)
 	Mk.merge(vis)
-	var l := Mk.label(yool, "YOOL 제작", Vector3(0, 0.002, 0.0452), 64, Color("#c8323d"), Mk.dot_b, 0.0005)
+	var l := Mk.label(yool, "YOOL 제작", Vector3(0, 0.006, pt * 0.5 + 0.0012), 60, Color("#c8323d"), Mk.dot_b, 0.0005)
 	l.shaded = true
 	plush_root.add_child(yool)
 	yool.position = Vector3(0, FLOOR_Y + 0.047, 0.02)

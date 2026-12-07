@@ -94,10 +94,13 @@ func refresh() -> void:
 			v.scale = Vector3.ONE * 1.3
 			v.position = Vector3(x, y + 0.085, 0.11)
 			Mk.box(slots, Vector3(0.012, 0.11, 0.012), Vector3(x, y + 0.055, 0.06), Mk.mat(Color("#6c4a2d"), 0.75), Vector3(-25, 0, 0))
+		else:
+			# big plushes shrink to their slot, so neighbours and the shelf above don't cut into them
+			_fit(v, Vector3(x, y, 0.13), Vector3(step - 0.035, 0.33, 0.2))
 		if n <= 0:
 			Plush.silhouette(v)
 		items.append([tp, to_global(Vector3(x, y + 0.065, 0.12))])
-		var card := Mk.box(slots, Vector3(0.24, 0.05, 0.003), Vector3(x, y - 0.048, 0.267), Mk.mat(Color("#fbfaf6"), 0.95))
+		var card := Mk.box(slots, Vector3(minf(0.24, step - 0.03), 0.05, 0.003), Vector3(x, y - 0.048, 0.267), Mk.mat(Color("#fbfaf6"), 0.95))
 		card.rotation_degrees = Vector3(0, 0, (col - 2) * 0.6)
 		var nm: String = tp.name if n > 0 else "???"
 		var line2: String = ("%d개" % n) if n > 0 else ("드문 인형" if Plush.rare(tp) else "아직 없어요")
@@ -105,10 +108,19 @@ func refresh() -> void:
 		l.shaded = true
 		l.line_spacing = -2
 	trophy.visible = bool(Save.data.get("complete", false))
-	_set_tag("land", ROWS[2] + 0.33, Save.data.done.has("land"))
-	_set_tag("egg", ROWS[3] + 0.33, Save.data.done.has("egg"))
-	_set_tag("sea", ROWS[0] + 0.18, Save.data.done.has("sea"))
+	_set_tag("land", ROWS[2] + 0.385, Save.data.done.has("land"))
+	_set_tag("egg", ROWS[3] + 0.385, Save.data.done.has("egg"))
+	_set_tag("sea", ROWS[0] + 0.385, Save.data.done.has("sea"))
 	stats.text = "모은 종류 %d / %d   ·   뽑은 인형 %d개   ·   해 본 횟수 %d번" % [Save.kinds("land") + Save.kinds("egg") + Save.kinds("sea"), land.size() + egg.size() + sea.size(), total, int(Save.data.plays)]
+
+
+## Shrinks a plush that is too big for its slot (never grows it) and stands it on the shelf at p.
+func _fit(v: MeshInstance3D, p: Vector3, room: Vector3) -> void:
+	var tb := Transform3D(v.basis.orthonormalized(), Vector3.ZERO) * v.get_aabb()
+	var k := minf(1.0, minf(room.x / maxf(tb.size.x, 0.001), minf(room.y / maxf(tb.size.y, 0.001), room.z / maxf(tb.size.z, 0.001))))
+	v.scale = Vector3.ONE * k
+	var c := tb.get_center()
+	v.position = p + Vector3(-c.x * k, -tb.position.y * k + 0.001, -c.z * k)
 
 
 ## A paper tag on the left post naming the row's set; a red stamp when it is complete.

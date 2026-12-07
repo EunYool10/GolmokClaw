@@ -1,17 +1,17 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "2층에 쉼터, 놀이방(캡슐 코너 · 사진 부스 · 경품 교환소 · 펀치 · 박자 게임), 직원 사물함 방이 생겼어요.",
+  "notes": "3층 CCTV 상황실, 2층 새 단장, 전기 분전함 열기, 골목 풍경, 겹침 수정",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.7.0/GolmokClaw-1.7.0-windows.zip",
-      "sha256": "07d351d35005635faeb2afd6d69aacbce32d02002cf2e299e6602773d6a8c3f4",
-      "size": 52713889
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.8.0/GolmokClaw-1.8.0-windows.zip",
+      "sha256": "67250d4ae99c641d5bd206b905b553973a56de9fe29fba8e2742f3a72213ecce",
+      "size": 52790708
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.7.0/GolmokClaw-1.7.0.apk",
-      "sha256": "02e86ceb9f069d1665362244580d1975a88f3a00713f8f4e129ec04eb9cafde3",
-      "size": 41419019
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.8.0/GolmokClaw-1.8.0.apk",
+      "sha256": "24e9c4b9271fe69a78372adcf4488187cb07107ccb99ee61084346d575342b2c",
+      "size": 41496992
     }
   }
 }

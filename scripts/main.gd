@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.7.0"
+const VERSION := "1.8.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -31,20 +31,22 @@ const VIEWS := {
 	"room": [Vector3(1.5, 1.45, -1.5), Vector3(1.6, 0.85, -3.95)],
 	"ac": [Vector3(1.27, 1.53, 4.1), Vector3(1.27, 1.53, 4.44)],
 	"punch": [Vector3(40.25, 1.6, -3.45), Vector3(42.25, 1.6, -3.45)],
-	"rhythm": [Vector3(41.1, 1.55, -4.85), Vector3(42.25, 1.45, -4.85)],
+	"rhythm": [Vector3(41.1, 1.62, -4.85), Vector3(42.14, 1.52, -4.85)],
 	"booth": [Vector3(38.64, 0.62, -7.7), Vector3(37.51, 0.6, -7.7)],
-	"sofa": [Vector3(40.6, 1.05, 1.0), Vector3(39.4, 1.35, 2.45)],
+	"sofa": [Vector3(41.0, 1.1, -1.9), Vector3(39.4, 1.35, 2.45)],
 	"badges": [Vector3(38.45, 1.45, -5.62), Vector3(37.43, 1.42, -5.62)],
-	"figures": [Vector3(38.5, 1.25, -6.55), Vector3(37.55, 1.0, -6.55)],
+	"figures": [Vector3(41.75, 1.25, -7.0), Vector3(41.75, 1.05, -8.17)],
+	"ac2": [Vector3(42.25, 1.53, 1.05), Vector3(42.6, 1.53, 1.05)],
+	"cctv": [Vector3(80.0, 1.24, 0.12), Vector3(80.0, 1.16, -0.85)],
 }
 ## Field of view for the close looks that need more than the default 50°.
-const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
+const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "cctv": 30.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
 ## Machines in a row share the back wall, so 3번 and 4번 look from their left side (where the gap is).
 const MSIDE := {3: Vector3(-1.12, 1.62, 0.14), 4: Vector3(-1.12, 1.62, 0.14)}
-const MPOS := {1: [Vector3(0, 0, -0.52), 0.0], 2: [Vector3(-1.15, 0, -0.55), 0.0], 3: [Vector3(2.15, 0, -0.52), 0.0], 4: [Vector3(3.85, 0, -0.52), 0.0], 5: [Vector3(39.4, 0, -1.3), 0.0]}
+const MPOS := {1: [Vector3(0, 0, -0.52), 0.0], 2: [Vector3(-1.15, 0, -0.55), 0.0], 3: [Vector3(2.15, 0, -0.52), 0.0], 4: [Vector3(3.85, 0, -0.52), 0.0], 5: [Vector3(41.6, 0, 1.85), 180.0]}
 const PROMPTS := {
 	"machine": [["E"], "뽑기 하기"],
 	"shelf": [["E"], "선반 가까이 보기"],
@@ -55,6 +57,15 @@ const PROMPTS := {
 	"ac": [["E"], "에어컨 조작기"],
 	"frame": [["E"], "액자 사진 바꾸기"],
 	"eps": [["E"], "EPS실 문 열어 보기"],
+	"sw_f2": [["E"], "2층 불 켜고 끄기"],
+	"sw_play": [["E"], "놀이방 불 켜고 끄기"],
+	"sw_dev": [["E"], "방 불 켜고 끄기"],
+	"sw_f3": [["E"], "상황실 불 켜고 끄기"],
+	"ac2": [["E"], "에어컨 조작기"],
+	"cctv": [["E"], "관제 콘솔 앉기"],
+	"f3_up": [["E"], "3층 상황실로 올라가기"],
+	"f3_down": [["E"], "2층으로 내려가기"],
+	"fuse": [["E"], "전기 분전함 열고 닫기"],
 	"changer": [["E"], "동전 교환기 쓰기"],
 	"exit": [["E"], "문 열어 보기"],
 	"eggbook": [["E"], "에그 도감 보기"],
@@ -100,7 +111,7 @@ const GATE_MSG := {
 	"up": "도감 %d종! STAFF 상위 키를 받았어요. 2층 문이 열려요",
 	"dev": "도감 %d종! 지하 창고 안쪽 문이 열려요",
 }
-const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방"}
+const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실"}
 const WEATHER_NAME := {"clear": "맑음", "cloudy": "흐림", "rain": "비", "snow": "눈"}
 const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
 ## Seoul's weather now (no key needed); only fixed coordinates are sent.
@@ -148,6 +159,10 @@ var touch_mode := false
 var prize_t := 0.0
 var prize_shown := false
 var intro_skip := false
+## The intro can't be skipped until it has been seen to the end once (again when INTRO_REV goes up).
+const INTRO_REV := 2
+var intro_lock := false
+var _lock_said := false
 var intro_done := false
 var intro_tweens: Array = []
 var intro_coin: Node3D
@@ -242,6 +257,7 @@ func _ready() -> void:
 	eggbook.build()
 	eggbook.refresh()
 	floors.ac_note.connect(func(m: String) -> void: hud.toast_msg(m, 3.5))
+	floors.ctrl.note.connect(func(m: String) -> void: hud.toast_msg(m, 2.5))
 	_frame_load()
 	_build_player()
 	_build_blockers()
@@ -775,6 +791,7 @@ func _intro() -> void:
 	mode = "intro"
 	intro_skip = false
 	intro_done = false
+	intro_lock = int(Save.data.get("intro_seen", 0)) < INTRO_REV
 	hud.show_layer("intro")
 	hud.set_fade(1.0)
 	hud.film(true, 0.01)
@@ -904,6 +921,11 @@ func _intro() -> void:
 func _skip_intro() -> void:
 	if intro_done or intro_skip:
 		return
+	if intro_lock:
+		if not _lock_said:
+			_lock_said = true
+			hud.toast_msg("처음 한 번은 끝까지 봐 주세요", 2.5)
+		return
 	intro_skip = true
 	for tw in intro_tweens:
 		if (tw as Tween).is_valid():
@@ -917,6 +939,10 @@ func _end_intro(fast := false) -> void:
 	if intro_done:
 		return
 	intro_done = true
+	intro_lock = false
+	if int(Save.data.get("intro_seen", 0)) < INTRO_REV:
+		Save.data.intro_seen = INTRO_REV
+		Save.save()
 	for tw in intro_tweens:
 		if (tw as Tween).is_valid():
 			(tw as Tween).kill()
@@ -1132,7 +1158,7 @@ static func _short_place(g: Variant) -> String:
 func _outside_changed() -> void:
 	_set_board()
 	if mode != "intro":
-		Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0}.get(area, -80.0))
+		Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0}.get(area, -80.0))
 
 
 # --- modes and camera ------------------------------------------------------------
@@ -1154,6 +1180,8 @@ func _set_mode(m: String) -> void:
 	hud.show_layer(m)
 	if arcade != null:
 		arcade.on_mode(m)
+	if floors != null and floors.ctrl != null:
+		floors.ctrl.on_mode(m, inspect)
 
 
 func _set_view(v: String) -> void:
@@ -1306,6 +1334,21 @@ func _focus_machine() -> int:
 	return int(parts[1]) if parts.size() > 1 else -1
 
 
+## True when the block is the thing's own body (the point sits in or on its box), not a wall
+## standing between the eye and it.
+func _block_holds(body: Object, p: Vector3) -> bool:
+	var b := body as Node
+	if b == null:
+		return true
+	for c in b.get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape is BoxShape3D:
+			var cs := c as CollisionShape3D
+			var lp := cs.global_transform.affine_inverse() * p
+			var hs := (cs.shape as BoxShape3D).size / 2.0 + Vector3.ONE * 0.12
+			return absf(lp.x) <= hs.x and absf(lp.y) <= hs.y and absf(lp.z) <= hs.z
+	return true
+
+
 func _update_focus() -> void:
 	var ss := get_world_3d().direct_space_state
 	var from := cam.global_position
@@ -1314,6 +1357,13 @@ func _update_focus() -> void:
 	focus = ""
 	if not hit.is_empty() and (hit.collider as Node).has_meta("use"):
 		focus = (hit.collider as Node).get_meta("use")
+		var hp: Vector3 = hit.position
+		var d := from.distance_to(hp)
+		if d > 0.12:
+			var q2 := PhysicsRayQueryParameters3D.create(from, from + (hp - from) / d * (d - 0.05), 8)
+			var h2 := ss.intersect_ray(q2)
+			if not h2.is_empty() and not _block_holds(h2.collider, hp):
+				focus = ""
 	var kind := focus.split(":")[0]
 	var key: Array = [] if touch_mode else (["A"] if pad_mode else ["E"])
 	if kind == "door":
@@ -1355,7 +1405,9 @@ func _keys() -> Array:
 				return arcade.keys(pad_mode)
 			if inspect == "eggbook":
 				return [[["←", "↑", "↓", "→"], "고르기", ""], [["A"] if pad_mode else ["E"], "자세히 보기", "detail"], [["LB"] if pad_mode else ["PgUp"], "이전 쪽", "prev"], [["RB"] if pad_mode else ["PgDn"], "다음 쪽", "next"], bk]
-			if inspect == "ac":
+			if inspect == "cctv":
+				return floors.ctrl.keys(pad_mode)
+			if inspect in ["ac", "ac2"]:
 				return [[["A"] if pad_mode else ["E"], "전원", "ac_power"], [["↑", "↓"], "온도", ""], [["←", "→"], "운전 모드", ""], [["Y"] if pad_mode else ["C"], "바람", "ac_fan"], [["LB"] if pad_mode else ["Space"], "스윙", "ac_swing"], [["RB"] if pad_mode else ["F"], "예약", "ac_timer"], bk]
 			if inspect == "room":
 				return [[["←", "↑", "↓", "→"], "자리 고르기", ""], [["A"] if pad_mode else ["E"], "인형 놓기", "detail"], bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
@@ -1385,7 +1437,9 @@ func _touch_buttons() -> Array:
 		"inspect":
 			if inspect == "eggbook":
 				return [["next", "다음 쪽"], ["prev", "이전 쪽"], ["back", "돌아가기"]]
-			if inspect == "ac":
+			if inspect == "cctv":
+				return floors.ctrl.touch_buttons()
+			if inspect in ["ac", "ac2"]:
 				return [["ac_power", "전원"], ["ac_up", "온도 +"], ["ac_down", "온도 -"], ["ac_mode", "모드"], ["ac_fan", "바람"], ["ac_swing", "스윙"], ["ac_timer", "예약"], ["back", "돌아가기"]]
 			if inspect == "room":
 				return [["detail", "놓기"], ["back", "돌아가기"]]
@@ -1443,7 +1497,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		"inspect":
 			if arcade.input(e):
 				return
-			if inspect == "ac" and _ac_key(e):
+			if inspect in ["ac", "ac2"] and _ac_key(e):
+				return
+			if inspect == "cctv" and floors.ctrl.input(e):
 				return
 			var pick := not _items().is_empty()
 			if e.is_action_pressed("menu"):
@@ -1554,6 +1610,8 @@ func _touch_btn(id: String) -> void:
 			floors.ac_press(id.substr(3))
 		"ac_mode":
 			floors.ac_press("mode+")
+		"cc_prev", "cc_next", "cc_l", "cc_r", "cc_u", "cc_d", "cc_zoom", "cc_home":
+			floors.ctrl.press(id.substr(3))
 
 
 func _touch_look(rel: Vector2) -> void:
@@ -1609,12 +1667,34 @@ func _use(id: String) -> void:
 			(floors.room_sw[0] as Node3D).rotation_degrees.x = 0.0 if on else 5.0
 			Sfx.play("click")
 		"ac":
+			floors.ac_zone_set(0)
 			_enter_inspect("ac")
+		"ac2":
+			floors.ac_zone_set(1)
+			_enter_inspect("ac2")
+		"sw_f2", "sw_play", "sw_dev":
+			floors.lamp_toggle({"sw_f2": "f2", "sw_play": "play", "sw_dev": "dev"}[kind])
+		"sw_f3":
+			floors.ctrl.toggle_lights()
+		"cctv":
+			_enter_inspect("cctv")
+		"fuse":
+			floors.fuse_toggle()
+		"f3_up":
+			floors.ctrl.door_go("a")
+			get_tree().create_timer(0.6).timeout.connect(_go.bind("f3"))
+		"f3_down":
+			floors.ctrl.door_go("b")
+			get_tree().create_timer(0.6).timeout.connect(_go.bind("f2_3"))
 		"frame":
 			_frame_next()
 		"eps":
-			Sfx.play("click")
-			hud.toast_msg("잠겨 있어요. 전기 배선실이라 들어갈 수 없어요")
+			if Save.is_admin():
+				floors.eps_open()
+				hud.toast_msg("관리자 계정이라 EPS실 문이 열렸어요", 3.0)
+			else:
+				Sfx.play("click")
+				hud.toast_msg("잠겨 있어요. 관리자 계정만 들어갈 수 있어요")
 		"eggbook":
 			_enter_inspect("eggbook")
 		"changer":
@@ -2165,6 +2245,12 @@ func _spot(dest: String) -> Array:
 			return [p, atan2(-(t.x - p.x), -(t.z - p.z))]
 		"corridor_up":
 			return [Vector3(-0.45, 0, -1.5), PI]
+		"f3":
+			var p3 := ControlRoom.O3 + Vector3(-3.0, 0, 2.7)
+			var t3 := ControlRoom.O3 + Vector3(0, 0, -3.1)
+			return [p3, atan2(-(t3.x - p3.x), -(t3.z - p3.z))]
+		"f2_3":
+			return [Floors.O2 + Vector3(1.9, 0, 0.35), PI / 2.0]
 		"corridor_down":
 			return [Vector3(-2.2, 0, -1.55), PI]
 		"b1":
@@ -2194,7 +2280,8 @@ func _area_changed() -> void:
 	var nm: String = AREA_NAME.get(area, "")
 	if mode != "machine":
 		hud.menu_sub.text = "골목 뽑기방" + ((" · " + nm) if nm != "" else "")
-	Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0}.get(area, -80.0))
+	Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0}.get(area, -80.0))
+	floors.ctrl.set_active(area == "f3")
 	if area == "dev" and not bool(Save.data.dev):
 		Save.data.dev = true
 		Save.give_coins(Save.DEV_GIFT)

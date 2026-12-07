@@ -218,6 +218,160 @@ static func bevel_box(size: Vector3, bv: float) -> ArrayMesh:
 	return mesh
 
 
+## A soft box: edges rounded with radius r, faces that can puff out a little (cushions, moulded
+## cabinets, pillows). Cached by size.
+static func soft_mesh(size: Vector3, r: float, puff := 0.0) -> ArrayMesh:
+	var key := "s%.4f,%.4f,%.4f,%.4f,%.4f" % [size.x, size.y, size.z, r, puff]
+	if _bev.has(key):
+		return _bev[key]
+	var h := size / 2.0
+	r = minf(r, minf(h.x, minf(h.y, h.z)) * 0.98)
+	var ins := h - Vector3.ONE * r
+	var cs: Array = []
+	for ax in 3:
+		var a: Array = []
+		for k in 4:
+			a.append(-(ins[ax] + r * tan(deg_to_rad(45.0 - 15.0 * k))))
+		for k in 5:
+			a.append(-ins[ax] + 2.0 * ins[ax] * (k + 1) / 6.0)
+		for k in 4:
+			a.append(ins[ax] + r * tan(deg_to_rad(15.0 * k)))
+		cs.append(a)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var vi := 0
+	for ax in 3:
+		var u := (ax + 1) % 3
+		var v := (ax + 2) % 3
+		var cu: Array = cs[u]
+		var cv: Array = cs[v]
+		for sg in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[ax] = sg
+			var start := vi
+			for j in cv.size():
+				for i in cu.size():
+					var p := Vector3.ZERO
+					p[ax] = sg * h[ax]
+					p[u] = float(cu[i])
+					p[v] = float(cv[j])
+					var q := p.clamp(-ins, ins)
+					var d := p - q
+					var pos := q + d.normalized() * r if d.length() > 0.000001 else p
+					var nrm := d.normalized() if d.length() > 0.000001 else n
+					if puff != 0.0:
+						var fu := clampf(absf(p[u]) / h[u], 0.0, 1.0)
+						var fv := clampf(absf(p[v]) / h[v], 0.0, 1.0)
+						pos[ax] += sg * puff * (1.0 - fu * fu) * (1.0 - fv * fv)
+						if d.length() <= 0.000001:
+							var g := Vector3.ZERO
+							g[u] = -2.0 * p[u] / (h[u] * h[u]) * puff * (1.0 - fv * fv)
+							g[v] = -2.0 * p[v] / (h[v] * h[v]) * puff * (1.0 - fu * fu)
+							nrm = (n - g).normalized()
+					st.set_normal(nrm)
+					st.set_uv(Vector2(p[u], p[v]) * 2.0)
+					st.add_vertex(pos)
+					vi += 1
+			var nu := cu.size()
+			for j in cv.size() - 1:
+				for i in nu - 1:
+					var a0 := start + j * nu + i
+					var tri := [[a0, a0 + 1, a0 + nu + 1], [a0, a0 + nu + 1, a0 + nu]]
+					for t in tri:
+						st.add_index(t[0])
+						st.add_index(t[2] if sg > 0.0 else t[1])
+						st.add_index(t[1] if sg > 0.0 else t[2])
+	st.generate_tangents()
+	var mesh := st.commit()
+	_bev[key] = mesh
+	return mesh
+
+
+static func soft(parent: Node3D, size: Vector3, pos: Vector3, m: Material, r := 0.02, rot := Vector3.ZERO, puff := 0.0) -> MeshInstance3D:
+	return part(parent, soft_mesh(size, r, puff), pos, m, rot)
+
+
+## A pillow: two puffed faces t thick in the middle that meet in a seam all round (w wide, h high,
+## facing +z), the corners pulled into soft points.
+static func pillow_mesh(w: float, h: float, t: float) -> ArrayMesh:
+	var key := "p%.4f,%.4f,%.4f" % [w, h, t]
+	if _bev.has(key):
+		return _bev[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx := 18
+	var ny := 12
+	for s in [1.0, -1.0]:
+		var start: int = 0 if s > 0.0 else (nx + 1) * (ny + 1)
+		for j in ny + 1:
+			for i in nx + 1:
+				var p := pillow_pt(w, h, t, -1.0 + 2.0 * i / nx, -1.0 + 2.0 * j / ny, s)
+				st.set_uv(Vector2(p.x, p.y) * 4.0)
+				st.add_vertex(p)
+		for j in ny:
+			for i in nx:
+				var a0 := start + j * (nx + 1) + i
+				var tri := [[a0, a0 + 1, a0 + nx + 2], [a0, a0 + nx + 2, a0 + nx + 1]]
+				for tr in tri:
+					st.add_index(tr[0])
+					st.add_index(tr[2] if s > 0.0 else tr[1])
+					st.add_index(tr[1] if s > 0.0 else tr[2])
+	st.generate_normals()
+	st.generate_tangents()
+	var mesh := st.commit()
+	_bev[key] = mesh
+	return mesh
+
+
+static func pillow_pt(w: float, h: float, t: float, u: float, v: float, s := 1.0) -> Vector3:
+	var x := w * 0.5 * u * (1.0 - 0.07 * (1.0 - v * v))
+	var y := h * 0.5 * v * (1.0 - 0.1 * (1.0 - u * u))
+	var z := s * t * 0.5 * pow(maxf(0.0, (1.0 - pow(absf(u), 4.0)) * (1.0 - pow(absf(v), 4.0))), 0.45)
+	return Vector3(x, y, z)
+
+
+## A round tube through the points (closed: back to the first), for seams, piping and wires.
+static func tube(parent: Node3D, pts: Array, r: float, m: Material, closed := false) -> MeshInstance3D:
+	var n := pts.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var side := Vector3.ZERO
+	for i in n:
+		var a: Vector3 = pts[(i - 1 + n) % n] if (closed or i > 0) else pts[i]
+		var b: Vector3 = pts[(i + 1) % n] if (closed or i < n - 1) else pts[i]
+		var tan := (b - a).normalized()
+		if side == Vector3.ZERO:
+			side = tan.cross(Vector3.UP if absf(tan.y) < 0.9 else Vector3.RIGHT).normalized()
+		side = (side - tan * side.dot(tan)).normalized()
+		var up := tan.cross(side)
+		for k in 6:
+			var an := TAU * k / 6.0
+			st.add_vertex((pts[i] as Vector3) + (side * cos(an) + up * sin(an)) * r)
+	var segs := n if closed else n - 1
+	for i in segs:
+		var i2 := (i + 1) % n
+		for k in 6:
+			var a := i * 6 + k
+			var b := i * 6 + (k + 1) % 6
+			var c := i2 * 6 + (k + 1) % 6
+			var d := i2 * 6 + k
+			st.add_index(a)
+			st.add_index(b)
+			st.add_index(c)
+			st.add_index(a)
+			st.add_index(c)
+			st.add_index(d)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D if m is StandardMaterial3D else m
+	if mm is StandardMaterial3D:
+		(mm as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mm
+	parent.add_child(mi)
+	return mi
+
+
 static func _quad(st: SurfaceTool, q: Array, n: Vector3, size: Vector3) -> void:
 	_tri(st, q[0], q[1], q[2], n, size)
 	_tri(st, q[0], q[2], q[3], n, size)
