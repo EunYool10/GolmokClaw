@@ -536,6 +536,54 @@ static func _bear(r: Node3D, s: float, c: Color, c2: Color) -> void:
 	_tag(r, rb, s)
 
 
+## 같이 놀기 캐릭터용 강아지 (뽑기 기계에는 나오지 않는다).
+static func _dog(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var b := _bh(r, s, c)
+	var rb: float = b[0]
+	var hr: float = b[1]
+	var hc: Vector3 = b[2]
+	var f := Mk.fabric(c)
+	var f2 := Mk.fabric(c2)
+	var ear := Mk.fabric(c.darkened(0.32))
+	for sx in [-1.0, 1.0]:
+		var e := Mk.sph(r, 0.017 * s, hc + Vector3(sx * hr * 0.9, hr * 0.05, -0.003 * s), ear, Vector3(0.5, 1.5, 0.95), 16)
+		e.rotation_degrees = Vector3(0, 0, sx * 16)
+	var md := Vector3(0, -0.32, 1).normalized()
+	var mp := hc + md * (hr * 0.84)
+	var mz := Mk.sph(r, 0.02 * s, mp, f2, Vector3(1.2, 0.86, 0.85))
+	Mk.aim_z(mz, md)
+	Mk.sph(r, 0.0085 * s, mp + md * (0.015 * s) + Vector3(0, 0.005 * s, 0), Mk.mat(Color("#2a1a14"), 0.3), Vector3(1.3, 0.9, 0.8), 12)
+	Mk.sph(r, 0.0055 * s, mp + Vector3(0, -0.012 * s, 0.011 * s), Mk.fabric(Color("#ef7f86")), Vector3(1, 0.5, 0.8), 10)
+	var pd := Vector3(-0.36, 0.12, 1.0).normalized()
+	var patch := Mk.sph(r, 0.015 * s, hc + pd * (hr * 0.93), ear, Vector3(1, 1, 0.3), 14)
+	Mk.aim_z(patch, pd)
+	_eyes(r, hc, hr, s, 0.36, 0.12)
+	_belly(r, rb, c2, 0.6)
+	_limbs(r, rb, s, f, f2)
+	Mk.cyl(r, rb * 0.64, 0.007 * s, Vector3(0, rb * 0.78, 0), Mk.fabric(Color("#d8434b")))
+	Mk.sph(r, 0.006 * s, Vector3(0, rb * 0.7, rb * 0.62), Mk.mat(Color("#f2c64a"), 0.35, 0.6), Vector3.ONE, 10)
+	Mk.cap(r, 0.009 * s, 0.05 * s, Vector3(0, rb * 0.3, -rb * 1.0), f, Vector3(-38, 0, 0))
+	_tag(r, rb, s)
+
+
+## 같이 놀기 캐릭터 모양. "dog"는 캐릭터 전용, 나머지는 인형 그대로.
+static func avatar_mesh(id: String) -> ArrayMesh:
+	if id == "dog":
+		if not _cache.has("@dog"):
+			var root := Node3D.new()
+			_dog(root, 1.0, Color("#d9a66b"), Color("#fff4e4"))
+			var mi := Mk.merge(root)
+			_cache["@dog"] = mi.mesh
+			root.free()
+		return _cache["@dog"]
+	return mesh(by_id(id) if has_id(id) else by_id("cat"))
+
+
+## 캐릭터로 고를 수 있는 인형인지 (배지 · 열쇠고리는 뺀다).
+static func avatar_ok(t: Dictionary) -> bool:
+	return not (set_of(t) in ["badges", "keys"])
+
+
 static func _cat(r: Node3D, s: float, c: Color, c2: Color) -> void:
 	var b := _bh(r, s, c)
 	var rb: float = b[0]

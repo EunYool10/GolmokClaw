@@ -85,6 +85,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v170()
 	if args.has("v180"):
 		await v180()
+	if args.has("mp"):
+		await mp(str(args.mp))
 	if args.has("v181b"):
 		await v181b()
 	if args.has("v181"):
@@ -1764,6 +1766,38 @@ func v181() -> void:
 	main._update_focus()
 	_check(main.focus == "enter", "골목에서 가게로 들어가기 안내 (%s)" % main.focus)
 	await _shot("street_back")
+
+
+## 같이 놀기: 가짜 친구(노드 스크립트)가 만든 방에 들어가 캐릭터 · 차례 · 반장을 확인한다.
+func mp(code_file: String) -> void:
+	var tg: Together = main.together
+	main._start_walk()
+	await _wait(0.5)
+	Save.data.look = "cat"
+	Save.data.nick = "테스트"
+	var code := FileAccess.get_file_as_string(code_file).strip_edges()
+	tg.start({"t": "join", "c": code, "n": "테스트"})
+	var ok := await _until(func() -> bool: return tg.in_room(), 15.0)
+	_check(ok, "방 들어가기 (%s)" % code)
+	_look(Vector3(1.0, 0, 3.6), 0.0, -0.12)
+	await _wait(1.6)
+	var fid := tg.leader
+	var av: Node3D = tg.avatars.get(fid)
+	_check(av != null and av.visible, "친구 캐릭터 보임")
+	_check(not tg.may_play(main.machines[0]), "친구가 하는 기계는 코인 막힘")
+	_check((main.machines[0] as Machine).remote, "친구 집게 따라 움직임")
+	await _shot("mp_avatar")
+	var ok2 := await _until(func() -> bool: return tg.is_leader(), 8.0)
+	_check(ok2 and tg.has_pass() and main._gate("staff"), "반장 넘겨받고 잠긴 곳 통과")
+	main._pause()
+	main.hud.show_menu("together")
+	await _wait(0.4)
+	await _shot("mp_menu")
+	main.hud.show_menu("tg_mem:%d" % fid)
+	await _wait(0.3)
+	await _shot("mp_member")
+	main.hud.hide_menu()
+	tg.leave()
 
 
 func v181b() -> void:

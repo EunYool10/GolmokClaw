@@ -62,7 +62,9 @@ var pending: Dictionary = {}
 var page_note := ""
 var title_l: Label
 var gift_edit: LineEdit
-const TITLES := {"main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
+var nick_edit: LineEdit
+var code_edit: LineEdit
+const TITLES := {"together": "같이 놀기", "tg_looks": "내 캐릭터", "tg_mem": "같이 있는 사람", "main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
 	"changer": "동전 교환기", "shop": "꾸미기 가게", "gift": "선물", "coin_gift": "코인 선물", "giftbox": "선물함",
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
 	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "음료 자판기"}
@@ -660,6 +662,10 @@ func show_menu(p: String, context := "", keep := "") -> void:
 		c.queue_free()
 	var first: Button = null
 	var mob := Save.mobile()
+	var mem := -1
+	if p.begins_with("tg_mem:"):
+		mem = int(p.substr(7))
+		p = "tg_mem"
 	if title_l != null:
 		title_l.text = str(TITLES.get(p, "메뉴"))
 	match p:
@@ -669,6 +675,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				_row("기계에서 물러나기", "leave")
 			_row("사진첩", "album")
 			_row("선물", "gift")
+			var tg: Together = get_parent().together
+			_row(_pair("같이 놀기", ("방 %s · %d/%d명" % [tg.code, tg.head_count(), Together.MAX_PLAYERS]) if tg.in_room() else ("연결하는 중" if tg.state != "off" else "")), "together")
 			_row("설정", "settings")
 			var acc := str(Save.data.account)
 			_row(_pair("계정 · 기록", "로그인 안 함" if acc == "" else acc.get_slice("@", 0)), "records")
@@ -700,6 +708,19 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if page_note != "":
 				_note(page_note)
 				page_note = ""
+			if Save.is_admin():
+				_section("관리")
+				var tf := int(Save.data.get("tag_font", 0))
+				var tc := int(Save.data.get("tag_col", 0))
+				_row(_pair("운영자 태그 글씨체", Together.TAG_FONTS[tf][0]), "tg_font", false, true)
+				_row(_pair("운영자 태그 색", Together.TAG_COLORS[tc][0]), "tg_col", false, true)
+				var pv := Label.new()
+				pv.text = "[운영자] " + (str(Save.data.get("nick", "")) if str(Save.data.get("nick", "")) != "" else "이름")
+				_style(pv, Together.font_of(tf), 30, Together.color_of(tc))
+				pv.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+				pv.add_theme_constant_override("outline_size", 6)
+				list.add_child(pv)
+				_note("같이 놀기에서 운영자 이름 앞에 붙는 태그예요.")
 			_row("조작 방법", "help")
 			_row("처음 설정으로 되돌리기", "settings_reset")
 			_row("돌아가기", "back")
@@ -795,6 +816,83 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				if first == null:
 					first = b4
 			_row("돌아가기", "changer")
+		"together":
+			var tg2: Together = get_parent().together
+			if tg2.in_room():
+				_note("방 코드  %s   ·   %d/%d명%s" % [tg2.code, tg2.head_count(), Together.MAX_PLAYERS, "   ·   잠김" if tg2.closed else ""])
+				_note("친구에게 코드를 알려 주세요. 짧은 인사는 " + ("오른쪽 [말] 버튼으로 해요." if mob else "T를 누르고 1~6으로 해요."))
+				if tg2.is_leader():
+					_note("내가 반장이에요. 멤버를 고르면 잠긴 곳 출입 권한 주기 · 반장 넘기기 · 내보내기를 할 수 있어요. 반장은 잠긴 곳에도 들어갈 수 있어요.")
+				elif tg2.has_pass():
+					_note("반장에게 잠긴 곳 출입 권한을 받았어요.")
+				if page_note != "":
+					_note(page_note)
+					page_note = ""
+				first = _row(_pair("내 캐릭터", Together.look_name(tg2.look())), "tg_looks")
+				_section("같이 있는 사람")
+				var mems: Array = tg2.members()
+				if mems.is_empty():
+					_note("아직 아무도 없어요")
+				for id in mems:
+					var pm: Dictionary = tg2.peers[id]
+					var tags: Array = []
+					if bool(pm.adm):
+						tags.append("운영자")
+					if id == tg2.leader:
+						tags.append("반장")
+					elif bool(pm.pass):
+						tags.append("권한 받음")
+					_row(_pair(str(pm.n), " · ".join(tags)), "tg_mem:%d" % id)
+				_section("방")
+				_row("코드 복사", "tg_copy")
+				if tg2.is_leader():
+					_row(_pair("방 잠그기", "잠김" if tg2.closed else "열림"), "tg_close")
+				_row("방 나가기", "tg_leave", true)
+			elif tg2.state != "off":
+				_note("서버에 연결하는 중이에요. 한동안 쉬던 서버는 깨어나는 데 1분쯤 걸려요. 메뉴를 닫고 놀고 있어도 돼요.")
+				first = _row("그만두기", "tg_leave")
+			else:
+				_note("방 코드로 친구와 같은 가게에 모여요. 서로의 캐릭터가 보이고, 기계는 한 사람씩 하고 다른 사람은 옆에서 구경해요. 코인과 인형은 각자 기록에 남아요. 방을 만든 사람이 반장이에요.")
+				if page_note != "":
+					_note(page_note)
+					page_note = ""
+				nick_edit = _edit("내 이름 (한글 · 영어 · 숫자 12자까지)", 12)
+				nick_edit.text = str(Save.data.get("nick", ""))
+				first = _row(_pair("내 캐릭터", Together.look_name(tg2.look()) if tg2.look() != "" else "처음에 골라요"), "tg_looks")
+				_row("새 방 만들기", "tg_create")
+				code_edit = _edit("받은 방 코드 4자리", 4)
+				code_edit.text_submitted.connect(func(_t: String) -> void: act.emit("tg_join"))
+				_row("코드로 들어가기", "tg_join")
+			_row("돌아가기", "back")
+		"tg_looks":
+			var tg4: Together = get_parent().together
+			if page_note != "":
+				_note(page_note)
+				page_note = ""
+			else:
+				_note("인형 뽑기로 모은 인형 중에서 골라요. 같이 놀기에서 이 모습으로 보여요.")
+			var cur := tg4.look()
+			for id in tg4.look_choices():
+				var lb := _row(_pair(Together.look_name(id), "지금 모습" if id == cur else ""), "tg_look:" + str(id))
+				if first == null:
+					first = lb
+			_row("돌아가기", "tg_back")
+		"tg_mem":
+			var tg3: Together = get_parent().together
+			var pm3: Dictionary = tg3.peers.get(mem, {})
+			_note(("[운영자] " if bool(pm3.get("adm", false)) else "") + ("[반장] " if mem == tg3.leader else "") + str(pm3.get("n", "")))
+			_note("캐릭터  " + Together.look_name(str(pm3.get("a", "cat"))))
+			if page_note != "":
+				_note(page_note)
+				page_note = ""
+			if tg3.is_leader():
+				first = _row(_pair("잠긴 곳 출입 권한", "줬어요" if bool(pm3.get("pass", false)) else "안 줬어요"), "tg_perm:%d" % mem)
+				_row("반장 넘기기", "tg_give:%d" % mem)
+				if not bool(pm3.get("adm", false)):
+					_row("방에서 내보내기", "tg_kick:%d" % mem, true)
+			var mb := _row("돌아가기", "together")
+			if first == null:
+				first = mb
 		"gift":
 			_note("인형이나 코인을 선물 코드로 만들어 친구에게 보내요. 받은 코드는 선물함에 넣어요.")
 			if page_note != "":
@@ -1256,6 +1354,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Where 돌아가기 / Esc leads from the page that is open.
 func back_page() -> String:
+	if str(page).begins_with("tg_"):
+		return "together"
 	match page:
 		"transfer", "reset":
 			return "records"
@@ -1267,7 +1367,20 @@ func back_page() -> String:
 			return "changer"
 		"coin_gift", "giftbox":
 			return "gift"
+		"tg_looks", "tg_mem":
+			return "together"
 	return "main"
+
+
+func _edit(hint: String, n: int) -> LineEdit:
+	var le := LineEdit.new()
+	le.placeholder_text = hint
+	le.max_length = n
+	le.custom_minimum_size = Vector2(0, 56)
+	le.add_theme_font_override("font", Mk.ui)
+	le.add_theme_font_size_override("font_size", 26)
+	list.add_child(le)
+	return le
 
 
 ## A small heading between groups of rows.

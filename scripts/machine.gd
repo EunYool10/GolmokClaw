@@ -172,6 +172,8 @@ var _servo_on := false
 var _released := false
 ## Intro: the script drives the claw directly and the claw can carry the maker cushion.
 var scripted := false
+## 같이 놀기: 다른 사람이 하는 판을 따라 보여 줄 때 켠다 (집게 위치는 Together가 정한다).
+var remote := false
 var yool: AnimatableBody3D
 var yool_rel := Transform3D.IDENTITY
 var yool_held := false
@@ -949,6 +951,9 @@ func _physics_process(dt: float) -> void:
 	if decor:
 		return
 	st_t += dt
+	if remote:
+		_update_claw()
+		return
 	if scripted:
 		_swing_step(Vector2.ZERO, dt)
 		_update_claw()

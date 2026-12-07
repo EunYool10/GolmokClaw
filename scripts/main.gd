@@ -148,6 +148,7 @@ var ceil_omni: Array = []
 var spot_omni: Array = []
 
 var machines: Array = []
+var together: Together
 var machine: Machine
 var shelf: Shelf
 var eggbook: EggBook
@@ -292,6 +293,9 @@ func _ready() -> void:
 	arcade.up = floors.up
 	add_child(arcade)
 	hud.act.connect(_on_act)
+	together = Together.new()
+	together.main = self
+	add_child(together)
 	if hud.touch != null:
 		hud.touch.pressed.connect(_touch_btn)
 		hud.touch.look.connect(_touch_look)
@@ -706,6 +710,8 @@ func _check_update() -> void:
 	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
 		if result == HTTPRequest.RESULT_SUCCESS and code == 200:
 			var j: Variant = JSON.parse_string(body.get_string_from_utf8())
+			if j is Dictionary:
+				together.set_url(str((j as Dictionary).get("net", "")))
 			if j is Dictionary and _newer(str((j as Dictionary).get("version", "")), VERSION):
 				hud.update_ver = str(j.version)
 				update_page = str((j as Dictionary).get("page", PAGE_URL))
@@ -1222,12 +1228,14 @@ func _enter_machine(i := 0) -> void:
 	prize_t = 0.0
 	hud.menu_sub.text = "골목 뽑기방 · %d번 기계" % int(machine.th.no)
 	_set_mode("machine")
+	together.on_enter(machine)
 
 
 func _leave_machine() -> void:
 	if machine.state != Machine.S.IDLE:
 		machine.say("한 판이 끝난 뒤에 물러날 수 있어요", 2.5)
 		return
+	together.on_leave(machine)
 	hud.menu_sub.text = "골목 뽑기방"
 	_set_mode("walk")
 
@@ -1396,7 +1404,7 @@ func _update_focus() -> void:
 		var mm: Machine = machines[_focus_machine()]
 		hud.set_prompt(key, "%d번 기계 · %s" % [int(mm.th.no), Plush.SETS[mm.pset()]] + ("  (오늘의 기계)" if mm.today else ""))
 	elif LOCKED.has(kind):
-		if Save.gate_open(kind):
+		if _gate(kind):
 			hud.set_prompt(key, LOCKED[kind][0])
 		else:
 			var lt: String = LOCKED[kind][1]
@@ -1418,6 +1426,8 @@ func _keys() -> Array:
 		"walk":
 			if pad_mode:
 				return [[["L"], "걷기", ""], [["R"], "둘러보기", ""], [["A"], "사용하기", ""], [["Start"], "메뉴", "menu"]]
+			if together.in_room():
+				return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["T"], "말", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
 			return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
 		"inspect":
 			var bk: Array = [["B"] if pad_mode else ["Q"], "돌아가기", "back"]
@@ -1455,6 +1465,8 @@ func _keys() -> Array:
 func _touch_buttons() -> Array:
 	match mode:
 		"walk":
+			if together.in_room():
+				return [["use", "사용"], ["emote", "말"]]
 			return [["use", "사용"]]
 		"inspect":
 			if inspect == "eggbook":
@@ -1601,6 +1613,8 @@ func _touch_btn(id: String) -> void:
 	if hud.menu_open():
 		return
 	match id:
+		"emote":
+			together.toggle_box()
 		"use":
 			_use(focus)
 		"coin":
@@ -1731,9 +1745,9 @@ func _use(id: String) -> void:
 		"frame":
 			_frame_next()
 		"eps":
-			if Save.is_admin():
+			if Save.is_admin() or together.has_pass():
 				floors.eps_open()
-				hud.toast_msg("관리자 계정이라 EPS실 문이 열렸어요", 3.0)
+				hud.toast_msg("관리자 계정이라 EPS실 문이 열렸어요" if Save.is_admin() else _pass_why() + " EPS실 문이 열렸어요", 3.0)
 			else:
 				Sfx.play("click")
 				hud.toast_msg("잠겨 있어요. 관리자 계정만 들어갈 수 있어요")
@@ -1743,9 +1757,9 @@ func _use(id: String) -> void:
 			Sfx.play("click")
 			_pause("changer")
 		"exit":
-			if Save.is_admin():
+			if Save.is_admin() or together.has_pass():
 				Sfx.play("door")
-				hud.toast_msg("관리자 계정이라 밖으로 나갈 수 있어요", 2.5)
+				hud.toast_msg("관리자 계정이라 밖으로 나갈 수 있어요" if Save.is_admin() else _pass_why() + " 밖으로 나갈 수 있어요", 2.5)
 				_go("street")
 				return
 			var out := "밖은 늦은 밤이에요"
@@ -1792,17 +1806,17 @@ func _use(id: String) -> void:
 		"locker_door":
 			floors.open_door("locker_door")
 		"staff", "dev":
-			if not Save.gate_open(kind):
+			if not _gate(kind):
 				_locked(kind)
 			else:
 				floors.open_door(kind)
 		"down":
-			if not Save.gate_open(kind):
+			if not _gate(kind):
 				_locked(kind)
 			else:
 				_go("b1")
 		"up":
-			if not Save.gate_open(kind):
+			if not _gate(kind):
 				_locked(kind)
 			elif floors.is_open("up"):
 				_go("f2")
@@ -1874,6 +1888,8 @@ func _input(e: InputEvent) -> void:
 
 func _coin() -> void:
 	if machine.state != Machine.S.IDLE:
+		return
+	if not together.may_play(machine):
 		return
 	if machine.bin.size() > 0:
 		_take(false)
@@ -2279,6 +2295,15 @@ func _ending() -> void:
 
 # --- behind the STAFF door ----------------------------------------------------------------
 
+## 도감으로 여는 문: 같이 놀기의 반장 · 권한 받은 사람은 그냥 지나간다.
+func _gate(g: String) -> bool:
+	return Save.gate_open(g) or together.has_pass()
+
+
+func _pass_why() -> String:
+	return "반장이라" if together.is_leader() else "반장에게 권한을 받아서"
+
+
 func _locked(g: String) -> void:
 	Sfx.play("lock")
 	hud.toast_msg(LOCKED_MSG[g] % [int(Save.GATES[g]), Save.kinds()], 3.5)
@@ -2561,6 +2586,9 @@ func _notification(what: int) -> void:
 
 
 func _on_act(a: String) -> void:
+	if a.begins_with("tg_"):
+		together.act(a)
+		return
 	if a.begins_with("coin_gift:"):
 		var cn := int(a.substr(10))
 		var code := Save.coin_gift_code(cn)
@@ -2707,6 +2735,9 @@ func _on_act(a: String) -> void:
 		"ending":
 			hud.hide_menu()
 			_ending()
+		"together":
+			hud.page_note = ""
+			hud.show_menu("together")
 		"gift", "coin_gift", "giftbox":
 			hud.page_note = ""
 			hud.show_menu(a)
@@ -2843,6 +2874,7 @@ func _on_won(b: RigidBody3D, m: Machine) -> void:
 		m.say(pm, 5.0)
 		hud.toast_msg(pm, 3.5)
 		return
+	together.on_win(m, t.name)
 	var first := int(Save.data.owned.get(t.id, 0)) == 0
 	var done := Save.add_win(t.id)
 	m.set_lamps(0)

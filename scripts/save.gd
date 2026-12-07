@@ -118,7 +118,7 @@ func defaults() -> Dictionary:
 		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0,
+		"gifts_in": [], "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "tag_font": 0, "tag_col": 0,
 	}
 
 
@@ -146,6 +146,11 @@ func _read(d: Dictionary) -> void:
 	data.coins = clampi(int(_num(d.get("coins"), MAX_COINS)), 0, COIN_CAP)
 	data.free = d.get("free", false) == true
 	data.intro_seen = clampi(int(_num(d.get("intro_seen"), 0)), 0, 99)
+	data.nick = Together.clean_nick(str(d.get("nick", "")))
+	var lk := str(d.get("look", ""))
+	data.look = lk if (lk == "dog" or Plush.has_id(lk)) else ""
+	data.tag_font = clampi(int(_num(d.get("tag_font"), 0)), 0, Together.TAG_FONTS.size() - 1)
+	data.tag_col = clampi(int(_num(d.get("tag_col"), 0)), 0, Together.TAG_COLORS.size() - 1)
 	data.coin_t = _num(d.get("coin_t"), now())
 	data.plays = maxi(0, int(_num(d.get("plays"), 0)))
 	data.wins = maxi(0, int(_num(d.get("wins"), 0)))

@@ -1,0 +1,313 @@
+// 골목 뽑기방 같이 놀기 중계 서버.
+// 방 코드로 2~4명이 모여 위치 · 짧은 인사 · 기계 차례 · 집게 움직임을 주고받는다.
+// 코인과 인형은 각자 기기에 저장되고, 이 서버는 아무것도 저장하지 않는다.
+"use strict";
+const http = require("http");
+const crypto = require("crypto");
+const { WebSocketServer } = require("ws");
+
+const PORT = Number(process.env.PORT) || 8080;
+const MAX_ROOM = 4; // 일반 인원. 운영자는 이 수에 넣지 않고, 한 자리 더 들어올 수 있다.
+const MAX_TOTAL = 5;
+const MAX_ROOMS = 300;
+const MAX_CONN = 800;
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const MODES = new Set(["walk", "machine", "inspect", "other"]);
+// 운영자 확인: 게임 로그인과 같은 프로젝트의 로그인 토큰을 확인하고, 이메일은 게임과 같은 해시로만 비교한다.
+const PROJECT = "egggame-eunyool";
+const ADMIN_HASH = "1594ab5b0574128363869f57dadb72c8f64e5a2b56b9232949aad3e69bd66f34";
+const CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
+let certs = null;
+let certsUntil = 0;
+
+async function getCerts() {
+  if (certs && Date.now() < certsUntil) return certs;
+  const res = await fetch(CERTS_URL);
+  if (!res.ok) throw new Error("certs");
+  const age = /max-age=(d+)/.exec(res.headers.get("cache-control") || "");
+  certs = await res.json();
+  certsUntil = Date.now() + (age ? Number(age[1]) * 1000 : 3600000);
+  return certs;
+}
+function b64json(part) {
+  return JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+}
+// 토큰이 맞고 운영자 계정이면 true.
+async function isAdmin(tok) {
+  if (typeof tok !== "string" || tok.length > 4096) return false;
+  try {
+    const [h, p, sig] = tok.split(".");
+    const head = b64json(h);
+    const body = b64json(p);
+    if (head.alg !== "RS256") return false;
+    const now = Date.now() / 1000;
+    if (body.aud !== PROJECT || body.iss !== "https://securetoken.google.com/" + PROJECT) return false;
+    if (!(body.exp > now) || !(body.iat < now + 300) || typeof body.email !== "string") return false;
+    const cert = (await getCerts())[head.kid];
+    if (!cert) return false;
+    const ok = crypto.createVerify("RSA-SHA256").update(h + "." + p).verify(cert, Buffer.from(sig, "base64url"));
+    if (!ok) return false;
+    const hash = crypto.createHash("sha256").update("golmok-admin:" + body.email.toLowerCase()).digest("hex");
+    return hash === ADMIN_HASH;
+  } catch {
+    return false;
+  }
+}
+function look(s) {
+  return typeof s === "string" && /^[a-z0-9_]{1,24}$/.test(s) ? s : "cat";
+}
+function int(v, lo, hi, def) {
+  return Number.isInteger(v) && v >= lo && v <= hi ? v : def;
+}
+function info(p) {
+  return { id: p.id, n: p.name, col: p.col, a: p.look, adm: p.adm, tf: p.tf, tc: p.tc, ps: p.pass, st: p.st };
+}
+
+const rooms = new Map(); // code -> { code, players: Map(id -> peer), locks: Map(k -> id) }
+let nextId = 1;
+
+function cleanName(s, max, fallback) {
+  if (typeof s !== "string") return fallback;
+  const t = s.replace(/[^0-9A-Za-z가-힣 ]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+  return t || fallback;
+}
+function num(v, lim) {
+  return typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim;
+}
+function newCode() {
+  for (let n = 0; n < 50; n++) {
+    let c = "";
+    for (let i = 0; i < 4; i++) c += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    if (!rooms.has(c)) return c;
+  }
+  return null;
+}
+function send(peer, o) {
+  if (peer.ws.readyState === 1) peer.ws.send(JSON.stringify(o));
+}
+function cast(room, o, except) {
+  const s = JSON.stringify(o);
+  for (const p of room.players.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(s);
+}
+function freeColor(room) {
+  const used = new Set([...room.players.values()].map((p) => p.col));
+  for (let i = 0; i < MAX_TOTAL; i++) if (!used.has(i)) return i;
+  return 0;
+}
+
+function profile(peer, m) {
+  peer.name = cleanName(m.n, 12, "손님");
+  peer.look = look(m.a);
+  peer.tf = int(m.tf, 0, 7, 0);
+  peer.tc = int(m.tc, 0, 15, 0);
+}
+
+function enter(peer, room) {
+  peer.room = room;
+  peer.col = freeColor(room);
+  peer.pass = false;
+  room.players.set(peer.id, peer);
+  if (!room.leader) room.leader = peer.id;
+  const ps = [...room.players.values()].filter((p) => p !== peer).map(info);
+  const lk = {};
+  for (const [k, id] of room.locks) lk[k] = id;
+  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed });
+  cast(room, { t: "pj", ...info(peer) }, peer);
+}
+
+function leave(peer) {
+  const room = peer.room;
+  if (!room) return;
+  peer.room = null;
+  room.players.delete(peer.id);
+  for (const [k, id] of [...room.locks]) {
+    if (id === peer.id) {
+      room.locks.delete(k);
+      cast(room, { t: "lk", k: Number(k), id: 0 });
+    }
+  }
+  cast(room, { t: "pl", id: peer.id });
+  if (room.players.size === 0) {
+    rooms.delete(room.code);
+    return;
+  }
+  if (room.leader === peer.id) {
+    room.leader = room.players.keys().next().value;
+    cast(room, { t: "ld", id: room.leader });
+  }
+}
+
+async function handle(peer, m) {
+  const room = peer.room;
+  switch (m.t) {
+    case "create":
+    case "join": {
+      if (room || peer.busy) return;
+      peer.busy = true;
+      peer.adm = m.tok ? await isAdmin(m.tok) : false;
+      peer.busy = false;
+      if (peer.room || peer.ws.readyState !== 1) return;
+      profile(peer, m);
+      if (m.t === "create") return create(peer);
+      return join(peer, m);
+    }
+    case "leave":
+      leave(peer);
+      return;
+  }
+  if (!room) return;
+  const lead = room.leader === peer.id;
+  switch (m.t) {
+    case "me":
+      peer.look = look(m.a);
+      peer.tf = int(m.tf, 0, 7, 0);
+      peer.tc = int(m.tc, 0, 15, 0);
+      cast(room, { t: "pf", id: peer.id, a: peer.look, tf: peer.tf, tc: peer.tc }, peer);
+      return;
+    case "kick": {
+      const p = room.players.get(m.id);
+      if (!lead || !p || p === peer || p.adm) return;
+      send(p, { t: "kicked" });
+      leave(p);
+      return;
+    }
+    case "give": {
+      const p = room.players.get(m.id);
+      if (!lead || !p || p === peer) return;
+      room.leader = p.id;
+      cast(room, { t: "ld", id: p.id });
+      return;
+    }
+    case "perm": {
+      const p = room.players.get(m.id);
+      if (!lead || !p || p === peer) return;
+      p.pass = m.on === true;
+      cast(room, { t: "pm", id: p.id, on: p.pass });
+      return;
+    }
+    case "close":
+      if (!lead) return;
+      room.closed = m.on === true;
+      cast(room, { t: "rc", on: room.closed });
+      return;
+  }
+  return relay(peer, room, m);
+}
+
+function create(peer) {
+  if (rooms.size >= MAX_ROOMS) return send(peer, { t: "err", e: "busy" });
+  const code = newCode();
+  if (!code) return send(peer, { t: "err", e: "busy" });
+  const r = { code, players: new Map(), locks: new Map(), leader: 0, closed: false };
+  rooms.set(code, r);
+  enter(peer, r);
+}
+
+function join(peer, m) {
+  const code = typeof m.c === "string" ? m.c.toUpperCase().trim() : "";
+  const r = rooms.get(code);
+  if (!r) return send(peer, { t: "err", e: "no_room" });
+  if (r.closed && !peer.adm) return send(peer, { t: "err", e: "closed" });
+  const normal = [...r.players.values()].filter((p) => !p.adm).length;
+  if (r.players.size >= MAX_TOTAL || (!peer.adm && normal >= MAX_ROOM)) return send(peer, { t: "err", e: "full" });
+  enter(peer, r);
+}
+
+function relay(peer, room, m) {
+  switch (m.t) {
+    case "st": {
+      if (!Array.isArray(m.p) || m.p.length !== 3 || !m.p.every((v) => num(v, 500))) return;
+      if (!num(m.y, 1000)) return;
+      const mode = MODES.has(m.m) ? m.m : "other";
+      const k = Number.isInteger(m.k) && m.k >= -1 && m.k < 32 ? m.k : -1;
+      peer.st = { p: m.p.map((v) => Math.round(v * 1000) / 1000), y: Math.round(m.y * 1000) / 1000, m: mode, k };
+      cast(room, { t: "st", id: peer.id, ...peer.st }, peer);
+      return;
+    }
+    case "em":
+      if (!Number.isInteger(m.i) || m.i < 0 || m.i > 7) return;
+      cast(room, { t: "em", id: peer.id, i: m.i }, peer);
+      return;
+    case "lock": {
+      if (!Number.isInteger(m.k) || m.k < 0 || m.k >= 32) return;
+      const cur = room.locks.get(m.k);
+      if (cur && cur !== peer.id) return send(peer, { t: "lockfail", k: m.k, id: cur });
+      for (const [k, id] of [...room.locks]) {
+        if (id === peer.id && k !== m.k) {
+          room.locks.delete(k);
+          cast(room, { t: "lk", k, id: 0 });
+        }
+      }
+      if (cur !== peer.id) {
+        room.locks.set(m.k, peer.id);
+        cast(room, { t: "lk", k: m.k, id: peer.id });
+      }
+      return;
+    }
+    case "unlock":
+      if (room.locks.get(m.k) === peer.id) {
+        room.locks.delete(m.k);
+        cast(room, { t: "lk", k: m.k, id: 0 });
+      }
+      return;
+    case "cl":
+      if (room.locks.get(m.k) !== peer.id) return;
+      if (!Array.isArray(m.c) || m.c.length !== 5 || !m.c.every((v) => num(v, 200))) return;
+      cast(room, { t: "cl", id: peer.id, k: m.k, c: m.c }, peer);
+      return;
+    case "win":
+      if (!Number.isInteger(m.k) || m.k < 0 || m.k >= 32) return;
+      cast(room, { t: "win", id: peer.id, k: m.k, n: cleanName(m.n, 16, "인형") }, peer);
+      return;
+  }
+}
+
+const server = http.createServer((req, res) => {
+  res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" });
+  res.end("ok");
+});
+
+const wss = new WebSocketServer({ server, maxPayload: 8192 });
+
+wss.on("connection", (ws) => {
+  if (wss.clients.size > MAX_CONN) {
+    ws.close(1013, "busy");
+    return;
+  }
+  const peer = { id: nextId++, ws, room: null, name: "", col: 0, look: "cat", adm: false, tf: 0, tc: 0, pass: false, busy: false, st: null, tokens: 60, last: Date.now(), over: 0 };
+  ws._dead = false;
+  ws.on("pong", () => (ws._dead = false));
+  ws.on("message", (data, isBinary) => {
+    const now = Date.now();
+    peer.tokens = Math.min(60, peer.tokens + ((now - peer.last) / 1000) * 40);
+    peer.last = now;
+    if (peer.tokens < 1) {
+      if (++peer.over > 200) ws.terminate();
+      return;
+    }
+    peer.tokens -= 1;
+    if (isBinary) return;
+    let m;
+    try {
+      m = JSON.parse(data.toString());
+    } catch {
+      return;
+    }
+    if (m && typeof m === "object" && typeof m.t === "string") handle(peer, m).catch(() => {});
+  });
+  ws.on("close", () => leave(peer));
+  ws.on("error", () => {});
+});
+
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (ws._dead) {
+      ws.terminate();
+      continue;
+    }
+    ws._dead = true;
+    ws.ping();
+  }
+}, 25000);
+
+server.listen(PORT, () => console.log("listening on " + PORT));
