@@ -1217,7 +1217,7 @@ func _dev_room() -> void:
 	window_lights.append([sky_l, {"night": 0.03, "dawn": 0.2, "day": 0.4, "dusk": 0.25}])
 	Mk.probe(self, o + Vector3(-4.85, 1.25, 0), Vector3(3.6, 2.5, 3.7))
 	_room_ao(o)
-	var dsw: Array = _plate(o + Vector3(-3.1, 1.25, -0.62), "switch1", 90.0)
+	var dsw: Array = _plate(o + Vector3(-3.1, 1.25, -0.62), "switch1", 90.0, "dev")
 	lamp_rocker("dev", dsw[0])
 	_usable("sw_dev", Vector3(0.06, 0.14, 0.1), o + Vector3(-3.13, 1.25, -0.62))
 
@@ -1688,8 +1688,8 @@ func _dev_bed(o: Vector3) -> void:
 	Mk.box(self, Vector3(0.44, 0.08, 0.84), o + Vector3(-6.27, 0.22, -1.3), Mk.fabric(Color("#7d8fa3")))
 	Mk.box(self, Vector3(0.4, 0.07, 0.78), o + Vector3(-6.25, 0.295, -1.31), Mk.fabric(Color("#8d9cb0")), Vector3(0, 4, 0))
 	Mk.sph(self, 0.3, o + Vector3(-6.28, 0.4, -1.32), Mk.fabric(Color("#2c3a5c")), Vector3(0.55, 0.26, 1.0), 20)
-	_husky(o + Vector3(-5.98, 0.33, -1.2), 60.0)
-	_hedgehog(o + Vector3(-6.36, 0.33, -1.66), 60.0)
+	_husky(o + Vector3(-5.86, 0.18, -1.1), 70.0)
+	_hedgehog(o + Vector3(-5.9, 0.18, -1.5), 50.0)
 	Mk.cap(self, 0.11, 1.2, o + Vector3(-5.1, 0.29, -1.6), Mk.fabric(Color("#5fae6e")), Vector3(0, 6, 90))
 	var cushion := Node3D.new()
 	cushion.position = o + Vector3(-4.85, 0.24, -1.0)
@@ -2891,11 +2891,25 @@ func _fit_on_shelf(v: MeshInstance3D, p: Vector3, room: Vector3) -> void:
 
 ## A charcoal wall plate: a light switch with one or two wide rockers, or a socket. It faces -z
 ## unless turned by rot_y; returns the rocker pivots so a switch can tip them.
-func _plate(p: Vector3, kind: String, rot_y := 0.0) -> Array:
+## white_led: 흰 가정용 스위치. 그 이름의 불이 꺼져 있으면 작은 주황 표시등이 켜져 어둠 속에서도 찾을 수 있다.
+func _plate(p: Vector3, kind: String, rot_y := 0.0, white_led := "") -> Array:
 	var n := Node3D.new()
 	n.position = p
 	n.rotation_degrees.y = rot_y + 180.0
 	add_child(n)
+	if white_led != "":
+		Mk.box(n, Vector3(0.082, 0.126, 0.004), Vector3(0, 0, 0.002), Mk.mat(Color("#e9e8e2"), 0.5))
+		Mk.box(n, Vector3(0.074, 0.118, 0.006), Vector3(0, 0, 0.005), Mk.mat(Color("#f3f2ec"), 0.42))
+		Mk.box(n, Vector3(0.05, 0.084, 0.002), Vector3(0, 0, 0.0085), Mk.mat(Color("#dcdbd4"), 0.55))
+		var r0 := Node3D.new()
+		r0.position = Vector3(0, 0, 0.0095)
+		n.add_child(r0)
+		Mk.box(r0, Vector3(0.046, 0.08, 0.006), Vector3(0, 0, 0.003), Mk.mat(Color("#f7f6f1"), 0.35))
+		Mk.box(r0, Vector3(0.03, 0.0015, 0.0008), Vector3(0, 0.032, 0.0062), Mk.mat(Color("#cfcec7"), 0.6))
+		var led := Mk.glow(Color("#ff9a3c"), 1.6).duplicate() as StandardMaterial3D
+		Mk.cyl(r0, 0.0028, 0.0012, Vector3(0, -0.03, 0.0064), led, Vector3(90, 0, 0), -1.0, 12)
+		lamp_inv(white_led, led)
+		return [r0]
 	Mk.box(n, Vector3(0.078, 0.122, 0.008), Vector3(0, 0, 0.004), Mk.mat(Color("#3a3b3e"), 0.55, 0.2))
 	var out: Array = []
 	if kind == "outlet":
@@ -3749,6 +3763,15 @@ func lamp_add(id: String, item: Object) -> void:
 	(_lamp(id).items as Array).append(item)
 
 
+## 불이 꺼져 있을 때만 빛나는 것 (스위치 위치 표시등).
+func lamp_inv(id: String, m: BaseMaterial3D) -> void:
+	var g := _lamp(id)
+	if not g.has("inv"):
+		g["inv"] = []
+	(g.inv as Array).append(m)
+	m.emission_enabled = not (bool(g.on) and bool(g.pw)) and bool(g.pw)
+
+
 func lamp_rocker(id: String, r: Node3D) -> void:
 	(_lamp(id).rockers as Array).append(r)
 	r.rotation_degrees.x = 0.0
@@ -3780,6 +3803,8 @@ func _lamp_apply(id: String) -> void:
 			(it as BaseMaterial3D).emission_enabled = on
 		elif it is Node3D:
 			(it as Node3D).visible = on
+	for m in g.get("inv", []):
+		(m as BaseMaterial3D).emission_enabled = bool(g.pw) and not on
 
 
 func lamp_power(id: String, pw: bool) -> void:

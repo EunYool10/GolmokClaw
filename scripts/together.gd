@@ -70,6 +70,7 @@ static var cur_url := DEFAULT_URL
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	apply_audio.call_deferred()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--net="):
 			url = a.substr(6)
@@ -171,10 +172,8 @@ func start(msg: Dictionary) -> void:
 	if state != "off":
 		return
 	if look() == "":
-		_after = msg
-		main.hud.page_note = "처음이라 캐릭터를 먼저 골라요. 고양이나 강아지 중에서 고르고, 인형을 뽑으면 그 인형으로도 바꿀 수 있어요."
-		main.hud.show_menu("tg_looks")
-		return
+		Save.data["look"] = "cat"
+		Save.save()
 	msg.a = look()
 	msg.tf = int(Save.data.get("tag_font", 0))
 	msg.tc = int(Save.data.get("tag_col", 0))
@@ -269,7 +268,7 @@ func _cleanup() -> void:
 		(ln[0] as Label).queue_free()
 	_lines.clear()
 	if _box != null:
-		_box.visible = false
+		_show_box(false)
 
 
 func _send(d: Dictionary) -> void:
@@ -358,6 +357,24 @@ func act(a: String) -> void:
 					hud.page_note = ("%s님에게 잠긴 곳 출입 권한을 줬어요" if on else "%s님의 잠긴 곳 출입 권한을 거뒀어요") % who(id)
 					hud.show_menu(a.replace("tg_perm:", "tg_mem:"), "", a)
 			return
+	if a.begins_with("tg_vc_") and (a.ends_with("+") or a.ends_with("-")):
+		var k := a.substr(6, a.length() - 7)
+		var d := 1 if a.ends_with("+") else -1
+		match k:
+			"in", "out":
+				var lst: PackedStringArray = AudioServer.get_input_device_list() if k == "in" else AudioServer.get_output_device_list()
+				if lst.size() > 0:
+					var cur := AudioServer.input_device if k == "in" else AudioServer.output_device
+					Save.data["mic_dev" if k == "in" else "out_dev"] = lst[posmod(lst.find(cur) + d, lst.size())]
+			"gain":
+				Save.data.mic_gain = clampi(int(Save.data.mic_gain) + d, 0, 10)
+			"vol":
+				Save.data.voice_vol = clampi(int(Save.data.voice_vol) + d, 0, 10)
+		Save.save()
+		apply_audio()
+		Sfx.play("click")
+		hud.show_menu("voice", "", a.trim_suffix("+").trim_suffix("-"))
+		return
 	if a.begins_with("tg_font") or a.begins_with("tg_col"):
 		var key := "tag_font" if a.begins_with("tg_font") else "tag_col"
 		var n := TAG_FONTS.size() if key == "tag_font" else TAG_COLORS.size()
@@ -369,6 +386,23 @@ func act(a: String) -> void:
 		hud.show_menu("settings", "", a.trim_suffix("+").trim_suffix("-"))
 		return
 	match a:
+		"tg_vc_page":
+			hud.voice_back = "settings" if hud.page == "settings" else "together"
+			hud.page_note = ""
+			hud.show_menu("voice")
+			return
+		"tg_vc_test":
+			set_mic_test(not mic_test)
+			hud.show_menu("voice", "", "tg_vc_test")
+			return
+		"tg_vc_listen":
+			Save.data["voice_listen"] = not bool(Save.data.get("voice_listen", true))
+			Save.save()
+			if not bool(Save.data.voice_listen):
+				for id in _voices.keys():
+					_drop_voice(int(id))
+			hud.show_menu("voice", "", "tg_vc_listen")
+			return
 		"tg_create":
 			start({"t": "create", "n": _nick()})
 		"tg_join":
@@ -446,6 +480,8 @@ func _send_me() -> void:
 func _process(dt: float) -> void:
 	_move_me(dt)
 	_fade_log(dt)
+	if mic_test and not mic:
+		_mic_step()
 	if _ws == null:
 		return
 	_ws.poll()
@@ -551,7 +587,11 @@ func _msg(d: Dictionary) -> void:
 			for k in (d.lk as Dictionary):
 				locks[int(k)] = int(d.lk[k])
 			hud.page_note = ""
-			hud.toast_msg(("방을 만들었어요 (코드 %s). 내가 반장이에요" if leader == my_id else "방에 들어왔어요 (코드 %s)") % code, 5.0)
+			if leader == my_id:
+				DisplayServer.clipboard_set(code)
+				hud.toast_msg("방을 만들었어요. 코드 %s를 복사했으니 친구에게 보내 주세요" % code, 6.0)
+			else:
+				hud.toast_msg("방에 들어왔어요 (코드 %s)" % code, 5.0)
 			Sfx.play("click")
 			_refresh()
 		"err":
@@ -902,7 +942,7 @@ func emote(i: int) -> void:
 	_send({"t": "em", "i": i})
 	main.hud.toast_msg("나: %s" % EMOTES[i], 2.0)
 	if _box != null:
-		_box.visible = false
+		_show_box(false)
 
 
 ## T: 인사 · 채팅 상자를 열고 닫는다. Enter(chat): 열고 바로 채팅을 쓴다.
@@ -912,11 +952,24 @@ func toggle_box(chat := false) -> void:
 	if _box == null:
 		_build_box()
 	_update_box()
-	_box.visible = chat or not _box.visible
+	_show_box(chat or not _box.visible)
 	if _box.visible and chat and chat_ok:
 		_edit.grab_focus()
 	elif not _box.visible:
 		_edit.release_focus()
+
+
+## 채팅 상자를 열면 마우스를 풀어 버튼을 누를 수 있게 하고, 닫으면 다시 시점 조작으로 돌린다.
+func _show_box(v: bool) -> void:
+	if _box == null:
+		return
+	_box.visible = v
+	if main.touch_mode or main.testing or main.mode != "walk":
+		return
+	if v:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif not main.hud.menu_open():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _update_box() -> void:
@@ -962,10 +1015,11 @@ func _build_box() -> void:
 	_edit.add_theme_font_override("font", Mk.ui)
 	_edit.add_theme_font_size_override("font_size", 22)
 	_edit.text_submitted.connect(_send_chat)
+	_edit.focus_entered.connect(func() -> void: DisplayServer.window_set_ime_active(true))
 	_edit.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventKey and e.pressed and (e as InputEventKey).keycode == KEY_ESCAPE:
 			_edit.release_focus()
-			_box.visible = false
+			_show_box(false)
 			_edit.accept_event())
 	top.add_child(_edit)
 	_send_btn = _button("보내기")
@@ -996,7 +1050,7 @@ func _send_chat(_t := "") -> void:
 	var s := _edit.text.strip_edges().left(80)
 	_edit.text = ""
 	_edit.release_focus()
-	_box.visible = false
+	_show_box(false)
 	if s == "" or not chat_ok or not in_room():
 		return
 	_send({"t": "chat", "s": s})
@@ -1071,6 +1125,58 @@ func set_mic(on: bool, quiet := false) -> void:
 	_update_box()
 
 
+# --- 마이크 · 스피커 설정 ------------------------------------------------------------------
+
+var mic_test := false
+var mic_level := 0.0  # 마이크 시험 중 들어오는 소리 크기 (0~1)
+
+
+static func dev_name(n: String) -> String:
+	if n == "" or n == "Default":
+		return "기본 장치"
+	return n.left(22) + ("…" if n.length() > 22 else "")
+
+
+## 저장된 마이크 · 소리 나오는 곳 · 크기를 적용한다 (없어진 장치면 기본 장치).
+func apply_audio() -> void:
+	var want_in := str(Save.data.get("mic_dev", "Default"))
+	AudioServer.input_device = want_in if want_in in AudioServer.get_input_device_list() else "Default"
+	var want_out := str(Save.data.get("out_dev", "Default"))
+	AudioServer.output_device = want_out if want_out in AudioServer.get_output_device_list() else "Default"
+	if _mic_player != null:
+		_mic_player.volume_db = _gain_db()
+	for id in _voices:
+		var p: AudioStreamPlayer3D = _voices[id][0]
+		p.volume_db = _vol_db()
+		p.max_db = 4.0 + maxf(0.0, _vol_db())
+
+
+func _gain_db() -> float:
+	return (int(Save.data.get("mic_gain", 5)) - 5) * 2.4
+
+
+func _vol_db() -> float:
+	var v := int(Save.data.get("voice_vol", 7))
+	return -80.0 if v <= 0 else (v - 7) * 2.5
+
+
+## 마이크 시험: 방에 없어도 마이크를 켜서 소리 크기만 보여 준다 (아무 데도 보내지 않는다).
+func set_mic_test(on: bool) -> void:
+	if on and OS.get_name() == "Android" and not OS.get_granted_permissions().has("android.permission.RECORD_AUDIO"):
+		OS.request_permission("android.permission.RECORD_AUDIO")
+		main.hud.page_note = "마이크 권한을 허용한 뒤 한 번 더 눌러 주세요"
+		return
+	mic_test = on
+	mic_level = 0.0
+	if on:
+		_mic_setup()
+		_cap.clear_buffer()
+		if not _mic_player.playing:
+			_mic_player.play()
+	elif not mic and _mic_player != null:
+		_mic_player.stop()
+
+
 func _mic_setup() -> void:
 	if _mic_player != null:
 		return
@@ -1087,16 +1193,24 @@ func _mic_setup() -> void:
 	_mic_player = AudioStreamPlayer.new()
 	_mic_player.stream = AudioStreamMicrophone.new()
 	_mic_player.bus = "VoiceMic"
+	_mic_player.volume_db = _gain_db()
 	add_child(_mic_player)
 
 
 func _mic_step() -> void:
-	if not mic or _cap == null:
+	if (not mic and not mic_test) or _cap == null:
 		return
 	var n := _cap.get_frames_available()
 	if n <= 0:
 		return
 	var buf := _cap.get_buffer(n)
+	if mic_test:
+		var pk := 0.0
+		for f in buf:
+			pk = maxf(pk, absf(f.x))
+		mic_level = maxf(pk, mic_level * 0.85)
+	if not mic:
+		return
 	var ratio := AudioServer.get_mix_rate() / float(VOICE_RATE)
 	while _vpos < buf.size():
 		var f := buf[int(_vpos)]
@@ -1178,7 +1292,8 @@ func _voice_in(pk: PackedByteArray) -> void:
 		g.buffer_length = 0.6
 		p.stream = g
 		p.unit_size = 6.0
-		p.max_db = 4.0
+		p.volume_db = _vol_db()
+		p.max_db = 4.0 + maxf(0.0, _vol_db())
 		p.panning_strength = 0.6
 		p.process_mode = Node.PROCESS_MODE_ALWAYS
 		main.add_child(p)
@@ -1297,6 +1412,9 @@ func _my_tags() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	# 한글을 조합하는 동안의 키(ㅅ=T, ㅡ=M ...)가 단축키로 새지 않게
+	if typing():
+		return
 	if not in_room() or main.hud.menu_open() or not (main.mode in ["walk", "machine"]):
 		return
 	if not (e is InputEventKey) or not e.pressed or e.echo:

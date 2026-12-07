@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.11.3"
+const VERSION := "1.12.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -1548,6 +1548,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		pad_mode = true
 	elif e is InputEventKey or (e is InputEventMouseButton and not touch_mode):
 		pad_mode = false
+	if e is InputEventKey and together != null and together.typing():
+		return
 	if e.is_action_pressed("full") and not touch_mode:
 		Save.data.full = not bool(Save.data.full)
 		Save.save()

@@ -95,6 +95,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1112()
 	if args.has("v1113"):
 		await v1113()
+	if args.has("v1120"):
+		await v1120()
 	if args.has("mp"):
 		await mp(str(args.mp))
 	if args.has("mp2"):
@@ -1844,6 +1846,52 @@ func v1110() -> void:
 
 
 ## 1.11.1: 거울 속 내 이름표, 상황실에서 모든 문 열고 닫기.
+func v1120() -> void:
+	var fl: Floors = main.floors
+	var ob := Floors.OB
+	await _wait(0.6)
+	main._title_go()
+	await _wait(1.2)
+	await _shot("start_cards")
+	main._on_act("start_solo")
+	await _wait(1.0)
+	Save.data.look_asked = true
+	main._photo()
+	await _wait(1.5)
+	main._pause("main")
+	await _wait(0.5)
+	await _shot("menu_main")
+	main.hud.show_menu("together")
+	await _wait(0.4)
+	await _shot("menu_together")
+	main.hud.show_menu("settings")
+	await _wait(0.3)
+	main._on_act("tg_vc_page")
+	await _wait(0.4)
+	_check(main.hud.page == "voice", "설정에서 마이크 · 스피커 화면")
+	var v0 := int(Save.data.voice_vol)
+	main._on_act("tg_vc_vol-")
+	_check(int(Save.data.voice_vol) == maxi(0, v0 - 1), "친구 목소리 크기 바꾸기")
+	main._on_act("tg_vc_test")
+	await _wait(0.8)
+	_check(main.together.mic_test, "마이크 시험 켜짐")
+	await _shot("menu_voice")
+	main.hud.show_menu(main.hud.back_page())
+	_check(main.hud.page == "settings" and not main.together.mic_test, "돌아가면 마이크 시험 꺼짐")
+	main._on_act("album")
+	await _wait(0.6)
+	await _shot("menu_album")
+	main.hud.hide_menu()
+	main._unpause()
+	await _free(ob + Vector3(-4.7, 1.45, -0.35), ob + Vector3(-5.95, 0.2, -1.35), "dev_bed")
+	fl.lamp_toggle("dev")
+	await _free(ob + Vector3(-3.55, 1.4, -0.62), ob + Vector3(-3.1, 1.25, -0.62), "dev_switch_off")
+	fl.lamp_toggle("dev")
+	fl.eps_open()
+	await _wait(0.5)
+	await _cam_shot(ob + Vector3(3.66, 1.5, -0.02), ob + Vector3(3.66, 1.5, -0.45), "fire_sheet", 50.0)
+
+
 func v1113() -> void:
 	await _wait(0.6)
 	_check(main.mode == "title", "제목 화면에서 시작")

@@ -64,8 +64,10 @@ var title_l: Label
 var gift_edit: LineEdit
 var nick_edit: LineEdit
 var code_edit: LineEdit
+var voice_back := "settings"
+var mic_meter: Label
 var looks_back := "together"  # 내 캐릭터 고르기를 연 곳: together, main, close(처음 고르기)
-const TITLES := {"start": "시작하기", "together": "같이 놀기", "tg_looks": "내 캐릭터", "tg_mem": "같이 있는 사람", "main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
+const TITLES := {"voice": "마이크 · 스피커", "start": "시작하기", "together": "같이 놀기", "tg_looks": "내 캐릭터", "tg_mem": "같이 있는 사람", "main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
 	"changer": "동전 교환기", "shop": "꾸미기 가게", "gift": "선물", "coin_gift": "코인 선물", "giftbox": "선물함",
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
 	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "음료 자판기"}
@@ -161,8 +163,8 @@ class Scan:
 	func _draw() -> void:
 		var y := 0.0
 		while y < size.y:
-			draw_line(Vector2(0, y), Vector2(size.x, y), Color(0, 0, 0, 0.22), 1.0)
-			y += 3.0
+			draw_line(Vector2(0, y), Vector2(size.x, y), Color(0, 0, 0, 0.1), 1.0)
+			y += 4.0
 
 
 func _ready() -> void:
@@ -494,6 +496,9 @@ func _process(delta: float) -> void:
 	_blink += delta
 	if menu.visible and page == "update":
 		_update_bar()
+	if menu.visible and page == "voice" and mic_meter != null and is_instance_valid(mic_meter):
+		var lv: float = get_parent().together.mic_level
+		mic_meter.text = "들어오는 소리  " + _bar(clampi(int(round(lv * 16.0)), 0, 10))
 	if title_box.visible:
 		title_sub.modulate.a = 0.45 + 0.55 * absf(sin(_blink * 2.2))
 	if toast_t > 0.0:
@@ -651,12 +656,19 @@ func _close_ending() -> void:
 
 func hide_menu() -> void:
 	menu.visible = false
+	_stop_mic_test()
+	if title_sub != null:
+		title_sub.visible = true
 
 
 ## context: "walk", "machine", ... decides which rows the main page shows.
 ## keep: the action of the row that should get focus (after a value changes).
 func show_menu(p: String, context := "", keep := "") -> void:
+	if p != "voice":
+		_stop_mic_test()
 	page = p
+	if title_sub != null:
+		title_sub.visible = p != "start"
 	if context != "":
 		ctx = context
 	for c in list.get_children():
@@ -675,12 +687,15 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			first = _row("계속하기", "resume")
 			if ctx == "machine":
 				_row("기계에서 물러나기", "leave")
-			_row("사진첩", "album")
-			_row("선물", "gift")
 			var tg: Together = get_parent().together
-			_row(_pair("같이 놀기", ("방 %s · %d/%d명" % [tg.code, tg.head_count(), Together.MAX_PLAYERS]) if tg.in_room() else ("연결하는 중" if tg.state != "off" else "")), "together")
-			_row("전체 도감", "dex")
+			_section("놀이")
+			_row(_pair("같이 놀기", ("방 %s · %d/%d명" % [tg.code, tg.head_count(), Together.MAX_PLAYERS]) if tg.in_room() else ("연결하는 중" if tg.state != "off" else "친구와 방 코드로")), "together")
+			_row(_pair("전체 도감", "%d종" % Save.kinds()), "dex")
 			_row(_pair("내 캐릭터", Together.look_name(tg.look()) if tg.look() != "" else "고르기"), "my_look")
+			_section("내 것")
+			_row(_pair("사진첩", "%d장" % album_count()), "album")
+			_row("선물", "gift")
+			_section("게임")
 			_row("설정", "settings")
 			var acc := str(Save.data.account)
 			_row(_pair("계정 · 기록", "로그인 안 함" if acc == "" else acc.get_slice("@", 0)), "records")
@@ -701,6 +716,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_section("소리")
 			_row(_pair("배경음", _bar(int(Save.data.bgm)) + " %2d" % int(Save.data.bgm)), "bgm", false, true)
 			_row(_pair("효과음", _bar(int(Save.data.sfx)) + " %2d" % int(Save.data.sfx)), "sfx", false, true)
+			_row(_pair("마이크 · 스피커", Together.dev_name(AudioServer.input_device)), "tg_vc_page")
 			_section("화면")
 			if not mob:
 				_row(_pair("화면", "전체 화면" if bool(Save.data.full) else "창"), "full", false, true)
@@ -785,13 +801,30 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					var im := Image.load_from_file(path)
 					if im == null or im.is_empty():
 						continue
-					im.resize(176, 99, Image.INTERPOLATE_BILINEAR)
+					im.resize(180, 101, Image.INTERPOLATE_BILINEAR)
+					var fr := PanelContainer.new()
+					var fsb2 := StyleBoxFlat.new()
+					fsb2.bg_color = Color(AMBER_DIM, 0.25)
+					fsb2.set_content_margin_all(2)
+					fr.add_theme_stylebox_override("panel", fsb2)
+					fr.z_index = 1
 					var tr := TextureRect.new()
 					tr.texture = ImageTexture.create_from_image(im)
-					tr.custom_minimum_size = Vector2(176, 99)
-					g2.add_child(tr)
+					tr.custom_minimum_size = Vector2(180, 101)
+					fr.add_child(tr)
+					if not mob:
+						var pth: String = path
+						fr.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+						fr.tooltip_text = "눌러서 크게 보기"
+						fr.gui_input.connect(func(e: InputEvent) -> void:
+							if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+								OS.shell_open(pth))
+					g2.add_child(fr)
 				list.add_child(g2)
-			_note("저장 위치: " + album_where)
+				if not mob:
+					_note("사진을 누르면 크게 열려요.")
+			var wp := album_where.replace("\\", "/").split("/", false)
+			_note("저장 위치: " + ("/".join(wp.slice(maxi(0, wp.size() - 2))) if wp.size() > 2 else album_where))
 			if not mob and not album_list.is_empty():
 				first = _row("사진 폴더 열기", "photos_open")
 			var bk := _row("돌아가기", "back")
@@ -823,20 +856,22 @@ func show_menu(p: String, context := "", keep := "") -> void:
 		"together":
 			var tg2: Together = get_parent().together
 			if tg2.in_room():
-				_note("방 코드  %s   ·   %d/%d명%s" % [tg2.code, tg2.head_count(), Together.MAX_PLAYERS, "   ·   잠김" if tg2.closed else ""])
-				_note("친구에게 코드를 알려 주세요. " + ("채팅 · 짧은 인사 · 마이크는 오른쪽 [말] 버튼으로 해요." if mob else "채팅은 Enter, 짧은 인사는 T를 누르고 1~6, 마이크는 M이에요."))
-				if tg2.is_leader():
-					_note("내가 반장이에요. 멤버를 고르면 잠긴 곳 출입 권한 주기 · 반장 넘기기 · 내보내기를 할 수 있어요. 반장은 잠긴 곳에도 들어갈 수 있어요.")
-				elif tg2.has_pass():
-					_note("반장에게 잠긴 곳 출입 권한을 받았어요.")
+				var cl := Label.new()
+				cl.text = "방 코드  " + tg2.code
+				_style(cl, Mk.ui_b, 46, AMBER)
+				list.add_child(cl)
+				_note("%d/%d명%s%s · %s" % [tg2.head_count(), Together.MAX_PLAYERS, " · 잠김" if tg2.closed else "", " · 내가 반장" if tg2.is_leader() else (" · 출입 권한 받음" if tg2.has_pass() else ""),
+					"채팅 · 인사 · 마이크는 오른쪽 [말] 버튼" if mob else "채팅 Enter · 인사 T · 마이크 M"])
 				if page_note != "":
 					_note(page_note)
 					page_note = ""
-				first = _row(_pair("내 캐릭터", Together.look_name(tg2.look())), "tg_looks")
+				first = _row("코드 복사", "tg_copy")
+				_section("나")
+				_row(_pair("내 캐릭터", Together.look_name(tg2.look())), "tg_looks")
 				if tg2.voice_ok:
 					_row(_pair("마이크", "켜짐" if tg2.mic else "꺼짐"), "tg_mic")
-					_row(_pair("다른 사람 목소리 듣기", "켜짐" if bool(Save.data.get("voice_listen", true)) else "꺼짐"), "tg_listen")
-				_section("같이 있는 사람")
+				_row("마이크 · 스피커 설정", "tg_vc_page")
+				_section("같이 있는 사람" + ("  · 고르면 권한 · 반장 · 내보내기" if tg2.is_leader() else ""))
 				var mems: Array = tg2.members()
 				if mems.is_empty():
 					_note("아직 아무도 없어요")
@@ -853,7 +888,6 @@ func show_menu(p: String, context := "", keep := "") -> void:
 						tags.append("차단함")
 					_row(_pair(str(pm.n), " · ".join(tags)), "tg_mem:%d" % id)
 				_section("방")
-				_row("코드 복사", "tg_copy")
 				if tg2.is_leader():
 					_row(_pair("방 잠그기", "잠김" if tg2.closed else "열림"), "tg_close")
 				_row("방 나가기", "tg_leave", true)
@@ -861,23 +895,64 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				_note("서버에 연결하는 중이에요. 한동안 쉬던 서버는 깨어나는 데 1분쯤 걸려요. 메뉴를 닫고 놀고 있어도 돼요.")
 				first = _row("그만두기", "tg_leave")
 			else:
-				_note("방 코드로 친구와 같은 가게에 모여요. 서로의 캐릭터가 보이고, 기계는 한 사람씩 하고 다른 사람은 옆에서 구경해요. 코인과 인형은 각자 기록에 남아요. 방을 만든 사람이 반장이에요.")
+				_note("방을 만들면 코드 4자리가 복사돼요. 친구는 그 코드로 들어와요. 기계는 한 사람씩 하고, 코인과 인형은 각자 기록에 남아요.")
 				if page_note != "":
 					_note(page_note)
 					page_note = ""
-				nick_edit = _edit("내 이름 (한글 · 영어 · 숫자 12자까지)", 12)
-				nick_edit.text = str(Save.data.get("nick", ""))
-				first = _row(_pair("내 캐릭터", Together.look_name(tg2.look()) if tg2.look() != "" else "처음에 골라요"), "tg_looks")
-				_row("새 방 만들기", "tg_create")
+				first = _row("새 방 만들기", "tg_create")
+				_section("친구 방에 들어가기")
 				code_edit = _edit("받은 방 코드 4자리", 4)
+				code_edit.text = _clip_code()
 				code_edit.text_submitted.connect(func(_t: String) -> void: act.emit("tg_join"))
-				_row("코드로 들어가기", "tg_join")
+				_row("코드로 들어가기" + ("  (복사한 코드)" if code_edit.text != "" else ""), "tg_join")
+				_section("나")
+				nick_edit = _edit("내 이름 (비우면 손님 이름)", 12)
+				nick_edit.text = str(Save.data.get("nick", ""))
+				_row(_pair("내 캐릭터", Together.look_name(tg2.look()) if tg2.look() != "" else "고양이"), "tg_looks")
+				_row("마이크 · 스피커 설정", "tg_vc_page")
+			_row("돌아가기", "back")
+		"voice":
+			var tgv: Together = get_parent().together
+			_note("같이 놀기에서 쓰는 마이크와 친구 목소리를 맞춰요. ← → 로 바꿔요.")
+			if page_note != "":
+				_note(page_note)
+				page_note = ""
+			_section("마이크")
+			first = _row(_pair("마이크", Together.dev_name(AudioServer.input_device)), "tg_vc_in", false, true)
+			_row(_pair("마이크 크기", _bar(int(Save.data.mic_gain)) + " %2d" % int(Save.data.mic_gain)), "tg_vc_gain", false, true)
+			_row(_pair("마이크 시험", "소리 보는 중 (다시 누르면 끄기)" if tgv.mic_test else "꺼짐"), "tg_vc_test")
+			mic_meter = null
+			if tgv.mic_test:
+				mic_meter = Label.new()
+				_style(mic_meter, Mk.ui, 28, AMBER)
+				mic_meter.text = "들어오는 소리  " + _bar(0)
+				list.add_child(mic_meter)
+			_section("스피커")
+			_row(_pair("소리 나오는 곳", Together.dev_name(AudioServer.output_device)), "tg_vc_out", false, true)
+			_row(_pair("친구 목소리 크기", _bar(int(Save.data.voice_vol)) + " %2d" % int(Save.data.voice_vol)), "tg_vc_vol", false, true)
+			_row(_pair("친구 목소리 듣기", "켜짐" if bool(Save.data.get("voice_listen", true)) else "꺼짐"), "tg_vc_listen")
 			_row("돌아가기", "back")
 		"start":
-			_note("혼자 놀기는 내 가게에서 혼자 뽑기를 해요. 같이 놀기는 방 코드로 친구와 같은 가게에 모여 서로의 캐릭터를 보고 이야기도 나눠요.")
 			var multi := bool(Save.data.get("start_multi", false))
-			var solo_b := _row(_pair("혼자 놀기", "일반"), "start_solo")
-			var multi_b := _row(_pair("같이 놀기", "멀티"), "start_multi")
+			var me := str(Save.data.get("look", ""))
+			if me == "" or (Plush.is_staff(me) and not Save.staff_has(me)):
+				me = "cat"
+			var other := "dog" if me != "dog" else "cat"
+			var cards := HBoxContainer.new()
+			cards.alignment = BoxContainer.ALIGNMENT_CENTER
+			cards.add_theme_constant_override("separation", 18)
+			var solo_b := _start_card("혼자 놀기", "일반", "내 가게에서 혼자 뽑기를 해요", [me], "start_solo")
+			var multi_b := _start_card("같이 놀기", "멀티", "방 코드로 친구와 같은 가게에 모여 이야기도 나눠요", [me, other], "start_multi")
+			cards.add_child(solo_b)
+			cards.add_child(multi_b)
+			_gap(6)
+			list.add_child(cards)
+			_gap(10)
+			for pr in [[solo_b, multi_b], [multi_b, solo_b]]:
+				var fa: Button = pr[0]
+				var fb2: Button = pr[1]
+				for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+					fa.set_focus_neighbor(side, fa.get_path_to(fb2))
 			first = multi_b if multi else solo_b
 		"tg_looks":
 			var tg4: Together = get_parent().together
@@ -1277,10 +1352,117 @@ var _shot: LookShot
 
 
 ## 캐릭터 고르기 카드: 그림 위, 이름 아래. 누르면 그 캐릭터로 바꾼다.
-func _look_card(id: String, now: bool, px: int) -> Button:
+## 찍은 사진 수 (메뉴의 사진첩 줄에 보인다).
+func album_count() -> int:
+	var d := DirAccess.open(get_parent()._photo_dir())
+	if d == null:
+		return 0
+	var n := 0
+	for f in d.get_files():
+		if f.ends_with(".png"):
+			n += 1
+	return n
+
+
+func _stop_mic_test() -> void:
+	var tg = get_parent().get("together")
+	if tg != null and tg.mic_test:
+		tg.set_mic_test(false)
+
+
+## 복사해 둔 글이 방 코드 모양이면 코드 칸에 미리 넣는다.
+func _clip_code() -> String:
+	var c := DisplayServer.clipboard_get().strip_edges().to_upper()
+	if c.length() == 4 and RegEx.create_from_string("^[A-HJ-NP-Z2-9]{4}$").search(c) != null:
+		return c
+	return ""
+
+
+func _shots() -> LookShot:
 	if _shot == null:
 		_shot = LookShot.new()
 		add_child(_shot)
+	return _shot
+
+
+## 시작하기 카드: 큰 글자와 캐릭터 그림. 고른 카드는 밝고 굵은 테두리, 다른 카드는 흐리게.
+func _start_card(title: String, tag: String, desc: String, ids: Array, action: String) -> Button:
+	var b := Button.new()
+	b.set_meta("action", action)
+	b.custom_minimum_size = Vector2(288, 330)
+	var base := StyleBoxFlat.new()
+	base.bg_color = Color(AMBER, 0.04)
+	base.border_color = Color(AMBER_DIM, 0.45)
+	base.set_border_width_all(2)
+	base.set_corner_radius_all(4)
+	var lit := base.duplicate() as StyleBoxFlat
+	lit.bg_color = Color(AMBER, 0.1)
+	var ring := StyleBoxFlat.new()
+	ring.bg_color = Color(AMBER, 0.13)
+	ring.border_color = AMBER
+	ring.set_border_width_all(4)
+	ring.set_corner_radius_all(4)
+	b.add_theme_stylebox_override("normal", base)
+	b.add_theme_stylebox_override("hover", lit)
+	b.add_theme_stylebox_override("pressed", lit)
+	b.add_theme_stylebox_override("hover_pressed", lit)
+	b.add_theme_stylebox_override("focus", ring)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 14
+	vb.offset_right = -14
+	vb.offset_top = 14
+	vb.offset_bottom = -14
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 2)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.modulate = Color(1, 1, 1, 0.6)
+	b.add_child(vb)
+	var pics := HBoxContainer.new()
+	pics.alignment = BoxContainer.ALIGNMENT_CENTER
+	pics.add_theme_constant_override("separation", -14)
+	pics.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(pics)
+	for id in ids:
+		var tr := TextureRect.new()
+		tr.custom_minimum_size = Vector2(136, 136) if ids.size() == 1 else Vector2(120, 136)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.z_index = 1
+		pics.add_child(tr)
+		_shots().show_on(str(id), tr)
+	var tl := Label.new()
+	tl.text = title
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style(tl, Mk.ui_b, 42, AMBER)
+	vb.add_child(tl)
+	var gl := Label.new()
+	gl.text = tag
+	gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style(gl, Mk.ui, 24, AMBER_DIM)
+	vb.add_child(gl)
+	var dl := Label.new()
+	dl.text = _keep_words(desc)
+	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dl.custom_minimum_size = Vector2(250, 0)
+	dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style(dl, Mk.ui, 20, AMBER)
+	vb.add_child(dl)
+	b.focus_entered.connect(func() -> void: vb.modulate = Color.WHITE)
+	b.focus_exited.connect(func() -> void: vb.modulate = Color(1, 1, 1, 0.6))
+	b.mouse_entered.connect(b.grab_focus)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		act.emit(action))
+	return b
+
+
+func _look_card(id: String, now: bool, px: int) -> Button:
+	_shots()
 	var b := Button.new()
 	b.set_meta("action", "tg_look:" + id)
 	b.custom_minimum_size = Vector2(px + 64, px + 74)
@@ -1315,6 +1497,7 @@ func _look_card(id: String, now: bool, px: int) -> Button:
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.z_index = 1
 	vb.add_child(tr)
 	_shot.show_on(id, tr)
 	var nl := Label.new()
@@ -1455,6 +1638,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if not menu.visible:
 		return
+	# 이름 · 방 코드 칸에 쓰는 중에는 Q(ㅂ) · Backspace로 뒤로 가지 않는다
+	if get_viewport().gui_get_focus_owner() is LineEdit and not e.is_action_pressed("menu"):
+		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
 		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start"]:
@@ -1483,6 +1669,8 @@ func back_page() -> String:
 			return "gift"
 		"tg_looks", "tg_mem":
 			return "together"
+		"voice":
+			return voice_back
 	return "main"
 
 

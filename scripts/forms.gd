@@ -85,7 +85,7 @@ func _draw_fire(cv: Control) -> void:
 	cv.draw_line(Vector2(1652 * K, 208 * K), Vector2(2140 * K, 208 * K), GRID, 1.0)
 	cv.draw_rect(_r(1652, 162, 2140, 317), INK, false, 1.5)
 	_cell(cv, fr, 1652, 162, 1773, 208, "담  당", 18)
-	_cell(cv, pen, 1652, 208, 1773, 317, "박", 34, PEN)
+	_cell(cv, pen, 1652, 208, 1773, 317, "은율", 32, PEN)
 	_cell(cv, pen, 1773, 208, 1896, 317, "확인", 26, PEN)
 	# 표
 	var top := 368.0

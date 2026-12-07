@@ -1,17 +1,17 @@
 {
-  "version": "1.11.3",
+  "version": "1.12.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "시작할 때 혼자 놀기 · 같이 놀기를 골라요",
+  "notes": "시작 화면 카드 · 채팅 한글 · 간단한 방 만들기 · 마이크 · 스피커 설정 · 메뉴 정리",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.3/GolmokClaw-1.11.3-windows.zip",
-      "sha256": "3324416871713e880443b7bd681a1a8576694c8d06475bc8c0e86a5908ec274f",
-      "size": 52921207
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.12.0/GolmokClaw-1.12.0-windows.zip",
+      "sha256": "1adaf0b07bb55ac1e10dad8f12fc3d267741463fa43a39b79523eb90bae0ef1a",
+      "size": 52924614
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.11.3/GolmokClaw-1.11.3.apk",
-      "sha256": "84b36c516e50cc17ebc037267c5badad0e778470ef6a0d4478f39e9842604001",
-      "size": 41633185
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.12.0/GolmokClaw-1.12.0.apk",
+      "sha256": "a913f8fe1c0146e1a5f5fb1fc4a5a00901d304d9a5893117ec24982f69925177",
+      "size": 41637281
     }
   }
 }

@@ -18,7 +18,7 @@ const FLOOR_GOLD := 3
 const DEV_GIFT := 20
 ## How many kinds you need in your collection to get past each door behind the STAFF door.
 const GATES := {"staff": 8, "down": 15, "up": 25, "dev": 40}
-const SETTINGS := ["sens", "sens10", "bgm", "sfx", "full", "quality", "frame", "q_user", "q_auto", "region"]
+const SETTINGS := ["sens", "sens10", "bgm", "sfx", "full", "quality", "frame", "q_user", "q_auto", "region", "mic_dev", "out_dev", "mic_gain", "voice_vol"]
 ## Places one can pick in 설정 when the automatic location is wrong: name, latitude, longitude.
 const REGIONS := [["서울", 37.5665, 126.978], ["부산", 35.1796, 129.0756], ["대구", 35.8714, 128.6014], ["인천", 37.4563, 126.7052],
 	["광주", 35.1595, 126.8526], ["대전", 36.3504, 127.3845], ["울산", 35.5384, 129.3114], ["세종", 36.48, 127.289],
@@ -118,7 +118,7 @@ func defaults() -> Dictionary:
 		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "staff_got": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "tag_font": 0, "tag_col": 0, "voice_listen": true,
+		"gifts_in": [], "staff_got": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 5, "voice_vol": 7, "tag_font": 0, "tag_col": 0, "voice_listen": true,
 	}
 
 
@@ -152,6 +152,10 @@ func _read(d: Dictionary) -> void:
 	data.voice_listen = d.get("voice_listen", true) != false
 	data.look_asked = d.get("look_asked", false) == true
 	data.start_multi = d.get("start_multi", false) == true
+	data.mic_dev = str(d.get("mic_dev", "Default")).left(160)
+	data.out_dev = str(d.get("out_dev", "Default")).left(160)
+	data.mic_gain = clampi(int(_num(d.get("mic_gain"), 5)), 0, 10)
+	data.voice_vol = clampi(int(_num(d.get("voice_vol"), 7)), 0, 10)
 	data.tag_font = clampi(int(_num(d.get("tag_font"), 0)), 0, Together.TAG_FONTS.size() - 1)
 	data.tag_col = clampi(int(_num(d.get("tag_col"), 0)), 0, Together.TAG_COLORS.size() - 1)
 	data.coin_t = _num(d.get("coin_t"), now())
