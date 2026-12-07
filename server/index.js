@@ -4,10 +4,15 @@
 "use strict";
 const http = require("http");
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT) || 8080;
 const VERSION = require("./package.json").version;
+const STARTED = Date.now();
+const STATUS_HTML = fs.readFileSync(path.join(__dirname, "status.html"), "utf8").replace(/__VERSION__/g, VERSION);
+const pings = []; // 자기 깨우기 기록 { t, ok }, 최근 24시간치만
 const MAX_ROOM = 4; // 일반 인원. 운영자는 이 수에 넣지 않고, 한 자리 더 들어올 수 있다.
 const MAX_TOTAL = 5;
 const MAX_ROOMS = 300;
@@ -25,7 +30,7 @@ async function getCerts() {
   if (certs && Date.now() < certsUntil) return certs;
   const res = await fetch(CERTS_URL);
   if (!res.ok) throw new Error("certs");
-  const age = /max-age=(d+)/.exec(res.headers.get("cache-control") || "");
+  const age = /max-age=(\d+)/.exec(res.headers.get("cache-control") || "");
   certs = await res.json();
   certsUntil = Date.now() + (age ? Number(age[1]) * 1000 : 3600000);
   return certs;
@@ -263,9 +268,28 @@ function relay(peer, room, m) {
   }
 }
 
+function status() {
+  let players = 0;
+  for (const r of rooms.values()) players += r.players.size;
+  return { ok: true, up: Math.floor(process.uptime()), started: STARTED, now: Date.now(), version: VERSION, rooms: rooms.size, players, pings };
+}
+
+// 브라우저로 열면 그림으로 된 상태 화면, 게임과 다른 프로그램에는 짧은 글자를 돌려준다.
 const server = http.createServer((req, res) => {
-  res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" });
-  res.end(["ok", "up " + Math.floor(process.uptime()), "version " + VERSION].join(String.fromCharCode(10)));
+  const url = (req.url || "/").split("?")[0];
+  const head = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
+  if (url === "/status.json") {
+    res.writeHead(200, { ...head, "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify(status()));
+    return;
+  }
+  if (url === "/" && /text\/html/.test(req.headers.accept || "")) {
+    res.writeHead(200, { ...head, "Content-Type": "text/html; charset=utf-8" });
+    res.end(STATUS_HTML);
+    return;
+  }
+  res.writeHead(200, { ...head, "Content-Type": "text/plain; charset=utf-8" });
+  res.end(["ok", "up " + Math.floor(process.uptime()), "version " + VERSION].join("\n"));
 });
 
 const wss = new WebSocketServer({ server, maxPayload: 8192 });
@@ -317,7 +341,13 @@ server.listen(PORT, () => console.log("listening on " + PORT));
 // 10분마다 자기 주소를 불러 늘 깨어 있게 한다.
 const SELF = process.env.RENDER_EXTERNAL_URL;
 if (SELF) {
+  const note = (ok) => {
+    pings.push({ t: Date.now(), ok });
+    while (pings.length && pings[0].t < Date.now() - 24 * 3600 * 1000) pings.shift();
+  };
   setInterval(() => {
-    fetch(SELF + "/").catch(() => {});
+    fetch(SELF + "/")
+      .then((r) => note(r.ok))
+      .catch(() => note(false));
   }, 10 * 60 * 1000);
 }

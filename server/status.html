@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>같이 놀기 서버 상태</title>
+<link id="fav" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23b8c1ca'/%3E%3C/svg%3E">
+<style>
+  :root { --ink: #16202a; --muted: #6b7682; --line: #e3e7eb; --on: #1f9d55; --warn: #d9a21b; --off: #d64545; --none: #e6eaee; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.55 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 20px 56px; }
+  .app { font-size: 14px; color: var(--muted); margin: 0 0 26px; }
+  .now { display: flex; align-items: center; gap: 22px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+  .lamp { width: 80px; height: 80px; flex: none; }
+  .lamp svg { width: 100%; height: 100%; display: block; }
+  #halo { transition: stroke .4s; }
+  #dot { transition: fill .4s; }
+  .live #halo { animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { opacity: .18; } 50% { opacity: .45; } }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0; }
+  .sub { margin: 6px 0 0; color: var(--muted); }
+  .sub b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 15px; margin: 30px 0 12px; }
+  .strip svg { width: 100%; height: 56px; display: block; }
+  .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 30px; font-size: 15px; }
+  th, td { text-align: left; padding: 11px 0; border-top: 1px solid var(--line); font-weight: 400; vertical-align: top; }
+  th { color: var(--muted); width: 40%; padding-right: 12px; }
+  td { font-variant-numeric: tabular-nums; }
+  tr:last-child th, tr:last-child td { border-bottom: 1px solid var(--line); }
+  @media (max-width: 480px) { h1 { font-size: 24px; } .lamp { width: 60px; height: 60px; } .now { gap: 16px; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="app">골목 뽑기방 · 같이 놀기 서버</p>
+
+  <section class="now" id="now">
+    <div class="lamp">
+      <svg viewBox="0 0 80 80" aria-hidden="true">
+        <circle id="halo" cx="40" cy="40" r="35" fill="none" stroke="#b8c1ca" stroke-width="6" opacity=".25"/>
+        <circle id="dot" cx="40" cy="40" r="25" fill="#b8c1ca"/>
+      </svg>
+    </div>
+    <div>
+      <h1 id="title">확인하는 중…</h1>
+      <p class="sub" id="sub">잠깐만 기다려 주세요.</p>
+    </div>
+  </section>
+
+  <h2>최근 24시간</h2>
+  <div class="strip"><svg id="strip" viewBox="0 0 1440 56" preserveAspectRatio="none" role="img" aria-label="최근 24시간 동안 켜져 있던 시간"></svg></div>
+  <div class="axis"><span>24시간 전</span><span>18시간 전</span><span>12시간 전</span><span>6시간 전</span><span>지금</span></div>
+  <div class="key">
+    <span><i style="background:var(--on)"></i>켜져 있음</span>
+    <span><i style="background:var(--off)"></i>자기 깨우기 실패</span>
+    <span><i style="background:var(--none)"></i>기록 없음 (이번에 켜지기 전)</span>
+  </div>
+
+  <table>
+    <tr><th>이번에 켜진 시각</th><td id="started">-</td></tr>
+    <tr><th>마지막 자기 깨우기</th><td id="last">-</td></tr>
+    <tr><th>자기 깨우기 (24시간)</th><td id="count">-</td></tr>
+    <tr><th>지금 열린 방</th><td id="rooms">-</td></tr>
+    <tr><th>같이 노는 사람</th><td id="players">-</td></tr>
+    <tr><th>서버 버전</th><td>__VERSION__</td></tr>
+    <tr><th>이 화면</th><td id="seen">15초마다 새로 확인해요</td></tr>
+  </table>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const SLOT = 10 * 60 * 1000, N = 144;
+  const C = { on: "#1f9d55", warn: "#d9a21b", off: "#d64545", none: "#e6eaee", wait: "#b8c1ca" };
+  let st = null, got = 0, fails = 0;
+
+  function dur(s) {
+    s = Math.max(0, Math.floor(s));
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    const p = [];
+    if (d) p.push(d + "일");
+    if (d || h) p.push(h + "시간");
+    if (d || h || m) p.push(m + "분");
+    p.push(x + "초");
+    return p.join(" ");
+  }
+  function ago(ms) {
+    const s = Math.floor(ms / 1000);
+    if (s < 60) return "방금";
+    if (s < 3600) return Math.floor(s / 60) + "분 전";
+    return dur(s).split(" ").slice(0, 2).join(" ") + " 전";
+  }
+  function when(t) {
+    return new Date(t).toLocaleString("ko-KR", { month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit" });
+  }
+  function hm(t) {
+    return new Date(t).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+  }
+
+  function lamp(color, live) {
+    $("dot").setAttribute("fill", color);
+    $("halo").setAttribute("stroke", color);
+    $("now").classList.toggle("live", live);
+    $("fav").href = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='" + color + "'/></svg>");
+  }
+
+  function strip(now) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = $("strip");
+    svg.textContent = "";
+    for (let i = 0; i < N; i++) {
+      const a = now - (N - i) * SLOT, b = a + SLOT;
+      let col = C.on, say = "켜져 있음";
+      if (b <= st.started) { col = C.none; say = "기록 없음"; }
+      else if (st.pings.some((p) => !p.ok && p.t >= a && p.t < b)) { col = C.off; say = "자기 깨우기 실패"; }
+      const r = document.createElementNS(ns, "rect");
+      r.setAttribute("x", i * 10);
+      r.setAttribute("y", 0);
+      r.setAttribute("width", 8.5);
+      r.setAttribute("height", 56);
+      r.setAttribute("rx", 1.5);
+      r.setAttribute("fill", col);
+      const t = document.createElementNS(ns, "title");
+      t.textContent = hm(a) + " ~ " + hm(b) + " · " + say;
+      r.appendChild(t);
+      svg.appendChild(r);
+    }
+  }
+
+  function draw() {
+    if (!st) {
+      if (fails) { lamp(C.off, false); $("title").textContent = "응답이 없어요"; $("sub").textContent = "서버가 잠들었거나 다시 켜지는 중이에요. 1분쯤 뒤에 새로 고침해 보세요."; }
+      return;
+    }
+    const skew = Date.now() - got;
+    const up = st.up + skew / 1000;
+    const now = st.now + skew;
+    if (fails >= 2) {
+      lamp(C.off, false);
+      $("title").textContent = "응답이 없어요";
+      $("sub").textContent = "마지막으로 " + ago(skew) + "에 응답했어요. 잠들었거나 다시 켜지는 중일 수 있어요.";
+    } else if (up < 120) {
+      lamp(C.warn, true);
+      $("title").textContent = "방금 깨어났어요";
+      $("sub").innerHTML = "<b>" + dur(up) + "</b>째 켜져 있어요";
+    } else {
+      lamp(C.on, true);
+      $("title").textContent = "깨어 있어요";
+      $("sub").innerHTML = "<b>" + dur(up) + "</b>째 켜져 있어요";
+    }
+    $("started").textContent = when(st.started);
+    const last = st.pings[st.pings.length - 1];
+    $("last").textContent = last ? ago(now - last.t) + " · " + (last.ok ? "성공" : "실패") : "아직 없어요 (켜진 뒤 10분마다 해요)";
+    const ok = st.pings.filter((p) => p.ok).length;
+    $("count").textContent = st.pings.length ? st.pings.length + "번 중 " + ok + "번 성공" : "-";
+    $("rooms").textContent = st.rooms + "개";
+    $("players").textContent = st.players + "명";
+    $("seen").textContent = "15초마다 새로 확인해요 · 마지막 확인 " + ago(skew);
+  }
+
+  let drawn = 0;
+  async function poll() {
+    try {
+      const r = await fetch("/status.json", { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      st = await r.json();
+      got = Date.now();
+      fails = 0;
+      strip(st.now);
+      drawn = got;
+    } catch {
+      fails++;
+    }
+    draw();
+  }
+  poll();
+  setInterval(poll, 15000);
+  setInterval(() => {
+    draw();
+    if (st && Date.now() - drawn > 60000) { strip(st.now + Date.now() - got); drawn = Date.now(); }
+  }, 1000);
+</script>
+</body>
+</html>
