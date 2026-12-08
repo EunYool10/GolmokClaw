@@ -103,6 +103,10 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1130()
 	if args.has("v1140"):
 		await v1140()
+	if args.has("su"):
+		await su_shots()
+	if args.has("mp3"):
+		await mp3(str(args["mp3"]))
 	if args.has("mp"):
 		await mp(str(args.mp))
 	if args.has("mp2"):
@@ -1437,10 +1441,12 @@ func chute() -> void:
 
 
 ## 1.7: 2층 놀이방, 쉼터, 사물함 방 — the new things work, and pictures of each new place.
-func _cam_shot(at: Vector3, look: Vector3, sname: String, fov := 64.0) -> void:
+func _cam_shot(at: Vector3, look: Vector3, sname: String, fov := 64.0, mask := 0) -> void:
 	main.player.global_position = Vector3(at.x, 0, at.z)
 	var c := Camera3D.new()
 	c.fov = fov
+	if mask != 0:
+		c.cull_mask = mask
 	c.near = 0.03
 	main.add_child(c)
 	c.global_transform = Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
@@ -1902,6 +1908,12 @@ func v1130() -> void:
 	_check(fl.area_of(main.player.global_position) == "street", "누구나 밖으로 나가기 (골목)")
 	# buying: coins go, the food is counted, the cloud merge keeps the bigger count
 	Save.data.free = false
+	# today's tasks and food-count rewards out of the way, so only the price shows
+	Save.todo_event("eat", 9)
+	Save.todo_event("super", 9)
+	for fid in ["food_odeng", "food_cola", "food_soup"]:
+		Food.eat(fid)
+	Save.food_miles()
 	Save.data.coins = 30
 	var n0 := Food.count("food_odeng")
 	main._eat("food_odeng")
@@ -2477,3 +2489,111 @@ func v1140() -> void:
 	await _shot("dex_food")
 	main.dex.close_dex()
 	await _wait(0.3)
+
+
+## 1.14.1: 골목 슈퍼 close up: the front (shut and open), the freezer, every shelf, the food you hold.
+func su_shots() -> void:
+	var NOSELF := 0xFFFFF & ~(Mirror.LAYER_SELF | Mirror.LAYER_SELF_TAG | Mirror.LAYER_FP)
+	var fl: Floors = main.floors
+	main._start_walk()
+	fl.phase = "day"
+	fl.apply_weather()
+	await _wait(1.0)
+	await _cam_shot(Vector3(6.95, 1.5, 7.2), Vector3(6.95, 1.2, 4.6), "su_front", 60.0, NOSELF)
+	await _cam_shot(Vector3(7.6, 1.3, 6.0), Vector3(6.95, 1.6, 4.8), "su_door_top", 50.0, NOSELF)
+	fl.super_door_tick([Vector3(6.95, 0, 5.0)], 2.0)
+	await _cam_shot(Vector3(6.95, 1.5, 6.4), Vector3(6.95, 1.2, 4.6), "su_open", 62.0, NOSELF)
+	await _cam_shot(Vector3(5.6, 1.35, 6.0), Vector3(5.7, 1.4, 4.8), "su_open_left", 50.0, NOSELF)
+	await _cam_shot(Vector3(8.2, 1.35, 6.0), Vector3(8.2, 1.4, 4.8), "su_open_right", 50.0, NOSELF)
+	fl.super_door_tick([], 5.0)
+	await _cam_shot(Vector3(5.75, 1.45, 5.75), Vector3(5.75, 0.5, 5.2), "su_freezer", 58.0, NOSELF)
+	await _cam_shot(Vector3(7.4, 1.0, 6.3), Vector3(8.3, 0.5, 5.3), "su_crates", 58.0, NOSELF)
+	await _cam_shot(Vector3(6.0, 1.45, 2.2), Vector3(5.2, 1.0, 2.2), "su_snacks", 58.0, NOSELF)
+	await _cam_shot(Vector3(5.6, 1.1, 2.6), Vector3(5.2, 0.6, 1.6), "su_snacks_low", 58.0, NOSELF)
+	await _cam_shot(Vector3(5.85, 1.4, 1.5), Vector3(5.85, 1.0, 0.4), "su_ramen", 58.0, NOSELF)
+	await _cam_shot(Vector3(5.9, 1.2, 2.3), Vector3(6.55, 0.8, 2.3), "su_island_a", 58.0, NOSELF)
+	await _cam_shot(Vector3(7.25, 1.2, 2.3), Vector3(6.55, 0.8, 2.3), "su_island_b", 58.0, NOSELF)
+	await _cam_shot(Vector3(6.55, 1.2, 0.95), Vector3(6.55, 0.7, 1.5), "su_endcap", 58.0, NOSELF)
+	await _cam_shot(Vector3(7.6, 1.35, 1.7), Vector3(7.6, 1.0, 0.5), "su_fridge", 60.0, NOSELF)
+	await _cam_shot(Vector3(8.1, 1.2, 1.6), Vector3(8.0, 1.25, 0.7), "su_fridge_mid", 46.0, NOSELF)
+	await _cam_shot(Vector3(7.7, 1.35, 2.05), Vector3(8.7, 1.0, 2.05), "su_case", 58.0, NOSELF)
+	await _cam_shot(Vector3(8.0, 1.2, 1.75), Vector3(8.6, 1.0, 2.0), "su_case_near", 44.0, NOSELF)
+	await _cam_shot(Vector3(8.05, 1.62, 1.85), Vector3(8.6, 1.42, 2.05), "su_kimbap", 40.0, NOSELF)
+	await _cam_shot(Vector3(7.25, 1.3, 3.8), Vector3(8.1, 0.6, 3.8), "su_counter", 58.0, NOSELF)
+	await _cam_shot(Vector3(8.0, 1.5, 4.6), Vector3(8.7, 1.0, 3.6), "su_counter_back", 58.0, NOSELF)
+	await _cam_shot(Vector3(5.75, 1.45, 3.8), Vector3(5.7, 1.0, 4.6), "su_bar", 58.0, NOSELF)
+	await _cam_shot(Vector3(7.3, 1.6, 4.3), Vector3(6.4, 1.0, 0.6), "su_inside", 72.0, NOSELF)
+	var c := Camera3D.new()
+	c.fov = 72.0
+	main.add_child(c)
+	c.global_transform = Transform3D(Basis.looking_at(Vector3(6.4, 1.0, 0.6) - Vector3(7.3, 1.6, 4.3), Vector3.UP), Vector3(7.3, 1.6, 4.3))
+	c.make_current()
+	await _wait(0.6)
+	var tris := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	var calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	c.global_transform = Transform3D(Basis.looking_at(Vector3(6.95, 1.2, 4.6) - Vector3(6.95, 1.5, 7.2), Vector3.UP), Vector3(6.95, 1.5, 7.2))
+	await _wait(0.6)
+	var tris2 := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	print("SU_PRIMS inside %d (%d draws) · street %d" % [tris, calls, tris2])
+	c.queue_free()
+	main.cam.make_current()
+	# the food you buy here, three times its size on the street
+	var row := Node3D.new()
+	main.add_child(row)
+	var ids := ["food_chips", "food_cookie", "food_kimbap", "food_ramen", "food_yogurt", "food_milk", "food_icebar", "food_cone", "food_tube", "food_banana", "food_corn"]
+	for i in ids.size():
+		if not Food.has(str(ids[i])):
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = Food.mesh(str(ids[i]))
+		mi.position = Vector3(-1.5 + i * 0.3, 0.08, 7.0)
+		mi.scale = Vector3.ONE * 2.0
+		row.add_child(mi)
+	await _cam_shot(Vector3(0.0, 0.7, 8.1), Vector3(0.0, 0.2, 7.0), "su_food", 62.0, NOSELF)
+	row.queue_free()
+
+
+## 1.14.1: 같이 먹기 through a real (local) server: a friend's treat lands in my 음식 도감 once, a second
+## treat at once is only shown, my treat reaches the friend, a friend inside 골목 슈퍼 is lit by its lamps.
+func mp3(code_file: String) -> void:
+	var tg: Together = main.together
+	main._start_walk()
+	await _wait(0.5)
+	Save.data.look = "cat"
+	Save.data.nick = "테스트"
+	Save.data.coins = 30
+	var code := FileAccess.get_file_as_string(code_file).strip_edges()
+	var nc := Food.count("food_cone")
+	tg.start({"t": "join", "c": code, "n": "테스트"})
+	var ok := await _until(func() -> bool: return tg.in_room(), 15.0)
+	_check(ok and tg.eat_ok, "방 들어가기, 같이 먹기 켜짐 (ea)")
+	_check(tg.eat_friends() == 1, "한턱 낼 친구 1명 (%d)" % tg.eat_friends())
+	var got := await _until(func() -> bool: return Food.count("food_cone") > nc, 10.0)
+	_check(got, "친구 한턱이 서버를 거쳐 도감에 들어옴")
+	await _wait(2.5)
+	_check(Food.count("food_cone") == nc + 1, "바로 이어진 두 번째 한턱은 보여 주기만 함 (%d)" % (Food.count("food_cone") - nc))
+	var fid := tg.leader
+	var inside := await _until(func() -> bool: return tg.avatars.has(fid) and bool((tg.avatars[fid] as Node3D).get_meta("su", false)), 8.0)
+	var lit := 0
+	var other := 0
+	if tg.avatars.has(fid):
+		for g in (tg.avatars[fid] as Node).find_children("*", "GeometryInstance3D", true, false):
+			if g is Label3D:
+				continue
+			if (g as GeometryInstance3D).layers == Floors.SU_LIT:
+				lit += 1
+			else:
+				other += 1
+	_check(inside and lit > 0 and other == 0, "슈퍼 안 친구는 슈퍼 조명으로 비춤 (%d / %d)" % [lit, other])
+	# rewards out of the way first (new food, today's eating task), so only the price shows
+	Food.eat("food_kimbap")
+	Save.food_miles()
+	Save.todo_event("eat", 9)
+	Save.todo_event("super", 9)
+	var coins := int(Save.data.coins)
+	main._eat("food_kimbap", true)
+	await _wait(0.5)
+	_check(int(Save.data.coins) == coins - 2, "한턱: 삼각김밥 2명 몫 코인 2개 (%d)" % (coins - int(Save.data.coins)))
+	var heard := await _until(func() -> bool: return FileAccess.file_exists(code_file + ".eat"), 6.0)
+	_check(heard and FileAccess.get_file_as_string(code_file + ".eat").contains("food_kimbap:true"), "내 한턱이 친구에게 감")
+	tg.leave()

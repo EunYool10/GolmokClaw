@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.14.0"
+const VERSION := "1.14.1"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -3041,7 +3041,7 @@ func _after_eat(id: String, treat := false) -> void:
 
 ## The food in your hand for a moment: up to your mouth, then gone (only your own eyes see it).
 func _hold_food(id: String) -> void:
-	if _held != null:
+	if is_instance_valid(_held):
 		_held.queue_free()
 	var mi := MeshInstance3D.new()
 	mi.mesh = Food.mesh(id)

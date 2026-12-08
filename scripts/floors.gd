@@ -82,6 +82,8 @@ var stars: Node3D
 var card_root: Node3D
 ## 1.14.0: 골목 슈퍼 안 (render layer SU_LAYER), 자동문, 오늘의 할 일 종이, 포장마차 계절 메뉴 판.
 const SU_LAYER := 4
+## Other players while they are inside 골목 슈퍼: lit by its lamps and by nothing outside.
+const SU_LIT := 1 << 13
 var _su_in: Node3D
 var _su_lights: Array = []
 var _su_leaves: Array = []
@@ -4263,10 +4265,7 @@ func _super() -> void:
 	Mk.box(su, Vector3(4.0, 4.4, 0.3), Vector3(6.95, 4.4, 4.7), wall)
 	for px in [5.05, 8.85]:
 		Mk.box(su, Vector3(0.2, 2.2, 0.3), Vector3(px, 1.1, 4.7), wall)
-	var goods := [Mk.mat(Color("#d8453f"), 0.5), Mk.mat(Color("#f2c04a"), 0.5), Mk.mat(Color("#3f8fd0"), 0.5),
-		Mk.mat(Color("#5fb36b"), 0.5), Mk.mat(Color("#f28a3a"), 0.5), Mk.mat(Color("#8a5ab8"), 0.5),
-		Mk.mat(Color("#f4f1ea"), 0.5), Mk.mat(Color("#2f3a5a"), 0.5), Mk.mat(Color("#e85a8a"), 0.5)]
-	_super_inside(goods)
+	_super_inside()
 	# the shop front: glass in an aluminium frame, an automatic sliding door in the middle, stickers
 	var gz := 4.8
 	for g in [[5.175, 6.35], [7.55, 8.725]]:
@@ -4276,12 +4275,13 @@ func _super() -> void:
 		Mk.box(su, Vector3(0.05, 2.12, 0.07), Vector3(x, 1.14, gz), alu)
 	for y in [0.105, 1.95, 2.17]:
 		Mk.box(su, Vector3(3.6, 0.05, 0.07), Vector3(6.95, y, gz), alu)
-	for x in [5.76, 8.14]:
-		Mk.box(su, Vector3(1.14, 0.3, 0.02), Vector3(x, 0.28, gz), alu)
-	# door header with the motion sensor, and the floor guide the leaves run in
-	Mk.box(su, Vector3(1.3, 0.16, 0.12), Vector3(6.95, 2.05, gz - 0.06), alu)
-	Mk.box(su, Vector3(0.16, 0.05, 0.05), Vector3(6.95, 1.95, gz + 0.02), dark)
-	Mk.sph(su, 0.006, Vector3(6.99, 1.945, gz + 0.046), Mk.glow(Color("#ff4a3d"), 2.0), Vector3.ONE, 8)
+	# kick plates on the outside of the fixed glass, between the uprights
+	for x in [5.7625, 8.1375]:
+		Mk.box(su, Vector3(1.12, 0.3, 0.012), Vector3(x, 0.28, gz + 0.022), alu)
+	# door header between the uprights and the two rails, the motion sensor on its face, the floor guide
+	Mk.box(su, Vector3(1.15, 0.16, 0.12), Vector3(6.95, 2.06, gz - 0.06), alu)
+	Mk.box(su, Vector3(0.16, 0.05, 0.05), Vector3(6.95, 2.06, gz + 0.025), dark)
+	Mk.sph(su, 0.006, Vector3(6.99, 2.055, gz + 0.051), Mk.glow(Color("#ff4a3d"), 2.0), Vector3.ONE, 8)
 	Mk.box(su, Vector3(2.4, 0.012, 0.05), Vector3(6.95, 0.086, gz - 0.1), dark)
 	_su_leaves.clear()
 	for k in 2:
@@ -4305,10 +4305,11 @@ func _super() -> void:
 			Mk.tube(lf, [Vector3(-0.1, 1.65, 0.03), Vector3(0, 1.76, 0.03), Vector3(0.1, 1.65, 0.03)], 0.002, Mk.mat(Color("#3a3a3a"), 0.6))
 		Mk.merge(lf)
 		_su_leaves.append([lf, lx, lx + (-0.58 if k == 0 else 0.58)])
-	Mk.box(su, Vector3(0.44, 0.26, 0.003), Vector3(8.14, 1.42, gz + 0.006), Mk.mat(Color("#fff3b0"), 0.85))
-	_text(su, "얼음 · 생수\n있어요", Vector3(8.14, 1.42, gz + 0.0085), 64, Color("#2b4a8a"), Mk.font_hand, 0.0011)
-	Mk.box(su, Vector3(0.5, 0.2, 0.003), Vector3(5.76, 1.5, gz + 0.006), Mk.mat(Color("#f4f1ea"), 0.85))
-	_text(su, "24시간 · 언제나 열려 있어요", Vector3(5.76, 1.5, gz + 0.0085), 46, Color("#c8323d"), Mk.font_b, 0.0009)
+	# stickers on the fixed glass, clear of where the door leaves slide to (x 5.77..6.35 and 7.55..8.13)
+	Mk.box(su, Vector3(0.44, 0.26, 0.003), Vector3(8.44, 1.42, gz + 0.006), Mk.mat(Color("#fff3b0"), 0.85))
+	_text(su, "얼음 · 생수\n있어요", Vector3(8.44, 1.42, gz + 0.0085), 64, Color("#2b4a8a"), Mk.font_hand, 0.0011)
+	Mk.box(su, Vector3(0.5, 0.2, 0.003), Vector3(5.48, 1.5, gz + 0.006), Mk.mat(Color("#f4f1ea"), 0.85))
+	_text(su, "24시간 · 언제나 열려 있어요", Vector3(5.48, 1.5, gz + 0.0085), 46, Color("#c8323d"), Mk.font_b, 0.0009)
 	# the lit sign and the awning
 	Mk.box(su, Vector3(3.5, 0.6, 0.14), Vector3(6.95, 2.56, 4.92), Mk.glow(Color("#d8453f"), 1.2))
 	for y in [2.245, 2.875]:
@@ -4321,20 +4322,35 @@ func _super() -> void:
 	Mk.box(su, Vector3(3.5, 0.014, 0.01), Vector3(6.95, 1.83, 5.508), white)
 	_text(su, "음료 · 과자 · 아이스크림 · 생활용품", Vector3(6.95, 1.91, 5.51), 70, Color("#f4f1ea"), Mk.font_b, 0.0011)
 	for x in [5.3, 8.6]:
-		Mk.tube(su, [Vector3(x, 1.72, 4.86), Vector3(x, 1.98, 5.48)], 0.012, Mk.chrome())
-	Mk.tube(su, [Vector3(5.2, 1.99, 5.49), Vector3(8.7, 1.99, 5.49)], 0.016, Mk.chrome())
+		Mk.tube(su, [Vector3(x, 1.72, 4.86), Vector3(x, 1.955, 5.46)], 0.012, Mk.chrome())
+	Mk.tube(su, [Vector3(5.2, 1.962, 5.46), Vector3(8.7, 1.962, 5.46)], 0.016, Mk.chrome())
 	# an ice-cream chest freezer out front (sold from: su_ice)
 	var fz := Vector3(5.75, 0.08, 5.2)
-	Mk.soft(su, Vector3(1.1, 0.74, 0.62), fz + Vector3(0, 0.38, 0), white, 0.03)
+	# a hollow chest: the base, four walls, a pale liner floor and two dividers making three bins
+	Mk.soft(su, Vector3(1.1, 0.42, 0.62), fz + Vector3(0, 0.22, 0), white, 0.03)
+	for sg in [-1.0, 1.0]:
+		Mk.soft(su, Vector3(1.1, 0.34, 0.05), fz + Vector3(0, 0.58, sg * 0.285), white, 0.02)
+		Mk.soft(su, Vector3(0.05, 0.34, 0.52), fz + Vector3(sg * 0.525, 0.58, 0), white, 0.02)
+		Mk.box(su, Vector3(0.008, 0.2, 0.52), fz + Vector3(sg * 0.17, 0.54, 0), Mk.mat(Color("#eef2f5"), 0.4))
+	Mk.box(su, Vector3(1.0, 0.01, 0.52), fz + Vector3(0, 0.435, 0), Mk.mat(Color("#dfe5ea"), 0.5))
 	var rim := Mk.mat(Color("#9aa3ad"), 0.4)
 	for sg in [-1.0, 1.0]:
 		Mk.box(su, Vector3(1.1, 0.06, 0.04), fz + Vector3(0, 0.78, sg * 0.29), rim)
 		Mk.box(su, Vector3(0.04, 0.06, 0.62), fz + Vector3(sg * 0.53, 0.78, 0), rim)
-	var packs := [Mk.mat(Color("#e8453f"), 0.4), Mk.mat(Color("#f5d04a"), 0.4), Mk.mat(Color("#5aa8e0"), 0.4),
-		Mk.mat(Color("#f4f1ea"), 0.4), Mk.mat(Color("#8a5a3a"), 0.4), Mk.mat(Color("#e87ab0"), 0.4)]
-	for i in 7:
-		for j in 3:
-			Mk.soft(su, Vector3(0.12, 0.03, 0.15), fz + Vector3(-0.45 + i * 0.15, 0.77 + rng.randf_range(0.0, 0.015), -0.17 + j * 0.17), packs[(i + j * 2) % packs.size()], 0.01, Vector3(0, rng.randf_range(-12.0, 12.0), 0))
+	# ice creams: bars in their wrappers, cones lying head to tail, cups two high
+	var flr := 0.44
+	for layer in 2:
+		for i in 4:
+			for j in 3:
+				Goods.lay(su, "ice_bar", fz + Vector3(-0.455 + i * 0.08, flr + 0.013 + layer * 0.027, -0.17 + j * 0.17), rng.randi_range(0, 11), rng.randf_range(-3.0, 3.0))
+	for layer in 2:
+		for i in 4 - layer:
+			for j in 3:
+				Goods.lay(su, "ice_cone", fz + Vector3(-0.12 + layer * 0.04 + i * 0.08, flr + 0.034 + layer * 0.058, -0.17 + j * 0.17), [0, 7, 1, 9][(i + j) % 4], 180.0 if (i + j + layer) % 2 == 0 else 0.0)
+	for layer in 2:
+		for i in 3:
+			for j in 5:
+				Goods.make(su, "ice_cup", fz + Vector3(0.22 + i * 0.1, flr + layer * 0.057, -0.2 + j * 0.1), [2, 7, 11, 3][(i * 5 + j) % 4], 0.0, layer == 0)
 	Mk.box(su, Vector3(0.53, 0.008, 0.56), fz + Vector3(-0.255, 0.805, 0), Mk.glass(Color(0.85, 0.93, 1.0, 0.2)))
 	Mk.box(su, Vector3(0.53, 0.008, 0.56), fz + Vector3(0.255, 0.815, 0), Mk.glass(Color(0.85, 0.93, 1.0, 0.2)))
 	for x in [-0.03, 0.03]:
@@ -4356,7 +4372,13 @@ func _super() -> void:
 			Mk.cyl(su, 0.04, 0.26, bp + Vector3(0, 0.13, 0), wb, Vector3.ZERO, -1.0, 14)
 			Mk.cyl(su, 0.014, 0.05, bp + Vector3(0, 0.285, 0), wb, Vector3.ZERO, 0.04, 12)
 			Mk.cyl(su, 0.015, 0.018, bp + Vector3(0, 0.318, 0), cap, Vector3.ZERO, -1.0, 10)
-	Mk.box(su, Vector3(0.27, 0.08, 0.2), Vector3(8.475, 0.79, 5.08), Mk.mat(Color("#5aa8e0"), 0.3))
+	# the six bottles in shrink film with a printed band
+	Mk.box(su, Vector3(0.262, 0.27, 0.182), Vector3(8.475, 0.795, 5.08), Mk.glass(Color(0.9, 0.95, 1.0, 0.16)))
+	var band := Mk.mat(Color("#5aa8e0"), 0.3)
+	for sg in [-1.0, 1.0]:
+		Mk.box(su, Vector3(0.262, 0.06, 0.002), Vector3(8.475, 0.8, 5.08 + sg * 0.0915), band)
+		Mk.box(su, Vector3(0.002, 0.06, 0.183), Vector3(8.475 + sg * 0.1315, 0.8, 5.08), band)
+	Goods.bake_into(su)
 	Mk.merge(su)
 	_block(Vector3(1.15, 0.9, 0.66), Vector3(5.75, 0.45, 5.2))
 	_block(Vector3(0.95, 1.0, 0.4), Vector3(8.3, 0.5, 5.09))
@@ -4369,7 +4391,7 @@ func _super() -> void:
 
 ## 1.14.0: 골목 슈퍼 안 (x 5.16..8.74, z 0.4..4.78). Everything in here is on render layer SU_LAYER only,
 ## lit by the shop's own two lamps (cull mask SU_LAYER): the street lamps and the sun do not reach in.
-func _super_inside(goods: Array) -> void:
+func _super_inside() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1414
 	var n := Node3D.new()
@@ -4401,15 +4423,16 @@ func _super_inside(goods: Array) -> void:
 	Mk.box(n, Vector3(0.012, 0.08, d), Vector3(x0 + 0.016, 0.12, cz), dark)
 	Mk.box(n, Vector3(0.012, 0.08, d), Vector3(x1 - 0.016, 0.12, cz), dark)
 	# racks: back-left (cup noodles and boxes), along the left wall (snacks: su_snack), the island
-	_su_rack(n, rng, goods, Vector3(5.2, 0.08, z0 + 0.02), 0.0, 1.3, 0.4, 1.72, 5, "라면 · 즉석식품")
-	_su_rack(n, rng, goods, Vector3(x0 + 0.02, 0.08, 3.3), 90.0, 2.4, 0.4, 1.72, 5, "과자")
-	_su_rack(n, rng, goods, Vector3(6.55, 0.08, 1.55), -90.0, 1.5, 0.3, 1.3, 4, "")
-	_su_rack(n, rng, goods, Vector3(6.55, 0.08, 3.05), 90.0, 1.5, 0.3, 1.3, 4, "")
+	# shelves from the bottom up: what goes on each
+	_su_rack(n, rng, [["bag_w"], ["bowl", "cup"], ["cup"], ["rice", "tuna"], ["cup", "bowl"]], Vector3(5.2, 0.08, z0 + 0.02), 0.0, 1.3, 0.4, 1.72, 5, "라면 · 즉석식품")
+	_su_rack(n, rng, [["bag", "bag_w"], ["bag", "tube"], ["bag_s", "bag"], ["box", "bag_s"], ["bag_s", "tube", "box_t"]], Vector3(x0 + 0.02, 0.08, 3.3), 90.0, 2.4, 0.4, 1.72, 5, "과자")
+	_su_rack(n, rng, [["bag"], ["bag_s", "tube"], ["box", "bag_s"], ["gum", "choco", "bag_s"]], Vector3(6.55, 0.08, 1.55), -90.0, 1.5, 0.3, 1.3, 4, "")
+	_su_rack(n, rng, [["tissue"], ["shampoo", "paste"], ["paste", "tissue"], ["box", "shampoo"]], Vector3(6.55, 0.08, 3.05), 90.0, 1.5, 0.3, 1.3, 4, "")
 	for ez in [1.47, 3.13]:
 		var s := 1.0 if ez > 2.0 else -1.0
 		Mk.box(n, Vector3(0.6, 0.62, 0.12), Vector3(6.55, 0.39, ez + s * 0.02), Mk.mat(Color("#d8453f"), 0.6))
-		for k in 6:
-			Mk.box(n, Vector3(0.16, 0.12, 0.1), Vector3(6.37 + (k % 3) * 0.18, 0.77 + int(k / 3.0) * 0.13, ez + s * 0.02), goods[(k + 2) % goods.size()])
+		for k in 3:
+			Goods.make(n, "bag_s", Vector3(6.4 + k * 0.15, 0.7, ez + s * 0.02), 1 if ez > 2.0 else 3, 0.0 if s > 0.0 else 180.0)
 		Mk.box(n, Vector3(0.5, 0.12, 0.004), Vector3(6.55, 0.45, ez + s * 0.082), Mk.mat(Color("#fff3b0"), 0.7))
 		_text(n, "1 + 1 행사", Vector3(6.55, 0.45, ez + s * 0.085), 60, Color("#c8323d"), Mk.font_b, 0.0009, 0.0 if s > 0 else 180.0)
 	# the drinks fridge along the back wall, glass doors, lit inside (su_fridge)
@@ -4423,18 +4446,11 @@ func _super_inside(goods: Array) -> void:
 	Mk.box(n, Vector3(fw - 0.08, 1.62, 0.01), Vector3(fx, 1.01, fz - 0.3), Mk.glow(Color("#eef5ff"), 0.8))
 	Mk.box(n, Vector3(fw - 0.1, 0.14, 0.004), Vector3(fx, 1.95, fz + 0.312), Mk.glow(Color("#2f62a3"), 1.2))
 	_text(n, "시원한 음료 · 우유 · 요구르트", Vector3(fx, 1.95, fz + 0.316), 80, Color.WHITE, Mk.font_b, 0.0011, 0.0, false)
-	var drinks := [Mk.mat(Color("#c8262b"), 0.3, 0.3), Mk.mat(Color("#3f9a52"), 0.3, 0.3), Mk.mat(Color("#f29a2a"), 0.3),
-		Mk.mat(Color("#2f6fd0"), 0.3), Mk.mat(Color("#f3d34a"), 0.4), Mk.mat(Color("#f6f6f2"), 0.4), Mk.glass(Color(0.8, 0.9, 1.0, 0.7))]
+	var plan := [["pet_l"], ["pet"], ["milk", "milk_s", "yakult5", "cupdrink"], ["can", "can_s"]]
 	for k in 4:
 		var y := 0.24 + k * 0.4
 		Mk.box(n, Vector3(fw - 0.08, 0.012, 0.52), Vector3(fx, y, fz), Mk.mat(Color("#9aa0a6"), 0.4, 0.6))
-		var tall := k % 2 == 0
-		for i in 26:
-			var bx := fx - fw / 2.0 + 0.09 + i * 0.074
-			var m: Material = drinks[(int(i / 3.0) + k * 2) % drinks.size()]
-			Mk.cyl(n, 0.03, 0.22 if tall else 0.13, Vector3(bx, y + (0.116 if tall else 0.071), fz + 0.12), m, Vector3.ZERO, -1.0, 10)
-			if tall:
-				Mk.cyl(n, 0.012, 0.03, Vector3(bx, y + 0.241, fz + 0.12), m, Vector3.ZERO, -1.0, 8)
+		Goods.shelf(n, rng, plan[k], fx - fw / 2.0 + 0.06, fx + fw / 2.0 - 0.06, y + 0.006, fz + 0.25, 0.37, 0.45 if k < 2 else 0.2)
 		Mk.box(n, Vector3(fw - 0.1, 0.035, 0.008), Vector3(fx, y - 0.005, fz + 0.27), Mk.mat(Color("#f4f3ee"), 0.6))
 	for i in 4:
 		Mk.box(n, Vector3(0.03, 1.62, 0.03), Vector3(fx - fw / 2.0 + 0.035 + i * (fw - 0.07) / 3.0, 1.01, fz + 0.3), alu)
@@ -4454,28 +4470,13 @@ func _super_inside(goods: Array) -> void:
 	_text(cs, "삼각김밥 · 샌드위치 · 도시락", Vector3(0, 1.8, 0.405), 64, Color.WHITE, Mk.font_b, 0.0011)
 	for sg in [-1.0, 1.0]:
 		Mk.box(cs, Vector3(0.03, 1.2, 0.5), Vector3(sg * 0.735, 1.22, 0.25), Mk.mat(Color("#dfe2e5"), 0.4))
-	var rice := Mk.mat(Color("#f6f4ee"), 0.6)
-	var nori := Mk.mat(Color("#1d2a20"), 0.5)
+	# flat shelves, a yellow price rail on each: lunch boxes, sandwiches, 삼각김밥 two deep
 	for k in 3:
 		var y := 0.66 + k * 0.36
 		var sz := 0.42 - k * 0.07
-		Mk.box(cs, Vector3(1.42, 0.015, sz), Vector3(0, y, 0.05 + sz / 2.0), Mk.mat(Color("#c9ced3"), 0.4, 0.5), Vector3(-8, 0, 0))
-		Mk.box(cs, Vector3(1.42, 0.03, 0.006), Vector3(0, y + 0.01, 0.05 + sz), Mk.mat(Color("#f6e27a"), 0.6))
-		for i in 12:
-			var ix := -0.64 + i * 0.116
-			var iz := 0.05 + sz * 0.55
-			match k:
-				0:
-					Mk.box(cs, Vector3(0.1, 0.045, 0.14), Vector3(ix, y + 0.03, iz), Mk.mat(Color("#2b2b30"), 0.5))
-					Mk.box(cs, Vector3(0.1, 0.012, 0.14), Vector3(ix, y + 0.058, iz), Mk.glass(Color(0.95, 0.97, 1.0, 0.4)))
-					Mk.box(cs, Vector3(0.04, 0.02, 0.05), Vector3(ix - 0.02, y + 0.045, iz), goods[i % goods.size()])
-				1:
-					Mk.cyl(cs, 0.05, 0.07, Vector3(ix, y + 0.045, iz), Mk.mat(Color("#f1e6c8"), 0.6), Vector3(0, 0, 90), -1.0, 3)
-					Mk.box(cs, Vector3(0.07, 0.04, 0.072), Vector3(ix, y + 0.03, iz), Mk.mat(Color("#7fb86a"), 0.6))
-				_:
-					Mk.cyl(cs, 0.045, 0.035, Vector3(ix, y + 0.042, iz), rice, Vector3(0, 90, 90), -1.0, 3)
-					Mk.box(cs, Vector3(0.04, 0.03, 0.037), Vector3(ix, y + 0.028, iz), nori)
-					Mk.box(cs, Vector3(0.025, 0.01, 0.002), Vector3(ix, y + 0.058, iz + 0.019), goods[i % goods.size()])
+		Mk.box(cs, Vector3(1.42, 0.015, sz), Vector3(0, y, 0.05 + sz / 2.0), Mk.mat(Color("#c9ced3"), 0.4, 0.5))
+		Mk.box(cs, Vector3(1.42, 0.03, 0.006), Vector3(0, y + 0.0075, 0.05 + sz + 0.003), Mk.mat(Color("#f6e27a"), 0.6))
+		Goods.shelf(cs, rng, [["dosirak"], ["sandwich"], ["kimbap"]][k], -0.69, 0.69, y + 0.0075, 0.05 + sz - 0.012, 0.3, sz - 0.03, 0.0191)
 	# the counter by the door: till, coin box (self pay), a sweets rack; a shelf behind it
 	var ct := Vector3(8.08, 0.08, 3.78)
 	Mk.box(n, Vector3(0.45, 0.85, 1.4), ct + Vector3(0, 0.425, 0), Mk.mat(Color("#8a6a4a"), 0.7))
@@ -4487,11 +4488,14 @@ func _super_inside(goods: Array) -> void:
 	Mk.box(n, Vector3(0.004, 0.012, 0.07), ct + Vector3(-0.101, 1.09, 0.2), dark)
 	Mk.box(n, Vector3(0.004, 0.08, 0.16), ct + Vector3(-0.101, 0.98, 0.2), Mk.mat(Color("#fff6d8"), 0.6))
 	_text(n, "셀프 계산\n코인 넣는 곳", ct + Vector3(-0.104, 0.98, 0.2), 44, Color("#2b2723"), Mk.font_b, 0.0008, -90.0)
-	for i in 5:
-		for j in 2:
-			Mk.box(n, Vector3(0.05, 0.08, 0.1), ct + Vector3(-0.27, 0.62 - j * 0.2, -0.45 + i * 0.22), goods[(i + j) % goods.size()])
+	# chocolate bars on two little ledges on the customer side of the counter
 	Mk.box(n, Vector3(0.02, 0.5, 1.2), ct + Vector3(-0.235, 0.45, 0.0), Mk.mat(Color("#c9a36a"), 0.6))
-	_su_rack(n, rng, goods, Vector3(x1 - 0.02, 0.08, 3.1), -90.0, 1.5, 0.25, 1.6, 4, "")
+	for j in 2:
+		var ly := 0.52 - j * 0.24
+		Mk.box(n, Vector3(0.05, 0.012, 1.18), ct + Vector3(-0.27, ly - 0.006, 0.0), Mk.mat(Color("#c9a36a"), 0.6))
+		for i in 8:
+			Goods.make(n, "choco", ct + Vector3(-0.265, ly, -0.5 + i * 0.143), [0, 11, 5, 8][(i + j) % 4], -90.0)
+	_su_rack(n, rng, [["box_t", "bag_s"], ["choco", "gum"], ["gum", "tube"], ["tissue", "shampoo"]], Vector3(x1 - 0.02, 0.08, 3.1), -90.0, 1.5, 0.25, 1.6, 4, "")
 	# eat-in bar along the front glass with two stools, and the hot-water dispenser for cup noodles (su_ramen)
 	var bar := Vector3(5.72, 0.08, 4.49)
 	Mk.box(n, Vector3(1.0, 0.04, 0.32), bar + Vector3(0, 0.98, 0), wood)
@@ -4510,8 +4514,9 @@ func _super_inside(goods: Array) -> void:
 		Mk.cyl(n, 0.018, 0.012, hw + Vector3(-0.05 + k * 0.1, 0.22, -0.134), Mk.mat(Color("#d8453f") if k == 0 else Color("#3f8fd0"), 0.4), Vector3(90, 0, 0), -1.0, 14)
 	Mk.box(n, Vector3(0.12, 0.012, 0.1), hw + Vector3(0, 0.03, -0.08), Mk.mat(Color("#8a8e94"), 0.4, 0.5))
 	for k in 3:
-		Mk.cyl(n, 0.045, 0.1, bar + Vector3(-0.02 + k * 0.12, 1.05, 0.06), Mk.mat(Color("#d8453f") if k != 1 else Color("#f2c04a"), 0.5), Vector3.ZERO, 0.035, 18)
+		Goods.make(n, "cup", bar + Vector3(-0.02 + k * 0.12, 1.0, 0.06), 0 if k != 1 else 1)
 	Mk.box(n, Vector3(0.16, 0.06, 0.1), bar + Vector3(0.38, 1.03, 0.05), Mk.mat(Color("#f4f1ea"), 0.6))
+	Goods.bake_into(n)
 	Mk.merge(n)
 	_su_lights = [_light(Vector3(6.2, 1.95, 1.6), 3.4, 0.95, Color(1.0, 0.98, 0.95)), _light(Vector3(7.5, 1.95, 3.6), 3.4, 0.95, Color(1.0, 0.98, 0.95))]
 	# walls and fixtures you bump into, and where you buy
@@ -4533,7 +4538,7 @@ func _super_inside(goods: Array) -> void:
 
 ## A shelf rack: back panel at local z 0, shelves out to depth, goods on each. Local +x runs along it,
 ## local +z is its front (rot_y turns it: 90 → the front faces +x and it runs toward -z).
-func _su_rack(p: Node3D, rng: RandomNumberGenerator, goods: Array, at: Vector3, rot_y: float, length: float, depth: float, h: float, levels: int, top: String) -> void:
+func _su_rack(p: Node3D, rng: RandomNumberGenerator, plan: Array, at: Vector3, rot_y: float, length: float, depth: float, h: float, levels: int, top: String) -> void:
 	var r := Node3D.new()
 	r.position = at
 	r.rotation_degrees.y = rot_y
@@ -4548,7 +4553,7 @@ func _su_rack(p: Node3D, rng: RandomNumberGenerator, goods: Array, at: Vector3, 
 		var y := 0.1 + k * gap
 		Mk.box(r, Vector3(length - 0.04, 0.02, depth - 0.02), Vector3(length / 2.0, y, depth / 2.0), shelf)
 		Mk.box(r, Vector3(length - 0.04, 0.035, 0.01), Vector3(length / 2.0, y - 0.005, depth - 0.005), Mk.mat(Color("#f6e27a"), 0.6))
-		_goods(r, rng, goods, 0.04, length - 0.04, y + 0.01, depth * 0.5, minf(gap - 0.06, 0.3))
+		Goods.shelf(r, rng, plan[k % plan.size()], 0.04, length - 0.04, y + 0.01, depth - 0.012, gap - 0.03, depth - 0.03, 0.0131)
 	if top != "":
 		Mk.box(r, Vector3(minf(length, 1.2), 0.16, 0.01), Vector3(length / 2.0, h + 0.1, 0.02), Mk.mat(Color("#2f6fd0"), 0.5))
 		_text(r, top, Vector3(length / 2.0, h + 0.1, 0.026), 70, Color.WHITE, Mk.font_b, 0.0011)
@@ -4559,7 +4564,8 @@ func _su_rack(p: Node3D, rng: RandomNumberGenerator, goods: Array, at: Vector3, 
 func _super_layers() -> void:
 	_set_layer(_su_in, SU_LAYER)
 	for l in _su_lights:
-		(l as Light3D).light_cull_mask = SU_LAYER
+		# the shop's lamps also light people inside, the food in your hand and the replay figures
+		(l as Light3D).light_cull_mask = SU_LAYER | SU_LIT | Mirror.LAYER_FP | Mirror.LAYER_REC
 
 
 func _set_layer(nd: Node, layer: int) -> void:
@@ -4569,10 +4575,12 @@ func _set_layer(nd: Node, layer: int) -> void:
 		_set_layer(c, layer)
 
 
-## Every other light leaves layer 4 alone (the shop's and street lights would shine through the walls).
+## Every other light leaves layer 4 alone (the shop's and street lights would shine through the walls),
+## and leaves it out of its shadows too: nothing in the shop draws itself again for a light that never reaches it.
 func _lights_skip_super(nd: Node) -> void:
 	if nd is Light3D and not _su_lights.has(nd):
-		(nd as Light3D).light_cull_mask &= ~SU_LAYER
+		(nd as Light3D).light_cull_mask &= ~(SU_LAYER | SU_LIT)
+		(nd as Light3D).shadow_caster_mask &= ~(SU_LAYER | SU_LIT)
 	for c in nd.get_children():
 		_lights_skip_super(c)
 
@@ -4603,23 +4611,6 @@ func super_door_tick(points: Array, dt: float) -> void:
 ## Ding-dong as you step in.
 func super_bell() -> void:
 	Sfx.play("chime", -10.0, 1.25)
-
-
-## A row of goods on a shelf from x0 to x1 (boxes, cup noodles, snack bags) at most hmax tall.
-func _goods(p: Node3D, rng: RandomNumberGenerator, mats: Array, x0: float, x1: float, y: float, z: float, hmax: float) -> void:
-	var x := x0
-	while x < x1 - 0.06:
-		var w := rng.randf_range(0.07, 0.15)
-		var h := rng.randf_range(0.4, 1.0) * hmax
-		var m: Material = mats[rng.randi() % mats.size()]
-		match rng.randi() % 3:
-			0:
-				Mk.box(p, Vector3(w - 0.008, h, 0.22), Vector3(x + w / 2.0, y + h / 2.0, z), m)
-			1:
-				Mk.cyl(p, w * 0.45, h * 0.6, Vector3(x + w / 2.0, y + h * 0.3, z + 0.05), m, Vector3.ZERO, w * 0.36, 14)
-			_:
-				Mk.soft(p, Vector3(w - 0.006, h, 0.1), Vector3(x + w / 2.0, y + h / 2.0, z + 0.07), m, 0.02, Vector3(-6, 0, 0), 0.012)
-		x += w
 
 
 ## A plastic bottle crate: open top, handle holes, a lattice on the long sides, dividers inside.
@@ -5276,8 +5267,8 @@ func _street_props() -> void:
 	Mk.box(mr, Vector3(0.3, 0.05, 0.12), Vector3(0, 0.34, 0.02), orange, Vector3(-20, 0, 0))
 	# a delivery scooter parked on its side stand
 	_scooter(sp, Vector3(-2.75, 0.08, 5.22), 6.0)
-	# traffic cones keeping the kerb by the 슈퍼 clear, rubbish bags by the closed laundry
-	for cp in [Vector3(7.55, 0.08, 5.62), Vector3(8.05, 0.08, 5.58)]:
+	# traffic cones along the kerb beside the 슈퍼's crates (clear of its door), rubbish bags by the closed laundry
+	for cp in [Vector3(8.04, 0.08, 5.53), Vector3(8.04, 0.08, 5.95)]:
 		_cone(sp, cp)
 	var bag := [Mk.mat(Color("#f1e7a6"), 0.35), Mk.mat(Color("#eef0ea"), 0.35), Mk.mat(Color("#f1e7a6"), 0.35)]
 	for k in 3:
@@ -5299,6 +5290,6 @@ func _street_props() -> void:
 	for bp in [Vector3(0.0, 1.5, 5.6), Vector3(-4.4, 1.5, 5.7)]:
 		_block(Vector3(0.2, 3.0, 0.2), bp)
 	_block(Vector3(1.85, 1.3, 0.55), Vector3(-2.85, 0.65, 5.22))
-	_block(Vector3(0.9, 0.8, 0.4), Vector3(7.8, 0.4, 5.6))
+	_block(Vector3(0.4, 0.8, 0.84), Vector3(8.04, 0.4, 5.74))
 	_block(Vector3(1.0, 0.8, 0.6), Vector3(-5.4, 0.4, 5.5))
 	_usable("enter", Vector3(0.9, 2.0, 0.08), Vector3(1.9, 1.05, 4.64))

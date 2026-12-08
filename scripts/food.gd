@@ -335,32 +335,26 @@ static func mesh(id: String) -> ArrayMesh:
 			for k in 2:
 				Mk.cyl(root, 0.003, 0.2, Vector3(0.06, 0.06, -0.01 + k * 0.012), Mk.mat(Color("#c8a46a"), 0.7), Vector3(0, 0, 70), -1.0, 6)
 		"food_chips":
-			Mk.soft(root, Vector3(0.1, 0.14, 0.035), Vector3(0, 0.07, 0), Mk.mat(Color("#f2c84a"), 0.4), 0.012, Vector3.ZERO, 0.008)
-			Mk.box(root, Vector3(0.1, 0.035, 0.038), Vector3(0, 0.08, 0), Mk.mat(Color("#d8453f"), 0.4))
-			Mk.box(root, Vector3(0.1, 0.012, 0.012), Vector3(0, 0.142, 0), Mk.mat(Color("#e0b43a"), 0.4))
-			Mk.sph(root, 0.016, Vector3(0.025, 0.04, 0.019), Mk.mat(Color("#f6dc8a"), 0.6), Vector3(1, 1, 0.25), 10)
+			Goods.make(root, "bag", Vector3.ZERO, 1)
 		"food_cookie":
-			Mk.box(root, Vector3(0.12, 0.05, 0.08), Vector3(0, 0.025, 0), Mk.mat(Color("#c8323d"), 0.5))
-			Mk.box(root, Vector3(0.07, 0.02, 0.002), Vector3(0, 0.03, 0.0405), Mk.mat(Color("#f4f1ea"), 0.5))
+			Goods.make(root, "box", Vector3.ZERO, 11)
+			# the lid torn open, a few cookies on top
 			for k in 3:
-				Mk.cyl(root, 0.022, 0.012, Vector3(-0.03 + k * 0.03, 0.056, 0), Mk.mat(Color("#5a3320"), 0.5), Vector3.ZERO, -1.0, 18)
+				Mk.cyl(root, 0.02, 0.01, Vector3(-0.04 + k * 0.04, 0.105, 0.0), Mk.mat(Color("#5a3320"), 0.55), Vector3(0, 0, 4.0 - k * 4.0), -1.0, 18)
 		"food_kimbap":
-			Mk.cyl(root, 0.055, 0.035, Vector3(0, 0.032, 0), Mk.mat(Color("#f6f4ee"), 0.6), Vector3(0, 90, 90), -1.0, 3)
-			Mk.box(root, Vector3(0.05, 0.035, 0.037), Vector3(0, 0.0175, 0), Mk.mat(Color("#1d2a20"), 0.5))
-			Mk.cyl(root, 0.057, 0.037, Vector3(0, 0.032, 0), Mk.glass(Color(0.95, 0.97, 1.0, 0.25)), Vector3(0, 90, 90), -1.0, 3)
-			Mk.box(root, Vector3(0.03, 0.012, 0.002), Vector3(0, 0.05, 0.019), Mk.mat(Color("#e8453f"), 0.5))
+			Goods.make(root, "kimbap", Vector3.ZERO, 0)
 		"food_ramen":
 			_cup(root, Color("#d8453f"), Color("#c9852f"))
 			Mk.box(root, Vector3(0.05, 0.002, 0.045), Vector3(0.012, 0.094, -0.03), Mk.mat(Color("#e9e6dc"), 0.4, 0.5), Vector3(-55, 0, 0))
 			for k in 2:
 				Mk.cyl(root, 0.0028, 0.18, Vector3(0.0, 0.1, -0.006 + k * 0.012), Mk.mat(Color("#e8dcc0"), 0.7), Vector3(0, 0, 78), -1.0, 6)
 		"food_yogurt":
-			Mk.cyl(root, 0.019, 0.04, Vector3(0, 0.02, 0), Mk.mat(Color("#f7efe2"), 0.4), Vector3.ZERO, -1.0, 18)
-			Mk.cyl(root, 0.014, 0.015, Vector3(0, 0.047, 0), Mk.mat(Color("#f7efe2"), 0.4), Vector3.ZERO, 0.019, 18)
-			Mk.cyl(root, 0.0145, 0.004, Vector3(0, 0.0565, 0), Mk.mat(Color("#d8453f"), 0.3, 0.6), Vector3.ZERO, -1.0, 18)
-			Mk.cyl(root, 0.0195, 0.012, Vector3(0, 0.022, 0), Mk.mat(Color("#e8453f"), 0.5), Vector3.ZERO, -1.0, 18)
+			Mk.part(root, Goods.lathe(Goods.YAKULT, 18), Vector3.ZERO, Mk.mat(Color("#f3e4d2"), 0.3))
+			Mk.cyl(root, 0.0155, 0.002, Vector3(0, 0.0755, 0), Mk.mat(Color("#d8453f"), 0.3, 0.6), Vector3.ZERO, -1.0, 18)
+			Mk.part(root, Goods.lathe([Vector2(0.0198, 0.008), Vector2(0.0198, 0.022)], 18), Vector3.ZERO, Mk.mat(Color("#e8453f"), 0.5))
 		"food_milk":
-			_carton(root, Color("#f6f6f2"), Color("#2f6fd0"))
+			Goods.make(root, "milk_s", Vector3.ZERO, 0)
+			Mk.cyl(root, 0.003, 0.08, Vector3(0.012, 0.14, 0.014), Mk.mat(Color("#f2f2f2"), 0.4), Vector3(0, 0, -12), -1.0, 6)
 		"food_icebar":
 			Mk.box(root, Vector3(0.014, 0.06, 0.004), Vector3(0, 0.03, 0), Mk.mat(Color("#d9c08a"), 0.8))
 			Mk.soft(root, Vector3(0.05, 0.1, 0.022), Vector3(0, 0.1, 0), Mk.mat(Color("#f08aa8"), 0.4), 0.01)
@@ -418,9 +412,10 @@ static func _bottle(n: Node3D, liquid: Color, label: Color, cap: Color, h := 0.1
 	Mk.cyl(n, 0.012, h * 0.1, Vector3(0, h * 0.9, 0), Mk.mat(cap, 0.4), Vector3.ZERO, -1.0, 16)
 
 
+## A small gable-top carton (the roof ridge runs side to side, a sealed fin on top), its label, a straw.
 static func _carton(n: Node3D, body: Color, face: Color) -> void:
-	Mk.box(n, Vector3(0.05, 0.09, 0.05), Vector3(0, 0.045, 0), Mk.mat(body, 0.6))
-	Mk.box(n, Vector3(0.051, 0.04, 0.03), Vector3(0, 0.05, 0.0105), Mk.mat(face, 0.6))
-	Mk.box(n, Vector3(0.05, 0.022, 0.03), Vector3(0, 0.1, 0.0), Mk.mat(body, 0.6), Vector3(0, 0, 0))
-	Mk.box(n, Vector3(0.05, 0.012, 0.004), Vector3(0, 0.116, 0), Mk.mat(body, 0.6))
-	Mk.cyl(n, 0.003, 0.08, Vector3(0.015, 0.13, 0.0), Mk.mat(Color("#f2f2f2"), 0.4), Vector3(0, 0, -12), -1.0, 6)
+	var w := 0.05
+	Mk.part(n, Goods.extrude(PackedVector2Array([Vector2(-w / 2.0, 0), Vector2(w / 2.0, 0), Vector2(w / 2.0, 0.09), Vector2(0, 0.112), Vector2(-w / 2.0, 0.09)]), w), Vector3.ZERO, Mk.mat(body, 0.6), Vector3(0, 90, 0))
+	Mk.box(n, Vector3(w, 0.01, 0.004), Vector3(0, 0.117, 0), Mk.mat(body, 0.6))
+	Mk.box(n, Vector3(0.044, 0.04, 0.002), Vector3(0, 0.048, w / 2.0 + 0.0011), Mk.mat(face, 0.6))
+	Mk.cyl(n, 0.003, 0.08, Vector3(0.012, 0.13, 0.014), Mk.mat(Color("#f2f2f2"), 0.4), Vector3(0, 0, -12), -1.0, 6)

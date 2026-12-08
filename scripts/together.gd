@@ -901,6 +901,11 @@ func _move_avatars(dt: float) -> void:
 		var before := a.position
 		a.position = a.position.lerp(a.get_meta("to"), w)
 		a.rotation.y = lerp_angle(a.rotation.y, float(a.get_meta("yaw")), w)
+		# inside 골목 슈퍼 only its own lamps light them (see Floors.SU_LIT)
+		var su: bool = main.floors.area_of(a.position) == "super"
+		if su != bool(a.get_meta("su", false)):
+			a.set_meta("su", su)
+			_relayer(a, su)
 		var near := Vector2(a.position.x - eye.x, a.position.z - eye.z).length() < 0.55
 		a.visible = bool(a.get_meta("shown")) and not near
 		# 걸을 때 통통 튀며 좌우로 흔들린다
@@ -941,6 +946,10 @@ func _bubble(id: int, t: String, secs := 3.5) -> void:
 # --- 같이 먹기 (1.14.0) ---------------------------------------------------------------
 
 ## 한턱 쏘면 같이 받을 사람 수 (나와 운영자를 뺀 방 사람). 서버가 모르면 0.
+## When each friend last treated the room (ticks), so a flood of treats does not fill the 음식 도감.
+var _treat_at: Dictionary = {}
+
+
 func eat_friends() -> int:
 	if not in_room() or not eat_ok:
 		return 0
@@ -962,6 +971,13 @@ func on_eat(food: String, treat: bool) -> void:
 func _got_eat(id: int, food: String, treat: bool) -> void:
 	if id == my_id or blocked.has(id) or not Food.has(food):
 		return
+	# one treat from the same friend every 15 seconds at most: more than that is shown, not given
+	if treat:
+		var now := Time.get_ticks_msec()
+		if now - int(_treat_at.get(id, -100000)) < 15000:
+			treat = false
+		else:
+			_treat_at[id] = now
 	var t := Food.by_id(food)
 	var nm := str(t.name)
 	if avatars.has(id):
@@ -977,6 +993,16 @@ func _got_eat(id: int, food: String, treat: bool) -> void:
 		main.hud.toast_msg("%s님이 %s %s" % [who(id), main._josa(nm), "마셔요" if Food.is_drink(t) else "먹어요"], 3.0)
 
 
+## An avatar's meshes onto Floors.SU_LIT while it is inside 골목 슈퍼, back to layer 1 when it comes out.
+func _relayer(nd: Node, su: bool) -> void:
+	for c in nd.get_children():
+		if c is GeometryInstance3D and not (c is Label3D):
+			var g := c as GeometryInstance3D
+			if g.layers == 1 or g.layers == Floors.SU_LIT:
+				g.layers = Floors.SU_LIT if su else 1
+		_relayer(c, su)
+
+
 ## The food in an avatar's paw for a few seconds (the avatar looks along its -Z).
 func _hold(a: Node3D, food: String, layer: int) -> void:
 	var old := a.get_node_or_null("held")
@@ -985,7 +1011,7 @@ func _hold(a: Node3D, food: String, layer: int) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "held"
 	mi.mesh = Food.mesh(food)
-	mi.layers = layer
+	mi.layers = Floors.SU_LIT if layer == 1 and bool(a.get_meta("su", false)) else layer
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.scale = Vector3.ONE * 1.3
 	mi.position = Vector3(0.1, 0.28, -0.2)

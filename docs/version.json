@@ -1,17 +1,17 @@
 {
-  "version": "1.14.0",
+  "version": "1.14.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "골목 슈퍼 들어가기 · 계절 메뉴 · 오늘의 할 일 · 녹화 다시 보기 · 같이 먹기",
+  "notes": "골목 슈퍼 상품 새 모양 · 입구 겹침 수정 · 버그 수정",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.0/GolmokClaw-1.14.0-windows.zip",
-      "sha256": "32b6f3240c2a6892444ef8d08c9bfd6e6bf0d43f56ac6f444af7117de96f339d",
-      "size": 53032600
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.1/GolmokClaw-1.14.1-windows.zip",
+      "sha256": "32d2b686e2fc51a6bc5dd8796d08f383afc42b65b448d2960c1c3f9ac7a69013",
+      "size": 53055601
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.0/GolmokClaw-1.14.0.apk",
-      "sha256": "9dd5db8a61fcac544ca33ec4e60260c1ff209000b75d622d9bd8aa19da5b2c08",
-      "size": 41744071
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.1/GolmokClaw-1.14.1.apk",
+      "sha256": "f08bbfdb05847750379ec3824d1e10c2a2dfeff4ffd12f99f0fae6066cec2ea7",
+      "size": 41768792
     }
   }
 }
