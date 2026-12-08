@@ -109,8 +109,11 @@ func _draw_fire(cv: Control) -> void:
 	cv.draw_line(Vector2(1652 * K, 208 * K), Vector2(2140 * K, 208 * K), GRID, 1.0)
 	cv.draw_rect(_r(1652, 162, 2140, 317), INK, false, 1.5)
 	_cell(cv, fr, 1652, 162, 1773, 208, "담  당", 18)
-	_cell(cv, pen, 1652, 208, 1773, 317, "은율", 32, PEN)
-	_cell(cv, pen, 1773, 208, 1896, 317, "확인", 26, PEN)
+	_cell(cv, fr, 1773, 162, 1896, 208, "검  토", 18)
+	_cell(cv, fr, 1896, 162, 2018, 208, "확  인", 18)
+	_cell(cv, pen, 1652, 208, 1773, 317, "Yool", 30, PEN)
+	_cell(cv, pen, 1773, 208, 1896, 317, "J.W", 30, PEN)
+	_cell(cv, pen, 1896, 208, 2018, 317, "Gu", 30, PEN)
 	# 표
 	var top := 368.0
 	var mid := 430.0
@@ -131,7 +134,7 @@ func _draw_fire(cv: Control) -> void:
 	_cell(cv, pen, 660, top, 712, mid, str(d.month), 26, PEN)
 	_cell(cv, fr, 712, top, 754, mid, "월", 19)
 	_cell(cv, fr, 800, top, 842, mid, "일", 19)
-	_cell(cv, pen, 1168, top, 1470, mid, "관리인", 28, PEN)
+	_cell(cv, pen, 1168, top, 1470, mid, "은율 / 지우 / 한나", 24, PEN)
 	_cell(cv, fr, 158, mid, 310, head, "항목", 19)
 	_cell(cv, fr, 310, mid, 800, head, "점검내용", 19)
 	for i in 31:

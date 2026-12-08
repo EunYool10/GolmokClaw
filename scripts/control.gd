@@ -9,6 +9,11 @@ signal note(msg: String)
 
 const O3 := Vector3(80, 0, 0)
 const BASE_FOV := 54.0
+## 1.14.2: screens that show a live feed sit on LAYER_LIVE; a still picture in the same place sits on
+## LAYER_STILL. The camera in this room sees the stills, every other camera the live screens, so no feed
+## is ever drawn into a picture of itself (phones refused that, and it broke the picture).
+const LAYER_LIVE := 1 << 12
+const LAYER_STILL := 1 << 11
 const SMALL := Vector2i(320, 180)
 const BIG := Vector2i(768, 432)
 ## [name, kind, mount point, which way the surface faces, looks at, pan range in degrees
@@ -53,7 +58,7 @@ void fragment() {
 	c = mix(vec3(l), c, 0.82);
 	vec2 g = floor(UV * vec2(320.0, 180.0));
 	float n = fract(sin(dot(g + vec2(floor(TIME * 20.0) * 3.17, seed), vec2(12.9898, 78.233))) * 43758.5453);
-	c += (n - 0.5) * 0.04;
+	c *= 1.0 + (n - 0.5) * 0.08;
 	vec2 d = UV - 0.5;
 	c *= 1.0 - dot(d, d) * 0.4;
 	ALBEDO = c * lit;
@@ -105,6 +110,24 @@ var _wx_cv: Control
 var _wx_d := 0.0
 var _wx_seen := -1.0
 static var _sh: Shader
+## The feeds' own look (1.14.2): the shop's sky, light and colour, without the screen-space shading
+## (ambient occlusion, bounced light) and glow. At 320 × 180, drawn now and then with nothing to smooth
+## it over frames, that shading came out as white and black dots all over the picture.
+var _feed_env: Environment
+# 1.14.2 새 단장: the event log, the power line and the room's numbers on the new tiles
+const LOG_LINES := ["순찰 완료 · 이상 없음", "녹화 상태 확인", "UPS 배터리 점검 · 정상", "정수기 필터 상태 정상",
+	"냉방 24°C 운전 중", "비상 방송 시험 · 정상", "출입 기록 정리", "저장 공간 정리 · 63%"]
+const DOOR_NAMES := {"staff": "1층 STAFF 문", "room": "1층 안쪽 방", "up": "2층 문", "locker_door": "사물함 방", "eps": "EPS실"}
+var _log: Array = []
+var _log_t := 20.0
+var _kw: Array = []
+var _temp := 23.4
+var _hum := 45.0
+var _pa := 0.4
+## 방송 (1.14.2): until when each zone's speakers are busy, the charger's first radio (gone while you
+## carry it)
+var _pa_until: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var radio_slot: Node3D
 
 
 static func P(v: Vector3) -> Vector3:
@@ -118,14 +141,23 @@ func build() -> void:
 		_camera(i)
 		_bars.append(_rng.randf_range(0.3, 0.9))
 	sel_mat = _feed_mat((feeds[0].vp as SubViewport).get_texture(), 99.0)
-	for k in ["status", "map", "rec", "bms_e", "bms_m", "bms_f"]:
+	for k in ["status", "map", "rec", "bms_e", "bms_m", "bms_f", "log", "env", "doors", "pa"]:
 		_panel_mats.append(_panel(k))
+	var now: float = Time.get_unix_time_from_system() + float(Time.get_time_zone_from_system().bias) * 60.0
+	for k in 6:
+		var t := Time.get_datetime_dict_from_unix_time(int(now) - (6 - k) * 517)
+		_log.push_front(["%02d:%02d" % [t.hour, t.minute], "CAM %02d 움직임 감지" % (k * 3 + 2) if k % 2 == 0 else LOG_LINES[k]])
+	for k in 40:
+		_kw.append(clampf(5.2 + sin(k * 0.4) * 0.8 + _rng.randf_range(-0.3, 0.3), 3.4, 7.6))
 	_room()
 	_wall()
+	_wings()
 	_consoles()
 	_server_tv()
 	_weather_tv()
+	_credits_tv()
 	_rack()
+	_machines()
 	_stair_doors()
 	_pole_box()
 
@@ -236,9 +268,10 @@ func _camera(i: int) -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	vp.positional_shadow_atlas_size = 0
 	vp.mesh_lod_threshold = 4.0
+	vp.msaa_3d = Viewport.MSAA_2X
 	add_child(vp)
 	var cam := Camera3D.new()
-	cam.cull_mask = 0xFFFFF & ~(Mirror.LAYER_SELF_TAG | Mirror.LAYER_FP | Mirror.LAYER_REC)
+	cam.cull_mask = _mask(at, false)
 	cam.near = 0.02
 	cam.far = 30.0
 	vp.add_child(cam)
@@ -252,13 +285,20 @@ func _camera(i: int) -> void:
 	var rec := _osd(ov, "● REC", Vector2(8, 156), HORIZONTAL_ALIGNMENT_LEFT, Color("#ff5a4a"))
 	var pz := _osd(ov, "", Vector2(8, 156), HORIZONTAL_ALIGNMENT_RIGHT, Color("#ffd65a"))
 	var ev := _osd(ov, "", Vector2(8, 134), HORIZONTAL_ALIGNMENT_CENTER, Color("#7dff9a"))
-	var f := {"vp": vp, "cam": cam, "ov": ov, "head": head, "lens": lens_off, "tl": tl, "rec": rec, "pz": pz, "ev": ev,
+	var f := {"vp": vp, "cam": cam, "ov": ov, "head": head, "at": at, "lens": lens_off, "tl": tl, "rec": rec, "pz": pz, "ev": ev,
 		"yaw0": atan2(-dir.x, -dir.z), "pan": 0.0, "tilt0": rad_to_deg(asin(clampf(dir.y, -1.0, 1.0))), "zoom": 1,
 		"tmin": tmin, "tmax": tmax, "range": float(c[5])}
 	f.tilt = f.tilt0
 	f.mat = _feed_mat(vp.get_texture(), float(i) * 7.3)
 	feeds.append(f)
 	_aim(i)
+
+
+## What a feed camera at `at` draws: never your own name tag or held food; the replay figures only while
+## replaying (and then not you); in this room the stills in place of the live screens.
+static func _mask(at: Vector3, replay: bool) -> int:
+	var m := 0xFFFFF & ~(Mirror.LAYER_SELF_TAG | Mirror.LAYER_FP | (Mirror.LAYER_SELF if replay else Mirror.LAYER_REC))
+	return m & ~LAYER_LIVE if at.x > 60.0 else m & ~LAYER_STILL
 
 
 func _osd(par: Control, text: String, pos: Vector2, al: HorizontalAlignment, col: Color) -> Label:
@@ -347,11 +387,31 @@ func _size(i: int) -> void:
 
 # --- what main.gd calls ---------------------------------------------------------------------
 
+## The shop's environment as it is now (after the intro), less the effects that turn to noise in the feeds.
+func _feed_look() -> void:
+	if _feed_env != null:
+		return
+	var e: Environment = fl.get_parent().get("env")
+	if e == null:
+		return
+	_feed_env = e.duplicate()
+	_feed_env.ssao_enabled = false
+	_feed_env.ssil_enabled = false
+	_feed_env.glow_enabled = false
+	_feed_env.ssr_enabled = false
+	_feed_env.sdfgi_enabled = false
+	_feed_env.tonemap_exposure = maxf(e.tonemap_exposure, 1.15)
+	for f in feeds:
+		(f.cam as Camera3D).environment = _feed_env
+
+
 ## You came up to 3층 or left it: the feeds only draw while you are here.
 func set_active(on: bool) -> void:
 	if on == active:
 		return
 	active = on
+	if on:
+		_feed_look()
 	for f in feeds:
 		(f.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE if on else SubViewport.UPDATE_DISABLED
 	_ticker_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
@@ -492,6 +552,8 @@ func set_alarm(on: bool, msg := "") -> void:
 	_ticker_l.text = msg if on else TICKER % CAMS.size()
 	_ticker_l.add_theme_color_override("font_color", Color("#ff3b30") if on else Color("#ff9a2a"))
 	_ticker_l.position.x = 40.0
+	if on:
+		_log_add("경보 · " + msg.get_slice("   ", 0))
 	if on and active:
 		note.emit("상황실 전광판: " + msg.get_slice("   ", 0))
 
@@ -525,7 +587,7 @@ func _replay(on: bool) -> void:
 		rec.stop()
 		note.emit("실시간 화면으로 돌아왔어요")
 	for f in feeds:
-		(f.cam as Camera3D).cull_mask = 0xFFFFF & ~(Mirror.LAYER_SELF_TAG | Mirror.LAYER_FP | (Mirror.LAYER_SELF if on else Mirror.LAYER_REC))
+		(f.cam as Camera3D).cull_mask = _mask(f.at, on)
 		(f.ev as Label).text = ""
 		(f.rec as Label).text = "● REC"
 		(f.rec as Label).add_theme_color_override("font_color", Color("#ff5a4a"))
@@ -646,7 +708,34 @@ func _tick_second() -> void:
 		_clock_l.text = t.substr(11)
 	for i in _bars.size():
 		_bars[i] = clampf(float(_bars[i]) + _rng.randf_range(-0.08, 0.08), 0.2, 0.95)
+	_kw.append(clampf((float(_kw[-1]) if _kw.size() > 0 else 5.2) + _rng.randf_range(-0.35, 0.35), 3.4, 7.6))
+	if _kw.size() > 40:
+		_kw.pop_front()
+	_temp = clampf(_temp + _rng.randf_range(-0.1, 0.1), 22.6, 24.4)
+	_hum = clampf(_hum + _rng.randf_range(-0.4, 0.4), 41.0, 49.0)
+	_pa = clampf(_pa + _rng.randf_range(-0.2, 0.2), 0.15, 0.75)
+	_log_t -= 1.0
+	if _log_t <= 0.0:
+		_log_t = _rng.randf_range(25.0, 60.0)
+		_log_add("CAM %02d 움직임 감지" % _rng.randi_range(1, CAMS.size()) if _rng.randf() < 0.5 else LOG_LINES[_rng.randi() % LOG_LINES.size()])
 	_redraw_panels()
+
+
+func _log_add(text: String) -> void:
+	_log.push_front([_now().substr(11, 5), text])
+	if _log.size() > 8:
+		_log.resize(8)
+	var cm: Comms = fl.get_parent().get("comms")
+	if cm != null:
+		cm.ctrl_event(text)
+
+
+## A zone's speakers are busy for secs (0: free again); zone 0 is all of them.
+func pa_on(z: int, secs := 8.0) -> void:
+	var until := Time.get_ticks_msec() / 1000.0 + secs
+	for k in _pa_until.size():
+		if z == 0 or k == z:
+			_pa_until[k] = until
 
 
 func _redraw_panels() -> void:
@@ -681,39 +770,124 @@ func _draw_panel(cv: Control, kind: String) -> void:
 	var hi := Color("#ffd65a")
 	cv.draw_rect(Rect2(0, 0, 320, 180), Color("#0c1520"))
 	cv.draw_rect(Rect2(0, 0, 320, 20), Color("#17324a"))
-	var title: String = {"status": "관제 현황", "map": "건물 배치도", "rec": "녹화 · 저장 공간", "bms_e": "전기 · 분전반 원격 제어", "bms_m": "통합 감시", "bms_f": "소방 · 방재 원격 제어"}[kind]
+	var title: String = {"status": "관제 현황", "map": "건물 배치도", "rec": "녹화 · 저장 공간", "bms_e": "전기 · 분전반 원격 제어", "bms_m": "통합 감시", "bms_f": "소방 · 방재 원격 제어", "log": "이벤트 기록", "env": "전력 · 온도", "doors": "출입문 상태", "pa": "비상 방송"}[kind]
 	cv.draw_string(f, Vector2(8, 15), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#e8f1fa"))
 	cv.draw_string(f, Vector2(8, 15), _now().substr(11), HORIZONTAL_ALIGNMENT_RIGHT, 304, 12, Color("#9cc3e6"))
 	match kind:
 		"status":
 			var per := ceili(CAMS.size() / 2.0)
+			var dy := minf(18.0, 146.0 / per)
 			for i in CAMS.size():
 				var x0 := 8.0 + int(i / per) * 156.0
-				var y := 33.0 + (i % per) * 18.0
+				var y := 33.0 + (i % per) * dy
 				cv.draw_circle(Vector2(x0 + 4, y - 4), 3.0, ok)
 				cv.draw_string(f, Vector2(x0 + 11, y), "%02d %s" % [i + 1, CAMS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, 142, 11, hi if i == sel else txt)
 		"bms_e", "bms_m", "bms_f":
 			_draw_bms(cv, kind, f)
 		"map":
-			var names := ["3층", "2층", "1층", "지하"]
-			for b in 4:
-				var y0 := 26.0 + b * 38.0
-				cv.draw_rect(Rect2(40, y0, 204, 32), Color("#2a5a80"), false, 1.0)
-				cv.draw_string(f, Vector2(8, y0 + 20), names[b], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9cc3e6"))
-			cv.draw_rect(Rect2(250, 102, 62, 32), Color("#3c6a38"), false, 1.0)
-			cv.draw_string(f, Vector2(254, 98), "골목", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9cc3e6"))
+			# floors one above another and the alley under 1층; dots on the same spot go side by side, and
+			# each number goes where it covers no other number or dot
+			var names := ["3층", "2층", "1층", "골목", "지하"]
+			for b in 5:
+				var by := 24.0 + b * 31.0
+				cv.draw_rect(Rect2(40, by, 272, 27), Color("#3c6a38") if b == 3 else Color("#2a5a80"), false, 1.0)
+				cv.draw_string(f, Vector2(8, by + 18), names[b], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9cc3e6"))
+			var dots: Array = []
 			for i in CAMS.size():
 				var p: Vector3 = CAMS[i][2]
-				var b := 0 if p.x > 60.0 else (1 if p.x > 20.0 else (2 if p.x > -20.0 else 3))
-				var lx: float = p.x - [80.0, 40.0, 0.0, -40.0][b]
-				var y0 := 26.0 + b * 38.0
+				var b := 4
+				if p.x > 60.0:
+					b = 0
+				elif p.x > 20.0:
+					b = 1
+				elif p.x > -20.0:
+					b = 3 if p.z > 4.5 else 2
+				var by := 24.0 + b * 31.0
 				var pt: Vector2
-				if b == 2 and p.z > 4.5:
-					pt = Vector2(258.0 + clampf((lx + 5.0) / 10.0, 0.0, 1.0) * 46.0, y0 + 16.0)
+				if b == 3:
+					pt = Vector2(46.0 + clampf((p.x + 10.0) / 20.0, 0.0, 1.0) * 260.0, by + 6.0 + clampf((p.z - 4.5) / 5.5, 0.0, 1.0) * 15.0)
 				else:
-					pt = Vector2(46.0 + clampf((p.z + 9.0) / 14.0, 0.0, 1.0) * 190.0, y0 + 5.0 + clampf((lx + 5.0) / 10.0, 0.0, 1.0) * 22.0)
+					var lx: float = p.x - [80.0, 40.0, 0.0, 0.0, -40.0][b]
+					pt = Vector2(46.0 + clampf((p.z + 9.0) / 14.5, 0.0, 1.0) * 260.0, by + 6.0 + clampf((lx + 5.0) / 11.0, 0.0, 1.0) * 15.0)
+				var moved := true
+				while moved:
+					moved = false
+					for d in dots:
+						if pt.distance_to(d) < 9.0:
+							pt.x += 9.0
+							moved = true
+				dots.append(pt)
+			var tags: Array = []
+			for i in dots.size():
+				var pt: Vector2 = dots[i]
+				var t := str(i + 1)
+				var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+				var spot := pt + Vector2(5, 4)
+				for o in [Vector2(5, 4), Vector2(-5.0 - w, 4), Vector2(-w / 2.0, -5), Vector2(-w / 2.0, 13)]:
+					var rc := Rect2(pt + o - Vector2(0, 8), Vector2(w, 9))
+					var free := true
+					for q in tags:
+						if rc.intersects(q):
+							free = false
+					for j in dots.size():
+						if j != i and rc.intersects(Rect2(dots[j] - Vector2(3, 3), Vector2(6, 6))):
+							free = false
+					if free:
+						spot = pt + o
+						break
+				tags.append(Rect2(spot - Vector2(0, 8), Vector2(w, 9)))
 				cv.draw_circle(pt, 4.0 if i == sel else 3.0, hi if i == sel else ok)
-				cv.draw_string(f, pt + Vector2(5, 4), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, txt)
+				cv.draw_string(f, spot, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, hi if i == sel else txt)
+		"log":
+			for i in _log.size():
+				var y := 38.0 + i * 17.5
+				cv.draw_string(f, Vector2(8, y), str(_log[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9cc3e6"))
+				cv.draw_string(f, Vector2(52, y), str(_log[i][1]), HORIZONTAL_ALIGNMENT_LEFT, 260, 11, hi if i == 0 else txt)
+		"env":
+			# the power used over the last forty seconds, then the room's numbers
+			cv.draw_rect(Rect2(8, 26, 304, 72), Color("#10202e"))
+			for g in 3:
+				cv.draw_line(Vector2(8, 38 + g * 24), Vector2(312, 38 + g * 24), Color("#1d3a55"), 1.0)
+			if _kw.size() > 1:
+				var pts := PackedVector2Array()
+				for i in _kw.size():
+					pts.append(Vector2(8.0 + i * 304.0 / 39.0, 94.0 - (float(_kw[i]) - 3.0) / 5.0 * 64.0))
+				cv.draw_polyline(pts, Color("#4aa3ff"), 1.5)
+			var kw: float = float(_kw[-1]) if _kw.size() > 0 else 5.2
+			var rows := [["사용 전력", "%.1f kW" % kw], ["상황실 온도", "%.1f°C" % _temp], ["습도", "%d%%" % int(_hum)],
+				["UPS 4대", "정상"], ["냉방", "24°C"], ["서버 랙", "4대 정상"]]
+			for i in rows.size():
+				var x0 := 8.0 + int(i / 3) * 156.0
+				var y := 118.0 + (i % 3) * 21.0
+				cv.draw_string(f, Vector2(x0, y), str(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
+				cv.draw_string(f, Vector2(x0, y), str(rows[i][1]), HORIZONTAL_ALIGNMENT_RIGHT, 146, 11, ok)
+		"doors":
+			var i := 0
+			for id in DOOR_NAMES:
+				var y := 40.0 + i * 25.0
+				var open := fl.is_open(id)
+				cv.draw_rect(Rect2(8, y - 15, 304, 21), Color("#10202e"))
+				cv.draw_circle(Vector2(18, y - 4), 4.0, hi if open else ok)
+				cv.draw_string(f, Vector2(30, y), str(DOOR_NAMES[id]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
+				cv.draw_string(f, Vector2(8, y), "열림" if open else "닫힘", HORIZONTAL_ALIGNMENT_RIGHT, 296, 12, hi if open else ok)
+				i += 1
+			cv.draw_string(f, Vector2(8, 172), "원격 열기 · 닫기: 방재 · 전기 책상", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9cc3e6"))
+		"pa":
+			var now := Time.get_ticks_msec() / 1000.0
+			for i in 6:
+				var x0 := 8.0 + (i % 2) * 156.0
+				var y := 42.0 + int(i / 2) * 26.0
+				var on: bool = float(_pa_until[i + 1]) > now
+				cv.draw_rect(Rect2(x0, y - 15, 148, 21), Color("#3a2a10") if on else Color("#10202e"))
+				cv.draw_string(f, Vector2(x0 + 6, y), Comms.ZONES[i + 1], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
+				cv.draw_string(f, Vector2(x0, y), "방송 중" if on else "대기", HORIZONTAL_ALIGNMENT_RIGHT, 142, 11, hi if on else ok)
+			cv.draw_string(f, Vector2(8, 136), "배경 음악", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, txt)
+			for k in 20:
+				var col := ok if k < 12 else (hi if k < 17 else Color("#ff5a4e"))
+				cv.draw_rect(Rect2(70 + k * 12, 126, 10, 12), col if k < int(_pa * 20.0) else Color("#1d3a55"))
+			var cm: Comms = fl.get_parent().get("comms")
+			var live := cm != null and cm.pa_mic
+			cv.draw_string(f, Vector2(8, 170), "마이크 켜짐 · 직접 방송 중" if live else "마이크 꺼짐 · 왼쪽 벽 비상 방송 랙", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, hi if live else Color("#9cc3e6"))
 		"rec":
 			var step := 296.0 / maxf(_bars.size(), 1.0)
 			for i in _bars.size():
@@ -869,6 +1043,7 @@ func doors_all(open: bool) -> void:
 	Sfx.play("click", 0.0, 0.8)
 	if done > 0:
 		Sfx.play("door", -4.0, 1.0 if open else 0.85)
+		_log_add(("원격으로 문 %d곳 열림" if open else "원격으로 문 %d곳 닫힘") % done)
 	var msg := ""
 	if open:
 		msg = ("원격으로 문 %d곳을 열었어요" % done) if done > 0 else "열 수 있는 문은 모두 열려 있어요"
@@ -920,6 +1095,74 @@ func _server_tv() -> void:
 	_srv_http.timeout = 12.0
 	add_child(_srv_http)
 	_srv_http.request_completed.connect(_srv_done)
+
+
+## 1.14.2: 앞 벽, 같이 놀기 서버 화면 왼쪽의 만든 사람들 화면 (제작 · QA · 투자). 한 번 그려 둔다.
+const CREDITS := [["제작", [["은율", "Yool"]]], ["QA", [["지우", "J.W"], ["한나", "Gu"]]], ["투자", [["TDS", ""], ["YDS", ""]]]]
+
+
+func _credits_tv() -> void:
+	var n := Node3D.new()
+	n.position = P(Vector3(-0.15, 1.66, 3.47))
+	n.rotation_degrees.y = 180.0
+	add_child(n)
+	Mk.box(n, Vector3(1.02, 0.6, 0.035), Vector3.ZERO, Mk.mat(Color("#141518"), 0.4, 0.2))
+	Mk.box(n, Vector3(0.3, 0.2, 0.012), Vector3(0, 0, -0.022), Mk.mat(Color("#2a2c30"), 0.5, 0.4))
+	var vp := SubViewport.new()
+	vp.size = Vector2i(960, 540)
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(vp)
+	var cv := Control.new()
+	cv.size = Vector2(960, 540)
+	vp.add_child(cv)
+	cv.draw.connect(_draw_credits.bind(cv))
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = vp.get_texture()
+	_screen(n, Vector2(0.98, 0.555), Vector3(0, 0.004, 0.0181), m)
+	Mk.sph(n, 0.004, Vector3(0.47, -0.282, 0.018), Mk.glow(Color("#4aa3ff"), 2.0), Vector3.ONE, 6)
+	Mk.box(self, Vector3(0.36, 0.075, 0.004), P(Vector3(-0.15, 1.25, 3.498)), Mk.mat(Color("#2a2d33"), 0.5))
+	var lb := Mk.label(self, "만든 사람들", P(Vector3(-0.15, 1.25, 3.4955)), 46, Color("#eef2f6"), Mk.font_b, 0.0007)
+	lb.rotation_degrees.y = 180.0
+	_bake_tv.call_deferred(vp, m)
+
+
+## Copies a drawn-once screen into a plain texture and lets its SubViewport go.
+func _bake_tv(vp: SubViewport, m: StandardMaterial3D) -> void:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	if img != null and not img.is_empty():
+		m.albedo_texture = ImageTexture.create_from_image(img)
+		vp.queue_free()
+
+
+func _draw_credits(cv: Control) -> void:
+	var f: Font = Mk.dot_b if Mk.dot_b != null else Mk.ui
+	var line := Color("#2a5a80")
+	cv.draw_rect(Rect2(0, 0, 960, 540), Color("#0c1520"))
+	cv.draw_rect(Rect2(0, 0, 960, 70), Color("#17324a"))
+	cv.draw_string(f, Vector2(36, 48), "골목 뽑기방  만든 사람들", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("#e8f1fa"))
+	for r in CREDITS.size():
+		var y0 := 96.0 + r * 140.0
+		if r > 0:
+			cv.draw_line(Vector2(36, y0 - 14), Vector2(924, y0 - 14), line, 2.0)
+		var row: Array = CREDITS[r]
+		cv.draw_string(f, Vector2(40, y0 + 74), str(row[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("#ffd65a"))
+		var people: Array = row[1]
+		var x := 250.0
+		for k in people.size():
+			var p: Array = people[k]
+			if k > 0:
+				cv.draw_string(f, Vector2(x, y0 + 76), "/", HORIZONTAL_ALIGNMENT_LEFT, -1, 52, Color("#5f86a8"))
+				x += 56.0
+			cv.draw_string(f, Vector2(x, y0 + 78), str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 60, Color("#f2f6fa"))
+			x += f.get_string_size(str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 60).x + 16.0
+			if str(p[1]) != "":
+				cv.draw_string(f, Vector2(x, y0 + 76), str(p[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("#9cc3e6"))
+				x += f.get_string_size(str(p[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+			x += 34.0
 
 
 ## 같이 놀기 서버 화면 오른쪽의 날씨 화면 (1.12.1). 가게 밖 날씨와 같은 자료(기기 위치나 설정의
@@ -1215,7 +1458,32 @@ func _screen(par: Node3D, size: Vector2, pos: Vector3, m: Material, rot := Vecto
 	mi.position = pos
 	mi.rotation_degrees = rot
 	par.add_child(mi)
+	if m is ShaderMaterial:
+		mi.layers = LAYER_LIVE
+		var st := MeshInstance3D.new()
+		st.mesh = q
+		st.material_override = _still_mat()
+		st.position = pos
+		st.rotation_degrees = rot
+		st.layers = LAYER_STILL
+		par.add_child(st)
 	return mi
+
+
+static var _still: StandardMaterial3D
+
+
+## A dim picture for the stills: a dark screen with a faint lighter floor, like a camera at night.
+static func _still_mat() -> StandardMaterial3D:
+	if _still == null:
+		var img := Image.create(32, 18, false, Image.FORMAT_RGB8)
+		for y in 18:
+			for x in 32:
+				img.set_pixel(x, y, Color("#1b2836") if y < 10 else Color("#33414e").lerp(Color("#1b2836"), float(abs(x - 16)) / 20.0))
+		_still = StandardMaterial3D.new()
+		_still.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_still.albedo_texture = ImageTexture.create_from_image(img)
+	return _still
 
 
 # --- the room ---------------------------------------------------------------------------------
@@ -1383,6 +1651,44 @@ func _wall() -> void:
 	fl._block(Vector3(5.6, 2.7, 0.75), P(Vector3(0, 1.35, -3.12)))
 
 
+## 1.14.2: a wing of 2 × 3 screens at each end of the wall, turned further in: the eight cameras that
+## had no screen on the wall, and four new tiles (이벤트 기록, 전력 · 온도, 출입문 상태, 비상 방송).
+func _wings() -> void:
+	var W := 0.88
+	var H := 0.495
+	var bez := Mk.mat(Color("#0b0c0e"), 0.5, 0.2)
+	var frame := Mk.mat(Color("#2b2e33"), 0.6, 0.3)
+	var cab := Mk.mat(Color("#25282d"), 0.7)
+	var tiles := [[-8, 11, 12, 13, 14, 15], [16, -9, 17, 18, -10, -11]]
+	var heads := ["카메라 12 – 16 · 이벤트", "카메라 17 – 19 · 설비"]
+	for s in 2:
+		var sg := -1.0 if s == 0 else 1.0
+		var rot := 50.0 * -sg
+		# hinged at the front outer edge of the wall's side panel
+		var e := Vector3(sg * 0.88, 0, -3.3) + Basis(Vector3.UP, deg_to_rad(14.0 * -sg)) * Vector3(sg * 1.76, 0, 0)
+		var n := Node3D.new()
+		n.position = P(e)
+		n.rotation_degrees.y = rot
+		add_child(n)
+		var cx := sg * 0.88
+		Mk.box(n, Vector3(1.76, 0.94, 0.3), Vector3(cx, 0.47, -0.06), cab)
+		Mk.box(n, Vector3(1.78, 0.02, 0.32), Vector3(cx, 0.95, -0.06), frame)
+		Mk.box(n, Vector3(1.78, H * 3.0 + 0.03, 0.12), Vector3(cx, 0.95 + H * 1.5, -0.08), frame)
+		for k in 6:
+			Mk.box(n, Vector3(0.2, 0.012, 0.004), Vector3(cx - 0.6 + k * 0.24, 0.72, 0.092), Mk.mat(Color("#121316"), 0.8))
+		Mk.box(n, Vector3(1.78, 0.17, 0.08), Vector3(cx, 2.56, -0.04), frame)
+		Mk.label(n, heads[s], Vector3(cx, 2.56, 0.002), 48, Color("#c9d3dc"), Mk.font_b, 0.0012)
+		var slot := 0
+		for r in 3:
+			for col in 2:
+				var lx := cx - 0.44 + col * 0.88
+				var y := 0.95 + H * (2.5 - r)
+				Mk.box(n, Vector3(W - 0.003, H - 0.003, 0.05), Vector3(lx, y, -0.025), bez)
+				_screen(n, Vector2(W - 0.014, H - 0.014), Vector3(lx, y, 0.0015), _mat_for(tiles[s][slot]))
+				slot += 1
+		fl._block(Vector3(1.8, 2.7, 0.36), n.position + Basis(Vector3.UP, deg_to_rad(rot)) * Vector3(cx, 1.35, -0.05), rot)
+
+
 func _consoles() -> void:
 	for c in [[Vector3(-1.66, 0, -0.46), -10.0, [3, 4, 5], false], [Vector3(0, 0, -0.6), 0.0, [0, -1, 1], true],
 			[Vector3(1.66, 0, -0.46), 10.0, [7, 8, 9], false], [Vector3(-0.85, 0, 1.75), -5.0, [10, 2, 6], false],
@@ -1498,10 +1804,10 @@ func _rack() -> void:
 	_rack_at(0.74, "저장 장치", [[1.82, 0.044, "switch"], [1.72, 0.088, "disk"], [1.62, 0.088, "disk"], [1.52, 0.088, "disk"], [1.42, 0.088, "disk"], [1.3, 0.044, "srv1"], [1.25, 0.044, "srv1"], [1.06, 0.088, "disk"], [0.96, 0.088, "disk"], [0.86, 0.088, "disk"], [0.34, 0.26, "ups"]])
 
 
-func _rack_at(z: float, label: String, units: Array) -> void:
+func _rack_at(z: float, label: String, units: Array, x := 3.55, rot := -90.0) -> void:
 	var n := Node3D.new()
-	n.position = P(Vector3(3.55, 0, z))
-	n.rotation_degrees.y = -90.0
+	n.position = P(Vector3(x, 0, z))
+	n.rotation_degrees.y = rot
 	add_child(n)
 	var blk := Mk.mat(Color("#16171a"), 0.5, 0.4)
 	var silver := Mk.mat(Color("#a7abb0"), 0.35, 0.6)
@@ -1519,7 +1825,7 @@ func _rack_at(z: float, label: String, units: Array) -> void:
 		var y: float = u[0]
 		var h: float = u[1]
 		var kind: String = u[2]
-		Mk.box(n, Vector3(0.46, h - 0.004, 0.55), Vector3(0, y, 0.06), silver if kind in ["nvr", "srv2"] else dk)
+		Mk.box(n, Vector3(0.46, h - 0.004, 0.55), Vector3(0, y, 0.06), silver if kind in ["nvr", "srv2", "amp"] else dk)
 		match kind:
 			"patch", "switch":
 				for k in 24:
@@ -1572,6 +1878,27 @@ func _rack_at(z: float, label: String, units: Array) -> void:
 				Mk.box(n, Vector3(0.08, 0.01, 0.006), Vector3(0, y + 0.01, fz + 0.002), Mk.mat(Color("#2a2c30"), 0.5))
 			"drawer":
 				Mk.box(n, Vector3(0.1, 0.012, 0.01), Vector3(0, y, fz + 0.004), silver)
+			"amp":
+				# a power amplifier: two lit level meters, the volume knob, the power switch and lamp
+				for k in 2:
+					Mk.box(n, Vector3(0.07, 0.035, 0.003), Vector3(-0.17 + k * 0.085, y + 0.005, fz), Mk.glow(Color("#ffb347"), 1.1))
+					Mk.box(n, Vector3(0.002, 0.028, 0.002), Vector3(-0.18 + k * 0.095, y + 0.003, fz + 0.0025), hole, Vector3(0, 0, 25.0 - k * 40.0))
+				Mk.cyl(n, 0.03, 0.02, Vector3(0.1, y, fz + 0.008), Mk.mat(Color("#2a2c30"), 0.4, 0.3), Vector3(90, 0, 0), -1.0, 20)
+				Mk.box(n, Vector3(0.02, 0.03, 0.006), Vector3(0.19, y - 0.01, fz + 0.002), Mk.mat(Color("#c8323d"), 0.5))
+				Mk.sph(n, 0.004, Vector3(0.19, y + 0.022, fz), Mk.glow(Color("#3ddc84"), 2.6), Vector3.ONE, 6)
+			"zone":
+				# the zone keys: one per floor, and all at once in red
+				var zs := ["1층", "2층", "3층", "지하", "골목", "슈퍼", "전체"]
+				for k in zs.size():
+					var bx := -0.19 + k * 0.063
+					Mk.box(n, Vector3(0.04, 0.018, 0.006), Vector3(bx, y - 0.007, fz + 0.002), Mk.mat(Color("#c8323d") if k == 6 else Color("#e9e6dc"), 0.5))
+					Mk.label(n, zs[k], Vector3(bx, y + 0.012, fz + 0.001), 22, Color("#e8ecef"), Mk.font_b, 0.0006)
+			"player":
+				# a disc and memory player: the slot, the lit display, five keys
+				Mk.box(n, Vector3(0.16, 0.006, 0.003), Vector3(-0.1, y + 0.012, fz), hole)
+				Mk.box(n, Vector3(0.09, 0.03, 0.003), Vector3(0.1, y + 0.008, fz), Mk.glow(Color("#7fd0ff"), 0.9))
+				for k in 5:
+					Mk.cyl(n, 0.007, 0.006, Vector3(-0.16 + k * 0.03, y - 0.02, fz + 0.002), Mk.mat(Color("#3a3c41"), 0.5), Vector3(90, 0, 0), -1.0, 10)
 			"ups":
 				Mk.box(n, Vector3(0.09, 0.05, 0.003), Vector3(0.12, y + 0.06, fz), Mk.glow(Color("#6fd08a"), 1.2))
 				Mk.cyl(n, 0.012, 0.006, Vector3(0.12, y - 0.02, fz), Mk.mat(Color("#3a3c41"), 0.5), Vector3(90, 0, 0), -1.0, 12)
@@ -1581,7 +1908,73 @@ func _rack_at(z: float, label: String, units: Array) -> void:
 	Mk.box(n, Vector3(0.02, 0.2, 0.02), Vector3(0.24, 1.1, 0.42), Mk.chrome())
 	Mk.box(n, Vector3(0.24, 0.07, 0.002), Vector3(-0.1, 1.88, 0.411), Mk.mat(Color("#f4f1e6"), 0.6))
 	Mk.label(n, label, Vector3(-0.1, 1.88, 0.413), 40, Color("#2b2723"), Mk.font_b, 0.0008)
-	fl._block(Vector3(0.82, 2.0, 0.62), P(Vector3(3.55, 1.0, z)))
+	fl._block(Vector3(0.82, 2.0, 0.62), P(Vector3(x, 1.0, z)))
+
+## 1.14.2: the rest of the new equipment. Left wall: the 비상 방송 rack, a low cabinet with the printer
+## and the radio charger, the water purifier near the door; the stand air conditioner in the front right corner.
+func _machines() -> void:
+	_rack_at(-0.6, "비상 방송", [[1.8, 0.088, "amp"], [1.69, 0.088, "amp"], [1.58, 0.044, "zone"], [1.51, 0.044, "zone"], [1.4, 0.088, "player"], [1.2, 0.04, "drawer"], [0.34, 0.26, "ups"]], -3.55, 90.0)
+	# the low cabinet
+	var grey := Mk.mat(Color("#c3c7cc"), 0.6, 0.1)
+	var dk := Mk.mat(Color("#2a2c30"), 0.5)
+	var blk := Mk.mat(Color("#16171a"), 0.45, 0.2)
+	Mk.box(self, Vector3(0.5, 0.73, 0.84), P(Vector3(-3.74, 0.365, 0.2)), grey)
+	Mk.box(self, Vector3(0.52, 0.025, 0.86), P(Vector3(-3.74, 0.7425, 0.2)), Mk.mat(Color("#34373d"), 0.55))
+	for z in [-0.01, 0.41]:
+		Mk.box(self, Vector3(0.004, 0.6, 0.4), P(Vector3(-3.488, 0.37, z)), Mk.mat(Color("#b3b8bd"), 0.6, 0.1))
+		Mk.box(self, Vector3(0.012, 0.1, 0.012), P(Vector3(-3.48, 0.5, z + (0.17 if z < 0.2 else -0.17))), Mk.chrome())
+	# the printer: body, scanner lid, paper in the tray, the small lit panel
+	var pn := Node3D.new()
+	pn.position = P(Vector3(-3.72, 0.755, 0.0))
+	pn.rotation_degrees.y = 90.0
+	add_child(pn)
+	var pw := Mk.mat(Color("#e4e5e3"), 0.5)
+	Mk.soft(pn, Vector3(0.42, 0.2, 0.36), Vector3(0, 0.1, 0), pw, 0.015)
+	Mk.soft(pn, Vector3(0.42, 0.05, 0.36), Vector3(0, 0.226, 0), Mk.mat(Color("#cfd1d0"), 0.45), 0.012)
+	Mk.box(pn, Vector3(0.3, 0.03, 0.004), Vector3(0, 0.13, 0.181), dk)
+	Mk.box(pn, Vector3(0.21, 0.004, 0.2), Vector3(0, 0.12, 0.08), Mk.mat(Color("#fbfaf6"), 0.9))
+	Mk.box(pn, Vector3(0.34, 0.004, 0.002), Vector3(0, 0.04, 0.181), Mk.mat(Color("#b8bbbd"), 0.5))
+	Mk.box(pn, Vector3(0.1, 0.03, 0.06), Vector3(0.14, 0.23, 0.17), dk, Vector3(-20, 0, 0))
+	Mk.box(pn, Vector3(0.05, 0.022, 0.002), Vector3(0.13, 0.236, 0.2), Mk.glow(Color("#7fd0ff"), 0.9), Vector3(-20, 0, 0))
+	# the radio charger: six radios standing in their slots, a green lamp under each
+	var cn := Node3D.new()
+	cn.position = P(Vector3(-3.76, 0.755, 0.44))
+	cn.rotation_degrees.y = 90.0
+	add_child(cn)
+	Mk.box(cn, Vector3(0.36, 0.05, 0.12), Vector3(0, 0.025, 0), blk)
+	radio_slot = Node3D.new()
+	cn.add_child(radio_slot)
+	for k in 6:
+		var rx := -0.15 + k * 0.06
+		var rn: Node3D = radio_slot if k == 0 else cn
+		Mk.box(rn, Vector3(0.046, 0.12, 0.032), Vector3(rx, 0.105, -0.005), blk)
+		Mk.box(rn, Vector3(0.03, 0.04, 0.002), Vector3(rx, 0.12, 0.0115), Mk.mat(Color("#3a3c41"), 0.4))
+		Mk.cyl(rn, 0.005, 0.08, Vector3(rx + 0.012, 0.205, -0.01), blk, Vector3.ZERO, -1.0, 8)
+		Mk.box(cn, Vector3(0.01, 0.006, 0.002), Vector3(rx, 0.03, 0.061), Mk.glow(Color("#3ddc84") if k != 4 else Color("#ffb347"), 2.0))
+	fl._block(Vector3(0.56, 1.0, 0.9), P(Vector3(-3.74, 0.5, 0.2)))
+	fl._usable("radio", Vector3(0.36, 0.42, 0.44), P(Vector3(-3.6, 1.0, 0.44)))
+	fl._usable("pa", Vector3(0.06, 0.7, 0.56), P(Vector3(-3.12, 1.5, -0.6)))
+	# the water purifier by the door
+	fl.purifier(self, P(Vector3(-3.79, 0, 2.55)), 90.0)
+	fl._block(Vector3(0.4, 1.2, 0.32), P(Vector3(-3.79, 0.6, 2.55)))
+	fl._usable("water", Vector3(0.12, 0.6, 0.3), P(Vector3(-3.57, 0.85, 2.55)))
+	# the stand air conditioner: a slim white tower, louvres over the outlet, the set temperature, the intake
+	var an := Node3D.new()
+	an.position = P(Vector3(3.62, 0, 3.22))
+	an.rotation_degrees.y = -135.0
+	add_child(an)
+	var aw := Mk.mat(Color("#f3f4f2"), 0.35)
+	Mk.box(an, Vector3(0.34, 0.02, 0.28), Vector3(0, 0.01, 0), Mk.mat(Color("#8c9196"), 0.5))
+	Mk.soft(an, Vector3(0.36, 1.72, 0.3), Vector3(0, 0.88, 0), aw, 0.04)
+	Mk.box(an, Vector3(0.24, 0.62, 0.006), Vector3(0, 1.32, 0.151), Mk.mat(Color("#2b2e33"), 0.5))
+	for k in 8:
+		Mk.box(an, Vector3(0.24, 0.008, 0.024), Vector3(0, 1.05 + k * 0.077, 0.163), Mk.mat(Color("#d6d9db"), 0.4), Vector3(-25, 0, 0))
+	Mk.cyl(an, 0.05, 0.006, Vector3(0, 0.86, 0.151), Mk.mat(Color("#1b1d21"), 0.3), Vector3(90, 0, 0), -1.0, 24)
+	Mk.label(an, "24°", Vector3(0, 0.865, 0.1545), 60, Color("#7fd6ff"), Mk.dot_b, 0.0007).shaded = false
+	for k in 6:
+		Mk.box(an, Vector3(0.26, 0.01, 0.004), Vector3(0, 0.2 + k * 0.04, 0.151), Mk.mat(Color("#c9ccce"), 0.5))
+	fl._block(Vector3(0.48, 1.8, 0.48), P(Vector3(3.62, 0.9, 3.22)))
+
 
 # --- the stairs between 2층 and 3층 ------------------------------------------------------------
 

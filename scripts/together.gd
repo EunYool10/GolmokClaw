@@ -9,7 +9,7 @@ extends Node
 const DEFAULT_URL := "https://golmok-claw-net.onrender.com"
 const MAX_PLAYERS := 4
 const EMOTES := ["안녕하세요!", "잘했어요!", "아깝다!", "같이 해요", "고마워요", "이쪽이에요"]
-const TAG_FONTS := [["도트 굵게", "ui_b"], ["도트", "ui"], ["고딕 굵게", "font_b"], ["손글씨", "font_hand"], ["펜글씨", "font_pen"]]
+const TAG_FONTS := [["도트 굵게", "ui_b"], ["도트", "ui"], ["고딕 굵게", "font_b"], ["손글씨", "font_hand"], ["둥근 글씨", "font_pen"]]
 const TAG_COLORS := [["빨강", Color("#ff5a4e")], ["주황", Color("#ff9b3d")], ["노랑", Color("#ffd84a")], ["초록", Color("#5fd068")],
 	["하늘", Color("#55c3ff")], ["파랑", Color("#5b86ff")], ["보라", Color("#b583ff")], ["분홍", Color("#ff7ab8")], ["흰색", Color("#ffffff")]]
 const LEADER_COL := Color("#ffd84a")
@@ -63,6 +63,7 @@ var _gate := 0.0
 var _enc_pred := 0
 var _enc_idx := 0
 var _voices := {}  # id -> [AudioStreamPlayer3D, AudioStreamGeneratorPlayback, 마지막으로 받은 시각(ms)]
+var _far := {}  # "id:2" 무전 · "id:3" 방송 -> [AudioStreamPlayer, AudioStreamGeneratorPlayback, 시각(ms)]
 # 거울 · CCTV에만 보이는 내 캐릭터
 var _me: Node3D
 var _me_look := ""
@@ -262,6 +263,9 @@ func _cleanup() -> void:
 	blocked.clear()
 	for id in _voices.keys():
 		_drop_voice(int(id))
+	for k in _far.keys():
+		(_far[k][0] as Node).queue_free()
+	_far.clear()
 	set_mic(false, true)
 	if _edit != null:
 		_edit.release_focus()
@@ -270,6 +274,12 @@ func _cleanup() -> void:
 	_lines.clear()
 	if _box != null:
 		_show_box(false)
+
+
+## 방송 · 무전 (1.14.2): only while in a room.
+func send_msg(d: Dictionary) -> void:
+	if in_room():
+		_send(d)
 
 
 func _send(d: Dictionary) -> void:
@@ -687,6 +697,10 @@ func _msg(d: Dictionary) -> void:
 			_bubble(int(d.id), "뽑았어요!")
 		"eat":
 			_got_eat(int(d.get("id", 0)), str(d.get("f", "")), d.get("tr", false) == true)
+		"pa":
+			main.comms.pa_hear(int(d.get("z", 0)), int(d.get("i", 0)), int(d.get("id", 0)))
+		"rd":
+			main.comms.rd_hear(int(d.get("id", 0)), int(d.get("i", 0)), int(d.get("z", 0)))
 
 
 # --- 기계 차례 ----------------------------------------------------------------------
@@ -1240,6 +1254,8 @@ func apply_audio() -> void:
 		var p: AudioStreamPlayer3D = _voices[id][0]
 		p.volume_db = _vol_db()
 		p.max_db = 4.0 + maxf(0.0, _vol_db())
+	for k in _far:
+		(_far[k][0] as AudioStreamPlayer).volume_db = _vol_db() + 2.0
 
 
 func _gain_db() -> float:
@@ -1325,9 +1341,17 @@ func _voice_out(fr: PackedFloat32Array) -> void:
 		_gate -= float(VOICE_FRAME) / VOICE_RATE
 	if _gate <= 0.0:
 		return
-	var pk := PackedByteArray([1, 0, 0, 0])
-	pk.encode_s16(1, _enc_pred)
-	pk[3] = _enc_idx
+	# 1 = to people nearby, 2 = over the radio, 3 = through the speakers of one zone (its number next)
+	var cm: Comms = main.comms
+	var pk := PackedByteArray([1])
+	if cm != null and cm.pa_mic:
+		pk = PackedByteArray([3, cm.pa_zone])
+	elif cm != null and cm.rd_mic:
+		pk = PackedByteArray([2])
+	var hd := PackedByteArray([0, 0, 0])
+	hd.encode_s16(0, _enc_pred)
+	hd[2] = _enc_idx
+	pk.append_array(hd)
 	pk.append_array(_encode(fr))
 	if _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		_ws.send(pk, WebSocketPeer.WRITE_MODE_BINARY)
@@ -1370,12 +1394,20 @@ func _encode(fr: PackedFloat32Array) -> PackedByteArray:
 
 
 func _voice_in(pk: PackedByteArray) -> void:
-	if pk.size() < 10 or pk[0] != 1 or not bool(Save.data.get("voice_listen", true)):
+	if pk.size() < 10 or not (pk[0] in [1, 2, 3]) or not bool(Save.data.get("voice_listen", true)):
 		return
 	var id := int(pk.decode_u32(1))
 	if id == my_id or blocked.has(id) or not peers.has(id):
 		return
-	var v: Array = _voices.get(id, [])
+	var ty := int(pk[0])
+	var off := 5
+	if ty == 3:
+		off = 6
+		if not main.comms.hears_pa(int(pk[5])) or not main.comms.in_ctrl(id):
+			return
+	elif ty == 2 and not main.comms.has_radio:
+		return
+	var v: Array = _voices.get(id, []) if ty == 1 else _far_voice(id, ty)
 	if v.is_empty():
 		var p := AudioStreamPlayer3D.new()
 		var g := AudioStreamGenerator.new()
@@ -1394,14 +1426,14 @@ func _voice_in(pk: PackedByteArray) -> void:
 		v = [p, p.get_stream_playback(), 0]
 		_voices[id] = v
 	v[2] = Time.get_ticks_msec()
-	var pred := pk.decode_s16(5)
-	var idx := clampi(pk[7], 0, 88)
+	var pred := pk.decode_s16(off)
+	var idx := clampi(pk[off + 2], 0, 88)
 	var step: int = IMA_STEP[idx]
-	var n := (pk.size() - 8) * 2
+	var n := (pk.size() - off - 3) * 2
 	var out := PackedVector2Array()
 	out.resize(n)
 	for i in n:
-		var b := pk[8 + (i >> 1)]
+		var b := pk[off + 3 + (i >> 1)]
 		var code := (b & 15) if (i & 1) == 0 else (b >> 4)
 		var dq := step >> 3
 		if (code & 4) != 0:
@@ -1425,6 +1457,33 @@ func _drop_voice(id: int) -> void:
 	if not v.is_empty():
 		(v[0] as Node).queue_free()
 	_voices.erase(id)
+	for k in ["%d:2" % id, "%d:3" % id]:
+		if _far.has(k):
+			(_far[k][0] as Node).queue_free()
+			_far.erase(k)
+
+
+## A voice over the radio (2) or the speakers (3): heard the same wherever you are, through its own
+## sound (Comms makes the buses). A new call opens with the radio's hiss or the chime.
+func _far_voice(id: int, ty: int) -> Array:
+	var k := "%d:%d" % [id, ty]
+	var v: Array = _far.get(k, [])
+	if v.is_empty():
+		var p := AudioStreamPlayer.new()
+		var g := AudioStreamGenerator.new()
+		g.mix_rate = VOICE_RATE
+		g.buffer_length = 0.6
+		p.stream = g
+		p.bus = "Radio" if ty == 2 else "PA"
+		p.volume_db = _vol_db() + 2.0
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		main.add_child(p)
+		p.play()
+		v = [p, p.get_stream_playback(), 0]
+		_far[k] = v
+	if Time.get_ticks_msec() - int(v[2]) > 1200:
+		Sfx.play("radio_open" if ty == 2 else "pa_in", -6.0 if ty == 2 else -10.0)
+	return v
 
 
 # --- 거울에 비치는 내 캐릭터 ---------------------------------------------------------------

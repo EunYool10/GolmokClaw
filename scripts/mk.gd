@@ -14,6 +14,9 @@ static var dot: Font
 static var dot_b: Font
 static var ui: Font
 static var ui_b: Font
+## Debug (autotest --ovl): every merged part's world box, so overlaps can be listed.
+static var recording := OS.is_debug_build() and OS.get_cmdline_user_args().has("--ovl")
+static var rec: Array = []
 
 
 static func load_fonts() -> void:
@@ -21,7 +24,7 @@ static func load_fonts() -> void:
 		return
 	font_b = load("res://assets/fonts/NanumGothic-Bold.ttf")
 	font_r = load("res://assets/fonts/NanumGothic-Regular.ttf")
-	font_pen = load("res://assets/fonts/NanumPenScript-Regular.ttf")
+	font_pen = load("res://assets/fonts/Jua-Regular.ttf")
 	font_hand = load("res://assets/fonts/Gaegu-Bold.ttf")
 	dot = load("res://assets/fonts/Galmuri11.ttf")
 	dot_b = load("res://assets/fonts/Galmuri11-Bold.ttf")
@@ -514,13 +517,18 @@ static func aim_z(n: Node3D, d: Vector3, roll := 0.0) -> void:
 	n.basis = Basis(Quaternion(Vector3.BACK, d.normalized())) * Basis(Vector3.BACK, deg_to_rad(roll)) * Basis.from_scale(s)
 
 
+## 1.14.2: the sign font (font_pen) is 주아, an even round hand, in place of the quick pen. It runs about a
+## third wider, so it is set this much smaller wherever the old pen sizes were tuned to fit.
+const PEN_K := 0.76
+
+
 static func label(parent: Node3D, text: String, pos: Vector3, px: int, c: Color, f: Font = null, ps := 0.0005) -> Label3D:
 	load_fonts()
 	var l := Label3D.new()
 	# an empty line keeps its height only with something on it
 	l.text = text.replace("\n\n", "\n \n").replace("\n\n", "\n \n")
 	l.font = f if f != null else font_b
-	l.font_size = px
+	l.font_size = int(px * PEN_K) if f != null and f == font_pen else px
 	l.pixel_size = ps
 	l.modulate = c
 	l.outline_size = 0
@@ -564,6 +572,12 @@ static func merge(root: Node3D) -> MeshInstance3D:
 			groups[id] = st
 			mats[id] = m
 		(groups[id] as SurfaceTool).append_from(mi.mesh, 0, xf)
+	if recording:
+		var w := world_of(root)
+		for k in kids:
+			var mi: MeshInstance3D = k[0]
+			var sm := mi.material_override as BaseMaterial3D
+			rec.append([(w * (k[1] as Transform3D)) * mi.get_aabb(), sm.albedo_color.to_html(false) if sm != null else "?", str(mi.mesh.get_class()) if not mi.has_meta("box") else "box", false])
 	for k in kids:
 		var n: Node = k[0]
 		n.get_parent().remove_child(n)
@@ -577,6 +591,16 @@ static func merge(root: Node3D) -> MeshInstance3D:
 	out.mesh = am
 	root.add_child(out)
 	return out
+
+
+## A node's world transform from its parents, in the tree or not.
+static func world_of(n: Node) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	while n != null:
+		if n is Node3D:
+			t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return t
 
 
 static func _collect(n: Node3D, xf: Transform3D, out: Array) -> void:

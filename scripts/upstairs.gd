@@ -822,41 +822,11 @@ func _lounge() -> void:
 	can_out.visible = false
 	fl._block(Vector3(0.9, 1.9, 0.74), P(Vector3(-0.6, 0.95, -2.04)))
 	fl._usable("vend", Vector3(0.8, 1.2, 0.1), P(Vector3(-0.6, 1.0, -1.64)))
-	# water cooler with an 18.9 L bottle upside down, hot and cold taps, drip tray, cup tube
-	var wn := Node3D.new()
-	wn.position = P(Vector3(0.12, 0, -2.2))
-	add_child(wn)
-	var wc := Mk.mat(Color("#f2f3f1"), 0.45)
-	Mk.soft(wn, Vector3(0.32, 0.96, 0.34), Vector3(0, 0.5, 0), wc, 0.025)
-	Mk.box(wn, Vector3(0.33, 0.02, 0.35), Vector3(0, 0.01, 0), Mk.mat(Color("#9aa0a6"), 0.5, 0.3))
-	Mk.box(wn, Vector3(0.22, 0.25, 0.006), Vector3(0, 0.78, 0.171), Mk.mat(Color("#2a2c31"), 0.6))
-	for t in [[-0.05, "#d8453f"], [0.05, "#3a78c9"]]:
-		Mk.box(wn, Vector3(0.034, 0.05, 0.04), Vector3(float(t[0]), 0.865, 0.19), Mk.mat(Color(str(t[1])), 0.4))
-		Mk.cyl(wn, 0.008, 0.02, Vector3(float(t[0]), 0.83, 0.19), Mk.mat(Color("#d9dcdf"), 0.3, 0.6), Vector3.ZERO, -1.0, 10)
-		Mk.sph(wn, 0.006, Vector3(float(t[0]), 0.935, 0.172), Mk.glow(Color(str(t[1])), 2.0), Vector3.ONE, 8)
-	Mk.box(wn, Vector3(0.22, 0.014, 0.09), Vector3(0, 0.665, 0.205), Mk.tex_mat(Mk.tiles(Color("#c4c8cc"), Color("#c4c8cc"), Color("#5a5e63"), 64), 0.4, Vector3(10, 4, 1)))
-	Mk.cyl(wn, 0.075, 0.03, Vector3(0, 0.995, 0), Mk.mat(Color("#dfe2e4"), 0.4), Vector3.ZERO, -1.0, 24)
-	var pet := Mk.glass(Color(0.62, 0.8, 1.0, 0.28))
-	var water := Mk.glass(Color(0.35, 0.6, 0.95, 0.32))
-	Mk.cyl(wn, 0.028, 0.05, Vector3(0, 1.025, 0), pet, Vector3.ZERO, -1.0, 16)
-	Mk.cyl(wn, 0.135, 0.07, Vector3(0, 1.085, 0), pet, Vector3.ZERO, 0.03, 28)
-	Mk.cyl(wn, 0.135, 0.33, Vector3(0, 1.285, 0), pet, Vector3.ZERO, -1.0, 28)
-	Mk.sph(wn, 0.135, Vector3(0, 1.45, 0), pet, Vector3(1, 0.3, 1), 24)
-	for y in [1.2, 1.29, 1.38]:
-		Mk.cyl(wn, 0.138, 0.01, Vector3(0, y, 0), pet, Vector3.ZERO, -1.0, 28)
-	Mk.cyl(wn, 0.125, 0.26, Vector3(0, 1.25, 0), water, Vector3.ZERO, -1.0, 28)
-	Mk.cyl(wn, 0.125, 0.065, Vector3(0, 1.088, 0), water, Vector3.ZERO, 0.026, 28)
-	Mk.box(wn, Vector3(0.04, 0.03, 0.03), Vector3(-0.175, 0.86, 0.06), wc)
-	Mk.cyl(wn, 0.042, 0.24, Vector3(-0.2, 0.74, 0.06), Mk.glass(Color(0.9, 0.92, 0.95, 0.35)), Vector3.ZERO, -1.0, 18)
-	Mk.cyl(wn, 0.036, 0.2, Vector3(-0.2, 0.74, 0.06), Mk.mat(Color("#fbfaf6"), 0.8), Vector3.ZERO, 0.03, 18)
-	# side vents, the lower cabinet door and its handle, feet
-	for sx in [-1.0, 1.0]:
-		for i in 5:
-			Mk.box(wn, Vector3(0.003, 0.012, 0.16), Vector3(sx * 0.1615, 0.22 + i * 0.035, -0.02), dark)
-	Mk.box(wn, Vector3(0.24, 0.42, 0.003), Vector3(0, 0.33, 0.1715), Mk.mat(Color("#e4e6e3"), 0.5))
-	Mk.box(wn, Vector3(0.1, 0.012, 0.012), Vector3(0, 0.5, 0.179), Mk.mat(Color("#c9ccd2"), 0.4, 0.4))
-	Mk.box(wn, Vector3(0.05, 0.018, 0.002), Vector3(-0.05, 0.925, 0.1715), Mk.mat(Color("#d8453f"), 0.5))
-	fl._text(wn, "뜨거운 물", Vector3(-0.05, 0.925, 0.173), 16, Color("#fbfaf6"), Mk.dot_b, 0.0006)
+	# the water purifier (1.14.2, in place of the bottle cooler) with a paper-cup tube on its side
+	var wn := fl.purifier(self, P(Vector3(0.12, 0, -2.2)))
+	Mk.box(wn, Vector3(0.04, 0.03, 0.03), Vector3(-0.15, 0.86, 0.06), Mk.mat(Color("#f2f3f1"), 0.45))
+	Mk.cyl(wn, 0.042, 0.24, Vector3(-0.176, 0.74, 0.06), Mk.glass(Color(0.9, 0.92, 0.95, 0.35)), Vector3.ZERO, -1.0, 18)
+	Mk.cyl(wn, 0.036, 0.2, Vector3(-0.176, 0.74, 0.06), Mk.mat(Color("#fbfaf6"), 0.8), Vector3.ZERO, 0.03, 18)
 	fl._block(Vector3(0.4, 1.5, 0.36), P(Vector3(0.1, 0.75, -2.2)))
 	fl._usable("water", Vector3(0.3, 0.4, 0.1), P(Vector3(0.12, 0.8, -1.99)))
 	# sofa: base, two seat and two back cushions, rounded arms, short legs, two throw pillows

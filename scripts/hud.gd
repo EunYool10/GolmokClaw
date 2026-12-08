@@ -72,7 +72,7 @@ const TITLES := {"voice": "마이크 · 스피커", "start": "시작하기", "to
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
 	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "음료 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
 	"su_snack": "골목 슈퍼 · 과자 진열대", "su_fridge": "골목 슈퍼 · 음료 냉장고", "su_case": "골목 슈퍼 · 삼각김밥 칸",
-	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일"}
+	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기"}
 const FOOD_PAGES := ["cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]
 var _blink := 0.0
 var _keys_sig := ""
@@ -120,7 +120,7 @@ class FrameArt:
 				draw_rect(Rect2(0, 0, m, h), c)
 				draw_rect(Rect2(w - m, 0, m, h), c)
 				draw_rect(Rect2(m, m, w - 2.0 * m, h - m - b), Color(0, 0, 0, 0.18), false, 2.0)
-				draw_string(Mk.font_pen, Vector2(m * 1.4, h - b * 0.36), "골목 뽑기방   " + date, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * 0.065), Color("#2b2723"))
+				draw_string(Mk.font_pen, Vector2(m * 1.4, h - b * 0.36), "골목 뽑기방   " + date, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * 0.065 * Mk.PEN_K), Color("#2b2723"))
 			2:
 				var bh := h * 0.1
 				var black := Color("#121212")
@@ -290,12 +290,12 @@ func _ready() -> void:
 	_outline(title_sub)
 	title_box.add_child(title_sub)
 	var credit := Label.new()
-	credit.text = "YOOL 제작"
+	credit.text = "제작 은율 · QA 지우 / 한나 · 투자 TDS / YDS"
 	credit.anchor_left = 1.0
 	credit.anchor_right = 1.0
 	credit.anchor_top = 1.0
 	credit.anchor_bottom = 1.0
-	credit.offset_left = -200
+	credit.offset_left = -560
 	credit.offset_right = -32
 	credit.offset_top = -56
 	credit.offset_bottom = -26
@@ -696,6 +696,9 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_row(_pair("전체 도감", "%d종" % Save.kinds()), "dex")
 			_row(_pair("오늘의 할 일", "다 했어요" if Save.todo_left() == 0 else "%d개 남았어요" % Save.todo_left()), "todo")
 			_row(_pair("내 캐릭터", Together.look_name(tg.look()) if tg.look() != "" else "고르기"), "my_look")
+			var cm: Comms = get_parent().comms
+			if cm != null and cm.has_radio:
+				_row(_pair("무전기", "들고 있어요" if mob else "B"), "radio")
 			_section("내 것")
 			_row(_pair("사진첩", "%d장" % album_count()), "album")
 			_row("선물", "gift")
@@ -1162,6 +1165,36 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if not nx.is_empty():
 				_note("음식 도감 보상: %d가지를 먹어 보면 코인 %d개 (지금 %d가지)" % [int(nx[0]), int(nx[1]), Food.tried()])
 			_row("닫기", "resume")
+		"pa":
+			var cm: Comms = get_parent().comms
+			var tg: Together = get_parent().together
+			_note("고른 구역에 있는 사람에게 딩동 소리와 함께 방송이 나가요. 같이 노는 사람에게도 들려요.")
+			first = _row(_pair("방송 구역", Comms.ZONES[cm.pa_zone]), "pa_zone", false, true)
+			_section("안내 방송")
+			for i in Comms.PA_LINES.size():
+				_row(str(Comms.PA_LINES[i][0]), "pa_say:%d" % i)
+			_section("마이크")
+			if tg.in_room() and tg.voice_ok:
+				_row(_pair("마이크로 직접 방송", "켜짐" if cm.pa_mic else "꺼짐"), "pa_mic")
+			else:
+				_note("같이 놀기 방에서는 마이크로 직접 방송할 수 있어요.")
+			_row("닫기", "resume")
+		"radio":
+			var cm: Comms = get_parent().comms
+			var tg: Together = get_parent().together
+			_note("무전기를 든 사람끼리는 어디에 있든 들려요. 혼자일 때는 상황실이 대답해요.")
+			_section("짧게 부르기")
+			for i in Comms.RD_LINES.size():
+				var rr := _row(str(Comms.RD_LINES[i]), "rd_say:%d" % i)
+				if first == null:
+					first = rr
+			_section("마이크")
+			if tg.in_room() and tg.voice_ok:
+				_row(_pair("무전으로 말하기", "켜짐" if cm.rd_mic else "꺼짐"), "rd_mic")
+			else:
+				_note("같이 놀기 방에서는 마이크로 무전할 수 있어요.")
+			_note("다 쓰면 3층 상황실 충전기에 다시 꽂아 두세요.")
+			_row("닫기", "resume")
 		"todo":
 			var td := Save.todo()
 			_note("하루에 세 가지예요. 하나 끝낼 때마다 코인 %d개, 셋 다 끝내면 %d개를 더 드려요. 내일이 되면 새로 바뀌어요." % [Save.TODO_GIFT, Save.TODO_ALL])
@@ -1339,7 +1372,7 @@ func _build_film() -> void:
 	caption.offset_top = -170
 	caption.offset_bottom = -110
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_style(caption, Mk.font_pen, 54, Color("#f2efe6"))
+	_style(caption, Mk.font_pen, 42, Color("#f2efe6"))
 	caption.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	caption.add_theme_constant_override("shadow_offset_x", 2)
 	caption.add_theme_constant_override("shadow_offset_y", 2)
@@ -1692,7 +1725,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
-		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo"] or page in FOOD_PAGES:
+		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio"] or page in FOOD_PAGES:
 			act.emit("resume")
 		else:
 			show_menu(back_page())
@@ -1852,7 +1885,7 @@ func _login_head(t: String) -> void:
 	login_box.add_child(shop)
 	var h := Label.new()
 	h.text = t
-	_style(h, Mk.font_pen, 54, INK)
+	_style(h, Mk.font_pen, 42, INK)
 	login_box.add_child(h)
 	var rule := ColorRect.new()
 	rule.color = Color(INK, 0.18)

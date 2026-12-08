@@ -121,7 +121,7 @@ func show_card(cd: Dictionary, cards_done: int) -> void:
 			var st := Label.new()
 			st.text = "참 잘했어요"
 			st.add_theme_font_override("font", Mk.font_pen)
-			st.add_theme_font_size_override("font_size", 28)
+			st.add_theme_font_size_override("font_size", 22)
 			st.add_theme_color_override("font_color", Color(0.85, 0.2, 0.2, 0.85))
 			var ss := StyleBoxFlat.new()
 			ss.bg_color = Color(0, 0, 0, 0)

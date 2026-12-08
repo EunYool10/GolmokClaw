@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://xooalaq0syg0"
-path="res://.godot/imported/NanumPenScript-Regular.ttf-17409f5701dd4702a0908b8bb69d2067.fontdata"
+uid="uid://coq7pq4h1m5cw"
+path="res://.godot/imported/Jua-Regular.ttf-69b81abe04d21f5b162d8c70bc8d894b.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/NanumPenScript-Regular.ttf"
-dest_files=["res://.godot/imported/NanumPenScript-Regular.ttf-17409f5701dd4702a0908b8bb69d2067.fontdata"]
+source_file="res://assets/fonts/Jua-Regular.ttf"
+dest_files=["res://.godot/imported/Jua-Regular.ttf-69b81abe04d21f5b162d8c70bc8d894b.fontdata"]
 
 [params]
 

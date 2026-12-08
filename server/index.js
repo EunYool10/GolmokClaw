@@ -80,17 +80,27 @@ function voice(peer, data) {
   const room = peer.room;
   if (!CFG.VOICE || !room) return;
   const buf = Buffer.isBuffer(data) ? data : Buffer.concat(Array.isArray(data) ? data : [Buffer.from(data)]);
-  if (buf.length < 4 || buf.length > 1024 || buf[0] !== 1) return;
+  // 1: 가까운 사람에게, 2: 무전기로, 3: 한 구역 스피커로 (1.5.0). 받는 쪽이 무전기 · 구역을 보고 고른다.
+  if (buf.length < 4 || buf.length > 1024 || ![1, 2, 3].includes(buf[0])) return;
   const now = Date.now();
   peer.vTokens = Math.min(20, (peer.vTokens ?? 20) + ((now - (peer.vLast || now)) / 1000) * 14);
   peer.vLast = now;
   if (peer.vTokens < 1) return;
   peer.vTokens -= 1;
   const out = Buffer.allocUnsafe(buf.length + 4);
-  out[0] = 1;
+  out[0] = buf[0];
   out.writeUInt32LE(peer.id, 1);
   buf.copy(out, 5, 1);
   for (const p of room.players.values()) if (p !== peer && p.ws.readyState === 1) p.ws.send(out, { binary: true });
+}
+// 방송 · 무전은 한 사람이 2초에 한 번꼴까지 (한꺼번에 3번)
+function calm(peer) {
+  const now = Date.now();
+  peer.pTokens = Math.min(3, (peer.pTokens ?? 3) + (now - (peer.pLast || now)) / 2000);
+  peer.pLast = now;
+  if (peer.pTokens < 1) return false;
+  peer.pTokens -= 1;
+  return true;
 }
 function int(v, lo, hi, def) {
   return Number.isInteger(v) && v >= lo && v <= hi ? v : def;
@@ -306,6 +316,18 @@ function relay(peer, room, m) {
     case "win":
       if (!Number.isInteger(m.k) || m.k < 0 || m.k >= 32) return;
       cast(room, { t: "win", id: peer.id, k: m.k, n: cleanName(m.n, 16, "인형") }, peer);
+      return;
+    case "pa":
+      // 비상 방송 (1.5.0): 구역 0~6, 정해 둔 방송 0~9
+      if (!calm(peer)) return;
+      if (!Number.isInteger(m.z) || m.z < 0 || m.z > 6 || !Number.isInteger(m.i) || m.i < 0 || m.i > 9) return;
+      cast(room, { t: "pa", id: peer.id, z: m.z, i: m.i }, peer);
+      return;
+    case "rd":
+      // 무전 (1.5.0): 짧은 말 0~9, 있는 구역 0~6
+      if (!calm(peer)) return;
+      if (!Number.isInteger(m.i) || m.i < 0 || m.i > 9 || !Number.isInteger(m.z) || m.z < 0 || m.z > 6) return;
+      cast(room, { t: "rd", id: peer.id, i: m.i, z: m.z }, peer);
       return;
     case "eat":
       // 같이 먹기 (1.4.0): 무엇을 먹는지, 한턱이면 방 사람 모두에게

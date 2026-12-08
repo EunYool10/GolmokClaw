@@ -40,12 +40,14 @@ const DRINK_KINDS := ["pet", "pet_l", "can", "can_s"]
 
 
 ## One product into p, its base centre at `at`, turned yaw degrees; b picks the brand (or the drink).
-## back: a row behind the front one, no print (nobody sees it).
-static func make(p: Node3D, kind: String, at: Vector3, b: int, yaw := 0.0, back := false) -> void:
+## back: a row behind the front one, no print (nobody sees it). on_top: nothing stands on it (a tissue box
+## shows its pulled-up sheet only then).
+static func make(p: Node3D, kind: String, at: Vector3, b: int, yaw := 0.0, back := false, on_top := true) -> void:
 	var n := Node3D.new()
 	n.position = at
 	n.rotation_degrees.y = yaw
 	n.set_meta("goods", true)
+	n.set_meta("kind", kind)
 	p.add_child(n)
 	var br: Array = BRANDS[b % BRANDS.size()]
 	var c1 := Color(str(br[0]))
@@ -87,7 +89,8 @@ static func make(p: Node3D, kind: String, at: Vector3, b: int, yaw := 0.0, back 
 						Mk.cyl(n, s.x * 0.24, 0.002, Vector3(0, s.y * 0.42, fz + 0.0015), Mk.mat(Color("#f2cf6a"), 0.6), Vector3(90, 0, 0), -1.0, 16)
 					"tissue":
 						Mk.box(n, Vector3(0.11, 0.002, 0.026), Vector3(0, s.y + 0.0011, 0), dark)
-						Mk.soft(n, Vector3(0.07, 0.045, 0.01), Vector3(0, s.y + 0.02, 0), wh, 0.004, Vector3(0, 0, 6))
+						if on_top:
+							Mk.soft(n, Vector3(0.07, 0.045, 0.01), Vector3(0, s.y + 0.02, 0), wh, 0.004, Vector3(0, 0, 6))
 		"choco":
 			Mk.box(n, s, Vector3(0, s.y / 2.0, 0), m1)
 			if not back:
@@ -247,7 +250,7 @@ static func shelf(p: Node3D, rng: RandomNumberGenerator, kinds: Array, x0: float
 			var cx := x + s.x / 2.0
 			for r in rows:
 				for t in stack:
-					make(p, k, Vector3(cx, y + t * (s.y + 0.001), zf - s.z / 2.0 - r * (s.z + 0.012)), b, 0.0, r > 0)
+					make(p, k, Vector3(cx, y + t * (s.y + 0.001), zf - s.z / 2.0 - r * (s.z + 0.012)), b, 0.0, r > 0, t == stack - 1)
 			x += s.x + 0.006
 			placed += 1
 		if placed == 0:
@@ -572,6 +575,23 @@ static func bake_into(base: Node3D) -> MeshInstance3D:
 			groups[key] = st
 			mats[key] = m
 		(groups[key] as SurfaceTool).append_from(mesh, 0, xf)
+	if Mk.recording:
+		var w := Mk.world_of(base)
+		var boxes := {}
+		var dset := {}
+		for nd in done:
+			dset[nd] = true
+		for it in items:
+			var mi: MeshInstance3D = it[0]
+			var top: Node = mi
+			while top != null and not dset.has(top):
+				top = top.get_parent()
+			if top == null:
+				continue
+			var bb := (w * (it[1] as Transform3D)) * mi.get_aabb()
+			boxes[top] = (boxes[top] as AABB).merge(bb) if boxes.has(top) else bb
+		for nd in boxes:
+			Mk.rec.append([boxes[nd], "goods", str((nd as Node).get_meta("kind", "?")), true])
 	for nd in done:
 		(nd as Node).get_parent().remove_child(nd)
 		(nd as Node).free()

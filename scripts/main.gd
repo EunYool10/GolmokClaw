@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.14.1"
+const VERSION := "1.14.2"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -117,6 +117,8 @@ const PROMPTS := {
 	"su_ice": [["E"], "아이스크림 고르기"],
 	"todo": [["E"], "오늘의 할 일 보기"],
 	"water": [["E"], "정수기 물 마시기"],
+	"pa": [["E"], "비상 방송 하기"],
+	"radio": [["E"], "무전기 들기"],
 	"sofa": [["E"], "소파에 앉아 쉬기"],
 	"badges": [["E"], "배지 판 보기"],
 	"figures": [["E"], "피규어 진열장 보기"],
@@ -162,6 +164,7 @@ var spot_omni: Array = []
 
 var machines: Array = []
 var together: Together
+var comms: Comms
 var dex: Dex
 var rec: Recorder
 var machine: Machine
@@ -300,7 +303,7 @@ func _ready() -> void:
 	cam.fov = 70.0
 	cam.near = 0.03
 	cam.far = 30.0
-	cam.cull_mask = 0xFFFFF & ~(Mirror.LAYER_SELF | Mirror.LAYER_SELF_TAG | Mirror.LAYER_REC)  # 내 캐릭터와 이름표는 거울에만, 녹화 속 사람은 상황실 화면에만 보인다
+	cam.cull_mask = 0xFFFFF & ~(Mirror.LAYER_SELF | Mirror.LAYER_SELF_TAG | Mirror.LAYER_REC | ControlRoom.LAYER_STILL)  # 내 캐릭터와 이름표는 거울에만, 녹화 속 사람은 상황실 화면에만 보인다
 	add_child(cam)
 	cam.current = true
 	hud = Hud.new()
@@ -313,6 +316,9 @@ func _ready() -> void:
 	together = Together.new()
 	together.main = self
 	add_child(together)
+	comms = Comms.new()
+	comms.main = self
+	add_child(comms)
 	dex = Dex.new()
 	dex.main = self
 	hud.add_child(dex)
@@ -1472,6 +1478,8 @@ func _update_focus() -> void:
 	elif kind == "locker":
 		var li := _focus_machine()
 		hud.set_prompt(key, ("%s 사물함 닫기" if arcade.locker_open(li) else "%s 사물함 열기") % Upstairs.LOCKER_WHO[li])
+	elif kind == "radio":
+		hud.set_prompt(key, "무전기 충전기에 꽂기" if comms.has_radio else "무전기 들기")
 	elif PROMPTS.has(kind):
 		hud.set_prompt(key, PROMPTS[kind][1])
 	else:
@@ -1872,6 +1880,11 @@ func _use(id: String) -> void:
 			_enter_inspect(kind)
 		"water":
 			arcade.water()
+		"pa":
+			Sfx.play("click")
+			_pause("pa")
+		"radio":
+			comms.take_toggle()
 		"sofa":
 			_enter_inspect("sofa")
 			hud.toast_msg("소파에 앉았어요. 창밖을 보며 쉬어 가요", 3.0)
@@ -2382,7 +2395,7 @@ func _ending() -> void:
 		["골목 뽑기방", 88],
 		["모든 인형 %d종을 다 모았어요" % Save.total(), 44],
 		["늦은 밤 골목을 지켜 줘서 고마워요", 33],
-		["만든 사람  YOOL", 33],
+		["제작  은율   ·   QA  지우 / 한나   ·   투자  TDS / YDS", 33],
 		["선물로 코인 %d개와 도감 완성 트로피를 드려요. 트로피는 1층 선반 위에 있어요" % Save.ENDING_GIFT, 22],
 	])
 
@@ -2690,6 +2703,9 @@ func _notification(what: int) -> void:
 func _on_act(a: String) -> void:
 	if a.begins_with("tg_"):
 		together.act(a)
+		return
+	if a.begins_with("pa_") or a.begins_with("rd_") or a == "radio":
+		comms.act(a)
 		return
 	if a.begins_with("coin_gift:"):
 		var cn := int(a.substr(10))

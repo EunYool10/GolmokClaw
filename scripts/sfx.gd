@@ -346,3 +346,50 @@ func _build() -> void:
 		var t := float(i) / RATE
 		a[i] = 0.22 * _dark(0.05) + 0.025 * sin(TAU * 60.0 * t)
 	streams["air"] = _wav(a, true)
+
+	# 1.14.2: 비상 방송 chimes (딩동댕동 up before, down after) and the radio's sounds: the talk
+	# permit chirp, the two-note end-of-talk beep, the short hiss when a call comes in, the call tone
+	for k in 2:
+		var seq: Array = [392.0, 493.9, 587.3, 784.0] if k == 0 else [784.0, 587.3, 493.9, 392.0]
+		a = _buf(0.34 * 4 + 1.0)
+		for i in a.size():
+			var t := float(i) / RATE
+			var v := 0.0
+			for n in 4:
+				var u := t - n * 0.34
+				if u >= 0.0:
+					var f: float = seq[n]
+					v += (sin(TAU * f * u) + 0.25 * sin(TAU * 2.0 * f * u) + 0.08 * sin(TAU * 3.01 * f * u)) * minf(1.0, u * 300.0) * exp(-u * 2.6)
+			a[i] = v * 0.16
+		streams["pa_in" if k == 0 else "pa_out"] = _wav(a)
+
+	a = _buf(0.09)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = tanh(3.0 * sin(TAU * 1450.0 * t)) * minf(1.0, t * 400.0) * minf(1.0, (0.09 - t) * 200.0) * 0.16
+	streams["radio_key"] = _wav(a)
+
+	a = _buf(0.2)
+	for i in a.size():
+		var t := float(i) / RATE
+		var f := 1250.0 if t < 0.07 else 940.0
+		var gate := 0.0 if (t > 0.065 and t < 0.085) else 1.0
+		a[i] = tanh(3.0 * sin(TAU * f * t)) * gate * minf(1.0, t * 400.0) * minf(1.0, (0.2 - t) * 120.0) * 0.15
+	streams["radio_roger"] = _wav(a)
+
+	a = _buf(0.22)
+	_lp = 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		var hiss := _noise() - _dark(0.25)
+		a[i] = hiss * 0.22 * minf(1.0, t * 150.0) * exp(-t * 9.0) + (0.25 * exp(-t * 260.0) * sin(TAU * 900.0 * t))
+	streams["radio_open"] = _wav(a)
+
+	a = _buf(0.75)
+	for i in a.size():
+		var t := float(i) / RATE
+		var k2 := int(t / 0.125) % 3
+		var u := fmod(t, 0.125)
+		var f: float = [1046.5, 1318.5, 1568.0][k2]
+		a[i] = tanh(2.5 * sin(TAU * f * t)) * minf(1.0, u * 300.0) * exp(-u * 14.0) * 0.13
+	streams["radio_call"] = _wav(a)

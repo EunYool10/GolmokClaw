@@ -40,7 +40,7 @@ func _ready() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp)
 	mcam = Camera3D.new()
-	mcam.cull_mask = 0xFFFFF & ~(LAYER_MIRROR | LAYER_FP | LAYER_REC)
+	mcam.cull_mask = 0xFFFFF & ~(LAYER_MIRROR | LAYER_FP | LAYER_REC | ControlRoom.LAYER_STILL)
 	mcam.projection = Camera3D.PROJECTION_FRUSTUM
 	vp.add_child(mcam)
 	var mat := StandardMaterial3D.new()

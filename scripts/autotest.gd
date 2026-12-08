@@ -103,8 +103,16 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1130()
 	if args.has("v1140"):
 		await v1140()
+	if args.has("v1142"):
+		await v1142()
 	if args.has("su"):
 		await su_shots()
+	if args.has("ovl"):
+		ovl_report(Vector3(4.7, -0.1, 0.2), Vector3(9.3, 3.3, 6.6))
+	if args.has("ovl3"):
+		ovl_report(ControlRoom.O3 + Vector3(-4.1, -0.1, -3.6), ControlRoom.O3 + Vector3(4.1, 3.3, 3.6))
+	if args.has("f3"):
+		await f3_shots()
 	if args.has("mp3"):
 		await mp3(str(args["mp3"]))
 	if args.has("mp"):
@@ -1445,8 +1453,7 @@ func _cam_shot(at: Vector3, look: Vector3, sname: String, fov := 64.0, mask := 0
 	main.player.global_position = Vector3(at.x, 0, at.z)
 	var c := Camera3D.new()
 	c.fov = fov
-	if mask != 0:
-		c.cull_mask = mask
+	c.cull_mask = mask if mask != 0 else 0xFFFFF & ~ControlRoom.LAYER_STILL
 	c.near = 0.03
 	main.add_child(c)
 	c.global_transform = Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
@@ -2492,6 +2499,120 @@ func v1140() -> void:
 
 
 ## 1.14.1: 골목 슈퍼 close up: the front (shut and open), the freezer, every shelf, the food you hold.
+## 1.14.2: 비상 방송 · 무전기 · 상황실 새 화면 · 정수기 · 주아 글꼴
+func v1142() -> void:
+	var fl: Floors = main.floors
+	var cm: Comms = main.comms
+	var tg: Together = main.together
+	var o3 := ControlRoom.O3
+	main._start_walk()
+	await _wait(1.0)
+	_check(Mk.font_pen != null and str((Mk.font_pen as FontFile).resource_path).ends_with("Jua-Regular.ttf"), "꾸민 글씨 = 주아")
+	_check(Comms.zone_of(o3 + Vector3(0, 0, 0)) == 3 and Comms.zone_of(Floors.O2 + Vector3(0.1, 0, -2.0)) == 2 and Comms.zone_of(Vector3(-38, 0, 0)) == 4, "구역: 3층 · 2층 · 지하")
+	_check(Comms.zone_of(Vector3(6.5, 0, 2.5)) == 6 and Comms.zone_of(Vector3(0, 0, 7.0)) == 5 and Comms.zone_of(Vector3(0, 0, 1.0)) == 1, "구역: 슈퍼 · 골목 · 1층")
+	_check(fl.ctrl._panel_mats.size() >= 10, "상황실 화면 종류 (%d)" % fl.ctrl._panel_mats.size())
+	# 무전기: 충전기에서 들고, 혼자면 상황실이 대답한다
+	Save.data["radio"] = false
+	cm.has_radio = false
+	cm._slot()
+	_check(fl.ctrl.radio_slot.visible, "충전기에 무전기가 꽂혀 있음")
+	cm.take_toggle()
+	_check(cm.has_radio and not fl.ctrl.radio_slot.visible and bool(Save.data.get("radio", false)), "무전기 들기 → 충전기 칸이 빔")
+	main.player.global_position = Vector3(0, 0.1, 2.0)
+	await _wait(0.3)
+	cm.rd_say(3)
+	_check(main.hud.toast_l.text.replace("⁠", "").contains("도와주세요"), "무전 보냄: " + main.hud.toast_l.text.replace("⁠", ""))
+	await _wait(2.8)
+	_check(main.hud.toast_l.text.replace("⁠", "").contains("상황실"), "상황실이 무전으로 대답: " + main.hud.toast_l.text.replace("⁠", ""))
+	cm.rd_hear(0, 2, 5)
+	_check(main.hud.toast_l.text.replace("⁠", "").contains("지금 갈게요") and main.hud.toast_l.text.replace("⁠", "").contains("골목"), "다른 사람 무전 들림: " + main.hud.toast_l.text.replace("⁠", ""))
+	# 방송: 상황실에서만 나가고, 고른 구역에 있으면 딩동 다음에 글자, 상황실 화면에 방송 중
+	cm.pa_zone = 3
+	var top: String = str(fl.ctrl._log[0][1])
+	cm.pa_say(2)
+	_check(main.hud.toast_l.text.replace("⁠", "").contains("상황실에서만") and str(fl.ctrl._log[0][1]) == top, "상황실 밖에서는 방송 안 됨")
+	main.player.global_position = o3 + Vector3(-2.6, 0.1, -0.6)
+	await _wait(0.3)
+	cm.pa_say(2)
+	await _wait(1.6)
+	_check(main.hud.toast_l.text.replace("⁠", "").contains("[안내 방송] 분실물"), "상황실 방송이 상황실에 들림: " + main.hud.toast_l.text.replace("⁠", ""))
+	_check(float(fl.ctrl._pa_until[3]) > Time.get_ticks_msec() / 1000.0 and float(fl.ctrl._pa_until[2]) < Time.get_ticks_msec() / 1000.0, "상황실 방송 화면: 고른 구역만 방송 중")
+	_check(str(fl.ctrl._log[0][1]).begins_with("방송 · 3층 상황실"), "이벤트 기록에 방송: " + str(fl.ctrl._log[0][1]))
+	cm.pa_zone = 2
+	cm.pa_say(0)
+	await _wait(0.3)
+	_check(main.hud.toast_l.text.replace("⁠", "").contains("2층에 방송했어요"), "다른 구역 방송은 안내만: " + main.hud.toast_l.text.replace("⁠", ""))
+	main.player.global_position = Vector3(0, 0.1, 2.0)
+	await _wait(0.3)
+	# 같이 놀기에서 받는 목소리: 무전(2)은 무전기가 있을 때만, 방송(3)은 그 구역에 있을 때만
+	tg.peers[77] = {"n": "시험", "a": "", "adm": false, "tf": 0, "tc": 0, "pass": false}
+	var body := PackedByteArray()
+	body.resize(40)
+	var pk := PackedByteArray([2, 77, 0, 0, 0, 0, 0, 10])
+	pk.append_array(body)
+	tg._voice_in(pk)
+	_check(tg._far.has("77:2"), "무전 목소리 받음")
+	var av := Node3D.new()
+	main.add_child(av)
+	tg.avatars[77] = av
+	av.global_position = Vector3(0, 0.1, 1.0)
+	var pk3 := PackedByteArray([3, 77, 0, 0, 0, 4, 0, 0, 10])
+	pk3.append_array(body)
+	tg._voice_in(pk3)
+	_check(not tg._far.has("77:3"), "다른 구역 방송 목소리는 안 들림")
+	pk3[5] = 1
+	tg._voice_in(pk3)
+	_check(not tg._far.has("77:3"), "상황실 밖에서 보낸 방송 목소리는 안 들림")
+	av.global_position = o3 + Vector3(-2.6, 0.1, -0.6)
+	tg._voice_in(pk3)
+	_check(tg._far.has("77:3"), "상황실에서 보낸 내 구역 방송 목소리 들림")
+	var lg: String = str(fl.ctrl._log[0][1])
+	cm.pa_hear(1, 0, 77)
+	_check(str(fl.ctrl._log[0][1]) != lg, "상황실에 있는 사람 방송 받음")
+	av.global_position = Vector3(0, 0.1, 1.0)
+	lg = str(fl.ctrl._log[0][1])
+	cm.pa_hear(1, 0, 77)
+	_check(str(fl.ctrl._log[0][1]) == lg, "상황실 밖 사람 방송은 무시")
+	tg.avatars.erase(77)
+	av.queue_free()
+	tg._drop_voice(77)
+	tg.peers.erase(77)
+	_check(tg._far.is_empty(), "나간 사람 목소리 정리")
+	# 랙 · 충전기 앞에서 E
+	for yw in [90.0, -90.0]:
+		_look(o3 + Vector3(-2.5, 0.05, -0.6), yw, -0.1)
+		await _wait(0.4)
+		if main.focus == "pa":
+			break
+	_check(main.focus == "pa", "비상 방송 랙 앞에서 E: " + main.focus)
+	for pt in [-0.5, -0.7, -0.9]:
+		_look(o3 + Vector3(-2.95, 0.05, 0.44), 90.0, pt)
+		await _wait(0.4)
+		if main.focus == "radio":
+			break
+	_check(main.focus == "radio", "무전기 충전기 앞에서 E: " + main.focus)
+	for pt in [-0.4, -0.6, -0.8]:
+		_look(o3 + Vector3(-2.9, 0.05, 2.55), 90.0, pt)
+		await _wait(0.4)
+		if main.focus == "water":
+			break
+	_check(main.focus == "water", "상황실 정수기 앞에서 E: " + main.focus)
+	main.player.global_position = Vector3(0, 0.1, 2.0)
+	# 메뉴 화면
+	main._pause("radio")
+	await _wait(0.2)
+	_check(main.hud.page == "radio" and main.hud.list.get_child_count() > 6, "무전기 화면")
+	main._unpause()
+	main._pause("pa")
+	await _wait(0.2)
+	_check(main.hud.page == "pa", "비상 방송 화면")
+	await _shot("v1142_pa_page")
+	main._unpause()
+	cm.take_toggle()
+	_check(not cm.has_radio and fl.ctrl.radio_slot.visible, "무전기 다시 꽂기")
+	await _wait(0.3)
+
+
 func su_shots() -> void:
 	var NOSELF := 0xFFFFF & ~(Mirror.LAYER_SELF | Mirror.LAYER_SELF_TAG | Mirror.LAYER_FP)
 	var fl: Floors = main.floors
@@ -2597,3 +2718,120 @@ func mp3(code_file: String) -> void:
 	var heard := await _until(func() -> bool: return FileAccess.file_exists(code_file + ".eat"), 6.0)
 	_check(heard and FileAccess.get_file_as_string(code_file + ".eat").contains("food_kimbap:true"), "내 한턱이 친구에게 감")
 	tg.leave()
+
+## 1.14.2: every merged part's world box (Mk.rec, recorded with --ovl) inside [lo, hi]; prints the pairs
+## that go into each other (not just touching, and not one hidden whole inside the other).
+func ovl_report(lo: Vector3, hi: Vector3) -> int:
+	var region := AABB(lo, hi - lo)
+	var items: Array = []
+	for r in Mk.rec:
+		var a: AABB = r[0]
+		if region.encloses(a):
+			items.append(r)
+	items.sort_custom(func(p, q): return (p[0] as AABB).position.x < (q[0] as AABB).position.x)
+	var hits := 0
+	var zf := 0
+	for i in items.size():
+		var a: AABB = items[i][0]
+		var j := i + 1
+		while j < items.size() and (items[j][0] as AABB).position.x <= a.end.x + 0.001:
+			var c: AABB = items[j][0]
+			var rb: Array = items[j]
+			j += 1
+			# two boxes of different colour with a face on the same plane, facing the same way: they flicker
+			if str(items[i][2]) == "box" and str(rb[2]) == "box" and str(items[i][1]) != str(rb[1]):
+				for ax in 3:
+					var u := (ax + 1) % 3
+					var w := (ax + 2) % 3
+					var ou := minf(a.end[u], c.end[u]) - maxf(a.position[u], c.position[u])
+					var ow := minf(a.end[w], c.end[w]) - maxf(a.position[w], c.position[w])
+					if ou <= 0.004 or ow <= 0.004:
+						continue
+					for sd in 2:
+						var fa: float = a.end[ax] if sd == 1 else a.position[ax]
+						var fc: float = c.end[ax] if sd == 1 else c.position[ax]
+						if absf(fa - fc) < 0.0006:
+							zf += 1
+							print("ZF ax%d%s %.3f  %s %s #%s  x  %s %s #%s" % [ax, "+" if sd == 1 else "-", fa, str(a.get_center().snapped(Vector3.ONE * 0.001)), str(a.size.snapped(Vector3.ONE * 0.001)), items[i][1], str(c.get_center().snapped(Vector3.ONE * 0.001)), str(c.size.snapped(Vector3.ONE * 0.001)), rb[1]])
+			if not a.intersects(c):
+				continue
+			var o := a.intersection(c)
+			var deep := true
+			for ax in 3:
+				var need := maxf(0.0015, minf(0.006, 0.5 * minf(a.size[ax], c.size[ax])))
+				if o.size[ax] <= need:
+					deep = false
+			if not deep or _encl(a, c) or _encl(c, a):
+				continue
+			hits += 1
+			print("OVL %s %s #%s %s  x  %s %s #%s %s  (in %s)" % [str(a.get_center().snapped(Vector3.ONE * 0.001)), str(a.size.snapped(Vector3.ONE * 0.001)), items[i][1], items[i][2], str(c.get_center().snapped(Vector3.ONE * 0.001)), str(c.size.snapped(Vector3.ONE * 0.001)), rb[1], rb[2], str(o.size.snapped(Vector3.ONE * 0.001))])
+	print("OVL total %d of %d parts · ZF %d" % [hits, items.size(), zf])
+	return hits
+
+
+func _encl(a: AABB, c: AABB) -> bool:
+	return a.grow(0.002).encloses(c)
+
+
+## 1.14.2: the 상황실 screens, from the door, close up, at the consoles and from the console seat.
+func f3_shots() -> void:
+	var o3 := ControlRoom.O3
+	var fl: Floors = main.floors
+	main._start_walk()
+	await _wait(0.5)
+	fl.ctrl.set_active(true)
+	main.player.global_position = o3 + Vector3(0, 0, 0.6)
+	await _wait(2.0)
+	await _cam_shot(o3 + Vector3(-3.0, 1.65, 2.9), o3 + Vector3(0.2, 1.5, -3.1), "f3_room", 70.0)
+	await _cam_shot(o3 + Vector3(0, 1.6, -1.4), o3 + Vector3(0, 1.65, -3.3), "f3_wall_mid", 66.0)
+	await _cam_shot(o3 + Vector3(-1.2, 1.6, -1.6), o3 + Vector3(-1.75, 1.65, -3.2), "f3_wall_left", 60.0)
+	await _cam_shot(o3 + Vector3(1.2, 1.6, -1.6), o3 + Vector3(1.75, 1.65, -3.2), "f3_wall_right", 60.0)
+	await _cam_shot(o3 + Vector3(-0.3, 1.3, -1.9), o3 + Vector3(-0.44, 1.2, -3.3), "f3_wall_close", 50.0)
+	await _cam_shot(o3 + Vector3(0, 1.3, 0.1), o3 + Vector3(0, 1.17, -0.9), "f3_desk_main", 66.0)
+	await _cam_shot(o3 + Vector3(-1.6, 1.3, 0.2), o3 + Vector3(-1.66, 1.17, -0.8), "f3_desk_left", 66.0)
+	await _cam_shot(o3 + Vector3(0.85, 1.3, 2.45), o3 + Vector3(0.85, 1.17, 1.4), "f3_desk_bms", 66.0)
+	await _cam_shot(o3 + Vector3(-0.85, 1.3, 2.45), o3 + Vector3(-0.85, 1.17, 1.4), "f3_desk_back", 66.0)
+	await _cam_shot(o3 + Vector3(1.5, 1.6, 2.2), o3 + Vector3(3.6, 1.6, 3.4), "f3_tv", 66.0)
+	await _cam_shot(o3 + Vector3(2.4, 1.5, 0.0), o3 + Vector3(3.99, 1.5, -0.4), "f3_map", 60.0)
+	await _cam_shot(o3 + Vector3(-0.15, 1.6, 2.3), o3 + Vector3(-0.15, 1.6, 3.5), "f3_credits", 60.0)
+	await _cam_shot(o3 + Vector3(0.4, 1.6, -1.2), o3 + Vector3(0.4, 1.5, 3.5), "f3_front_wall", 70.0)
+	fl.eps_open()
+	await _wait(0.6)
+	await _cam_shot(Floors.OB + Vector3(3.66, 1.5, -0.12), Floors.OB + Vector3(3.66, 1.5, -0.45), "eps_fire_form", 60.0)
+	await _cam_shot(Floors.OB + Vector3(3.74, 1.58, -0.3), Floors.OB + Vector3(3.74, 1.58, -0.45), "eps_fire_sign", 40.0)
+	await _cam_shot(Vector3(8.15, 0.9, 6.9), Vector3(8.15, 0.35, 5.5), "su_cones", 55.0)
+	await _cam_shot(Vector3(6.95, 1.5, 7.6), Vector3(6.95, 1.1, 4.8), "su_entrance", 60.0)
+	await _cam_shot(Vector3(5.42, 1.38, 3.95), Vector3(5.45, 1.28, 4.5), "su_ramen_cooker", 60.0)
+	await _cam_shot(Vector3(5.75, 1.25, 6.15), Vector3(5.75, 0.55, 5.2), "su_freezer_front", 55.0)
+	await _cam_shot(Vector3(6.7, 1.1, 5.25), Vector3(5.9, 0.45, 5.2), "su_freezer_side", 55.0)
+	await _cam_shot(Vector3(8.3, 1.5, 5.85), Vector3(8.3, 0.3, 5.1), "su_crates_close", 55.0)
+	await _cam_shot(Floors.O2 + Vector3(0.12, 1.2, -1.2), Floors.O2 + Vector3(0.12, 0.75, -2.2), "f2_purifier", 55.0)
+	await _cam_shot(o3 + Vector3(-1.3, 1.6, -0.8), o3 + Vector3(-3.15, 1.7, -2.2), "f3_wing_left", 62.0)
+	await _cam_shot(o3 + Vector3(1.3, 1.6, -0.8), o3 + Vector3(3.15, 1.7, -2.2), "f3_wing_right", 62.0)
+	await _cam_shot(o3 + Vector3(-2.1, 1.4, -0.4), o3 + Vector3(-3.2, 1.3, -0.6), "f3_pa_rack", 60.0)
+	await _cam_shot(o3 + Vector3(-2.6, 1.35, 0.3), o3 + Vector3(-3.7, 0.85, 0.2), "f3_cabinet", 60.0)
+	await _cam_shot(o3 + Vector3(-2.7, 1.25, 2.3), o3 + Vector3(-3.75, 0.75, 2.55), "f3_purifier", 60.0)
+	await _cam_shot(o3 + Vector3(2.2, 1.45, 3.0), o3 + Vector3(3.62, 1.0, 3.22), "f3_aircon", 60.0)
+	await _cam_shot(o3 + Vector3(0, 1.7, 2.9), o3 + Vector3(0, 1.4, -3.0), "f3_room_back", 78.0)
+	await _cam_shot(Vector3(0.05, 1.7, 1.2), Vector3(0.05, 2.3, -1.04), "font_sign_in", 60.0)
+	await _cam_shot(Vector3(0.9, 1.7, 7.6), Vector3(0.9, 2.5, 4.74), "font_sign_out", 60.0)
+	await _cam_shot(Floors.O2 + Vector3(-0.6, 1.6, -0.6), Floors.O2 + Vector3(-0.6, 2.1, -2.386), "font_f2", 60.0)
+	await _cam_shot(Floors.O2 + Vector3(0.05, 1.7, -6.6), Floors.O2 + Vector3(0.05, 2.4, -8.428), "font_prize", 60.0)
+	# walking: the real camera, a few seconds apart
+	_look(o3 + Vector3(0, 0, 1.2), 0.0, -0.02)
+	await _wait(1.0)
+	await _shot("f3_walk_a")
+	await _wait(1.3)
+	await _shot("f3_walk_b")
+	_look(o3 + Vector3(0, 0, 0.35), 0.0)
+	main._enter_inspect("cctv")
+	await _wait(1.6)
+	await _shot("f3_console")
+	fl.ctrl.select(18)
+	await _wait(1.0)
+	await _shot("f3_console_super")
+	fl.ctrl.select(15)
+	await _wait(1.0)
+	await _shot("f3_console_superfront")
+	main._set_mode("walk")
+	await _wait(0.4)
