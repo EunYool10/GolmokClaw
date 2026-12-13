@@ -1,17 +1,17 @@
 {
-  "version": "1.14.3",
+  "version": "1.15.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "무전기 · 비상 방송 새 화면 · 간식 자판기 · 골목 세탁소 · 새 건물과 간판",
+  "notes": "날씨 열두 가지와 날씨 제어기, 층마다 내선 전화, 자연스러운 목소리 방송, 의자 앉기, 사진 메뉴판이 생겼어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.3/GolmokClaw-1.14.3-windows.zip",
-      "sha256": "210e10629c4951b0180a5ebbc503525f6ea5ca3665400023bc15b74f3d658967",
-      "size": 55021643
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.15.0/GolmokClaw-1.15.0-windows.zip",
+      "sha256": "584e9f81d75c190f2041286ea8403f2c6bf81aedfdb3ea061c38bd8e35304dea",
+      "size": 56777913
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.3/GolmokClaw-1.14.3.apk",
-      "sha256": "251d3287dc1d4690b62c7fb5d3a2f8128c3fdc217a90b516cc30b23dc7117df4",
-      "size": 43732304
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.15.0/GolmokClaw-1.15.0.apk",
+      "sha256": "8e73ce2d6fb4b443239cae4c48283a56f07001d42e20fed05cb497fbceb616cb",
+      "size": 45583489
     }
   }
 }
