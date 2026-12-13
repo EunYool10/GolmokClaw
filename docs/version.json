@@ -1,17 +1,17 @@
 {
-  "version": "1.14.2",
+  "version": "1.14.3",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "상황실 새 단장 · 비상 방송 · 무전기 · 새 냉동고와 정수기 · 둥근 글씨",
+  "notes": "무전기 · 비상 방송 새 화면 · 간식 자판기 · 골목 세탁소 · 새 건물과 간판",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.2/GolmokClaw-1.14.2-windows.zip",
-      "sha256": "1bf5870309a30e2fae0acc63a6c15d47dec84e48aa5b6e0b145789ed3fc1b66b",
-      "size": 52435474
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.3/GolmokClaw-1.14.3-windows.zip",
+      "sha256": "210e10629c4951b0180a5ebbc503525f6ea5ca3665400023bc15b74f3d658967",
+      "size": 55021643
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.2/GolmokClaw-1.14.2.apk",
-      "sha256": "5a9031da7e1dd7546c8ac12386fc039b0db68c1fe6f2cfd3be37cacdf4dbf6c7",
-      "size": 41146323
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.14.3/GolmokClaw-1.14.3.apk",
+      "sha256": "251d3287dc1d4690b62c7fb5d3a2f8128c3fdc217a90b516cc30b23dc7117df4",
+      "size": 43732304
     }
   }
 }
