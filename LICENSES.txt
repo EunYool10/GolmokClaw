@@ -56,3 +56,17 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    Copyright 2018 The BM YEONSUNG Project Authors
    https://github.com/google/fonts/tree/main/ofl/yeonsung
    전문: assets/fonts/YeonSung-OFL.txt
+
+9) 소리 녹음 (Wikimedia Commons)
+   소방 사이렌: "Motorsirene - Feuerwehralarm" (Nallchen), 퍼블릭 도메인
+   https://commons.wikimedia.org/wiki/File:Motorsirene_-_Feuerwehralarm.ogg
+   천둥: "Storm thunderbolts" (stephan), 퍼블릭 도메인
+   https://commons.wikimedia.org/wiki/File:Storm_thunderbolts.ogg
+   바람: "Howling wind" (Tvabutzku1234), CC0 1.0
+   https://commons.wikimedia.org/wiki/File:Howling_wind.ogg
+   모두 게임에 맞게 잘라 이어 붙이고 소리 크기를 조절했습니다.
+
+10) 방송 · 무전 · 내선 전화의 목소리
+   실제 사람이 녹음한 것이 아니라 음성 합성 모델 Supertonic 3 (Supertone Inc.)으로 만든 소리입니다.
+   모델 라이선스: OpenRAIL-M
+   https://huggingface.co/Supertone/supertonic-3

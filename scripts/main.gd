@@ -1,10 +1,12 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.14.3"
+const VERSION := "1.15.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
+## Eyes over the seat when sitting on a stool
+const SIT_EYE := 0.74
 const WALK_SPEED := 1.5
 const START_POS := Vector3(0.35, 0.0, 3.0)
 const SENS := [0.0013, 0.0021, 0.0032]
@@ -120,6 +122,8 @@ const PROMPTS := {
 	"water": [["E"], "정수기 물 마시기"],
 	"pa": [["E"], "비상 방송 하기"],
 	"radio": [["E"], "무전기 들기"],
+	"tel": [["E"], "내선 전화 쓰기"],
+	"wxctl": [["E"], "날씨 제어기 쓰기"],
 	"sofa": [["E"], "소파에 앉아 쉬기"],
 	"badges": [["E"], "배지 판 보기"],
 	"figures": [["E"], "피규어 진열장 보기"],
@@ -144,7 +148,8 @@ const GATE_MSG := {
 	"dev": "도감 %d종! 지하 창고 안쪽 문이 열려요",
 }
 const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목", "super": "골목 슈퍼", "laundry": "골목 세탁소"}
-const WEATHER_NAME := {"clear": "맑음", "cloudy": "흐림", "rain": "비", "snow": "눈"}
+## How loud the street is in each place (rain, wind, thunder)
+const OUT_DB := {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0}
 const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
 ## Seoul's weather now (no key needed); only fixed coordinates are sent.
 ## The weather where the player is: a rough place from the network address (not stored), then its weather.
@@ -166,6 +171,10 @@ var spot_omni: Array = []
 var machines: Array = []
 var together: Together
 var comms: Comms
+var tel: Tel
+## 1.15: the stool you sit on (Floors.SEATS), -1 when standing; _sit_free: the walking keys were let go since
+var seat := -1
+var _sit_free := false
 var dex: Dex
 var rec: Recorder
 var machine: Machine
@@ -223,6 +232,11 @@ var _moving := false
 var _held: MeshInstance3D
 var _welcomed := false
 var _time := 0.0
+# 운영자 비행 (1.14.4)
+var flying := false
+var fly_test := false  # 자동 시험에서만 켠다
+var _space_at := -9.0
+var _fly_v := 0.0
 var _lcd_t := 0.0
 
 
@@ -260,6 +274,8 @@ func _ready() -> void:
 		floors.force_weather = str(test_args.get("weather", ""))
 		floors.force_dawn = test_args.has("dawn")
 	floors.build(today_day, int(Time.get_time_dict_from_system().hour))
+	if not testing and str(Save.data.get("wx_pick", "")) != "":
+		floors.pick_weather(str(Save.data.wx_pick))
 	var lset: String = str(test_args.get("ltd", floors.limited[0])) if testing else str(floors.limited[0])
 	var ltd: Dictionary = Machine.theme_for(lset)
 	for th in [Machine.THEME_MAIN, Machine.THEME_EGG, Machine.THEME_EGGS, Machine.THEME_SEA, ltd]:
@@ -320,6 +336,11 @@ func _ready() -> void:
 	comms = Comms.new()
 	comms.main = self
 	add_child(comms)
+	tel = Tel.new()
+	tel.main = self
+	tel.fl = floors
+	add_child(tel)
+	tel.build()
 	dex = Dex.new()
 	dex.main = self
 	hud.add_child(dex)
@@ -614,8 +635,9 @@ func _usable(id: String, size: Vector3, pos: Vector3, rot := 0.0) -> void:
 func _build_blockers() -> void:
 	_block(Vector3(2.45, 3, 0.2), Vector3(-3.775, 1.5, -1.16))
 	_block(Vector3(6.85, 3, 0.2), Vector3(1.575, 1.5, -1.16))
-	_block(Vector3(0.2, 3, 8), Vector3(-4.65, 1.5, 2.0))
-	_block(Vector3(0.2, 3, 8), Vector3(4.95, 1.5, 2.0))
+	# 1.14.4: they stop at the shop front; they used to run 1.3 m on into the alley as walls nobody could see
+	_block(Vector3(0.2, 3, 6.65), Vector3(-4.65, 1.5, 1.325))
+	_block(Vector3(0.2, 3, 6.65), Vector3(4.95, 1.5, 1.325))
 	_block(Vector3(10, 3, 0.2), Vector3(0, 1.5, 4.5))
 	for i in machines.size():
 		var mx: Transform3D = (machines[i] as Node3D).transform
@@ -637,6 +659,8 @@ func _build_blockers() -> void:
 func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	# 1.14.4: always slide along what you walk into, even nearly head-on
+	player.wall_min_slide_angle = 0.0
 	player.collision_layer = 0
 	player.collision_mask = 8
 	var cs := CollisionShape3D.new()
@@ -852,7 +876,7 @@ func _intro() -> void:
 	hud.set_fade(1.0)
 	hud.film(true, 0.01)
 	Sfx.room.play()
-	Sfx.set_rain(floors.weather == "rain", -7.0)
+	_outdoors(-7.0)
 	m.scripted = true
 	m.car = Vector2(0.0, 0.02)
 	m.cable = Machine.L_MIN
@@ -1010,7 +1034,7 @@ func _end_intro(fast := false) -> void:
 	env.tonemap_exposure = 1.15
 	hud.film(false, 0.6)
 	hud.caption.modulate.a = 0.0
-	Sfx.set_rain(floors.weather == "rain", -9.0)
+	_outdoors(-9.0)
 	m.drop_yool()
 	m.park()
 	m.say("", 0.0)
@@ -1086,8 +1110,10 @@ func _set_board() -> void:
 
 
 func _outside_text() -> String:
-	var t := WEATHER_NAME.get(floors.weather, "맑음") as String
-	if floors.live:
+	var t := Wx.title(floors.weather)
+	if floors.wx_pick != "":
+		t += " · 상황실에서 고름"
+	elif floors.live:
 		t += " %d° · %s" % [roundi(floors.temp), place]
 	return t + " · " + str(PHASE_NAME[floors.phase])
 
@@ -1191,7 +1217,9 @@ func _weather_at(lat: float, lon: float, nm: String) -> void:
 			return
 		var cur: Dictionary = j.current
 		place = nm if nm != "" else "우리 동네"
-		floors.weather = Floors.weather_of(int(cur.get("weather_code", 0)))
+		floors.real_weather = Wx.of_code(int(cur.get("weather_code", 0)))
+		if floors.wx_pick == "":
+			floors.weather = floors.real_weather
 		floors.temp = float(cur.get("temperature_2m", 0.0))
 		floors.live = true
 		floors.wx = j
@@ -1239,13 +1267,35 @@ static func _short_place(g: Variant) -> String:
 
 func _outside_changed() -> void:
 	_set_board()
-	if mode != "intro":
-		Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0}.get(area, -80.0))
+	_outdoors(-7.0 if mode == "intro" else float(OUT_DB.get(area, -80.0)))
+
+
+## The weather as it looks and sounds from where the player is.
+func _outdoors(db: float) -> void:
+	var w := floors.wxfx
+	if w == null:
+		return
+	w.area = "intro" if mode == "intro" else area
+	w.look()
+	w.fog_env(env)
+	w.sound(db)
+
+
+## 날씨 제어기 (상황실): "" follows the real weather. In a room everyone gets the same sky.
+func set_weather(k: String) -> void:
+	floors.pick_weather(k)
+	Save.data["wx_pick"] = floors.wx_pick
+	if not testing:
+		Save.save()
+	hud.toast_msg("날씨를 바꿨어요: %s" % Wx.title(k) if k != "" else "실제 날씨를 따라가요 (지금 %s)" % Wx.title(floors.weather), 3.0)
+	together.send_msg({"t": "wx", "k": floors.wx_pick})
 
 
 # --- modes and camera ------------------------------------------------------------
 
 func _set_mode(m: String) -> void:
+	if m != "walk":
+		stand_up()
 	mode = m
 	cam_from = cam.global_transform
 	cam_k = 0.0
@@ -1306,7 +1356,7 @@ func _enter_inspect(what: String) -> void:
 
 func _eye_xf() -> Transform3D:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
-	var p := player.global_position + Vector3(0, EYE + sin(bob) * 0.012, 0)
+	var p := player.global_position + Vector3(0, SIT_EYE if seat >= 0 else EYE + sin(bob) * 0.012, 0)
 	if mode == "title":
 		b = Basis(Vector3.UP, yaw + sin(_time * 0.3) * 0.03) * Basis(Vector3.RIGHT, pitch + sin(_time * 0.21) * 0.01)
 	return Transform3D(b, p)
@@ -1353,16 +1403,143 @@ func _physics_process(dt: float) -> void:
 	var v := Input.get_vector("left", "right", "fwd", "back")
 	if hud.touch != null and hud.touch.move != Vector2.ZERO:
 		v = hud.touch.move
+	if seat >= 0:
+		player.velocity = Vector3.ZERO
+		if v.length() < 0.2:
+			_sit_free = true
+		elif _sit_free and v.length() > 0.5:
+			stand_up()
+		var sl := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		yaw -= sl.x * 2.4 * dt
+		pitch = clampf(pitch - sl.y * 1.8 * dt, -1.35, 1.35)
+		return
 	var dir := Basis(Vector3.UP, yaw) * Vector3(v.x, 0, v.y)
 	var target := dir * WALK_SPEED
+	if flying:
+		target *= 1.9
 	player.velocity.x = move_toward(player.velocity.x, target.x, 9.0 * dt)
 	player.velocity.z = move_toward(player.velocity.z, target.z, 9.0 * dt)
 	player.velocity.y = 0.0
-	player.move_and_slide()
+	if flying or player.global_position.y > 0.001:
+		_fly_step(dt)
+	else:
+		player.move_and_slide()
 	var lk := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	yaw -= lk.x * 2.4 * dt
 	pitch = clampf(pitch - lk.y * 1.8 * dt, -1.35, 1.35)
-	bob += Vector2(player.velocity.x, player.velocity.z).length() * dt * 7.0
+	if not flying:
+		bob += Vector2(player.velocity.x, player.velocity.z).length() * dt * 7.0
+
+
+## Sit on a stool: you look around freely, eat and buy from there, and get up by walking or with E.
+func sit_down(k: int) -> void:
+	var s: Array = Floors.SEATS[k]
+	var at: Vector3 = s[0]
+	for id in together.avatars:
+		var a: Node3D = together.avatars[id]
+		if a.visible and Vector2(a.position.x - at.x, a.position.z - at.z).length() < 0.28:
+			hud.toast_msg("%s님이 앉아 있는 자리예요" % together.who(int(id)), 2.5)
+			Sfx.play("fail", -6.0)
+			return
+	if flying:
+		set_flying(false)
+	cam_from = cam.global_transform
+	cam_k = 0.0
+	seat = k
+	_sit_free = false
+	player.velocity = Vector3.ZERO
+	player.global_position = at
+	# turn the short way round to the table
+	yaw += wrapf(float(s[1]) - yaw, -PI, PI)
+	pitch = -0.12
+	Sfx.play("rustle", -10.0, 0.8)
+	hud.show_layer("walk")
+
+
+func stand_up() -> void:
+	if seat < 0:
+		return
+	cam_from = cam.global_transform
+	cam_k = 0.0
+	player.global_position = Floors.SEATS[seat][2]
+	seat = -1
+	Sfx.play("rustle", -12.0, 1.0)
+	if mode == "walk":
+		hud.show_layer("walk")
+
+
+## 1.14.4: 운영자 계정은 스페이스바를 두 번 눌러 난다. 스페이스로 위로, 쉬프트로 아래로, 다시 두 번이면 내려온다.
+func _can_fly() -> bool:
+	return Save.is_admin() or (testing and fly_test)
+
+
+func _space_tap() -> void:
+	if not _can_fly():
+		return
+	if _time - _space_at < 0.35:
+		_space_at = -9.0
+		set_flying(not flying)
+	else:
+		_space_at = _time
+
+
+func set_flying(on: bool) -> void:
+	if on:
+		stand_up()
+	flying = on
+	_fly_v = 0.9 if on else 0.0
+	Sfx.play("click", -6.0, 1.5 if on else 0.9)
+	if on and not touch_mode:
+		hud.toast_msg("날기를 켰어요. 스페이스로 위로, 쉬프트로 아래로 움직여요", 3.0)
+
+
+## How high the feet may go where p is: under the ceilings indoors, below the roofs outside.
+func _fly_top(p: Vector3) -> float:
+	return {"street": 4.4, "super": 0.42, "laundry": 0.6, "shop": 0.95, "corridor": 0.7, "f2": 0.85, "f3": 0.7}.get(floors.area_of(p), 0.6)
+
+
+func _btn_held(id: String) -> bool:
+	if hud.touch != null:
+		for k in hud.touch.down:
+			if str(hud.touch.down[k].id) == id:
+				return true
+	return false
+
+
+func _fly_step(dt: float) -> void:
+	if flying and not _can_fly():
+		flying = false
+	if flying:
+		var up := 1.0 if Input.is_physical_key_pressed(KEY_SPACE) or Input.is_action_pressed("drop") and not pad_mode or _btn_held("fly_up") else 0.0
+		var dn := 1.0 if Input.is_physical_key_pressed(KEY_SHIFT) or _btn_held("fly_down") else 0.0
+		_fly_v = move_toward(_fly_v, (up - dn) * 2.4, 9.0 * dt)
+	else:
+		_fly_v = maxf(_fly_v - 9.8 * dt, -9.0)
+	var was := player.global_position
+	player.velocity.y = _fly_v
+	player.move_and_slide()
+	var p := player.global_position
+	var out := floors.area_of(p) == "street"
+	if out and p.y > 0.3:
+		# clear of the shop fronts, the lines' brackets and the far houses; never past the alley's ends
+		p.z = clampf(p.z, lerpf(4.9, 5.45, clampf((p.y - 0.3) / 1.2, 0.0, 1.0)), 9.0)
+		p.x = clampf(p.x, -7.2, 8.0)
+	var top := _fly_top(p)
+	if p.y > top + 0.02 and floors.area_of(was) != floors.area_of(p):
+		# too high for the doorway: stay this side of it
+		p.x = was.x
+		p.z = was.z
+		top = _fly_top(p)
+	if p.y >= top:
+		p.y = move_toward(p.y, top, 3.0 * dt) if p.y > top + 0.05 else top
+		_fly_v = minf(_fly_v, 0.0)
+	if p.y <= 0.0:
+		p.y = 0.0
+		if flying and _fly_v < -0.5:
+			flying = false
+			Sfx.play("click", -6.0, 0.9)
+		_fly_v = 0.0
+	player.global_position = p
 
 
 func _process(dt: float) -> void:
@@ -1482,6 +1659,13 @@ func _update_focus() -> void:
 		hud.set_prompt(key, ("%s 사물함 닫기" if arcade.locker_open(li) else "%s 사물함 열기") % Upstairs.LOCKER_WHO[li])
 	elif kind == "radio":
 		hud.set_prompt(key, "무전기 충전기에 꽂기" if comms.has_radio else "무전기 들기")
+	elif seat >= 0 and (kind == "sit" or kind == ""):
+		hud.set_prompt(key, "일어나기")
+	elif kind == "sit":
+		hud.set_prompt(key, "의자에 앉기")
+	elif kind == "tel":
+		var tk := _focus_machine()
+		hud.set_prompt(key, "전화 받기" if tel.ringing(tk) else "내선 전화 쓰기 · %s" % Tel.EXT[tk][0])
 	elif PROMPTS.has(kind):
 		hud.set_prompt(key, PROMPTS[kind][1])
 	else:
@@ -1491,8 +1675,12 @@ func _update_focus() -> void:
 func _keys() -> Array:
 	match mode:
 		"walk":
+			if seat >= 0 and not pad_mode:
+				return [[["W", "A", "S", "D"], "일어나기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
 			if pad_mode:
-				return [[["L"], "걷기", ""], [["R"], "둘러보기", ""], [["A"], "사용하기", ""], [["Start"], "메뉴", "menu"]]
+				return [[["L"], "일어나기" if seat >= 0 else "걷기", ""], [["R"], "둘러보기", ""], [["A"], "사용하기", ""], [["Start"], "메뉴", "menu"]]
+			if flying:
+				return [[["W", "A", "S", "D"], "날기", ""], [["Space"], "위로", ""], [["Shift"], "아래로", ""], [["Space", "Space"], "내려오기", ""], [["E"], "사용하기", ""], [["Esc"], "메뉴", "menu"]]
 			if together.in_room():
 				return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["T"], "말", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
 			return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
@@ -1534,9 +1722,14 @@ func _keys() -> Array:
 func _touch_buttons() -> Array:
 	match mode:
 		"walk":
+			if flying:
+				return [["use", "사용"], ["fly_up", "위로"], ["fly", "내려오기"], ["fly_down", "아래로"]]
+			var tb: Array = [["use", "사용"]]
 			if together.in_room():
-				return [["use", "사용"], ["emote", "말"]]
-			return [["use", "사용"]]
+				tb.append(["emote", "말"])
+			if _can_fly():
+				tb.append(["fly", "날기"])
+			return tb
 		"inspect":
 			if inspect == "eggbook":
 				return [["next", "다음 쪽"], ["prev", "이전 쪽"], ["back", "돌아가기"]]
@@ -1649,6 +1842,8 @@ func _walk_input(e: InputEvent) -> void:
 		pitch = clampf(pitch - rel.y * s, -1.35, 1.35)
 	elif e.is_action_pressed("menu"):
 		_pause()
+	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and ((e as InputEventKey).physical_keycode == KEY_SPACE or (e as InputEventKey).keycode == KEY_SPACE):
+		_space_tap()
 	elif e.is_action_pressed("use"):
 		_use(focus)
 	elif e is InputEventMouseButton and not touch_mode and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -1690,6 +1885,8 @@ func _touch_btn(id: String) -> void:
 	match id:
 		"emote":
 			together.toggle_box()
+		"fly":
+			set_flying(not flying)
 		"use":
 			_use(focus)
 		"coin":
@@ -1761,7 +1958,12 @@ func _touch_tap(pos: Vector2) -> void:
 
 func _use(id: String) -> void:
 	var kind := id.split(":")[0]
+	if seat >= 0 and (kind == "sit" or kind == ""):
+		stand_up()
+		return
 	match kind:
+		"sit":
+			sit_down(_focus_machine())
 		"machine":
 			_enter_machine(_focus_machine())
 		"door":
@@ -1853,10 +2055,9 @@ func _use(id: String) -> void:
 				out = "밖은 환한 낮이에요"
 			elif floors.phase == "dusk":
 				out = "밖에 해가 지고 있어요"
-			if floors.weather == "rain":
-				out = "밖에 비가 와요"
-			elif floors.weather == "snow":
-				out = "밖에 눈이 와요"
+			var wo := str(Wx.T[floors.weather].o)
+			if wo != "":
+				out = wo
 			Sfx.play("door")
 			hud.toast_msg(out + ". 포장마차와 자판기에서 사 먹을 수 있어요", 3.0)
 			_go("street")
@@ -1888,6 +2089,11 @@ func _use(id: String) -> void:
 			_enter_inspect(kind)
 		"water":
 			arcade.water()
+		"tel":
+			tel.use(_focus_machine())
+		"wxctl":
+			Sfx.play("click")
+			_pause("wxctl")
 		"pa":
 			Sfx.play("click")
 			_pause("pa")
@@ -2456,6 +2662,7 @@ func _go(dest: String) -> void:
 	_moving = true
 	Sfx.play("steps")
 	await hud.fade_to(1.0, 0.35).finished
+	seat = -1
 	var sp := _spot(dest)
 	player.global_position = sp[0]
 	yaw = float(sp[1])
@@ -2471,7 +2678,7 @@ func _area_changed() -> void:
 	var nm: String = AREA_NAME.get(area, "")
 	if mode != "machine":
 		hud.menu_sub.text = "골목 뽑기방" + ((" · " + nm) if nm != "" else "")
-	Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0}.get(area, -80.0))
+	_outdoors(float(OUT_DB.get(area, -80.0)))
 	floors.ctrl.set_active(area == "f3")
 	if area == "street":
 		_todo("street")
@@ -2680,12 +2887,15 @@ func _pause(page := "main") -> void:
 	if not testing and not touch_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.page_note = ""
+	if page == "su_ice":
+		floors.ice_lid(true)
 	hud.show_menu(page, mode)
 
 
 func _unpause() -> void:
 	hud.hide_menu()
 	hud.paper.visible = false
+	floors.ice_lid(false)
 	get_tree().paused = false
 	if mode == "walk" and not testing and not touch_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -2751,6 +2961,10 @@ func _on_act(a: String) -> void:
 		return
 	if a.begins_with("treat:"):
 		_eat(a.substr(6), true)
+		return
+	if a == "food_treat":
+		hud.treat_all = not hud.treat_all
+		hud.show_menu(hud.page, "", "food_treat")
 		return
 	match a:
 		"view":

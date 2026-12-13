@@ -13,6 +13,7 @@ var _lp := 0.0
 var bgm: AudioStreamPlayer
 var room: AudioStreamPlayer
 var rain: AudioStreamPlayer
+var wind: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -40,6 +41,9 @@ func _ready() -> void:
 	bgm = _music("res://assets/audio/bgm.wav", -4.0)
 	room = _music("res://assets/audio/room.wav", -14.0)
 	rain = _music("res://assets/audio/rain.wav", -9.0)
+	wind = _music("res://assets/audio/wind.wav", -12.0)
+	for k in 4:
+		streams["thunder_%d" % k] = load("res://assets/audio/thunder_%d.wav" % k)
 	apply_sound()
 
 
@@ -66,15 +70,24 @@ func start_music() -> void:
 
 ## Rain outside: on rainy days only, quieter the further you are from the front door.
 func set_rain(on: bool, db: float) -> void:
-	if not on or db <= -60.0:
-		if rain.playing:
-			rain.stop()
+	_outside(rain, on, db)
+
+
+## Wind along the alley (1.15), the same way.
+func set_wind(on: bool, db: float) -> void:
+	_outside(wind, on, db)
+
+
+func _outside(p: AudioStreamPlayer, on: bool, db: float) -> void:
+	if not on or db <= -50.0:
+		if p.playing:
+			p.stop()
 		return
 	var tw := create_tween()
-	tw.tween_property(rain, "volume_db", db, 0.6)
-	if not rain.playing:
-		rain.volume_db = db
-		rain.play()
+	tw.tween_property(p, "volume_db", db, 0.6)
+	if not p.playing:
+		p.volume_db = db
+		p.play()
 
 
 ## Volumes are 0–10 steps; 0 mutes the bus.

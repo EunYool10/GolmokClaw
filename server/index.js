@@ -81,12 +81,22 @@ function voice(peer, data) {
   if (!CFG.VOICE || !room) return;
   const buf = Buffer.isBuffer(data) ? data : Buffer.concat(Array.isArray(data) ? data : [Buffer.from(data)]);
   // 1: 가까운 사람에게, 2: 무전기로, 3: 한 구역 스피커로 (1.5.0). 받는 쪽이 무전기 · 구역을 보고 고른다.
-  if (buf.length < 4 || buf.length > 1024 || ![1, 2, 3].includes(buf[0])) return;
+  // 4: 내선 전화 (1.6.0). [4][받는 사람 id 4바이트][조각...]으로 오고, 통화하는 그 사람에게만 간다.
+  if (buf.length < 4 || buf.length > 1024 || ![1, 2, 3, 4].includes(buf[0])) return;
+  if (buf[0] === 4 && buf.length < 9) return;
   const now = Date.now();
   peer.vTokens = Math.min(20, (peer.vTokens ?? 20) + ((now - (peer.vLast || now)) / 1000) * 14);
   peer.vLast = now;
   if (peer.vTokens < 1) return;
   peer.vTokens -= 1;
+  if (buf[0] === 4) {
+    const to = room.players.get(buf.readUInt32LE(1));
+    if (!to || to === peer || to.ws.readyState !== 1) return;
+    const one = Buffer.from(buf);
+    one.writeUInt32LE(peer.id, 1);
+    to.ws.send(one, { binary: true });
+    return;
+  }
   const out = Buffer.allocUnsafe(buf.length + 4);
   out[0] = buf[0];
   out.writeUInt32LE(peer.id, 1);
@@ -157,7 +167,7 @@ function enter(peer, room) {
   const ps = [...room.players.values()].filter((p) => p !== peer).map(info);
   const lk = {};
   for (const [k, id] of room.locks) lk[k] = id;
-  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed, ch: CFG.CHAT, vo: CFG.VOICE, ea: true });
+  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed, ch: CFG.CHAT, vo: CFG.VOICE, ea: true, tl: true, wx: room.wx });
   cast(room, { t: "pj", ...info(peer) }, peer);
 }
 
@@ -256,7 +266,7 @@ function create(peer) {
   if (rooms.size >= MAX_ROOMS) return send(peer, { t: "err", e: "busy" });
   const code = newCode();
   if (!code) return send(peer, { t: "err", e: "busy" });
-  const r = { code, players: new Map(), locks: new Map(), leader: 0, closed: false };
+  const r = { code, players: new Map(), locks: new Map(), leader: 0, closed: false, wx: null };
   rooms.set(code, r);
   enter(peer, r);
 }
@@ -329,11 +339,50 @@ function relay(peer, room, m) {
       if (!Number.isInteger(m.i) || m.i < 0 || m.i > 9 || !Number.isInteger(m.z) || m.z < 0 || m.z > 6) return;
       cast(room, { t: "rd", id: peer.id, i: m.i, z: m.z }, peer);
       return;
+    case "tel":
+      // 내선 전화 (1.6.0): 걸기 · 그만 걸기 · 받기 · 끊기 · 정해 둔 말 · 통화 중. 정해 둔 말은 상대에게만 간다.
+      return tel(peer, room, m);
+    case "wx":
+      // 상황실 날씨 제어기 (1.6.0): 방 사람 모두가 같은 날씨를 본다. 빈 글자는 실제 날씨 따르기.
+      if (!calm(peer)) return;
+      if (typeof m.k !== "string" || !/^[a-z]{0,10}$/.test(m.k)) return;
+      room.wx = m.k;
+      cast(room, { t: "wx", id: peer.id, k: m.k }, peer);
+      return;
     case "eat":
       // 같이 먹기 (1.4.0): 무엇을 먹는지, 한턱이면 방 사람 모두에게
       if (typeof m.f !== "string" || !/^food_[a-z]{2,16}$/.test(m.f)) return;
       cast(room, { t: "eat", id: peer.id, f: m.f, tr: m.tr === true }, peer);
       return;
+  }
+}
+
+function tel(peer, room, m) {
+  const now = Date.now();
+  peer.tTokens = Math.min(8, (peer.tTokens ?? 8) + (now - (peer.tLast || now)) / 600);
+  peer.tLast = now;
+  if (peer.tTokens < 1) return;
+  peer.tTokens -= 1;
+  const out = { t: "tel", id: peer.id, op: m.op };
+  switch (m.op) {
+    case "ring":
+      out.a = int(m.a, 0, 4, -1);
+      out.b = int(m.b, 0, 4, -1);
+      if (out.a < 0 || out.b < 0 || out.a === out.b) return;
+      return cast(room, out, peer);
+    case "stop":
+      return cast(room, out, peer);
+    case "pick":
+    case "end":
+    case "busy":
+    case "say": {
+      const to = room.players.get(m.to);
+      if (!to || to === peer) return;
+      out.to = to.id;
+      if (m.op !== "say") return cast(room, out, peer);
+      out.i = int(m.i, 0, 9, -1);
+      if (out.i >= 0) send(to, out);
+    }
   }
 }
 

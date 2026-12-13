@@ -92,8 +92,11 @@ func _process(_dt: float) -> void:
 	_busy = true
 	var id: String = _queue.pop_front()
 	_mi.mesh = Food.mesh(id)
-	var bb := _mi.mesh.get_aabb()
-	_mi.position = -(_mi.basis * Vector3(bb.get_center().x, 0, bb.get_center().z)) - Vector3(0, bb.position.y, 0)
+	# a skewer is a thin upright line: held at a slant it fills the picture
+	_mi.rotation_degrees = Vector3(0, -20, -56) if id in ["food_odeng", "food_spicy"] else Vector3(0, -20, 0)
+	var bb: AABB = Transform3D(_mi.basis if _mi.rotation.z != 0.0 else Basis.IDENTITY, Vector3.ZERO) * _mi.mesh.get_aabb()
+	var mid := Vector3(bb.get_center().x, 0, bb.get_center().z)
+	_mi.position = -(mid if _mi.rotation.z != 0.0 else _mi.basis * mid) - Vector3(0, bb.position.y, 0)
 	# as large in the frame as it can be, the same small margin for a tall can and a wide bag
 	var wide := maxf(bb.size.x, bb.size.z) * 1.12
 	var need := maxf(bb.size.y * 1.3, wide * 1.22 * H / W)

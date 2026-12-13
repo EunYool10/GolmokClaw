@@ -358,21 +358,13 @@ func _siren(pos: Vector3, rot: float, drop := 0.0, lamp_below := false, scl := 1
 	_snd.append(s)
 
 
-## A siren wail: the pitch sweeps up and down once every four seconds. The mean pitch times the
-## length is a whole number of cycles, so the loop joins without a click.
+## 1.15.0: a real motor siren: one rise and fall of a village fire siren's alarm, cut so that the end runs into
+## the start (from "Motorsirene - Feuerwehralarm" by Nallchen, Wikimedia Commons, public domain).
 static func siren_wav() -> AudioStreamWAV:
 	if _siren_s != null:
 		return _siren_s
-	var rate := 22050
-	var per := 4.0
-	var n := int(rate * per)
-	var a := PackedFloat32Array()
-	a.resize(n)
-	var ph := 0.0
-	for i in n:
-		var t := float(i) / rate
-		ph += (975.0 - 450.0 * cos(TAU * t / per)) / rate
-		var x := TAU * ph
-		a[i] = 0.55 * sin(x) + 0.2 * sin(3.0 * x) + 0.1 * sin(5.0 * x)
-	_siren_s = EpsRoom._wav(a, rate)
+	_siren_s = load("res://assets/audio/siren.wav")
+	_siren_s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_siren_s.loop_begin = 0
+	_siren_s.loop_end = int(_siren_s.get_length() * _siren_s.mix_rate)
 	return _siren_s

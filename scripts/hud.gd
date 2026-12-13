@@ -57,8 +57,10 @@ var album_where := ""
 var viewer: PlushViewer
 var paper: Paper
 var gear: Gear
+var pads: Pads
 var photos: Photos
-var _vend_info: Array = []  # 자판기 메뉴 오른쪽 아래 설명: [이름, 맛, 칸 · 값]
+var sheet: MenuSheet  # 먹을거리 고르는 화면 (1.14.4)
+var treat_all := false  # 먹을거리 메뉴: 켜면 방 사람 모두에게 하나씩 (한턱 쏘기)
 var menu_frame: Control
 var frame_art: FrameArt
 ## Set by the game before it opens a page that needs it (기록 옮기기).
@@ -76,7 +78,7 @@ const TITLES := {"voice": "마이크 · 스피커", "start": "시작하기", "to
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
 	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "간식 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
 	"su_snack": "골목 슈퍼 · 과자 진열대", "su_fridge": "골목 슈퍼 · 음료 냉장고", "su_case": "골목 슈퍼 · 삼각김밥 칸",
-	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기"}
+	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기", "tel": "내선 전화", "wxctl": "날씨 제어기"}
 const FOOD_PAGES := ["cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]
 var _blink := 0.0
 var _keys_sig := ""
@@ -536,6 +538,12 @@ func _build_menu() -> void:
 	gear = Gear.new()
 	gear.hud = self
 	menu.add_child(gear)
+	pads = Pads.new()
+	pads.hud = self
+	menu.add_child(pads)
+	sheet = MenuSheet.new()
+	sheet.hud = self
+	menu.add_child(sheet)
 	var frame := PanelContainer.new()
 	var fsb := StyleBoxFlat.new()
 	fsb.bg_color = BEZEL
@@ -670,6 +678,8 @@ func _close_ending() -> void:
 func hide_menu() -> void:
 	menu.visible = false
 	gear.close()
+	pads.close()
+	sheet.close()
 	_stop_mic_test()
 	if title_sub != null:
 		title_sub.visible = true
@@ -795,6 +805,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					["전체 화면", "F11"],
 					["게임패드", "왼쪽 스틱 · A · X 코인 · B 물러나기"],
 				]
+			if Save.is_admin():
+				rows.append(["날기 (운영자)", "[날기] · [위로] · [아래로]" if mob else "Space 두 번 · Space 위로 · Shift 아래로"])
 			for pair in rows:
 				var a := Label.new()
 				a.text = pair[0]
@@ -1143,39 +1155,6 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			first = _row(_pair("처음 보는 인형 받기", "겹친 인형 %d개" % Arcade.NEW_COST), "prize_new")
 			_row(_pair("큰 인형 받기", "겹친 인형 %d개" % Arcade.BIG_COST), "prize_big")
 			_row("닫기", "resume")
-		"cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice":
-			var list := Food.sold_at(page)
-			var had := 0
-			for t in list:
-				if Food.count(str(t.id)) > 0:
-					had += 1
-			_note("내 코인 %d개 · 먹어 본 것 %d / %d · 음식 도감 %d / %d" % [int(Save.data.coins), had, list.size(), Food.tried(), Food.ITEMS.size()])
-			if page_note != "":
-				_note(page_note)
-				page_note = ""
-			var tg2: Together = get_parent().together
-			var fr := tg2.eat_friends()
-			var later: Array = []
-			for t in list:
-				if not Food.open_now(t):
-					later.append("%s(%s)" % [str(t.name), Food.when(t).trim_suffix("에만")])
-					continue
-				var price := int(t.price)
-				var right := ("코인 %d개" % price) if price > 0 else "그냥 줘요"
-				if Food.count(str(t.id)) > 0:
-					right += "  · 먹어 봤어요"
-				var label: String = str(t.name) + ("  · " + (Food.SEASON_NAME[str(t.season)] + " 메뉴" if t.has("season") else ("아침 메뉴" if str(t.time) == "morning" else "밤 메뉴")) if t.has("season") or t.has("time") else "")
-				var bf := _row(_pair(label, right), "eat:" + str(t.id))
-				if first == null:
-					first = bf
-				if fr > 0 and price > 0:
-					_row(_pair("   · 방 사람 모두에게 한턱 (%d명)" % (fr + 1), "코인 %d개" % (price * (fr + 1))), "treat:" + str(t.id))
-			if later.size() > 0:
-				_note("다른 때 나오는 메뉴: " + " · ".join(later))
-			var nx := Save.food_next()
-			if not nx.is_empty():
-				_note("음식 도감 보상: %d가지를 먹어 보면 코인 %d개 (지금 %d가지)" % [int(nx[0]), int(nx[1]), Food.tried()])
-			_row("닫기", "resume")
 		"todo":
 			var td := Save.todo()
 			_note("하루에 세 가지예요. 하나 끝낼 때마다 코인 %d개, 셋 다 끝내면 %d개를 더 드려요. 내일이 되면 새로 바뀌어요." % [Save.TODO_GIFT, Save.TODO_ALL])
@@ -1188,27 +1167,6 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if bool(td.all):
 				_note("오늘 할 일을 다 했어요. 내일 또 만나요!")
 			_row("닫기", "resume")
-		"vend":
-			var tried: Array = Save.data.get("drinks", [])
-			_note("내 코인 %d개 · 마셔 본 음료 %d / %d" % [int(Save.data.coins), tried.size(), Arcade.DRINKS.size()])
-			if page_note != "":
-				_note(page_note)
-				page_note = ""
-			# every item with its photo, its number in the window and its price (1.14.3)
-			_section("음료")
-			var top := _vend_row()
-			for i: int in [0, 4, 1, 5, 2, 3]:  # as they stand in the window
-				var dk: Array = Arcade.DRINKS[i]
-				var bd := _vend_card(top, "food_" + str(dk[0]), "drink:%d" % i, str(dk[3]), 1, tried.has(dk[0]))
-				if first == null:
-					first = bd
-			_section("과자 · 간식")
-			var low := _vend_row()
-			for id in Arcade.SNACKS:
-				var sn := Food.by_id(str(id))
-				_vend_card(low, str(id), "snack:" + str(id), str(sn.taste), int(sn.price), Food.count(str(id)) > 0)
-			_vend_about(low)
-			_row("닫기", "resume")
 		"reset":
 			_note("뽑은 인형, 코인, 행운 램프가 모두 처음 상태로 돌아가요. 설정은 그대로예요. 지운 기록은 되돌릴 수 없어요.")
 			first = _row("그대로 두기", "back")
@@ -1216,11 +1174,22 @@ func show_menu(p: String, context := "", keep := "") -> void:
 	menu.visible = true
 	# 무전기 · 비상 방송 are drawn as the equipment itself (1.14.3)
 	var dev := p == "radio" or p == "pa"
-	menu_frame.visible = not dev
+	var pad := p == "tel" or p == "wxctl"
+	# 먹을거리 고르기는 사진이 든 종이 메뉴 (1.14.4)
+	var food := p == "vend" or p in FOOD_PAGES
+	menu_frame.visible = not dev and not food and not pad
+	if pad:
+		pads.open(p)
+	else:
+		pads.close()
 	if dev:
 		gear.open(p)
 	else:
 		gear.close()
+	if food:
+		sheet.open(p, keep)
+	else:
+		sheet.close()
 	if keep != "":
 		for bc in list.find_children("*", "Button", true, false):
 			if bc.get_meta("action", "") == keep:
@@ -1230,98 +1199,6 @@ func show_menu(p: String, context := "", keep := "") -> void:
 		(func() -> void:
 			if is_instance_valid(fb) and fb.is_inside_tree():
 				fb.grab_focus()).call_deferred()
-
-
-func _vend_row() -> HBoxContainer:
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 10)
-	list.add_child(hb)
-	return hb
-
-
-## One item of the 간식 자판기 menu: the photo with its yellow number tag, the name, the price.
-func _vend_card(into: HBoxContainer, id: String, action: String, taste: String, price: int, had: bool) -> Button:
-	var nm := str(Food.by_id(id).name)
-	var b := Button.new()
-	b.name = "RowButton"
-	b.custom_minimum_size = Vector2(154, 204)
-	b.set_meta("action", action)
-	b.tooltip_text = ""
-	var off := StyleBoxFlat.new()
-	off.bg_color = Color(AMBER_DIM, 0.07)
-	off.border_color = Color(AMBER_DIM, 0.45)
-	off.set_border_width_all(2)
-	off.set_corner_radius_all(3)
-	var on := off.duplicate() as StyleBoxFlat
-	on.bg_color = Color(AMBER, 0.2)
-	on.border_color = AMBER
-	on.set_border_width_all(3)
-	for sbn in ["normal", "hover", "pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(sbn, off)
-	b.add_theme_stylebox_override("focus", on)
-	into.add_child(b)
-	var pic := TextureRect.new()
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	pic.position = Vector2(7, 7)
-	pic.size = Vector2(140, 119)
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pic.z_index = 1  # over the screen's scan lines
-	b.add_child(pic)
-	photos.fill(id + "_shelf", pic)
-	var tag := ColorRect.new()
-	tag.color = Color("#f2c53a")
-	tag.position = Vector2(7, 102)
-	tag.size = Vector2(36, 24)
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.z_index = 1
-	b.add_child(tag)
-	var put := func(t: String, r: Rect2, f: Font, px: int, c: Color) -> Label:
-		var l := Label.new()
-		l.text = t
-		l.position = r.position
-		l.size = r.size
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_style(l, f, px, c)
-		b.add_child(l)
-		return l
-	(put.call(str(Arcade.SLOT.get(id, "")), Rect2(7, 102, 36, 24), Mk.font_b, 19, Color("#1d2024")) as Label).z_index = 1
-	var name_l: Label = put.call(nm, Rect2(4, 132, 146, 34), Mk.ui, 24, Color(AMBER, 0.8))
-	put.call("코인 %d개" % price, Rect2(4, 166, 146, 30), Mk.ui, 22, Color(AMBER, 0.7))
-	b.mouse_entered.connect(b.grab_focus)
-	b.focus_entered.connect(func() -> void:
-		name_l.add_theme_color_override("font_color", AMBER)
-		if _vend_info.size() == 3 and is_instance_valid(_vend_info[0]):
-			_vend_info[0].text = nm
-			_vend_info[1].text = taste
-			_vend_info[2].text = "%d번 칸 · 코인 %d개%s" % [int(Arcade.SLOT.get(id, 0)), price, " · 먹어 봤어요" if had else ""])
-	b.focus_exited.connect(func() -> void: name_l.add_theme_color_override("font_color", Color(AMBER, 0.8)))
-	b.pressed.connect(func() -> void:
-		Sfx.play("click")
-		act.emit(action))
-	return b
-
-
-## The words about the chosen item, beside the snacks.
-func _vend_about(into: HBoxContainer) -> void:
-	var vb := VBoxContainer.new()
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 8)
-	var m := MarginContainer.new()
-	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	m.add_theme_constant_override("margin_left", 22)
-	m.add_child(vb)
-	into.add_child(m)
-	_vend_info = []
-	for k in 3:
-		var l := Label.new()
-		_style(l, Mk.ui_b if k == 0 else Mk.ui, [33, 24, 22][k], AMBER if k < 2 else AMBER_DIM)
-		vb.add_child(l)
-		_vend_info.append(l)
 
 
 func show_album(paths: Array, where: String) -> void:
@@ -1813,7 +1690,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
-		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio"] or page in FOOD_PAGES:
+		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio", "tel", "wxctl"] or page in FOOD_PAGES:
 			act.emit("resume")
 		else:
 			show_menu(back_page())

@@ -113,6 +113,18 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1143()
 	if args.has("tts"):
 		await v1143_voice()
+	if args.has("v1144"):
+		await v1144()
+	if args.has("v115s"):
+		await v115s(str(args.get("only", "")))
+	if args.has("v115"):
+		await v115(str(args.get("only", "")))
+	if args.has("telspots"):
+		await telspots()
+	if args.has("v1144s"):
+		await v1144s()
+	if args.has("walkmap"):
+		await walkmap()
 	if args.has("sacks"):
 		await sacks()
 	if args.has("v1143b"):
@@ -941,7 +953,7 @@ func v16() -> void:
 	await _wait(0.8)
 	await _shot("street_dusk_rain")
 	main.mode = "walk"
-	_check(Floors.weather_of(73) == "snow" and Floors.weather_of(61) == "rain" and Floors.weather_of(3) == "cloudy" and Floors.weather_of(0) == "clear", "날씨 코드 변환")
+	_check(Wx.of_code(73) == "snow" and Wx.of_code(61) == "rain" and Wx.of_code(3) == "cloudy" and Wx.of_code(0) == "clear", "날씨 코드 변환")
 	# login
 	_check(Save.login("not-an-email") != "", "잘못된 이메일은 거절")
 	_check(Save.login("Tester@Example.com") == "" and str(Save.data.account) == "tester@example.com" and not Save.is_admin(), "일반 로그인 (관리자 아님)")
@@ -1474,7 +1486,7 @@ func _cam_shot(at: Vector3, look: Vector3, sname: String, fov := 64.0, mask := 0
 	c.cull_mask = mask if mask != 0 else 0xFFFFF & ~ControlRoom.LAYER_STILL
 	c.near = 0.03
 	# 1.14.3: when the window is minimised or tiny (screen off), shoot through a 1280×720 viewport of the same world
-	if get_viewport().get_visible_rect().size.x < 640.0:
+	if get_viewport().get_texture().get_width() < 640:
 		var sv := SubViewport.new()
 		sv.size = Vector2i(1280, 720)
 		sv.world_3d = get_viewport().world_3d
@@ -2899,7 +2911,9 @@ func v1143() -> void:
 	Save.data.coins = 5
 	main._pause("vend")
 	await _wait(0.8)
-	var cards: Array = main.hud.list.find_children("*", "TextureRect", true, false)
+	var cards: Array = []  # the photos on the cards, without the large one at the right
+	for b in main.hud.sheet.cards:
+		cards.append_array((b as Node).find_children("*", "TextureRect", true, false))
 	await _until(func() -> bool: return cards.all(func(t: TextureRect) -> bool: return t.texture != null), 6.0)
 	_check(cards.size() == 9 and cards.all(func(t: TextureRect) -> bool: return t.texture != null), "간식 자판기 사진 %d장" % cards.size())
 	main.hud.act.emit("snack:food_chips")
@@ -2962,6 +2976,552 @@ func v1143() -> void:
 	await _cam_shot(Vector3(-7.3, 1.6, 4.0), Vector3(-5.2, 1.0, 2.2), "laundry_in2", 75.0)
 	await _cam_shot(Vector3(-2.0, 1.6, 6.5), Vector3(2.5, 4.5, 9.6), "across_upper", 80.0)
 	await _cam_shot(Vector3(-4.6, 1.6, 7.6), Vector3(-6.4, 2.0, 4.7), "laundry_front", 70.0)
+
+
+## 1.14.4: where the player fits in the alley (--walkmap): '.' free, '#' blocked, each cell 0.1 m; then
+## walks along the shop fronts and says where it got held up.
+func walkmap() -> void:
+	main._start_walk()
+	await _wait(1.0)
+	var sp := main.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.22
+	cap.height = 1.6
+	q.shape = cap
+	q.collision_mask = 8
+	for zi in range(46, 96, 1):
+		var row := ""
+		for xi in range(-76, 86, 1):
+			q.transform = Transform3D(Basis.IDENTITY, Vector3(xi * 0.1, 0.8, zi * 0.1))
+			row += "." if sp.intersect_shape(q, 1).is_empty() else "#"
+		print("MAP %.1f %s" % [zi * 0.1, row])
+	for z0 in [5.1, 5.3, 5.5, 5.7, 5.9, 6.1]:
+		for dirx in [1.0, -1.0]:
+			_look(Vector3(1.2 if dirx > 0.0 else 7.6, 0, z0), -90.0 if dirx > 0.0 else 90.0)
+			await _wait(0.2)
+			Input.action_press("fwd")
+			var held := 0.0
+			var at := Vector3.ZERO
+			for k in 360:
+				var was: Vector3 = main.player.global_position
+				await get_tree().physics_frame
+				if main.player.global_position.distance_to(was) < 0.004 and k > 20:
+					held += 1.0 / 60.0
+					at = main.player.global_position
+				if absf(main.player.global_position.x - (7.6 if dirx > 0.0 else 1.2)) < 0.15:
+					break
+			Input.action_release("fwd")
+			print("WALK z %.1f dir %d: held %.1f s at (%.2f, %.2f), ended (%.2f, %.2f)" % [z0, int(dirx), held, at.x, at.z, main.player.global_position.x, main.player.global_position.z])
+
+
+## 1.14.4: walking the pavement past the freezer, behind the 슈퍼's counter, the photo menus, flying (--v1144).
+func v1144() -> void:
+	main._start_walk()
+	await _wait(1.0)
+	Save.data.coins = 15
+	main.floors.force_weather = "clear"
+	main.floors.weather = "clear"
+	var walk := func(from: Vector3, to: Vector3, secs: float) -> bool:
+		main.player.global_position = from
+		main.yaw = atan2(-(to.x - from.x), -(to.z - from.z))
+		await _wait(0.15)
+		Input.action_press("fwd")
+		var t := 0.0
+		while t < secs and Vector2(main.player.global_position.x - to.x, main.player.global_position.z - to.z).length() > 0.25:
+			main.yaw = atan2(-(to.x - main.player.global_position.x), -(to.z - main.player.global_position.z))
+			await get_tree().physics_frame
+			t += 1.0 / 60.0
+		Input.action_release("fwd")
+		var ok: bool = t < secs
+		if not ok:
+			print("  stopped at ", main.player.global_position)
+		return ok
+	# the pavement edge by the drain used to have an unseen wall at x 4.95 and one at x -4.65
+	_check(await walk.call(Vector3(3.2, 0, 5.75), Vector3(7.3, 0, 5.75), 6.0), "냉동고 앞 하수구 쪽 인도를 걸어서 지나감")
+	_check(await walk.call(Vector3(7.3, 0, 5.75), Vector3(3.2, 0, 5.75), 6.0), "반대쪽으로도 지나감")
+	_check(await walk.call(Vector3(-4.0, 0, 5.8), Vector3(-5.5, 0, 5.8), 4.0), "세탁소 쪽 인도도 이어짐")
+	_check(await walk.call(Vector3(4.65, 0, 6.1), Vector3(4.75, 0, 5.2), 4.0), "쓰레기통과 냉동고 사이로 들어감")
+	_check(await walk.call(Vector3(4.75, 0, 5.2), Vector3(4.9, 0, 6.2), 4.0), "그 사이에서 나옴")
+	# into the super and round the end of the counter
+	_check(await walk.call(Vector3(6.95, 0, 5.6), Vector3(7.1, 0, 3.4), 6.0), "슈퍼로 들어감")
+	_check(await walk.call(Vector3(7.1, 0, 3.4), Vector3(7.35, 0, 2.75), 4.0), "계산대 끝까지")
+	_check(await walk.call(Vector3(7.35, 0, 2.75), Vector3(8.1, 0, 2.72), 4.0), "계산대 끝을 돎")
+	_check(await walk.call(Vector3(8.1, 0, 2.72), Vector3(8.42, 0, 3.9), 5.0), "계산대 안쪽에 섬")
+	await _shot("behind_till")
+	_check(await walk.call(Vector3(8.42, 0, 3.9), Vector3(7.5, 0, 2.7), 6.0), "계산대에서 나옴")
+	_check(await walk.call(Vector3(6.0, 0, -0.5), Vector3(8.4, 0, -0.5), 6.0), "싱크대와 쓰레기통 앞을 걸어서 지나감")
+	await _shot("by_bins")
+	# every food menu with photos
+	Food.force_month = 12
+	Food.force_hour = 21
+	for pg in Hud.FOOD_PAGES:
+		main._pause(pg)
+		await _wait(0.2)
+		var n_open := 0
+		for it in Food.sold_at(pg):
+			if Food.open_now(it):
+				n_open += 1
+		var cards: Array = []
+		for b in main.hud.sheet.find_children("*", "Button", true, false):
+			if str(b.get_meta("action", "")).begins_with("eat:"):
+				cards.append(b)
+		var ready := 0
+		for k in 60:
+			ready = 0
+			for b in cards:
+				for tr in b.find_children("*", "TextureRect", true, false):
+					if (tr as TextureRect).texture != null:
+						ready += 1
+			if ready == cards.size():
+				break
+			await _wait(0.2)
+		_check(cards.size() == n_open and ready == n_open and n_open > 0, "%s: 사진 카드 %d / %d장" % [pg, ready, n_open])
+		await _wait(0.4)
+		await _shot("menu_" + pg)
+		main._unpause()
+		await _wait(0.3)
+	var before := Food.count("food_icebar")
+	main.player.global_position = Vector3(5.75, 0, 6.0)
+	main._pause("su_ice")
+	await _wait(1.0)
+	_check(absf((main.floors._ice_lids[1] as Node3D).position.x - 5.55) < 0.02, "아이스크림 고를 때 냉동고 뚜껑이 열림")
+	main._on_act("eat:food_icebar")
+	await _wait(1.2)
+	_check(Food.count("food_icebar") == before + 1, "사진 카드로 아이스크림을 사 먹음")
+	_check(absf((main.floors._ice_lids[1] as Node3D).position.x - 5.99) < 0.02, "사고 나면 뚜껑이 닫힘")
+	Food.force_month = 0
+	Food.force_hour = -1
+	# flying: nobody but the 운영자
+	main.set("flying", false)
+	main.player.global_position = Vector3(1.0, 0, 7.2)
+	var tap := func() -> void:
+		for k in 2:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = KEY_SPACE
+			ev.keycode = KEY_SPACE
+			ev.pressed = true
+			main._walk_input(ev)
+			await _wait(0.1)
+	if not Save.is_admin():
+		await tap.call()
+		_check(not main.flying, "보통 계정은 스페이스 두 번에도 날지 않음")
+	main.fly_test = true
+	await tap.call()
+	_check(main.flying, "운영자: 스페이스 두 번에 날기 시작")
+	Input.action_press("drop")
+	await _wait(3.0)
+	Input.action_release("drop")
+	await _wait(0.4)
+	var hy: float = main.player.global_position.y
+	_check(hy > 3.0 and hy < 4.5, "스페이스를 누르고 있으면 올라가고 지붕 아래에서 멈춤 (%.2f)" % hy)
+	main.pitch = -0.5
+	main.yaw = 1.2
+	await _wait(0.3)
+	await _shot("flying")
+	# cannot push through the house fronts up there
+	main.yaw = 0.0
+	Input.action_press("fwd")
+	await _wait(2.0)
+	Input.action_release("fwd")
+	_check(main.player.global_position.z > 5.2, "공중에서 건물 벽을 뚫지 않음 (z %.2f)" % main.player.global_position.z)
+	await tap.call()
+	await _wait(2.0)
+	_check(not main.flying and main.player.global_position.y < 0.01, "다시 두 번 누르면 땅으로 내려옴")
+	main.fly_test = false
+
+
+## 1.15: the twelve weathers and their controller, the phones, the stools, the loudness (--v115 [--only=wx|tel|sit|pa|shots]).
+func v115(only: String) -> void:
+	main._start_walk()
+	await _wait(1.0)
+	var fl: Floors = main.floors
+	var cm: Comms = main.comms
+	var tel: Tel = main.tel
+	var o3 := ControlRoom.O3
+	if only == "" or "wx" in only.split(","):
+		main.player.global_position = Vector3(2.4, 0, 6.6)
+		main.yaw = 0.9
+		await _wait(0.6)
+		_check(main.area == "street", "골목에 섬")
+		for k in Wx.KINDS:
+			fl.pick_weather(k)
+			await _wait(0.2)
+			var r: GPUParticles3D = fl.fx_rain[0]
+			var s: GPUParticles3D = fl.fx_snow[0]
+			var ok: bool = fl.weather == k and r.emitting == (Wx.num(k, "rain") > 0.0) and s.emitting == (Wx.num(k, "snow") > 0.0)
+			ok = ok and (fl.puddles[0] as Node3D).visible == Wx.has(k, "wet") and (fl.snow_cover[0] as Node3D).visible == Wx.has(k, "white")
+			ok = ok and main.env.fog_enabled == (Wx.num(k, "fog") > 0.0) and Sfx.rain.playing == (Wx.num(k, "rain") > 0.0) and Sfx.wind.playing == (Wx.num(k, "wind") >= 0.5)
+			_check(ok, "날씨 %s: 비·눈·웅덩이·안개·소리" % Wx.title(k))
+		fl.pick_weather("storm")
+		fl.wxfx.strike()
+		var lit := false
+		for i in 12:
+			await get_tree().process_frame
+			lit = lit or (fl.wxfx._bolt.visible and fl.sun.light_energy > 1.0)
+		_check(lit, "번개가 번쩍임")
+		await _wait(1.0)
+		_check(not fl.wxfx._bolt.visible, "번개가 꺼짐")
+		# the controller, used by hand
+		main.player.global_position = o3 + Vector3(2.75, 0, 2.95)
+		main.yaw = atan2(-(3.3 - 2.75), -(3.5 - 2.95))
+		main.pitch = -0.02
+		await _wait(0.8)
+		_check(main.focus == "wxctl", "날씨 제어기를 바라봄 (" + main.focus + ")")
+		main._use(main.focus)
+		await _wait(0.3)
+		_check(main.hud.page == "wxctl" and main.hud.pads.is_visible_in_tree(), "날씨 제어기 화면")
+		main.hud.pads._press("wx:11")
+		await _wait(0.4)
+		_check(fl.weather == "blizzard" and fl.wx_pick == "blizzard", "눈보라를 고름")
+		await _shot("wxctl_pick")
+		main.hud.pads._press("real")
+		await _wait(0.3)
+		_check(fl.wx_pick == "" and fl.weather == fl.real_weather, "실제 날씨로 돌아감")
+		await _shot("wxctl_real")
+		main.hud.pads._press("close")
+		await _wait(0.2)
+		_check(not get_tree().paused, "제어기 닫기")
+	if only == "" or "tel" in only.split(","):
+		tel._call_t = 9999.0
+		for k in 5:
+			var q := tel.place(k)
+			var at := q * Vector3(0, 0, -0.75)
+			main.player.global_position = Vector3(at.x, 0, at.z)
+			var d := q.origin - at
+			main.yaw = atan2(-d.x, -d.z)
+			main.pitch = -0.2
+			await _wait(0.5)
+			_check(main.focus == "tel:%d" % k, "%s 전화기를 바라봄 (%s)" % [Tel.EXT[k][0], main.focus])
+		var q1 := tel.place(1)
+		var p1 := q1 * Vector3(0, 0, -0.75)
+		main.player.global_position = Vector3(p1.x, 0, p1.z)
+		main.yaw = PI
+		main.pitch = -0.2
+		await _wait(0.5)
+		main._use(main.focus)
+		await _wait(0.4)
+		_check(tel.st == "idle" and main.hud.page == "tel" and tel._tone.playing, "수화기를 들면 신호음")
+		await _shot("tel_idle")
+		for c in ["0", "0", "1"]:
+			main.hud.pads._press("k:" + c)
+			await _wait(0.15)
+		_check(tel.digits == "001", "001을 누름")
+		await _wait(0.6)
+		_check(tel.st == "out" and (tel._phones[0].ring as AudioStreamPlayer3D).playing, "상황실 전화가 울림")
+		await _shot("tel_out")
+		var t := 0.0
+		while tel.st == "out" and t < 9.0:
+			await _wait(0.2)
+			t += 0.2
+		await _wait(0.5)
+		_check(tel.st == "talk" and tel.log.size() == 1 and str(tel.log[0][1]).contains("상황실"), "상황실에서 받음")
+		for i in 5:
+			main.hud.pads._press("say:%d" % i)
+			await _wait(1.0)
+		_check(tel.log.size() == 11, "다섯 가지를 묻고 대답을 들음 (%d줄)" % tel.log.size())
+		await _shot("tel_talk")
+		main.hud.pads._press("say:5")
+		await _wait(1.2)
+		_check(tel.st == "ended", "수고하세요 → 통화 끝")
+		await _shot("tel_ended")
+		for c in ["9", "1", "1"]:
+			main.hud.pads._press("k:" + c)
+			await _wait(0.12)
+		await _wait(0.6)
+		_check(tel.st == "none", "없는 번호")
+		main.hud.pads._press("ext:1")
+		await _wait(1.3)
+		_check(tel.st == "busy", "내 번호로 걸면 통화 중")
+		main.hud.pads._press("ext:4")
+		await _wait(1.3)
+		_check(tel.st == "out" and tel.other == 4, "번호 표를 눌러 EPS실에 걸기")
+		main.hud.pads._press("close")
+		await _wait(0.3)
+		_check(tel.st == "off" and not get_tree().paused and not (tel._phones[4].ring as AudioStreamPlayer3D).playing, "수화기를 내려놓으면 멈춤")
+		tel.incoming(1, 0, 0)
+		await _wait(0.5)
+		_check(tel.ringing(1) and (tel._phones[1].ring as AudioStreamPlayer3D).playing, "1층 전화가 울림")
+		await _shot("tel_ringing")
+		main._use(main.focus)
+		await _wait(1.0)
+		_check(tel.st == "talk" and tel.log.size() == 1 and str(tel.log[0][1]).contains("그쪽은"), "전화를 받으면 상황실이 물어봄")
+		main.hud.act.emit("resume")
+		await _wait(0.3)
+		_check(tel.st == "off", "메뉴를 닫으면 끊김")
+		# the clips for every answer are there
+		var miss := 0
+		for k in 5:
+			for nm in ["hi", "ok", "do", "ack", "come", "bye", "fire"]:
+				miss += 0 if Comms.clip("tel_%s_%d" % [nm, k]) != null else 1
+		for k in Wx.KINDS:
+			for e in 2:
+				miss += 0 if Comms.clip("tel_wx_%s_%d" % [k, e]) != null else 1
+		for k in 6:
+			miss += 0 if Comms.clip("pa_%d" % k) != null else 1
+			miss += 0 if Comms.clip("rr_%d" % k) != null else 1
+		for k in ControlRoom.LOG_LINES.size():
+			miss += 0 if Comms.clip("log_%d" % k) != null else 1
+		_check(miss == 0, "목소리 파일 빠짐 %d개" % miss)
+	if only == "" or "sit" in only.split(","):
+		for k in Floors.SEATS.size():
+			var s: Array = Floors.SEATS[k]
+			var from: Vector3 = s[2]
+			main.player.global_position = from
+			await _wait(0.2)
+			var eye := Vector3(main.player.global_position.x, 1.56, main.player.global_position.z)
+			var d: Vector3 = (s[0] as Vector3) - eye
+			main.yaw = atan2(-d.x, -d.z)
+			main.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+			await _wait(0.5)
+			_check(main.focus == "sit:%d" % k, "의자 %d 바라봄 (%s)" % [k, main.focus])
+			main._use("sit:%d" % k)
+			await _wait(1.0)
+			var h: float = main.cam.global_position.y
+			_check(main.seat == k and absf(h - float((s[0] as Vector3).y) - 0.74) < 0.03, "의자 %d에 앉음 (눈 높이 %.2f)" % [k, h])
+			main.pitch = -0.25
+			await _wait(0.2)
+			await _shot("sit_%d" % k)
+			await _hold("fwd", 0.5)
+			_check(main.seat == -1 and main.player.global_position.y < 0.01, "의자 %d에서 걸어서 일어남" % k)
+			var was: Vector3 = main.player.global_position
+			main.yaw = atan2(from.x - float((s[0] as Vector3).x), from.z - float((s[0] as Vector3).z)) + PI
+			await _hold("fwd", 0.5)
+			_check(main.player.global_position.distance_to(was) > 0.1 or main.player.global_position.distance_to(from) > 0.1, "의자 %d 옆에서 움직일 수 있음" % k)
+	if only == "" or "pa" in only.split(","):
+		AudioServer.set_bus_mute(0, true)
+		Comms.tts_off = false
+		main.player.global_position = o3 + Vector3(-2.0, 0, 0.6)
+		await _wait(0.5)
+		cm.pa_zone = 0
+		for pass_i in 2:
+			cm.pa_say(0 if pass_i == 0 else 4)
+			var top := -99.0
+			var sum := 0.0
+			var cnt := 0
+			for i in 120:
+				await _wait(0.06)
+				if str(cm.pa_now.get("stage", "")) == "talk":
+					var v := AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("PA"), 0)
+					top = maxf(top, v)
+					if v > -50.0:
+						sum += v
+						cnt += 1
+			print("  방송 소리: 가장 클 때 %.1f dB, 평균 %.1f dB (%d번 잼)" % [top, sum / maxi(cnt, 1), cnt])
+			_check(top > -6.0 and sum / maxi(cnt, 1) > -17.0 and cnt > 5, "방송이 크게 나옴")
+			cm.pa_stop()
+			await _wait(0.5)
+		fl.fire.set_ring(true, false)
+		await _wait(0.6)
+		var a3: AudioStreamPlayer3D = fl.fire._snd[0]
+		_check(a3.playing and a3.stream.get_length() > 10.0, "소방 사이렌: 녹음한 소리 (%.1f초)" % a3.stream.get_length())
+		fl.fire.set_ring(false, false)
+		Comms.tts_off = true
+		AudioServer.set_bus_mute(0, false)
+
+
+## Pictures for checking by eye (--v115s).
+func v115s(only := "") -> void:
+	main._start_walk()
+	await _wait(1.0)
+	var fl: Floors = main.floors
+	main.tel._call_t = 9999.0
+	if only == "last":
+		for q in [["night", "few"], ["night", "cloudy"], ["day", "few"], ["night", "dust"]]:
+			fl.phase = q[0]
+			fl.pick_weather(q[1])
+			main.player.global_position = Vector3(3.6, 0, 7.6)
+			await _wait(1.0)
+			await _cam_shot(Vector3(4.4, 1.6, 6.6), Vector3(-4.0, 4.2, 7.9), "sky_%s_%s" % q, 84.0, 0, 0.0)
+		main._pause("cart")
+		await _wait(1.6)
+		await _cam_shot(Vector3(4.4, 1.6, 6.6), Vector3(-4.0, 4.2, 7.9), "menu_cam", 84.0)
+		await _shot("menu_cart")
+		main._unpause()
+		return
+	if only == "sky":
+		for ph in ["night", "day", "dusk"]:
+			fl.phase = ph
+			for k in ["clear", "few", "cloudy", "wind", "fog", "dust", "storm", "blizzard"] if ph == "night" else ["clear", "few", "cloudy", "fog", "dust"]:
+				fl.pick_weather(k)
+				main.player.global_position = Vector3(3.6, 0, 7.6)
+				fl.wxfx._next = 99.0
+				await _wait(1.0)
+				await _cam_shot(Vector3(4.4, 1.6, 6.6), Vector3(-4.0, 4.2, 7.9), "sky_%s_%s" % [ph, k], 84.0, 0, 0.0)
+		fl.phase = "night"
+		fl.pick_weather("blizzard")
+		await _cam_shot(Vector3(3.4, 1.6, 7.2), Vector3(0.0, 1.2, 8.9), "stall_blizzard", 70.0, 0, 0.0)
+		main.player.global_position = Vector3(0.2, 0, 1.6)
+		await _wait(2.5)
+		await _cam_shot(Vector3(0.3, 1.5, 1.8), Vector3(0.6, 1.4, 6.0), "in_blizzard", 75.0)
+		fl.pick_weather("fog")
+		await _cam_shot(Vector3(0.3, 1.5, 1.8), Vector3(0.6, 1.4, 6.0), "in_fog", 75.0)
+		main.player.global_position = Floors.O2 + Vector3(-0.6, 0.1, 0.8)
+		fl.pick_weather("snow")
+		await _wait(2.5)
+		await _cam_shot(Floors.O2 + Vector3(-0.6, 1.5, 0.9), Floors.O2 + Vector3(-0.6, 1.6, 3.0), "f2_window", 70.0)
+		var q0: Transform3D = main.tel.place(1)
+		await _cam_shot(q0 * Vector3(0.2, 0.06, -0.5), q0.origin, "tel_label", 55.0)
+		for pg in ["cart", "vend"]:
+			main._pause(pg)
+			await _wait(1.6)
+			await _shot("menu_" + pg)
+			main._unpause()
+			await _wait(0.3)
+		return
+	var o2 := Floors.O2
+	var o3 := ControlRoom.O3
+	main.tel._call_t = 9999.0
+	for k in Wx.KINDS:
+		fl.pick_weather(k)
+		main.player.global_position = Vector3(3.6, 0, 7.6)
+		await _wait(0.6)
+		if k == "storm":
+			fl.wxfx._next = 99.0
+			await _wait(0.8)
+			fl.wxfx._rng.seed = 4
+			fl.wxfx.strike()
+			fl.wxfx._flash = [[0.0, 1.0], [9.0, 0.0]]
+		await _cam_shot(Vector3(4.4, 1.6, 6.6), Vector3(-4.0, 2.0, 7.9), "wx_" + k, 78.0, 0, 0.0)
+	for k in ["fog", "blizzard"]:
+		fl.pick_weather(k)
+		main.player.global_position = Vector3(0.2, 0, 1.6)
+		await _wait(0.8)
+		await _cam_shot(Vector3(0.3, 1.5, 1.8), Vector3(0.6, 1.4, 6.0), "in_" + k, 75.0)
+	fl.pick_weather("snow")
+	for k in 5:
+		var q: Transform3D = main.tel.place(k)
+		await _cam_shot(q * Vector3(0.2, 0.06, -0.5), q.origin, "tel_%d" % k, 55.0)
+		await _cam_shot(q * Vector3(0.7, 0.15, -1.5), q.origin, "telw_%d" % k, 70.0)
+	await _cam_shot(o3 + Vector3(2.6, 1.6, 2.6), o3 + Vector3(3.25, 1.58, 3.5), "ctl", 60.0)
+	await _cam_shot(o3 + Vector3(1.8, 1.6, 1.4), o3 + Vector3(2.5, 1.5, 3.5), "ctl_wide", 75.0)
+	fl.ctrl.door_go("a")
+	fl.ctrl.door_go("b")
+	await _wait(1.0)
+	await _cam_shot(o2 + Vector3(2.2, 1.55, 0.35), o2 + Vector3(4.5, 1.9, 0.35), "stairs_up", 80.0, 0, 2.0)
+	await _cam_shot(o2 + Vector3(5.6, 3.2, 0.4), o2 + Vector3(2.4, 0.9, 0.35), "stairs_up_back", 80.0)
+	await _cam_shot(o3 + Vector3(-3.0, 1.6, 3.0), o3 + Vector3(-3.0, 0.2, 5.4), "stairs_down", 80.0, 0, 2.0)
+	for i in 6:
+		main.arcade.locker(i)
+	await _wait(0.8)
+	await _cam_shot(o2 + Vector3(4.15, 1.55, -6.9), o2 + Vector3(5.0, 1.4, -7.4), "lockers", 85.0)
+	await _cam_shot(Vector3(7.9, 1.6, -0.6), Vector3(5.4, 0.9, -0.5), "su_shelf", 75.0)
+	for pg in ["cart", "vend", "svend", "su_fridge", "su_snack"]:
+		main._pause(pg)
+		await _wait(1.6)
+		await _shot("menu_" + pg)
+		main._unpause()
+		await _wait(0.3)
+	Save.data.coins = 0
+	main._pause("cart")
+	await _wait(0.6)
+	main.hud.sheet._pick(1)
+	main.hud.sheet._buy()
+	await _wait(1.0)
+	await _shot("menu_refused")
+	main._unpause()
+	await _wait(0.3)
+	await _cam_shot(Vector3(6.9, 1.6, 2.2), Vector3(5.9, 1.2, -0.6), "su_open", 75.0)
+
+
+## Shots of the walls where the 내선 전화기 hang (--telspots).
+func telspots() -> void:
+	main._start_walk()
+	await _wait(0.8)
+	var o2 := Floors.O2
+	var ob := Floors.OB
+	var o3 := ControlRoom.O3
+	await _cam_shot(Vector3(-2.2, 1.55, 2.4), Vector3(-2.2, 1.3, 4.4), "f1_wall", 80.0, 0, 2.0)
+	await _cam_shot(Vector3(-0.6, 1.55, 2.6), Vector3(0.4, 1.3, 4.4), "f1_wall_b", 80.0, 0, 2.0)
+	await _cam_shot(o2 + Vector3(0.3, 1.55, -0.6), o2 + Vector3(0.3, 1.3, -2.6), "f2_wall", 80.0, 0, 2.0)
+	await _cam_shot(ob + Vector3(-0.8, 1.55, 0.2), ob + Vector3(-0.8, 1.3, 2.1), "b1_wall", 80.0, 0, 2.0)
+	await _cam_shot(ob + Vector3(4.4, 1.55, 0.2), ob + Vector3(4.4, 1.3, 1.9), "eps_wall", 80.0, 0, 2.0)
+	await _cam_shot(ob + Vector3(4.4, 1.55, 1.2), ob + Vector3(4.4, 1.3, -0.9), "eps_wall_b", 80.0, 0, 2.0)
+	await _cam_shot(o3 + Vector3(0.0, 1.6, 0.9), o3 + Vector3(0.0, 0.8, -0.8), "ctrl_desk", 80.0, 0, 2.0)
+	await _cam_shot(o3 + Vector3(-1.5, 1.6, 1.4), o3 + Vector3(-1.5, 1.2, 3.4), "ctrl_wall", 80.0, 0, 2.0)
+	await _cam_shot(o3 + Vector3(0.6, 1.6, 1.0), o3 + Vector3(-3.9, 1.4, 0.6), "ctrl_left", 85.0, 0, 2.0)
+	await _cam_shot(o3 + Vector3(-0.6, 1.6, 1.0), o3 + Vector3(3.9, 1.4, 0.6), "ctrl_right", 85.0, 0, 2.0)
+	await _cam_shot(o3 + Vector3(1.5, 1.6, 0.6), o3 + Vector3(1.5, 1.4, 3.5), "ctrl_front_r", 85.0, 0, 2.0)
+	await _cam_shot(o3 + Vector3(0.0, 1.6, 1.2), o3 + Vector3(0.0, 1.6, -3.0), "ctrl_back", 95.0, 0, 2.0)
+	await _cam_shot(ob + Vector3(2.6, 1.55, 0.3), ob + Vector3(0.6, 1.3, 2.1), "b1_wall_b", 85.0, 0, 2.0)
+	await _cam_shot(o2 + Vector3(-1.0, 1.55, -0.2), o2 + Vector3(2.6, 1.3, 0.3), "f2_right", 85.0, 0, 2.0)
+	await _cam_shot(Vector3(7.9, 1.6, -0.6), Vector3(5.4, 0.9, -0.5), "su_shelf", 75.0, 0, 2.0)
+	main.floors.ctrl.door_go("a")
+	main.floors.ctrl.door_go("b")
+	await _wait(1.0)
+	await _cam_shot(o2 + Vector3(2.2, 1.55, 0.35), o2 + Vector3(4.5, 1.9, 0.35), "stairs_up", 80.0, 0, 2.0)
+	await _cam_shot(o2 + Vector3(3.3, 1.9, 0.5), o2 + Vector3(7.0, 3.9, 0.2), "stairs_up_mid", 80.0, 0, 2.0)
+	await _cam_shot(o3 + Vector3(-3.0, 1.6, 3.0), o3 + Vector3(-3.0, 0.2, 5.4), "stairs_down", 80.0, 0, 2.0)
+	for i in 6:
+		main.arcade.locker(i)
+	await _wait(0.8)
+	await _cam_shot(o2 + Vector3(4.15, 1.55, -6.9), o2 + Vector3(5.0, 1.4, -7.4), "lockers", 85.0)
+	await _cam_shot(o2 + Vector3(4.3, 1.6, -7.45), o2 + Vector3(5.0, 1.5, -7.75), "locker_near", 60.0)
+	await _cam_shot(o2 + Vector3(4.2, 1.5, -7.3), o2 + Vector3(2.72, 1.35, -7.7), "locker_wall_mirror", 70.0)
+	await _cam_shot(Vector3(6.1, 1.6, 2.2), Vector3(5.9, 1.2, 0.2), "su_opening", 75.0, 0, 2.0)
+
+
+## 1.14.4: shots of one group of this version's work (--v1144s --only=alley|wash|bump|freezer|eat|lane|let).
+func v1144s() -> void:
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.substr(7)
+	main._start_walk()
+	await _wait(1.5)
+	main.floors.force_weather = "clear"
+	main.floors.weather = "clear"
+	if only == "" or only == "alley":
+		for ph in ["day", "night"]:
+			main.floors.phase = ph
+			main.floors.apply_weather()
+			await _cam_shot(Vector3(1.6, 1.6, 7.4), Vector3(-3.0, 5.6, 7.2), "up_left_" + ph, 85.0, 0, 3.0)
+			await _cam_shot(Vector3(-2.0, 1.6, 7.4), Vector3(3.0, 5.6, 7.4), "up_right_" + ph, 85.0, 0, 3.0)
+			await _cam_shot(Vector3(4.0, 1.6, 7.6), Vector3(9.0, 2.2, 7.0), "end_right_" + ph, 80.0, 0, 3.0)
+			await _cam_shot(Vector3(-2.0, 1.6, 7.2), Vector3(-9.0, 2.2, 7.0), "end_left_" + ph, 80.0, 0, 3.0)
+		main.floors.phase = "day"
+		main.floors.apply_weather()
+		await _cam_shot(Vector3(0.4, 1.6, 6.4), Vector3(-1.6, 5.0, 5.4), "pole_a", 75.0, 0, 3.0)
+		await _cam_shot(Vector3(2.0, 1.6, 6.6), Vector3(4.2, 4.6, 9.3), "pole_b", 75.0, 0, 3.0)
+		await _cam_shot(Vector3(0.3, 8.5, 8.2), Vector3(-5.0, 3.0, 6.0), "from_above_l", 80.0, 0, 3.0)
+		await _cam_shot(Vector3(0.3, 8.5, 6.0), Vector3(6.0, 3.0, 7.6), "from_above_r", 80.0, 0, 3.0)
+	if only == "" or only == "let":
+		main.floors.phase = "day"
+		main.floors.apply_weather()
+		await _cam_shot(Vector3(5.9, 1.55, 6.9), Vector3(5.6, 1.25, 9.6), "let_front", 75.0, 0, 3.0)
+		await _cam_shot(Vector3(5.6, 1.5, 8.3), Vector3(5.1, 1.05, 9.6), "let_door", 65.0, 0, 3.0)
+	if only == "" or only == "bump":
+		main.floors.phase = "day"
+		main.floors.apply_weather()
+		await _cam_shot(Vector3(-2.4, 1.5, 7.2), Vector3(-3.6, 0.0, 6.6), "bump_a", 65.0, 0, 3.0)
+		await _cam_shot(Vector3(-3.0, 0.6, 5.6), Vector3(-3.6, 0.05, 6.2), "bump_end", 60.0, 0, 3.0)
+		await _cam_shot(Vector3(2.0, 1.3, 6.8), Vector3(2.6, 0.0, 7.5), "manhole", 60.0, 0, 3.0)
+		await _cam_shot(Vector3(5.1, 1.2, 6.9), Vector3(5.1, 0.0, 6.0), "drain", 60.0, 0, 3.0)
+		await _cam_shot(Vector3(4.6, 0.5, 6.4), Vector3(5.1, 0.0, 6.02), "drain_near", 50.0, 0, 3.0)
+		await _cam_shot(Vector3(5.1, 1.55, 7.2), Vector3(5.1, 0.4, 5.0), "kerb", 70.0, 0, 3.0)
+	if only == "" or only == "freezer":
+		main.floors.phase = "day"
+		main.floors.apply_weather()
+		await _cam_shot(Vector3(5.75, 1.6, 6.15), Vector3(5.75, 0.7, 5.2), "freezer", 60.0, 0, 3.0)
+		await _cam_shot(Vector3(5.2, 1.45, 5.9), Vector3(5.8, 0.75, 5.2), "freezer_side", 55.0, 0, 3.0)
+	if only == "" or only == "wash":
+		await _cam_shot(Vector3(-6.3, 1.55, 3.5), Vector3(-5.0, 0.85, 2.7), "wash_right", 75.0, 0, 3.0)
+		await _cam_shot(Vector3(-5.6, 1.5, 2.9), Vector3(-5.1, 0.95, 1.6), "wash_deterg", 60.0, 0, 3.0)
+		await _cam_shot(Vector3(-5.75, 1.45, 3.4), Vector3(-5.0, 0.85, 3.4), "wash_baskets", 60.0, 0, 3.0)
+		await _cam_shot(Vector3(-6.4, 1.55, 2.4), Vector3(-4.9, 0.8, 4.0), "wash_front", 70.0, 0, 3.0)
+	if only == "" or only == "eat":
+		await _cam_shot(Vector3(7.2, 1.6, 0.1), Vector3(7.4, 0.95, -1.2), "eat_sink", 60.0, 0, 3.0)
+		await _cam_shot(Vector3(7.0, 1.5, -0.35), Vector3(7.45, 0.85, -1.15), "eat_sink_near", 60.0, 0, 3.0)
+		await _cam_shot(Vector3(6.6, 1.6, 0.9), Vector3(7.4, 0.9, -1.0), "eat_room", 80.0, 0, 3.0)
+		await _cam_shot(Vector3(5.75, 1.5, -0.2), Vector3(8.3, 0.8, -0.6), "eat_right", 75.0, 0, 3.0)
+		await _cam_shot(Vector3(8.5, 1.6, -0.6), Vector3(5.6, 0.9, -0.6), "eat_left", 75.0, 0, 3.0)
+	if only == "" or only == "till":
+		await _cam_shot(Vector3(7.1, 1.6, 3.3), Vector3(8.5, 1.4, 3.7), "till", 80.0, 0, 3.0)
+		await _cam_shot(Vector3(7.3, 1.3, 2.6), Vector3(8.4, 2.0, 3.6), "till_up", 75.0, 0, 3.0)
+		await _cam_shot(Vector3(7.5, 1.6, 4.4), Vector3(8.4, 0.7, 3.2), "till_back", 75.0, 0, 3.0)
+		await _cam_shot(Vector3(8.45, 1.6, 2.95), Vector3(7.9, 0.9, 4.3), "till_clerk", 80.0, 0, 3.0)
+	main.floors.phase = Floors.phase_now()
+	main.floors.apply_weather()
 
 
 ## 1.14.3: 골목 세탁소 and the shop signs (--sacks).
@@ -3040,7 +3600,7 @@ func v1143_voice() -> void:
 	Sfx.apply_sound()
 	main.player.global_position = ControlRoom.O3 + Vector3(-2.6, 0.1, -0.6)
 	await _wait(3.0)
-	_check(cm._can_speak(), "한국어 목소리 있음: " + cm._voice.get_file())
+	_check(Comms.clip("pa_3") != null, "녹음한 방송 목소리 있음")
 	cm.pa_zone = 3
 	var t0 := Time.get_ticks_msec()
 	cm.pa_say(3)
@@ -3054,4 +3614,4 @@ func v1143_voice() -> void:
 	cm.pa_say(1)
 	await _wait(Comms.CHIME_LEN + 1.5)
 	cm.act("pa_stop")
-	_check(cm.pa_now.is_empty() and not DisplayServer.tts_is_speaking(), "방송 멈춤")
+	_check(cm.pa_now.is_empty() and not cm._pa_say.playing, "방송 멈춤")

@@ -40,6 +40,7 @@ var _box: PanelContainer
 var chat_ok := true  # 서버가 글자 채팅을 켜 두었는지
 var voice_ok := true  # 서버가 음성 채팅을 켜 두었는지
 var eat_ok := false  # 서버가 같이 먹기(1.4.0)를 아는지
+var tel_ok := false  # 서버가 내선 전화(1.6.0)를 아는지
 var blocked := {}  # 차단한 사람 id -> true (이 방에 있는 동안). 운영자는 차단할 수 없다.
 var _log: VBoxContainer
 var _lines: Array = []  # [Label, 남은 시간]
@@ -245,6 +246,11 @@ func leave() -> void:
 
 
 func _cleanup() -> void:
+	if state == "room":
+		# back to the weather I had picked for myself
+		main.floors.pick_weather(str(Save.data.get("wx_pick", "")) if not main.testing else main.floors.wx_pick)
+		main.tel.room_off()
+	tel_ok = false
 	state = "off"
 	code = ""
 	my_id = 0
@@ -592,6 +598,7 @@ func _msg(d: Dictionary) -> void:
 			chat_ok = d.get("ch", false) == true
 			voice_ok = d.get("vo", false) == true
 			eat_ok = d.get("ea", false) == true
+			tel_ok = d.get("tl", false) == true
 			peers[my_id] = {"n": str(Save.data.nick), "a": look(), "adm": my_adm, "tf": 0, "tc": 0, "pass": false, "col": int(d.get("col", 0))}
 			for p in d.ps:
 				if p is Dictionary:
@@ -599,6 +606,10 @@ func _msg(d: Dictionary) -> void:
 			for k in (d.lk as Dictionary):
 				locks[int(k)] = int(d.lk[k])
 			hud.page_note = ""
+			if d.get("wx") is String:
+				main.floors.pick_weather(str(d.wx))
+			elif leader == my_id and main.floors.wx_pick != "":
+				_send({"t": "wx", "k": main.floors.wx_pick})
 			if leader == my_id:
 				DisplayServer.clipboard_set(code)
 				hud.toast_msg("방을 만들었어요. 코드 %s를 복사했으니 친구에게 보내 주세요" % code, 6.0)
@@ -623,6 +634,7 @@ func _msg(d: Dictionary) -> void:
 			var id := int(d.id)
 			hud.toast_msg("%s님이 나갔어요" % who(id), 3.0)
 			_drop_voice(id)
+			main.tel.gone(id)
 			blocked.erase(id)
 			if avatars.has(id):
 				(avatars[id] as Node3D).queue_free()
@@ -699,6 +711,11 @@ func _msg(d: Dictionary) -> void:
 			_got_eat(int(d.get("id", 0)), str(d.get("f", "")), d.get("tr", false) == true)
 		"pa":
 			main.comms.pa_hear(int(d.get("z", 0)), int(d.get("i", 0)), int(d.get("id", 0)))
+		"tel":
+			main.tel.hear(d)
+		"wx":
+			main.floors.pick_weather(str(d.get("k", "")))
+			hud.toast_msg("%s님이 날씨를 바꿨어요: %s" % [who(int(d.get("id", 0))), Wx.title(main.floors.weather)], 3.5)
 		"rd":
 			main.comms.rd_hear(int(d.get("id", 0)), int(d.get("i", 0)), int(d.get("z", 0)))
 
@@ -1255,7 +1272,12 @@ func apply_audio() -> void:
 		p.volume_db = _vol_db()
 		p.max_db = 4.0 + maxf(0.0, _vol_db())
 	for k in _far:
-		(_far[k][0] as AudioStreamPlayer).volume_db = _vol_db() + 2.0
+		(_far[k][0] as AudioStreamPlayer).volume_db = _vol_db() + _far_db(int(str(k).get_slice(":", 1)))
+
+
+## A microphone is much quieter than a recording: the speakers get the most (1.15).
+static func _far_db(ty: int) -> float:
+	return float({2: 5.0, 3: 12.0, 4: 6.0}.get(ty, 2.0))
 
 
 func _gain_db() -> float:
@@ -1344,7 +1366,11 @@ func _voice_out(fr: PackedFloat32Array) -> void:
 	# 1 = to people nearby, 2 = over the radio, 3 = through the speakers of one zone (its number next)
 	var cm: Comms = main.comms
 	var pk := PackedByteArray([1])
-	if cm != null and cm.pa_mic:
+	if main.tel.mic:
+		# 내선 통화: 전화기 너머의 한 사람에게만
+		pk = PackedByteArray([4, 0, 0, 0, 0])
+		pk.encode_u32(1, main.tel.peer)
+	elif cm != null and cm.pa_mic:
 		pk = PackedByteArray([3, cm.pa_zone])
 	elif cm != null and cm.rd_mic:
 		pk = PackedByteArray([2])
@@ -1394,7 +1420,7 @@ func _encode(fr: PackedFloat32Array) -> PackedByteArray:
 
 
 func _voice_in(pk: PackedByteArray) -> void:
-	if pk.size() < 10 or not (pk[0] in [1, 2, 3]) or not bool(Save.data.get("voice_listen", true)):
+	if pk.size() < 10 or not (pk[0] in [1, 2, 3, 4]) or not bool(Save.data.get("voice_listen", true)):
 		return
 	var id := int(pk.decode_u32(1))
 	if id == my_id or blocked.has(id) or not peers.has(id):
@@ -1406,6 +1432,8 @@ func _voice_in(pk: PackedByteArray) -> void:
 		if not main.comms.hears_pa(int(pk[5])) or not main.comms.in_ctrl(id):
 			return
 	elif ty == 2 and not main.comms.has_radio:
+		return
+	elif ty == 4 and (main.tel.st != "talk" or main.tel.peer != id):
 		return
 	var v: Array = _voices.get(id, []) if ty == 1 else _far_voice(id, ty)
 	if v.is_empty():
@@ -1457,7 +1485,7 @@ func _drop_voice(id: int) -> void:
 	if not v.is_empty():
 		(v[0] as Node).queue_free()
 	_voices.erase(id)
-	for k in ["%d:2" % id, "%d:3" % id]:
+	for k in ["%d:2" % id, "%d:3" % id, "%d:4" % id]:
 		if _far.has(k):
 			(_far[k][0] as Node).queue_free()
 			_far.erase(k)
@@ -1474,14 +1502,14 @@ func _far_voice(id: int, ty: int) -> Array:
 		g.mix_rate = VOICE_RATE
 		g.buffer_length = 0.6
 		p.stream = g
-		p.bus = "Radio" if ty == 2 else "PA"
-		p.volume_db = _vol_db() + 2.0
+		p.bus = str({2: "Radio", 3: "PA", 4: "Tel"}[ty])
+		p.volume_db = _vol_db() + _far_db(ty)
 		p.process_mode = Node.PROCESS_MODE_ALWAYS
 		main.add_child(p)
 		p.play()
 		v = [p, p.get_stream_playback(), 0]
 		_far[k] = v
-	if Time.get_ticks_msec() - int(v[2]) > 1200:
+	if ty != 4 and Time.get_ticks_msec() - int(v[2]) > 1200:
 		Sfx.play("radio_open" if ty == 2 else "pa_in", -6.0 if ty == 2 else -10.0)
 	return v
 

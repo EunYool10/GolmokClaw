@@ -23,7 +23,7 @@ const RD_REPLY := ["상황실, 이상 없음 확인했어요.", "상황실, 수�
 const CHIME_GAP := 0.42
 const CHIME_LEN := 2.5
 
-## true in the tests: nothing is spoken aloud
+## true in the tests: nothing is played aloud
 static var tts_off := false
 
 var main: Node
@@ -35,8 +35,8 @@ var rd_tx_until := 0.0
 var rd_rx_until := 0.0
 var rd_lit_until := 0.0
 var _pa_n := 0
-var _voice := "?"
-var _warm := false
+var _pa_say: AudioStreamPlayer
+var _rd_say: AudioStreamPlayer
 var has_radio := false
 var pa_zone := 0
 var pa_mic := false
@@ -52,35 +52,70 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
 	has_radio = bool(Save.data.get("radio", false))
-	_bus("Radio", 1700.0, false)
-	_bus("PA", 1500.0, true)
+	make_buses()
+	_pa_say = _player("PA")
+	_rd_say = _player("Radio")
 	_slot.call_deferred()
 
 
-## The voice of a radio (narrow and a little rough) and of the ceiling speakers (narrow, with the room).
-static func _bus(nm: String, hz: float, room: bool) -> void:
-	if AudioServer.get_bus_index(nm) >= 0:
-		return
-	var i := AudioServer.bus_count
-	AudioServer.add_bus(i)
-	AudioServer.set_bus_name(i, nm)
-	AudioServer.set_bus_send(i, "Master")
-	var bp := AudioEffectBandPassFilter.new()
-	bp.cutoff_hz = hz
-	bp.resonance = 0.6
-	AudioServer.add_bus_effect(i, bp)
-	if room:
-		var rv := AudioEffectReverb.new()
-		rv.room_size = 0.6
-		rv.wet = 0.22
-		rv.dry = 0.9
-		AudioServer.add_bus_effect(i, rv)
-	else:
-		var ds := AudioEffectDistortion.new()
-		ds.mode = AudioEffectDistortion.MODE_OVERDRIVE
-		ds.drive = 0.35
-		ds.post_gain = -4.0
-		AudioServer.add_bus_effect(i, ds)
+func _player(bus: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.bus = bus
+	add_child(p)
+	return p
+
+
+## A recorded line (assets/voice, see LICENSES.txt); null when there is none.
+static func clip(nm: String) -> AudioStream:
+	var f := "res://assets/voice/%s.wav" % nm
+	return load(f) if nm != "" and ResourceLoader.exists(f) else null
+
+
+## Voices follow the 효과음 volume of the settings.
+static func sfx_db() -> float:
+	var v := clampi(int(Save.data.get("sfx", 8)), 0, 10)
+	return -80.0 if v <= 0 else linear_to_db(v / 8.0)
+
+
+## How a voice sounds over a radio (narrow and a little rough), from the ceiling speakers (clear and
+## loud, with the room: 1.15 made them louder) and in a telephone.
+static func make_buses() -> void:
+	for nm in ["Radio", "PA", "Tel"]:
+		if AudioServer.get_bus_index(nm) >= 0:
+			continue
+		var i := AudioServer.bus_count
+		AudioServer.add_bus(i)
+		AudioServer.set_bus_name(i, nm)
+		AudioServer.set_bus_send(i, "Master")
+		var hp := AudioEffectHighPassFilter.new()
+		hp.cutoff_hz = {"Radio": 420.0, "PA": 300.0, "Tel": 320.0}[nm]
+		AudioServer.add_bus_effect(i, hp)
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = {"Radio": 3000.0, "PA": 5200.0, "Tel": 3400.0}[nm]
+		AudioServer.add_bus_effect(i, lp)
+		if nm == "Radio":
+			var ds := AudioEffectDistortion.new()
+			ds.mode = AudioEffectDistortion.MODE_OVERDRIVE
+			ds.drive = 0.22
+			ds.post_gain = -2.0
+			AudioServer.add_bus_effect(i, ds)
+		# quiet words are brought up to the loud ones, then everything is lifted
+		var cp := AudioEffectCompressor.new()
+		cp.threshold = -22.0
+		cp.ratio = 4.0
+		cp.attack_us = 1500.0
+		cp.release_ms = 140.0
+		cp.gain = {"Radio": 8.0, "PA": 17.0, "Tel": 7.0}[nm]
+		AudioServer.add_bus_effect(i, cp)
+		if nm == "PA":
+			var rv := AudioEffectReverb.new()
+			rv.room_size = 0.55
+			rv.wet = 0.14
+			rv.dry = 1.0
+			AudioServer.add_bus_effect(i, rv)
+		var lm := AudioEffectHardLimiter.new()
+		lm.ceiling_db = -1.0
+		AudioServer.add_bus_effect(i, lm)
 
 
 ## Which zone of ZONES a place is in (never 0, 전체).
@@ -158,29 +193,39 @@ func _pa_play(z: int, i: int, who: String) -> void:
 	# whoever made it hears it softly on the desk's own speaker, whatever zone it goes to
 	var loud := 1.0 if near else (0.35 if who == "" else 0.0)
 	pa_note = ""
-	pa_now = {"z": z, "i": i, "who": who, "stage": "chime", "t0": _now(), "t1": _now(), "est": 1.0 + line.length() * 0.17, "loud": loud}
+	var voice := clip("pa_%d" % i)
+	var est := voice.get_length() if voice != null else 1.0 + line.length() * 0.17
+	pa_now = {"z": z, "i": i, "who": who, "stage": "chime", "t0": _now(), "t1": _now(), "est": est, "loud": loud}
 	c.pa_on(0, 0.0)
 	c.pa_on(z, 40.0)
 	c._log_add("방송 · %s · %s%s" % [ZONES[z], PA_LINES[i][0], "" if who == "" else " (%s)" % who])
 	if not near and who == "":
 		main.hud.toast_msg("%s에 방송했어요: %s" % [ZONES[z], PA_LINES[i][0]], 3.0)
 	if loud > 0.0:
-		warm()
-		Sfx.play("pa_in", -3.0 + linear_to_db(loud))
+		Sfx.play("pa_in", linear_to_db(loud))
 	await get_tree().create_timer(CHIME_LEN).timeout
 	if n != _pa_n:
 		return
 	pa_now.stage = "talk"
 	pa_now.t1 = _now()
-	var est := float(pa_now.est)
 	if near:
 		main.hud.toast_msg("[안내 방송] " + line, est + 3.0)
-	var spoken := loud > 0.0 and _speak(line, loud, n)
-	await get_tree().create_timer(est + (14.0 if spoken else 0.6)).timeout
+	if loud > 0.0:
+		_play(_pa_say, voice, linear_to_db(loud))
+	await get_tree().create_timer(est + 0.5).timeout
 	_pa_end(n)
 
 
-## The words are over (the voice says so, or the time is up).
+static func _play(p: AudioStreamPlayer, s: AudioStream, db: float) -> void:
+	p.stop()
+	if s == null or tts_off:
+		return
+	p.stream = s
+	p.volume_db = sfx_db() + db
+	p.play()
+
+
+## The words are over.
 func _pa_end(n: int) -> void:
 	if n != _pa_n or str(pa_now.get("stage", "")) != "talk":
 		return
@@ -202,52 +247,11 @@ func pa_stop() -> void:
 	if pa_now.is_empty():
 		return
 	_pa_n += 1
-	if _can_speak():
-		DisplayServer.tts_stop()
+	_pa_say.stop()
 	if float(pa_now.loud) > 0.0:
 		Sfx.play("pa_out", -8.0 + linear_to_db(float(pa_now.loud)))
 	main.floors.ctrl.pa_on(int(pa_now.z), 0.0)
 	pa_now = {}
-
-
-# --- the voice that reads announcements (the device's own Korean voice) -----------------------
-
-func _can_speak() -> bool:
-	if tts_off or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-		return false
-	if _voice == "?":
-		var v := DisplayServer.tts_get_voices_for_language("ko")
-		_voice = v[0] if v.size() > 0 else ""
-		if _voice != "":
-			DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_ENDED, _tts_done)
-			DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_STARTED, _tts_begun)
-	return _voice != ""
-
-
-## The first words of a session come seconds late, so the voice is woken with a silent one.
-func warm() -> void:
-	if _warm or not _can_speak():
-		return
-	_warm = true
-	DisplayServer.tts_speak(".", _voice, 0, 1.0, 2.0, 0)
-
-
-func _speak(text: String, loud: float, n: int) -> bool:
-	var vol := int(round(clampi(int(Save.data.get("sfx", 8)), 0, 10) * 10.0 * loud))
-	if vol <= 0 or not _can_speak():
-		return false
-	DisplayServer.tts_speak(text, _voice, vol, 1.0, 0.95, n, true)
-	return true
-
-
-func _tts_begun(id: int) -> void:
-	if id > 0 and id == _pa_n and str(pa_now.get("stage", "")) == "talk":
-		pa_now.t1 = _now()
-
-
-func _tts_done(id: int) -> void:
-	if id > 0:
-		_pa_end(id)
 
 
 func set_pa_mic(on: bool) -> void:
@@ -296,7 +300,7 @@ func rd_say(i: int) -> void:
 	var tg: Together = main.together
 	tg.send_msg({"t": "rd", "i": i, "z": my_zone()})
 	if not tg.in_room() or tg.head_count() <= 1:
-		get_tree().create_timer(2.4).timeout.connect(func() -> void: _rd_show("", RD_REPLY[i]))
+		get_tree().create_timer(2.4).timeout.connect(func() -> void: _rd_show("", RD_REPLY[i], "rr_%d" % i))
 
 
 func rd_hear(id: int, i: int, z: int) -> void:
@@ -313,15 +317,19 @@ func _rd_note(who: String, text: String) -> void:
 	rd_lit_until = _now() + 6.0
 
 
-## A call coming in: the hiss as the radio opens, the words, the end-of-talk beep.
-func _rd_show(who: String, text: String) -> void:
+## A call coming in: the hiss as the radio opens, the words (spoken, when it is 상황실), the end-of-talk beep.
+func _rd_show(who: String, text: String, voice := "") -> void:
 	if not has_radio:
 		return
 	Sfx.play("radio_open", -5.0)
-	rd_rx_until = _now() + 1.5
+	var s := clip(voice)
+	var long := 1.4 if s == null else s.get_length() + 0.35
+	rd_rx_until = _now() + long + 0.1
 	_rd_note(who if who != "" else "상황실", text if who == "" else "%s: %s" % [who, text])
-	main.hud.toast_msg(("[무전] %s: %s" % [who, text]) if who != "" else "[무전] " + text, 4.5)
-	get_tree().create_timer(1.4).timeout.connect(func() -> void: Sfx.play("radio_roger", -6.0))
+	main.hud.toast_msg(("[무전] %s: %s" % [who, text]) if who != "" else "[무전] " + text, maxf(4.5, long + 1.5))
+	if s != null:
+		get_tree().create_timer(0.22).timeout.connect(func() -> void: _play(_rd_say, s, 0.0))
+	get_tree().create_timer(long).timeout.connect(func() -> void: Sfx.play("radio_roger", -6.0))
 
 
 ## 상황실's own news (alarms, doors opened from the panel) over the radio, not too often.
@@ -367,7 +375,7 @@ func _mic_on() -> bool:
 
 
 func _mic_off() -> void:
-	if _mic_by_us and not pa_mic and not rd_mic:
+	if _mic_by_us and not pa_mic and not rd_mic and not main.tel.mic:
 		_mic_by_us = false
 		main.together.set_mic(false, true)
 
@@ -381,8 +389,6 @@ func _process(dt: float) -> void:
 	if pa_mic and (my_zone() != 3 or not tg.mic):
 		_mic_by_us = _mic_by_us and tg.mic
 		set_pa_mic(false)
-	if my_zone() == 3 or tg.in_room():
-		warm()
 	if rd_mic and (not tg.mic or not has_radio):
 		_mic_by_us = _mic_by_us and tg.mic
 		set_rd_mic(false)
@@ -392,7 +398,8 @@ func _process(dt: float) -> void:
 		if _chat_t <= 0.0:
 			_chat_t = _rng.randf_range(150.0, 240.0)
 			if my_zone() != 3:
-				_rd_show("상황실", str(ControlRoom.LOG_LINES[_rng.randi() % ControlRoom.LOG_LINES.size()]))
+				var k := _rng.randi() % ControlRoom.LOG_LINES.size()
+				_rd_show("상황실", str(ControlRoom.LOG_LINES[k]), "log_%d" % k)
 
 
 func _unhandled_input(e: InputEvent) -> void:

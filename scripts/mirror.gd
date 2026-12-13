@@ -14,6 +14,8 @@ const LAYER_REC := 1 << 15
 const RANGE := 6.0
 
 var size := Vector2.ONE
+## How near you must be for it to be drawn (the small ones in the lockers need less).
+var reach := RANGE
 var vp: SubViewport
 var mcam: Camera3D
 
@@ -61,7 +63,7 @@ func _process(_dt: float) -> void:
 		var n := b.z
 		var p := cam.global_position
 		var d := (p - c).dot(n)
-		if d > 0.03 and p.distance_to(c) < RANGE and _seen(cam, c, b):
+		if d > 0.03 and p.distance_to(c) < reach and _seen(cam, c, b):
 			on = true
 			var r := b.x
 			var u := b.y

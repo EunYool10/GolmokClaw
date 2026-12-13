@@ -669,6 +669,10 @@ func _locker_room() -> void:
 			var tl := Mk.label(dpv, LOCKER_TAG[i], Vector3(0.185, 1.38, 0.0105), 34, Color("#2b2723"), Mk.font_b, 0.0005)
 			tl.shaded = true
 		Mk.box(dpv, Vector3(0.02, 0.1, 0.02), Vector3(0.33, 0.95, 0.017), Mk.chrome())
+		# 1.15.0: a mirror on the inside of every door, in a thin frame, a magnet and a photo under it
+		for fb in [[Vector3(0.226, 0.012, 0.008), Vector3(0.185, 1.655, -0.011)], [Vector3(0.226, 0.012, 0.008), Vector3(0.185, 1.325, -0.011)], [Vector3(0.012, 0.342, 0.008), Vector3(0.078, 1.49, -0.011)], [Vector3(0.012, 0.342, 0.008), Vector3(0.292, 1.49, -0.011)]]:
+			Mk.box(dpv, fb[0], fb[1], Mk.mat([Color("#c8323d"), Color("#2a2c31"), Color("#f4f1ea"), Color("#4f9a8a"), Color("#e2b84a"), Color("#8a929a")][i], 0.45))
+		Mirror.make(dpv, Vector2(0.202, 0.318), Vector3(0.185, 1.49, -0.0095), 180.0).reach = 2.4
 		lockers.append({"door": dpv, "open": false, "env": env})
 		fl._usable("locker:%d" % i, Vector3(0.1, 1.7, 0.38), P(Vector3(4.86, 0.97, zc)))
 	fl._block(Vector3(0.52, 1.9, 2.54), P(Vector3(5.16, 0.95, -7.1)))
@@ -678,7 +682,7 @@ func _locker_room() -> void:
 		Mk.box(self, Vector3(0.3, 0.405, 0.05), P(Vector3(4.0, 0.2025, z)), Mk.mat(Color("#2a2c31"), 0.5, 0.5))
 	fl._block(Vector3(0.4, 0.5, 1.55), P(Vector3(4.0, 0.25, -7.1)))
 	Mk.box(self, Vector3(0.016, 0.96, 0.56), P(Vector3(2.718, 1.35, -7.7)), Mk.mat(Color("#f4f1ea"), 0.5))
-	Mk.box(self, Vector3(0.01, 0.9, 0.5), P(Vector3(2.731, 1.35, -7.7)), Mk.mat(Color("#c9d6dc"), 0.12, 0.35))
+	Mirror.make(self, Vector2(0.5, 0.9), P(Vector3(2.7275, 1.35, -7.7)), 90.0)
 	# two aprons hung on wall hooks
 	Mk.box(self, Vector3(1.1, 0.05, 0.02), P(Vector3(3.6, 1.72, -8.44)), wood)
 	for t in [[3.3, "#c8323d", 0.4], [3.9, "#3b4a63", 2.2]]:

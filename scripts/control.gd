@@ -155,6 +155,7 @@ func build() -> void:
 	_consoles()
 	_server_tv()
 	_weather_tv()
+	_weather_ctl()
 	_credits_tv()
 	_rack()
 	_machines()
@@ -1194,9 +1195,45 @@ func _weather_tv() -> void:
 	lb.rotation_degrees.y = 180.0
 
 
+## 1.15: 날씨 화면 옆의 날씨 제어기. 벽에 달린 화면도 Pads 하나가 그린다 (지금 날씨와 고른 칸).
+func _weather_ctl() -> void:
+	var n := Node3D.new()
+	n.position = P(Vector3(3.3, 1.6, 3.5))
+	n.rotation_degrees.y = 180.0
+	add_child(n)
+	Mk.soft(n, Vector3(0.5, 0.35, 0.034), Vector3(0, 0, 0.017), Mk.mat(Color("#eeece5"), 0.5), 0.012)
+	Mk.box(n, Vector3(0.462, 0.27, 0.004), Vector3(0, 0.022, 0.0345), Mk.mat(Color("#2a2d30"), 0.45))
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1064, 610)
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(vp)
+	var pd := Pads.new()
+	pd.wall = true
+	pd.fl = fl
+	pd.kind = "wxctl"
+	vp.add_child(pd)
+	pd.visible = true
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = vp.get_texture()
+	_panel_mats.append(m)
+	_screen(n, Vector2(0.448, 0.257), Vector3(0, 0.022, 0.0372), m)
+	Mk.label(n, "날씨 제어기", Vector3(-0.15, -0.142, 0.0346), 44, Color("#2a2c2e"), Mk.font_b, 0.0006)
+	Mk.sph(n, 0.004, Vector3(0.2, -0.142, 0.034), Mk.glow(Color("#3ddc84"), 2.0), Vector3.ONE, 8)
+	fl._usable("wxctl", Vector3(0.52, 0.38, 0.08), P(Vector3(3.3, 1.6, 3.45)))
+	fl.outside_changed.connect(func() -> void:
+		pd.queue_redraw()
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE)
+
+
+var _wx_pk := ""
+
+
 func _wx_tick(dt: float) -> void:
 	_wx_d -= dt
-	if _wx_d <= 0.0 or fl.wx_at != _wx_seen:
+	if _wx_d <= 0.0 or fl.wx_at != _wx_seen or fl.wx_pick != _wx_pk:
+		_wx_pk = fl.wx_pick
 		_wx_d = 30.0
 		_wx_seen = fl.wx_at
 		_wx_cv.queue_redraw()
@@ -1228,6 +1265,8 @@ func _draw_weather() -> void:
 	var cur: Dictionary = wx.get("current") if wx.get("current") is Dictionary else {}
 	var place := fl.wx_place if fl.wx_place != "" else "우리 동네"
 	cv.draw_string(fr, Vector2(48, 50), "%s · 현재 날씨" % place, HORIZONTAL_ALIGNMENT_LEFT, 600, 20, muted)
+	if fl.wx_pick != "":
+		cv.draw_string(f, Vector2(0, 50), "골목은 제어기로 '%s'" % Wx.title(fl.wx_pick), HORIZONTAL_ALIGNMENT_CENTER, 960, 20, blue)
 	if cur.is_empty():
 		cv.draw_string(f, Vector2(0, 250), "날씨를 아직 받지 못했어요", HORIZONTAL_ALIGNMENT_CENTER, 960, 40, ink)
 		cv.draw_string(fr, Vector2(0, 300), "인터넷에 연결되면 10분 안에 다시 받아 와요", HORIZONTAL_ALIGNMENT_CENTER, 960, 22, muted)
@@ -1288,59 +1327,9 @@ func _draw_weather() -> void:
 	cv.draw_line(Vector2(48, 530), Vector2(912, 530), line, 1.0)
 
 
-## 날씨 그림: 해(밤엔 달), 구름 낀 해, 구름 아래 비 · 눈 · 번개 · 안개.
+## 날씨 그림 (Wx.icon): 해(밤엔 달), 구름 아래 비 · 눈 · 번개 · 안개.
 func _wx_icon(cv: Control, c: Vector2, r: float, code: int, day: bool) -> void:
-	var kind := Floors.weather_of(code)
-	if code <= 1:
-		_wx_sun(cv, c, r * 0.62, day)
-		if code == 1:
-			_wx_cloud(cv, c + Vector2(r * 0.35, r * 0.4), r * 0.5, Color("#c9d0d8"))
-		return
-	if code == 2:
-		_wx_sun(cv, c + Vector2(r * 0.3, -r * 0.28), r * 0.45, day)
-		_wx_cloud(cv, c + Vector2(-r * 0.08, r * 0.12), r * 0.82, Color("#b7c0ca"))
-		return
-	var wet := kind == "rain" or kind == "snow" or code >= 95
-	var cc := c + Vector2(0, -r * 0.18)
-	_wx_cloud(cv, cc, r, Color("#8f9aa6") if wet else Color("#b0b9c3"))
-	var bot := cc.y + r * 0.5
-	if code >= 95:
-		var bolt := PackedVector2Array([Vector2(0.08, 0.0), Vector2(-0.16, 0.36), Vector2(0.0, 0.36), Vector2(-0.12, 0.7), Vector2(0.22, 0.26), Vector2(0.05, 0.26), Vector2(0.2, 0.0)])
-		for k in bolt.size():
-			bolt[k] = Vector2(c.x, bot) + bolt[k] * r
-		cv.draw_colored_polygon(bolt, Color("#f2b01b"))
-	elif kind == "snow":
-		for p in [Vector2(-0.38, 0.22), Vector2(0.0, 0.3), Vector2(0.38, 0.22), Vector2(-0.19, 0.56), Vector2(0.19, 0.56)]:
-			var q: Vector2 = Vector2(c.x, bot) + p * r
-			for a in 3:
-				var d := Vector2.from_angle(a * PI / 3.0) * r * 0.1
-				cv.draw_line(q - d, q + d, Color("#5b8fd6"), maxf(1.5, r * 0.04))
-	elif kind == "rain":
-		for k in 3:
-			var x := c.x + (k - 1) * r * 0.38
-			cv.draw_line(Vector2(x + r * 0.08, bot + r * 0.12), Vector2(x - r * 0.08, bot + r * 0.5), Color("#2f7de0"), maxf(2.0, r * 0.08))
-	elif code == 45 or code == 48:
-		for k in 3:
-			var y := bot + r * (0.14 + k * 0.17)
-			cv.draw_line(Vector2(c.x - r * 0.6 + k * r * 0.1, y), Vector2(c.x + r * 0.6 - k * r * 0.1, y), Color("#a3acb6"), maxf(2.0, r * 0.07))
-
-
-func _wx_sun(cv: Control, c: Vector2, r: float, day: bool) -> void:
-	if not day:
-		cv.draw_circle(c, r, Color("#efc24a"))
-		cv.draw_circle(c + Vector2(r * 0.48, -r * 0.32), r * 0.86, Color.WHITE)
-		return
-	for k in 8:
-		var d := Vector2.from_angle(k * TAU / 8.0)
-		cv.draw_line(c + d * r * 1.28, c + d * r * 1.62, Color("#f2a31b"), maxf(2.0, r * 0.14))
-	cv.draw_circle(c, r, Color("#f5ad1f"))
-
-
-func _wx_cloud(cv: Control, c: Vector2, r: float, col: Color) -> void:
-	cv.draw_circle(c + Vector2(-r * 0.42, r * 0.12), r * 0.36, col)
-	cv.draw_circle(c + Vector2(0.0, -r * 0.1), r * 0.5, col)
-	cv.draw_circle(c + Vector2(r * 0.45, r * 0.1), r * 0.38, col)
-	cv.draw_rect(Rect2(c.x - r * 0.42, c.y + r * 0.1, r * 0.87, r * 0.38), col)
+	Wx.icon(cv, c, r, Wx.of_code(code), day)
 
 
 func _srv_tick(dt: float) -> void:
@@ -2002,9 +1991,6 @@ func _leaf(hinge: Vector3, rot_y: float, w: float, h: float, m: Material, sign_t
 func _stair_doors() -> void:
 	var steel := Mk.mat(Color("#8e979d"), 0.45, 0.35)
 	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
-	var conc := Mk.mat(Color("#8b8a86"), 0.85)
-	var wl := Mk.mat(Color("#c9c6bd"), 0.9)
-	var nose := Mk.mat(Color("#d9b43a"), 0.6)
 	var o2 := Floors.O2
 	# 2층: in the right wall by the stairs down, opening into the room
 	for z in [-0.075, 0.775]:
@@ -2015,40 +2001,117 @@ func _stair_doors() -> void:
 	_doors["a"] = [_leaf(o2 + Vector3(2.6, 0, 0.75), 90.0, 0.8, 2.08, steel, "3층 상황실"), 90.0]
 	Mk.box(self, Vector3(0.006, 0.17, 0.56), o2 + Vector3(2.597, 2.4, 0.35), Mk.mat(Color("#fbfaf6"), 0.8))
 	fl._text(self, "3층 상황실 ↑", o2 + Vector3(2.592, 2.4, 0.35), 76, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
-	Mk.box(self, Vector3(1.1, 0.02, 1.0), o2 + Vector3(3.2, -0.01, 0.35), conc)
-	Mk.box(self, Vector3(1.1, 3.0, 0.1), o2 + Vector3(3.2, 1.5, -0.2), wl)
-	Mk.box(self, Vector3(1.1, 3.0, 0.1), o2 + Vector3(3.2, 1.5, 0.9), wl)
-	Mk.box(self, Vector3(0.1, 3.0, 1.2), o2 + Vector3(3.8, 1.5, 0.35), wl)
-	Mk.box(self, Vector3(1.1, 0.06, 1.2), o2 + Vector3(3.2, 2.83, 0.35), wl)
-	for i in 3:
-		var t := 0.17 * (i + 1)
-		Mk.box(self, Vector3(0.22, t, 0.9), o2 + Vector3(3.14 + 0.22 * i, t / 2.0, 0.35), conc)
-		Mk.box(self, Vector3(0.03, 0.012, 0.9), o2 + Vector3(3.045 + 0.22 * i, t + 0.006, 0.35), nose)
-	fl._text(self, "3층 ↑", o2 + Vector3(3.745, 1.6, 0.35), 90, Color("#2b2723"), Mk.dot_b, 0.0008, -90.0)
-	var l2 := OmniLight3D.new()
-	l2.position = o2 + Vector3(3.2, 2.5, 0.35)
-	l2.omni_range = 2.2
-	l2.light_energy = 0.5
-	add_child(l2)
+	_stairwell(o2 + Vector3(2.7, 0, 0.35), 0.0, true)
 	fl._usable("f3_up", Vector3(0.1, 2.0, 0.8), o2 + Vector3(2.56, 1.0, 0.35))
 	# 3층: in the front wall, opening into the room
 	_doors["b"] = [_leaf(P(Vector3(-3.4, 0, 3.5)), 0.0, 0.8, 2.08, steel, "2층 ↓"), 0.0]
-	Mk.box(self, Vector3(1.1, 0.02, 0.5), P(Vector3(-3.0, -0.01, 3.85)), conc)
-	for x in [-3.55, -2.45]:
-		Mk.box(self, Vector3(0.1, 3.2, 1.2), P(Vector3(x, 1.6, 4.2)), wl)
-	Mk.box(self, Vector3(1.2, 3.2, 0.1), P(Vector3(-3.0, 1.6, 4.85)), wl)
-	Mk.box(self, Vector3(1.2, 0.06, 1.3), P(Vector3(-3.0, 3.0, 4.2)), wl)
-	for i in 3:
-		var top := -0.17 * (i + 1)
-		Mk.box(self, Vector3(1.0, 0.17, 0.22), P(Vector3(-3.0, top - 0.085, 4.21 + 0.22 * i)), conc)
-		Mk.box(self, Vector3(1.0, 0.012, 0.03), P(Vector3(-3.0, top + 0.006, 4.115 + 0.22 * i)), nose)
-	fl._text(self, "2층 ↓", P(Vector3(-3.0, 1.6, 4.795)), 90, Color("#2b2723"), Mk.dot_b, 0.0008, 180.0)
-	var l3 := OmniLight3D.new()
-	l3.position = P(Vector3(-3.0, 2.5, 4.2))
-	l3.omni_range = 2.2
-	l3.light_energy = 0.4
-	add_child(l3)
+	_stairwell(P(Vector3(-3.0, 0, 3.6)), -90.0, false)
 	fl._usable("f3_down", Vector3(0.8, 2.0, 0.1), P(Vector3(-3.0, 1.0, 3.45)))
+
+
+## 1.15.0: a whole flight behind each of the two doors (there were three steps and a wall): a landing, 15 steps
+## with yellow nosings, two-tone walls, rails on brackets on both sides, a ceiling that follows the steps and a
+## second door on the far landing. Local +x runs away from the door, its sill at the origin; 1 m wide.
+func _stairwell(at: Vector3, rot: float, up: bool) -> void:
+	const N := 15
+	const RISE := 0.19
+	const RUN := 0.25
+	const X0 := 0.5
+	var n := Node3D.new()
+	n.position = at
+	n.rotation_degrees.y = rot
+	add_child(n)
+	var conc := Mk.mat(Color("#8f8e89"), 0.85)
+	var tread := Mk.mat(Color("#a3a19b"), 0.8)
+	var cream := Mk.mat(Color("#dcd8cc"), 0.9)
+	var green := Mk.mat(Color("#7f9488"), 0.75)
+	var nose := Mk.mat(Color("#d9b43a"), 0.6)
+	var rail := Mk.mat(Color("#8a5a35"), 0.45)
+	var sg := 1.0 if up else -1.0
+	var top := sg * RISE * N
+	var x1 := X0 + RUN * (N - 1)
+	var x2 := x1 + 1.0
+	var lo := minf(0.0, top)
+	var hi := maxf(0.0, top)
+	# the near landing, the steps, the far landing
+	Mk.box(n, Vector3(X0, 0.1, 1.0), Vector3(X0 / 2.0, -0.05, 0), tread)
+	for i in N - 1:
+		var y := sg * RISE * (i + 1)
+		var x := X0 + RUN * (i + 0.5)
+		Mk.box(n, Vector3(RUN, 0.34, 1.0), Vector3(x, y - 0.17, 0), conc)
+		Mk.box(n, Vector3(RUN - 0.03, 0.004, 0.98), Vector3(x + 0.013 * sg, y + 0.001, 0), tread)
+		Mk.box(n, Vector3(0.035, 0.008, 0.98), Vector3(x - sg * (RUN / 2.0 - 0.018), y + 0.003, 0), nose)
+	Mk.box(n, Vector3(x2 - x1, 0.34, 1.0), Vector3((x1 + x2) / 2.0, top - 0.17, 0), tread)
+	Mk.box(n, Vector3(0.035, 0.008, 0.98), Vector3(x1 + 0.018 if up else X0 - 0.018, (top if up else 0.0) + 0.003, 0), nose)
+	# walls: cream, with a darker band 1.1 m high that climbs with the steps
+	var line := func(h: float) -> Array:
+		return [Vector2(0, h), Vector2(X0, h), Vector2(x1, top + h), Vector2(x2, top + h)]
+	for z in [-0.55, 0.55]:
+		Mk.box(n, Vector3(x2 + 0.1, hi - lo + 2.8, 0.1), Vector3((x2 + 0.1) / 2.0, (hi + lo + 2.4) / 2.0, z), cream)
+		var side := -signf(z)
+		var zi: float = z + side * 0.0515
+		var band: Array = line.call(1.1)
+		var foot: Array = line.call(-0.3)
+		for k in 3:
+			Mk.part(n, _sheet([Vector3(band[k].x, band[k].y, zi), Vector3(band[k + 1].x, band[k + 1].y, zi), Vector3(foot[k + 1].x, foot[k + 1].y, zi), Vector3(foot[k].x, foot[k].y, zi)], Vector3(0, 0, side)), Vector3.ZERO, green)
+			var stripe: Array = line.call(1.13)
+			Mk.part(n, _sheet([Vector3(stripe[k].x, stripe[k].y, zi), Vector3(stripe[k + 1].x, stripe[k + 1].y, zi), Vector3(band[k + 1].x, band[k + 1].y, zi), Vector3(band[k].x, band[k].y, zi)], Vector3(0, 0, side)), Vector3.ZERO, Mk.mat(Color("#55685d"), 0.75))
+		# the rail, 6 cm off the wall
+		var zr: float = z + side * 0.115
+		var rl: Array = line.call(0.88)
+		Mk.tube(n, [Vector3(0.12, rl[0].y, zr), Vector3(rl[1].x - 0.02, rl[1].y, zr), Vector3(rl[1].x + 0.06, rl[1].y + sg * 0.03, zr), Vector3(rl[2].x - 0.06, rl[2].y - sg * 0.03, zr), Vector3(rl[2].x + 0.02, rl[2].y, zr), Vector3(x2 - 0.1, rl[3].y, zr)], 0.019, rail)
+		for k in 6:
+			var t := (k + 0.5) / 6.0
+			var bx := lerpf(0.25, x2 - 0.2, t)
+			var by := 0.88 + (0.0 if bx < X0 else (top if bx > x1 else sg * RISE * N * (bx - X0) / (x1 - X0)))
+			Mk.cyl(n, 0.006, 0.06, Vector3(bx, by - 0.03, zr - side * 0.028), Mk.chrome(), Vector3(62.0 * side, 0, 0), -1.0, 8)
+			Mk.cyl(n, 0.02, 0.005, Vector3(bx, by - 0.045, zi + side * 0.0025), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
+	# the ceiling follows the steps
+	var h0 := 2.5
+	var cl: Array = [Vector2(-0.02, h0), Vector2(X0 + (0.0 if up else 0.5), h0), Vector2(x1 + (-0.3 if up else 0.0), top + h0), Vector2(x2 + 0.1, top + h0)]
+	for k in 3:
+		Mk.part(n, _sheet([Vector3(cl[k].x, cl[k].y, -0.5), Vector3(cl[k + 1].x, cl[k + 1].y, -0.5), Vector3(cl[k + 1].x, cl[k + 1].y, 0.5), Vector3(cl[k].x, cl[k].y, 0.5)], Vector3.DOWN), Vector3.ZERO, Mk.mat(Color("#e4e1d7"), 0.9))
+	# a lamp over each landing
+	for lp: Vector3 in [Vector3(0.36, h0 - 0.02, 0), Vector3(x1 + 0.45, top + h0 - 0.02, 0)]:
+		Mk.box(n, Vector3(0.14, 0.03, 0.6), lp, Mk.mat(Color("#f4f4f0"), 0.5))
+		Mk.box(n, Vector3(0.1, 0.012, 0.56), lp - Vector3(0, 0.018, 0), Mk.glow(Color("#fff4dc"), 2.2))
+	# the far landing's end wall with the other floor's door
+	var ex := Vector3(x2, top, 0)
+	Mk.box(n, Vector3(0.1, 3.0, 1.2), ex + Vector3(0.05, 1.3, 0), cream)
+	var steel := Mk.mat(Color("#8e979d"), 0.45, 0.35)
+	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
+	for z in [-0.43, 0.43]:
+		Mk.box(n, Vector3(0.05, 2.1, 0.06), ex + Vector3(-0.025, 1.05, z), trim)
+	Mk.box(n, Vector3(0.05, 0.06, 0.92), ex + Vector3(-0.025, 2.11, 0), trim)
+	Mk.box(n, Vector3(0.03, 2.06, 0.79), ex + Vector3(-0.015, 1.04, 0), steel)
+	Mk.box(n, Vector3(0.006, 0.2, 0.72), ex + Vector3(-0.033, 0.14, 0), Mk.mat(Color("#b8bdc2"), 0.3, 0.8))
+	Mk.box(n, Vector3(0.008, 0.2, 0.045), ex + Vector3(-0.034, 1.0, 0.3), Mk.chrome())
+	Mk.cyl(n, 0.009, 0.05, ex + Vector3(-0.06, 1.04, 0.3), Mk.chrome(), Vector3(0, 0, 90), -1.0, 12)
+	Mk.box(n, Vector3(0.016, 0.016, 0.12), ex + Vector3(-0.085, 1.04, 0.25), Mk.chrome())
+	Mk.box(n, Vector3(0.004, 0.12, 0.36), ex + Vector3(-0.032, 1.55, 0), Mk.mat(Color("#f4f1e6"), 0.6))
+	fl._text(n, "3층 상황실" if up else "2층 홀", ex + Vector3(-0.0345, 1.55, 0), 60, Color("#2b2723"), Mk.font_b, 0.0009, -90.0)
+	# the floor's number, painted large on the wall of each landing
+	for e: Array in [["2" if up else "3", Vector3(0.25, 1.62, -0.4935)], ["3" if up else "2", Vector3(x1 + 0.5, top + 1.62, -0.4935)]]:
+		fl._text(n, str(e[0]) + "층", e[1], 120, Color("#55685d"), Mk.font_sign, 0.0014)
+	for lp: Vector3 in [Vector3(0.5, h0 - 0.25, 0), Vector3(x1 + 0.2, top + h0 - 0.3, 0)]:
+		var l := OmniLight3D.new()
+		l.position = lp
+		l.omni_range = 3.4
+		l.light_energy = 0.55
+		l.light_color = Color("#fff1dc")
+		n.add_child(l)
+	Mk.merge(n)
+
+
+## Four corners in order → a flat sheet seen from the side n points to.
+static func _sheet(q: Array, nm: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var flip: bool = (Vector3(q[1]) - Vector3(q[0])).cross(Vector3(q[2]) - Vector3(q[0])).dot(nm) > 0.0
+	for k in ([0, 2, 1, 0, 3, 2] if flip else [0, 1, 2, 0, 2, 3]):
+		st.set_normal(nm)
+		st.add_vertex(q[k])
+	return st.commit()
 
 
 ## The CCTV junction box on the street light pole, with its sign and pipes.
