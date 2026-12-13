@@ -9,6 +9,10 @@ static var font_r: Font
 static var font_pen: Font
 ## Handwriting (개구체): chalkboards and the developer's room.
 static var font_hand: Font
+## 1.14.3, shop signs: cut-vinyl lettering (도현), heavy lit letters (검은고딕), hand-painted ones (연성).
+static var font_sign: Font
+static var font_heavy: Font
+static var font_paint: Font
 ## Pixel font for the machine displays (smooth, for 3D) and for the screen UI (crisp).
 static var dot: Font
 static var dot_b: Font
@@ -26,6 +30,12 @@ static func load_fonts() -> void:
 	font_r = load("res://assets/fonts/NanumGothic-Regular.ttf")
 	font_pen = load("res://assets/fonts/Jua-Regular.ttf")
 	font_hand = load("res://assets/fonts/Gaegu-Bold.ttf")
+	font_sign = load("res://assets/fonts/DoHyeon-Regular.ttf")
+	font_heavy = load("res://assets/fonts/BlackHanSans-Regular.ttf")
+	font_paint = load("res://assets/fonts/YeonSung-Regular.ttf")
+	# the first two have no middle dot
+	font_sign.fallbacks = [font_b]
+	font_heavy.fallbacks = [font_b]
 	dot = load("res://assets/fonts/Galmuri11.ttf")
 	dot_b = load("res://assets/fonts/Galmuri11-Bold.ttf")
 	ui = _crisp(dot)

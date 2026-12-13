@@ -46,8 +46,12 @@ func run(m: Node3D, args: Dictionary) -> void:
 	dir = args.dir
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+		# a minimised or tiny window would give tiny shots
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_size(Vector2i(1280, 720))
 	DirAccess.make_dir_recursive_absolute(dir)
 	rng.seed = 42
+	Comms.tts_off = not args.has("tts")
 	Save.reset()
 	await _wait(0.2)
 	if args.has("intro"):
@@ -105,6 +109,18 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1140()
 	if args.has("v1142"):
 		await v1142()
+	if args.has("v1143"):
+		await v1143()
+	if args.has("tts"):
+		await v1143_voice()
+	if args.has("sacks"):
+		await sacks()
+	if args.has("v1143b"):
+		await v1143b()
+	if args.has("probe"):
+		_probe(main.floors, AABB(Vector3(5.2, 0.3, -1.39), Vector3(3.5, 1.85, 1.75)))
+		_probe(main.floors, AABB(Vector3(-8.08, 0.2, 1.42), Vector3(3.26, 2.1, 3.1)))
+		_probe(main.floors, AABB(Vector3(6.6, 0.0, 4.6), Vector3(0.6, 0.12, 0.25)), true)
 	if args.has("su"):
 		await su_shots()
 	if args.has("ovl"):
@@ -1449,12 +1465,32 @@ func chute() -> void:
 
 
 ## 1.7: 2층 놀이방, 쉼터, 사물함 방 — the new things work, and pictures of each new place.
-func _cam_shot(at: Vector3, look: Vector3, sname: String, fov := 64.0, mask := 0) -> void:
-	main.player.global_position = Vector3(at.x, 0, at.z)
+func _cam_shot(at: Vector3, look: Vector3, sname: String, fov := 64.0, mask := 0, away := 0.0) -> void:
+	# away: the player stands that far behind the camera (so their head is not in a low shot)
+	var back := Vector3(at.x - look.x, 0, at.z - look.z).normalized() * away
+	main.player.global_position = Vector3(at.x, 0, at.z) + back
 	var c := Camera3D.new()
 	c.fov = fov
 	c.cull_mask = mask if mask != 0 else 0xFFFFF & ~ControlRoom.LAYER_STILL
 	c.near = 0.03
+	# 1.14.3: when the window is minimised or tiny (screen off), shoot through a 1280×720 viewport of the same world
+	if get_viewport().get_visible_rect().size.x < 640.0:
+		var sv := SubViewport.new()
+		sv.size = Vector2i(1280, 720)
+		sv.world_3d = get_viewport().world_3d
+		sv.msaa_3d = get_viewport().msaa_3d
+		sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		main.add_child(sv)
+		sv.add_child(c)
+		c.global_transform = Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
+		c.current = true
+		await _wait(0.6)
+		await RenderingServer.frame_post_draw
+		n += 1
+		sv.get_texture().get_image().save_png(dir.path_join("%02d_%s.png" % [n, sname]))
+		print("shot ", sname)
+		sv.queue_free()
+		return
 	main.add_child(c)
 	c.global_transform = Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
 	c.make_current()
@@ -1563,6 +1599,8 @@ func v170() -> void:
 	await _wait(0.5)
 	Save.data.coins = 60
 	Save.data.owned = {"bear": 6, "cat": 4, "rabbit": 3, "frog": 2}
+	# no 할 일 that this test finishes by the way: its coins would change the sums below with the date
+	Save.data.todo = {"day": Save.today(), "ids": ["t_eat", "t_super", "t_replay"], "prog": {}, "all": false}
 	Save.save()
 	Save.changed.emit()
 	_check(int(Save.dupes()[0]) == 11 and Save.spend_dupes(3) and int(Save.data.owned.bear) == 3 and int(Save.data.owned.cat) == 4 and int(Save.dupes()[0]) == 8, "겹친 인형 3개 쓰기: 가장 많은 것부터")
@@ -1707,7 +1745,7 @@ func site17() -> void:
 	main.floors.apply_weather()
 	await _wait(1.0)
 	await _site_cam(o + Vector3(0.9, 1.65, 2.25), o + Vector3(-1.3, 0.7, -1.7), "f2")
-	await _site_cam(o + Vector3(0.2, 1.6, -0.3), o + Vector3(2.4, 0.9, 1.7), "lounge")
+	await _site_cam(o + Vector3(-1.15, 1.65, 0.75), o + Vector3(0.35, 0.98, -1.75), "lounge", 62.0)
 	await _site_cam(o + Vector3(1.6, 1.6, -2.9), o + Vector3(-2.6, 1.0, -6.0), "playroom")
 	await _site_cam(o + Vector3(0.05, 1.6, -4.6), o + Vector3(0.05, 1.2, -8.2), "prize")
 	await _site_cam(o + Vector3(-1.0, 1.6, -2.9), o + Vector3(2.6, 1.2, -4.8), "games")
@@ -2534,7 +2572,9 @@ func v1142() -> void:
 	main.player.global_position = o3 + Vector3(-2.6, 0.1, -0.6)
 	await _wait(0.3)
 	cm.pa_say(2)
-	await _wait(1.6)
+	_check(str(cm.pa_now.stage) == "chime", "방송은 띵동댕동부터")
+	await _wait(Comms.CHIME_LEN + 0.3)
+	_check(str(cm.pa_now.stage) == "talk", "띵동댕동 다음에 안내 말")
 	_check(main.hud.toast_l.text.replace("⁠", "").contains("[안내 방송] 분실물"), "상황실 방송이 상황실에 들림: " + main.hud.toast_l.text.replace("⁠", ""))
 	_check(float(fl.ctrl._pa_until[3]) > Time.get_ticks_msec() / 1000.0 and float(fl.ctrl._pa_until[2]) < Time.get_ticks_msec() / 1000.0, "상황실 방송 화면: 고른 구역만 방송 중")
 	_check(str(fl.ctrl._log[0][1]).begins_with("방송 · 3층 상황실"), "이벤트 기록에 방송: " + str(fl.ctrl._log[0][1]))
@@ -2601,11 +2641,12 @@ func v1142() -> void:
 	# 메뉴 화면
 	main._pause("radio")
 	await _wait(0.2)
-	_check(main.hud.page == "radio" and main.hud.list.get_child_count() > 6, "무전기 화면")
+	_check(main.hud.page == "radio" and main.hud.gear.is_visible_in_tree() and not main.hud.menu_frame.visible, "무전기 화면")
+	await _shot("v1142_radio_page")
 	main._unpause()
 	main._pause("pa")
 	await _wait(0.2)
-	_check(main.hud.page == "pa", "비상 방송 화면")
+	_check(main.hud.page == "pa" and main.hud.gear.kind == "pa", "비상 방송 화면")
 	await _shot("v1142_pa_page")
 	main._unpause()
 	cm.take_toggle()
@@ -2811,7 +2852,7 @@ func f3_shots() -> void:
 	await _cam_shot(o3 + Vector3(-2.1, 1.4, -0.4), o3 + Vector3(-3.2, 1.3, -0.6), "f3_pa_rack", 60.0)
 	await _cam_shot(o3 + Vector3(-2.6, 1.35, 0.3), o3 + Vector3(-3.7, 0.85, 0.2), "f3_cabinet", 60.0)
 	await _cam_shot(o3 + Vector3(-2.7, 1.25, 2.3), o3 + Vector3(-3.75, 0.75, 2.55), "f3_purifier", 60.0)
-	await _cam_shot(o3 + Vector3(2.2, 1.45, 3.0), o3 + Vector3(3.62, 1.0, 3.22), "f3_aircon", 60.0)
+	await _cam_shot(o3 + Vector3(1.6, 1.6, 0.5), o3 + Vector3(3.84, 1.1, -1.1), "f3_aircon", 60.0)
 	await _cam_shot(o3 + Vector3(0, 1.7, 2.9), o3 + Vector3(0, 1.4, -3.0), "f3_room_back", 78.0)
 	await _cam_shot(Vector3(0.05, 1.7, 1.2), Vector3(0.05, 2.3, -1.04), "font_sign_in", 60.0)
 	await _cam_shot(Vector3(0.9, 1.7, 7.6), Vector3(0.9, 2.5, 4.74), "font_sign_out", 60.0)
@@ -2835,3 +2876,182 @@ func f3_shots() -> void:
 	await _shot("f3_console_superfront")
 	main._set_mode("walk")
 	await _wait(0.4)
+
+
+## 1.14.3: 무전기 · 방송 화면, 안내 방송 목소리, 상황실 에어컨 자리, 쉼터 자판기와 분리수거함.
+## Prints the meshes outside the super layer that reach into a box (to find what pokes in).
+func _probe(nd: Node, box: AABB, all := false) -> void:
+	if nd is MeshInstance3D:
+		var mi := nd as MeshInstance3D
+		var bb := mi.global_transform * mi.get_aabb()
+		if bb.intersects(box) and (all or mi.layers != Floors.SU_LAYER):
+			print("PROBE ", mi.get_path(), " ", bb, " layers ", mi.layers)
+	for c in nd.get_children():
+		_probe(c, box, all)
+
+
+func v1143() -> void:
+	var o2 := Floors.O2
+	var o3 := ControlRoom.O3
+	main._start_walk()
+	await _wait(1.0)
+	# 간식 자판기: 사진 아홉 장, 과자 사기, 코인이 모자랄 때
+	Save.data.coins = 5
+	main._pause("vend")
+	await _wait(0.8)
+	var cards: Array = main.hud.list.find_children("*", "TextureRect", true, false)
+	await _until(func() -> bool: return cards.all(func(t: TextureRect) -> bool: return t.texture != null), 6.0)
+	_check(cards.size() == 9 and cards.all(func(t: TextureRect) -> bool: return t.texture != null), "간식 자판기 사진 %d장" % cards.size())
+	main.hud.act.emit("snack:food_chips")
+	await _wait(0.8)
+	_check(int(Save.data.coins) == 4 and Food.count("food_chips") == 1 and not get_tree().paused, "감자칩 사기")
+	Save.data.coins = 0
+	main._pause("vend")
+	main.hud.act.emit("snack:food_kimbap")
+	_check(get_tree().paused and Food.count("food_kimbap") == 0, "코인이 모자라면 안 사짐")
+	main._unpause()
+	await _wait(2.5)
+	_check(not main.floors.up.vend_out.visible and absf(main.floors.up.vend_flap.rotation_degrees.x) < 1.0, "자판기 문이 다시 닫힘")
+	# 무전기는 보낸 뒤에도 열려 있고 대답이 화면에 남는다, 방송은 장비에서 멈출 수 있다
+	var cm: Comms = main.comms
+	main.player.global_position = o3 + Vector3(-2.6, 0.1, -0.6)
+	cm.has_radio = true
+	main._pause("radio")
+	main.hud.gear._press("call:1")
+	await _wait(2.8)
+	_check(get_tree().paused and cm.rd_log.size() >= 2 and str(cm.rd_log[-1][0]) == "상황실", "무전기 화면에 대답이 남음")
+	main.hud.gear._press("close")
+	_check(not get_tree().paused and not main.hud.gear.visible, "무전기 내려놓기")
+	main._pause("pa")
+	main.hud.gear._press("zone:0")
+	main.hud.gear._press("msg:5")
+	main.hud.gear._press("start")
+	await _wait(0.3)
+	_check(int(cm.pa_now.get("i", -1)) == 5 and int(cm.pa_now.get("z", -1)) == 0, "전체 구역에 대피 훈련 방송")
+	main.hud.gear._press("start")
+	_check(cm.pa_now.is_empty(), "방송 멈춤")
+	main.hud.gear._press("close")
+	cm.has_radio = false
+	# vents: the round ones under the ducts on 1F and 2F, the square ones in 상황실, 슈퍼 and 세탁소
+	await _cam_shot(Vector3(1.5, 1.6, 3.1), Vector3(2.0, 2.52, 3.75), "vent_1f", 45.0)
+	await _cam_shot(o2 + Vector3(-1.6, 1.6, 0.6), o2 + Vector3(-2.2, 2.42, 1.2), "vent_2f", 45.0)
+	await _cam_shot(o3 + Vector3(0.5, 1.9, 0.3), o3 + Vector3(0, 2.97, 1.0), "vent_f3", 45.0)
+	await _cam_shot(o2 + Vector3(-0.2, 2.3, 0.9), o2 + Vector3(-1.3, 0.4, -2.2), "lounge_high", 80.0)
+	await _cam_shot(o2 + Vector3(-0.8, 1.6, 0.4), o2 + Vector3(-3.6, 1.0, -2.3), "lounge_left", 75.0)
+	await _cam_shot(Vector3(-0.95, 1.7, 7.6), Vector3(-0.95, 0.8, 5.0), "alley_vend", 75.0)
+	await _cam_shot(o3 + Vector3(1.6, 1.6, 0.5), o3 + Vector3(3.84, 1.1, -1.1), "f3_aircon", 60.0)
+	await _cam_shot(o3 + Vector3(0.2, 1.7, 1.0), o3 + Vector3(3.6, 0.8, -2.6), "f3_back_right", 75.0)
+	await _cam_shot(o3 + Vector3(0.5, 1.7, 0.6), o3 + Vector3(-2.2, 0.8, 3.3), "f3_front_left", 75.0)
+	await _cam_shot(Vector3(7.2, 1.55, 3.5), Vector3(8.1, 1.0, 3.8), "su_counter", 70.0)
+	await _cam_shot(Vector3(7.75, 1.2, 3.0), Vector3(7.85, 0.6, 3.8), "su_counter_front", 60.0)
+	await _cam_shot(Vector3(6.55, 1.0, 3.7), Vector3(6.55, 0.4, 3.13), "su_1plus1", 55.0, 0, 0.7)
+	await _cam_shot(Vector3(6.6, 1.7, 5.4), Vector3(6.95, 0.08, 4.6), "su_door_sill", 70.0, 0, 0.7)
+	await _cam_shot(Vector3(6.95, 1.2, 3.9), Vector3(6.95, 0.08, 4.8), "su_door_sill_in", 70.0, 0, 0.7)
+	await _cam_shot(Vector3(6.0, 1.5, 3.4), Vector3(5.2, 1.0, 2.6), "su_snacks", 60.0)
+	await _cam_shot(Vector3(6.6, 1.5, 2.2), Vector3(5.8, 1.0, -0.6), "su_to_eat", 70.0)
+	await _cam_shot(Vector3(6.0, 1.5, 0.2), Vector3(7.2, 0.9, -1.4), "su_eat_back", 75.0)
+	await _cam_shot(Vector3(5.9, 1.5, -0.3), Vector3(8.6, 0.8, 0.0), "su_eat_table", 75.0)
+	await _cam_shot(Vector3(7.4, 1.4, -0.4), Vector3(5.3, 1.0, -0.6), "su_eat_left", 75.0)
+	await _cam_shot(Vector3(7.0, 1.3, 2.4), Vector3(8.0, 0.6, 3.1), "su_counter_corner", 60.0)
+	await _cam_shot(Vector3(2.6, 1.7, 7.6), Vector3(0.5, 5.0, 4.8), "shop_upper", 80.0)
+	await _cam_shot(Vector3(5.0, 1.5, 7.0), Vector3(6.3, 1.3, 9.6), "across_tolet", 70.0)
+	await _cam_shot(Vector3(-3.0, 1.6, 6.0), Vector3(-6.0, 4.0, 9.6), "across_left", 80.0)
+	await _cam_shot(Vector3(-5.0, 1.7, 7.2), Vector3(-7.3, 2.5, 9.1), "alley_mirror", 70.0)
+	await _cam_shot(Vector3(-6.3, 2.3, 8.3), Vector3(-7.32, 2.55, 9.12), "mirror_close", 60.0)
+	await _cam_shot(Vector3(-5.3, 1.6, 4.2), Vector3(-7.4, 1.0, 1.8), "laundry_in", 75.0)
+	await _cam_shot(Vector3(-7.3, 1.6, 4.0), Vector3(-5.2, 1.0, 2.2), "laundry_in2", 75.0)
+	await _cam_shot(Vector3(-2.0, 1.6, 6.5), Vector3(2.5, 4.5, 9.6), "across_upper", 80.0)
+	await _cam_shot(Vector3(-4.6, 1.6, 7.6), Vector3(-6.4, 2.0, 4.7), "laundry_front", 70.0)
+
+
+## 1.14.3: 골목 세탁소 and the shop signs (--sacks).
+func sacks() -> void:
+	main._start_walk()
+	await _wait(1.5)
+	await _cam_shot(Vector3(-5.2, 1.7, 4.3), Vector3(-7.6, 0.95, 1.9), "lw_corner", 70.0)
+	await _cam_shot(Vector3(-6.6, 1.0, 3.3), Vector3(-6.75, 0.65, 2.2), "drum", 45.0)
+	await _cam_shot(Vector3(-5.75, 1.45, 3.3), Vector3(-5.05, 0.95, 3.28), "baskets", 60.0)
+	for ph in ["day", "dusk", "night"]:
+		main.floors.phase = ph
+		main.floors.apply_weather()
+		await _cam_shot(Vector3(4.0, 1.6, 7.6), Vector3(9.0, 2.2, 7.0), "end_right_" + ph, 80.0)
+		await _cam_shot(Vector3(-2.0, 1.6, 7.2), Vector3(-9.0, 2.2, 7.0), "end_left_" + ph, 80.0)
+		await _cam_shot(Vector3(2.5, 1.6, 9.0), Vector3(-1.5, 4.5, 4.7), "our_side_" + ph, 85.0)
+	await _cam_shot(Vector3(-4.8, 1.6, 5.6), Vector3(-4.8, 2.2, 9.4), "sign_paper", 70.0)
+	main.floors.phase = Floors.phase_now()
+	main.floors.apply_weather()
+
+
+## 1.14.3: only the pieces being worked on (--v1143b).
+func v1143b() -> void:
+	var o2 := Floors.O2
+	main._start_walk()
+	await _wait(1.0)
+	await _cam_shot(Vector3(4.15, 1.25, 6.3), Vector3(4.15, 0.65, 4.8), "bins_alley", 50.0)
+	await _cam_shot(Vector3(3.5, 1.5, 5.75), Vector3(4.2, 0.75, 4.8), "bins_side", 55.0)
+	await _cam_shot(o2 + Vector3(-0.5, 1.4, -0.15), o2 + Vector3(-0.55, 0.95, -2.2), "vend_front", 60.0)
+	await _cam_shot(o2 + Vector3(-1.1, 1.35, -0.85), o2 + Vector3(-0.45, 1.2, -1.75), "vend_close", 50.0)
+	await _cam_shot(o2 + Vector3(0.0, 1.4, -0.75), o2 + Vector3(-0.2, 1.2, -1.75), "vend_panel", 40.0)
+	await _cam_shot(o2 + Vector3(0.2, 1.4, -0.5), o2 + Vector3(-0.8, 0.6, -2.0), "vend_side", 55.0)
+	main.floors.up.vend_drop("food_soda")
+	await _wait(0.8)
+	await _cam_shot(o2 + Vector3(-0.5, 0.9, -0.8), o2 + Vector3(-0.6, 0.35, -1.8), "vend_drop", 55.0)
+	await _wait(2.0)
+	main.floors.up.vend_drop("food_chips")
+	await _wait(0.8)
+	await _cam_shot(o2 + Vector3(-0.5, 0.7, -1.0), o2 + Vector3(-0.6, 0.3, -1.8), "vend_drop2", 50.0)
+	await _cam_shot(o2 + Vector3(-1.1, 1.1, -1.2), o2 + Vector3(-1.15, 0.55, -2.2), "bins_lounge", 55.0)
+	main.player.global_position = o2 + Vector3(-0.5, 0.1, -0.9)
+	main._pause("vend")
+	await _wait(1.5)
+	await _shot("vend_page")
+	main._unpause()
+	main.player.global_position = ControlRoom.O3 + Vector3(-2.6, 0.1, -0.6)
+	var cm: Comms = main.comms
+	cm.has_radio = true
+	main._pause("radio")
+	await _wait(0.3)
+	await _shot("radio_idle")
+	cm.act("rd_say:3")
+	await _wait(0.3)
+	await _shot("radio_tx")
+	await _wait(2.6)
+	await _shot("radio_rx")
+	main._unpause()
+	main._pause("pa")
+	main.hud.gear.sel = 2
+	cm.pa_zone = 1
+	await _wait(0.3)
+	await _shot("pa_idle")
+	cm.act("pa_say:2")
+	await _wait(1.0)
+	await _shot("pa_chime")
+	await _wait(3.4)
+	await _shot("pa_talk")
+	main._unpause()
+	cm.pa_stop()
+
+
+## The announcement read aloud by the device's own voice, quietly (--tts).
+func v1143_voice() -> void:
+	var cm: Comms = main.comms
+	main._start_walk()
+	Save.data["sfx"] = 1
+	Sfx.apply_sound()
+	main.player.global_position = ControlRoom.O3 + Vector3(-2.6, 0.1, -0.6)
+	await _wait(3.0)
+	_check(cm._can_speak(), "한국어 목소리 있음: " + cm._voice.get_file())
+	cm.pa_zone = 3
+	var t0 := Time.get_ticks_msec()
+	cm.pa_say(3)
+	var seen: Array = []
+	while not cm.pa_now.is_empty() and Time.get_ticks_msec() - t0 < 30000:
+		var s := str(cm.pa_now.stage)
+		if seen.is_empty() or seen[-1][0] != s:
+			seen.append([s, snappedf((Time.get_ticks_msec() - t0) / 1000.0, 0.1)])
+		await _wait(0.1)
+	_check(seen.size() == 3 and float(seen[2][1]) < 11.0, "띵동댕동 → 목소리 → 끝: %s" % str(seen))
+	cm.pa_say(1)
+	await _wait(Comms.CHIME_LEN + 1.5)
+	cm.act("pa_stop")
+	_check(cm.pa_now.is_empty() and not DisplayServer.tts_is_speaking(), "방송 멈춤")

@@ -21,6 +21,7 @@ boot_splash/show_image=false
 [audio]
 
 driver/enable_input=true
+general/text_to_speech=true
 
 [autoload]
 

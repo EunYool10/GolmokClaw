@@ -351,16 +351,16 @@ func _build() -> void:
 	# permit chirp, the two-note end-of-talk beep, the short hiss when a call comes in, the call tone
 	for k in 2:
 		var seq: Array = [392.0, 493.9, 587.3, 784.0] if k == 0 else [784.0, 587.3, 493.9, 392.0]
-		a = _buf(0.34 * 4 + 1.0)
+		a = _buf(Comms.CHIME_GAP * 4 + 1.4)
 		for i in a.size():
 			var t := float(i) / RATE
 			var v := 0.0
 			for n in 4:
-				var u := t - n * 0.34
+				var u := t - n * Comms.CHIME_GAP
 				if u >= 0.0:
 					var f: float = seq[n]
-					v += (sin(TAU * f * u) + 0.25 * sin(TAU * 2.0 * f * u) + 0.08 * sin(TAU * 3.01 * f * u)) * minf(1.0, u * 300.0) * exp(-u * 2.6)
-			a[i] = v * 0.16
+					v += (sin(TAU * f * u) + 0.25 * sin(TAU * 2.0 * f * u) + 0.08 * sin(TAU * 3.01 * f * u)) * minf(1.0, u * 300.0) * exp(-u * 2.2)
+			a[i] = v * 0.16 * minf(1.0, (a.size() - i) / (RATE * 0.2))
 		streams["pa_in" if k == 0 else "pa_out"] = _wav(a)
 
 	a = _buf(0.09)

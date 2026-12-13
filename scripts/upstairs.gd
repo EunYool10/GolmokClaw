@@ -30,8 +30,9 @@ var badge_items: Array = []
 var fig_root: Node3D
 var fig_items: Array = []
 var lockers: Array = []
-var can_out: Node3D
-var can_mat: StandardMaterial3D
+var vend_out: MeshInstance3D
+var vend_flap: Node3D
+var _vend_tw: Tween
 var _bg_tex: Array = []
 
 
@@ -753,82 +754,28 @@ func _lounge() -> void:
 	var white := Mk.mat(Color("#f4f6f8"), 0.4)
 	var chr := Mk.chrome()
 	var steel := Mk.mat(Color("#2a2c31"), 0.4, 0.5)
-	# drink machine: white cabinet, lit window of samples with select buttons, coin column, take-out port
+	# the snack and drink machine (1.14.3): everything in its window is on sale
 	var vn := Node3D.new()
-	vn.position = P(Vector3(-0.6, 0, -2.04))
+	vn.position = P(Vector3(-0.5, 0, -2.04))
 	add_child(vn)
-	var shell := Mk.mat(Color("#e9ebec"), 0.35, 0.1)
-	Mk.box(vn, Vector3(0.86, 1.83, 0.62), Vector3(0, 0.945, -0.04), shell)
-	Mk.box(vn, Vector3(0.866, 0.06, 0.626), Vector3(0, 0.62, -0.04), Mk.mat(Color("#b8322e"), 0.4, 0.1))
-	for sx in [-0.39, 0.39]:
-		for sz in [-0.3, 0.26]:
-			Mk.cyl(vn, 0.025, 0.03, Vector3(sx, 0.015, sz), steel, Vector3.ZERO, -1.0, 10)
-	Mk.box(vn, Vector3(0.06, 1.83, 0.08), Vector3(-0.4, 0.945, 0.31), shell)
-	Mk.box(vn, Vector3(0.2, 1.83, 0.08), Vector3(0.33, 0.945, 0.31), shell)
-	Mk.box(vn, Vector3(0.6, 0.22, 0.08), Vector3(-0.07, 1.75, 0.31), shell)
-	Mk.box(vn, Vector3(0.6, 0.17, 0.08), Vector3(-0.07, 0.115, 0.31), shell)
-	Mk.box(vn, Vector3(0.6, 0.24, 0.08), Vector3(-0.07, 0.5, 0.31), shell)
-	for x in [-0.35, 0.21]:
-		Mk.box(vn, Vector3(0.04, 0.18, 0.08), Vector3(x, 0.29, 0.31), shell)
-	Mk.box(vn, Vector3(0.52, 0.18, 0.01), Vector3(-0.07, 0.29, 0.21), dark)
-	Mk.box(vn, Vector3(0.52, 0.01, 0.12), Vector3(-0.07, 0.205, 0.27), dark)
-	Mk.box(vn, Vector3(0.52, 0.17, 0.006), Vector3(-0.07, 0.29, 0.345), Mk.glass(Color(0.1, 0.1, 0.12, 0.6)))
-	fl._text(vn, "꺼내는 곳", Vector3(-0.07, 0.41, 0.351), 34, Color("#55595e"), Mk.font_b, 0.0005)
-	# the lit window: three shelves of samples
-	Mk.box(vn, Vector3(0.58, 1.0, 0.004), Vector3(-0.07, 1.13, 0.2), Mk.glow(Color("#eaf4ff"), 0.7))
-	for r in 3:
-		var by := 0.68 + r * 0.32
-		Mk.box(vn, Vector3(0.58, 0.012, 0.1), Vector3(-0.07, by - 0.006, 0.25), white)
-		Mk.box(vn, Vector3(0.58, 0.035, 0.01), Vector3(-0.07, by - 0.024, 0.3), white)
-		for k in 5:
-			var d: Array = Arcade.DRINKS[(r * 5 + k) % Arcade.DRINKS.size()]
-			var x := -0.31 + k * 0.12
-			if r < 2:
-				Mk.cyl(vn, 0.032, 0.115, Vector3(x, by + 0.0575, 0.25), Mk.mat(d[2], 0.35, 0.2), Vector3.ZERO, -1.0, 18)
-				Mk.cyl(vn, 0.0325, 0.03, Vector3(x, by + 0.06, 0.25), white, Vector3.ZERO, -1.0, 18)
-				Mk.cyl(vn, 0.027, 0.005, Vector3(x, by + 0.117, 0.25), Mk.mat(Color("#c9ccd2"), 0.3, 0.8), Vector3.ZERO, -1.0, 18)
-			else:
-				Mk.cyl(vn, 0.03, 0.15, Vector3(x, by + 0.075, 0.25), Mk.glass(Color(d[2].r, d[2].g, d[2].b, 0.55)), Vector3.ZERO, -1.0, 18)
-				Mk.cyl(vn, 0.012, 0.04, Vector3(x, by + 0.17, 0.25), Mk.glass(Color(0.9, 0.95, 1.0, 0.4)), Vector3.ZERO, 0.03, 14)
-				Mk.cyl(vn, 0.013, 0.018, Vector3(x, by + 0.199, 0.25), Mk.mat(d[2], 0.5), Vector3.ZERO, -1.0, 14)
-				Mk.cyl(vn, 0.0305, 0.05, Vector3(x, by + 0.08, 0.25), white, Vector3.ZERO, -1.0, 18)
-			Mk.box(vn, Vector3(0.035, 0.014, 0.004), Vector3(x, by - 0.024, 0.306), Mk.glow(Color("#7fe08a"), 1.2))
-	Mk.box(vn, Vector3(0.6, 1.02, 0.004), Vector3(-0.07, 1.13, 0.352), Mk.glass(Color(0.85, 0.92, 1.0, 0.12)))
-	Mk.box(vn, Vector3(0.58, 0.18, 0.004), Vector3(-0.07, 1.75, 0.351), Mk.glow(Color("#2f6fb3"), 0.8))
-	fl._text(vn, "시원한 음료", Vector3(-0.07, 1.75, 0.354), 110, Color("#fff7ea"), Mk.dot_b, 0.0006).modulate = Color("#fff7ea")
-	# coin column: price screen, coin slot, return lever, card pad, return cup
-	Mk.box(vn, Vector3(0.12, 0.05, 0.004), Vector3(0.33, 1.5, 0.352), Mk.mat(Color("#1e3b2a"), 0.3))
-	fl._text(vn, "코인 1개", Vector3(0.33, 1.5, 0.355), 30, Color("#9dff9a"), Mk.dot_b, 0.0005, 0.0, false).modulate = Color("#9dff9a")
-	Mk.box(vn, Vector3(0.07, 0.11, 0.01), Vector3(0.33, 1.32, 0.355), chr)
-	Mk.box(vn, Vector3(0.006, 0.05, 0.004), Vector3(0.33, 1.325, 0.361), dark)
-	Mk.box(vn, Vector3(0.03, 0.012, 0.03), Vector3(0.33, 1.2, 0.365), chr)
-	Mk.box(vn, Vector3(0.1, 0.07, 0.004), Vector3(0.33, 1.04, 0.352), Mk.mat(Color("#2a2c31"), 0.4))
-	Mk.box(vn, Vector3(0.08, 0.05, 0.01), Vector3(0.33, 0.85, 0.352), dark)
-	# the cabinet's finish (1.8.1): a cap over the top, blue side panels, the door lock, a vented kick plate
-	Mk.box(vn, Vector3(0.89, 0.035, 0.72), Vector3(0, 1.8775, 0.0), Mk.mat(Color("#d9dcdf"), 0.35, 0.2))
-	var side := Mk.mat(Color("#2f6fb3"), 0.45)
-	for sx in [-1.0, 1.0]:
-		Mk.box(vn, Vector3(0.004, 1.1, 0.5), Vector3(sx * 0.4322, 1.24, -0.06), side)
-		Mk.box(vn, Vector3(0.004, 0.02, 0.5), Vector3(sx * 0.4322, 0.67, -0.06), side)
-	Mk.cyl(vn, 0.014, 0.012, Vector3(0.39, 0.72, 0.356), chr, Vector3(90, 0, 0), -1.0, 14)
-	Mk.box(vn, Vector3(0.003, 0.012, 0.002), Vector3(0.39, 0.72, 0.3625), dark)
-	for i in 5:
-		Mk.box(vn, Vector3(0.46, 0.008, 0.003), Vector3(-0.07, 0.07 + i * 0.022, 0.3515), dark)
-	can_out = Node3D.new()
-	vn.add_child(can_out)
-	can_mat = Mk.mat(Color.WHITE, 0.4).duplicate() as StandardMaterial3D
-	Mk.cyl(can_out, 0.03, 0.11, Vector3.ZERO, can_mat, Vector3(0, 0, 90), -1.0, 16)
-	can_out.position = Vector3(-0.07, 0.24, 0.27)
-	can_out.visible = false
-	fl._block(Vector3(0.9, 1.9, 0.74), P(Vector3(-0.6, 0.95, -2.04)))
-	fl._usable("vend", Vector3(0.8, 1.2, 0.1), P(Vector3(-0.6, 1.0, -1.64)))
+	vend_flap = Vendor.combo(fl, vn, [
+		["food_barley", "food_barley", "food_barley", "food_soda", "food_soda", "food_soda"],
+		["food_apple", "food_apple", "food_apple", "food_rice", "food_rice", "food_rice"],
+		["food_berry", "food_berry", "food_berry", "food_choco", "food_choco", "food_choco"],
+		["food_chips", "food_chips", "food_cookie", "food_cookie"],
+		["food_kimbap", "food_kimbap", "food_cookie", "food_kimbap"]])
+	vend_out = MeshInstance3D.new()
+	vn.add_child(vend_out)
+	vend_out.visible = false
+	fl._block(Vector3(0.9, 1.9, 0.74), P(Vector3(-0.5, 0.95, -2.04)))
+	fl._usable("vend", Vector3(0.8, 1.2, 0.1), P(Vector3(-0.5, 1.0, -1.64)))
 	# the water purifier (1.14.2, in place of the bottle cooler) with a paper-cup tube on its side
-	var wn := fl.purifier(self, P(Vector3(0.12, 0, -2.2)))
+	var wn := fl.purifier(self, P(Vector3(0.17, 0, -2.2)))
 	Mk.box(wn, Vector3(0.04, 0.03, 0.03), Vector3(-0.15, 0.86, 0.06), Mk.mat(Color("#f2f3f1"), 0.45))
 	Mk.cyl(wn, 0.042, 0.24, Vector3(-0.176, 0.74, 0.06), Mk.glass(Color(0.9, 0.92, 0.95, 0.35)), Vector3.ZERO, -1.0, 18)
 	Mk.cyl(wn, 0.036, 0.2, Vector3(-0.176, 0.74, 0.06), Mk.mat(Color("#fbfaf6"), 0.8), Vector3.ZERO, 0.03, 18)
-	fl._block(Vector3(0.4, 1.5, 0.36), P(Vector3(0.1, 0.75, -2.2)))
-	fl._usable("water", Vector3(0.3, 0.4, 0.1), P(Vector3(0.12, 0.8, -1.99)))
+	fl._block(Vector3(0.38, 1.5, 0.36), P(Vector3(0.14, 0.75, -2.2)))
+	fl._usable("water", Vector3(0.3, 0.4, 0.1), P(Vector3(0.17, 0.8, -1.99)))
 	# sofa: base, two seat and two back cushions, rounded arms, short legs, two throw pillows
 	var s := P(Vector3(1.02, 0, -1.98))
 	var fab := Mk.fabric(Color("#6f7b86"))
@@ -884,28 +831,36 @@ func _lounge() -> void:
 		om.light_color = Color(1.0, 0.85, 0.65)
 		add_child(om)
 		fl.lamp_add("f2", om)
-	# slim recycling bin next to the drink machine
-	var bn := P(Vector3(-1.2, 0, -2.2))
-	Mk.soft(self, Vector3(0.24, 0.7, 0.3), bn + Vector3(0, 0.36, 0), Mk.mat(Color("#5a7d9a"), 0.5), 0.02)
-	Mk.box(self, Vector3(0.25, 0.03, 0.31), bn + Vector3(0, 0.72, 0), Mk.mat(Color("#3f5b73"), 0.5))
-	Mk.cyl(self, 0.045, 0.004, bn + Vector3(0, 0.736, 0.04), dark, Vector3.ZERO, -1.0, 20)
-	Mk.box(self, Vector3(0.18, 0.12, 0.004), bn + Vector3(0, 0.5, 0.151), Mk.mat(Color("#fbfaf6"), 0.8))
-	fl._text(self, "캔 · 페트", bn + Vector3(0, 0.5, 0.1535), 50, Color("#2b2723"), Mk.font_b, 0.0006)
-	fl._block(Vector3(0.26, 0.75, 0.32), bn + Vector3(0, 0.37, 0))
+	# a slim pair of recycling bins next to it (1.14.3)
+	var bn := Node3D.new()
+	bn.position = P(Vector3(-1.146, 0, -2.38))
+	add_child(bn)
+	Vendor.bins(fl, bn, 0.184, 0.88, 0.3)
+	fl._block(Vector3(0.38, 0.9, 0.32), P(Vector3(-1.146, 0.45, -2.23)))
 	# sign over the drink machine
-	Mk.box(self, Vector3(0.5, 0.16, 0.012), P(Vector3(-0.6, 2.2, -2.394)), Mk.mat(Color("#fbfaf6"), 0.9))
-	fl._text(self, "쉼터", P(Vector3(-0.6, 2.2, -2.386)), 150, Color("#2b2723"), Mk.font_pen, 0.0006)
+	Mk.box(self, Vector3(0.5, 0.16, 0.012), P(Vector3(-0.5, 2.2, -2.394)), Mk.mat(Color("#fbfaf6"), 0.9))
+	fl._text(self, "쉼터", P(Vector3(-0.5, 2.2, -2.386)), 150, Color("#2b2723"), Mk.font_pen, 0.0006)
 
 
-## A can rolls into the drink machine's tray, then is gone (you drank it).
-func drop_can(col: Color) -> void:
-	can_mat.albedo_color = col
-	can_out.visible = true
-	can_out.position = Vector3(-0.07, 0.36, 0.27)
-	var tw := create_tween()
-	tw.tween_property(can_out, "position:y", 0.24, 0.25).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.tween_interval(1.4)
-	tw.tween_callback(func() -> void: can_out.visible = false)
+## What you bought drops behind the machine's flap, the flap is pushed in for a moment, then it is in
+## your hand.
+func vend_drop(id: String) -> void:
+	if _vend_tw != null:
+		_vend_tw.kill()
+	var t := Food.by_id(id)
+	var lie := Food.is_drink(t)
+	vend_out.mesh = Food.mesh(id)
+	vend_out.visible = true
+	vend_out.scale = Vector3.ONE * (0.8 if id == "food_chips" else 1.0)
+	vend_out.rotation_degrees = Vector3(0, 0, 90) if lie else Vector3(-80, 8, 0)
+	vend_out.position = Vector3(-0.06 if lie else -0.115, 0.34, 0.17 if lie else 0.25)
+	_vend_tw = create_tween()
+	_vend_tw.tween_property(vend_out, "position:y", 0.238 if lie else 0.232, 0.25).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_vend_tw.tween_property(vend_flap, "rotation_degrees:x", 64.0, 0.28).set_trans(Tween.TRANS_SINE)
+	_vend_tw.tween_interval(1.1)
+	_vend_tw.tween_callback(func() -> void: vend_out.visible = false)
+	_vend_tw.tween_property(vend_flap, "rotation_degrees:x", -5.0, 0.2).set_trans(Tween.TRANS_SINE)
+	_vend_tw.tween_property(vend_flap, "rotation_degrees:x", 0.0, 0.15)
 
 
 # --- 2층 open ceiling (1.8) --------------------------------------------------------------------
@@ -930,10 +885,7 @@ func _ceiling() -> void:
 		for sx in [-0.132, 0.132]:
 			Mk.box(self, Vector3(0.006, 0.31, 0.03), P(Vector3(-2.2 + sx, 2.65, z)), black)
 	for z in [1.2, -0.9, -4.2, -6.75]:
-		Mk.cyl(self, 0.05, 0.08, P(Vector3(-2.2, 2.47, z)), galv, Vector3.ZERO, -1.0, 16)
-		Mk.cyl(self, 0.16, 0.025, P(Vector3(-2.2, 2.42, z)), white, Vector3.ZERO, -1.0, 28)
-		Mk.cyl(self, 0.11, 0.028, P(Vector3(-2.2, 2.418, z)), Mk.mat(Color("#55595e"), 0.6), Vector3.ZERO, -1.0, 24)
-		Mk.cyl(self, 0.06, 0.03, P(Vector3(-2.2, 2.416, z)), white, Vector3.ZERO, -1.0, 20)
+		Floors.vent_round(self, P(Vector3(-2.2, 2.4, z)), 0.82, 0.11, galv)
 	# sprinkler mains across each room with heads, hung from the slab
 	for z in [-0.3, -4.0, -6.9]:
 		# ends with a cap short of the cable tray on the right

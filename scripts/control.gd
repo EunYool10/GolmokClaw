@@ -1541,11 +1541,9 @@ func _room() -> void:
 		om.light_color = Color(1.0, 0.95, 0.88)
 		add_child(om)
 		_lamps.append(om)
-	var grille := Mk.mat(Color("#dcdcd8"), 0.5)
+	# two square exhaust vents (1.14.3)
 	for z in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.5, 0.01, 0.5), P(Vector3(0, 2.986, z)), grille)
-		Mk.box(self, Vector3(0.38, 0.012, 0.38), P(Vector3(0, 2.984, z)), Mk.mat(Color("#8f9295"), 0.6))
-		Mk.box(self, Vector3(0.26, 0.014, 0.26), P(Vector3(0, 2.982, z)), grille)
+		Floors.vent_square(self, P(Vector3(0, 2.99, z)), 0.46)
 	Mk.cyl(self, 0.055, 0.03, P(Vector3(-2.0, 2.975, 1.0)), white, Vector3.ZERO, -1.0, 24)
 	Mk.sph(self, 0.004, P(Vector3(-1.97, 2.958, 1.0)), Mk.glow(Color("#ff3b30"), 2.0), Vector3.ONE, 6)
 	Mk.cyl(self, 0.1, 0.008, P(Vector3(2.0, 2.985, 1.0)), Mk.tex_mat(Mk.dots(Color("#ececea"), Color("#8b8d90")), 0.6, Vector3(3, 3, 1)), Vector3.ZERO, -1.0, 28)
@@ -1578,7 +1576,7 @@ func _room() -> void:
 ## 오른쪽 벽의 관할 구역 안내도 (1.12.1): 얇은 알루미늄 테 안에 인쇄한 지도 한 장
 ## (Forms.area_map: 골목 · 이웃 · 카메라 위치와 보는 쪽 · 소화전 · 카메라 설치 현황 표 · 범례).
 func _map_board(frame: Material) -> void:
-	var c := P(Vector3(3.99, 1.5, -0.4))
+	var c := P(Vector3(3.99, 1.5, -0.33))
 	var w := 1.3
 	var h := 0.9
 	Mk.box(self, Vector3(0.012, h, w), c, Mk.mat(Color("#fbfaf5"), 0.85))
@@ -1911,7 +1909,8 @@ func _rack_at(z: float, label: String, units: Array, x := 3.55, rot := -90.0) ->
 	fl._block(Vector3(0.82, 2.0, 0.62), P(Vector3(x, 1.0, z)))
 
 ## 1.14.2: the rest of the new equipment. Left wall: the 비상 방송 rack, a low cabinet with the printer
-## and the radio charger, the water purifier near the door; the stand air conditioner in the front right corner.
+## and the radio charger, the water purifier near the door; the stand air conditioner on the right
+## wall between the monitor wing and the map (1.14.3: out of the corner behind the racks).
 func _machines() -> void:
 	_rack_at(-0.6, "비상 방송", [[1.8, 0.088, "amp"], [1.69, 0.088, "amp"], [1.58, 0.044, "zone"], [1.51, 0.044, "zone"], [1.4, 0.088, "player"], [1.2, 0.04, "drawer"], [0.34, 0.26, "ups"]], -3.55, 90.0)
 	# the low cabinet
@@ -1960,8 +1959,8 @@ func _machines() -> void:
 	fl._usable("water", Vector3(0.12, 0.6, 0.3), P(Vector3(-3.57, 0.85, 2.55)))
 	# the stand air conditioner: a slim white tower, louvres over the outlet, the set temperature, the intake
 	var an := Node3D.new()
-	an.position = P(Vector3(3.62, 0, 3.22))
-	an.rotation_degrees.y = -135.0
+	an.position = P(Vector3(3.84, 0, -1.27))
+	an.rotation_degrees.y = -90.0
 	add_child(an)
 	var aw := Mk.mat(Color("#f3f4f2"), 0.35)
 	Mk.box(an, Vector3(0.34, 0.02, 0.28), Vector3(0, 0.01, 0), Mk.mat(Color("#8c9196"), 0.5))
@@ -1973,7 +1972,7 @@ func _machines() -> void:
 	Mk.label(an, "24°", Vector3(0, 0.865, 0.1545), 60, Color("#7fd6ff"), Mk.dot_b, 0.0007).shaded = false
 	for k in 6:
 		Mk.box(an, Vector3(0.26, 0.01, 0.004), Vector3(0, 0.2 + k * 0.04, 0.151), Mk.mat(Color("#c9ccce"), 0.5))
-	fl._block(Vector3(0.48, 1.8, 0.48), P(Vector3(3.62, 0.9, 3.22)))
+	fl._block(Vector3(0.3, 1.8, 0.36), P(Vector3(3.84, 0.9, -1.27)))
 
 
 # --- the stairs between 2층 and 3층 ------------------------------------------------------------

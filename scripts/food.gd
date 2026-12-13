@@ -93,6 +93,7 @@ const ITEMS := [
 ]
 
 static var _cache := {}
+static var _straw := true
 
 
 static func has(id: String) -> bool:
@@ -227,11 +228,13 @@ static func place(t: Dictionary) -> String:
 # --- 그림 ---------------------------------------------------------------------------------------
 
 ## The food's own little model, merged into one mesh (dex icons). Faces +z, sits on y 0.
+## "…_shelf": as it stands for sale (a carton without its straw yet).
 static func mesh(id: String) -> ArrayMesh:
 	if _cache.has(id):
 		return _cache[id]
 	var root := Node3D.new()
-	match id:
+	_straw = not id.ends_with("_shelf")
+	match id.trim_suffix("_shelf"):
 		"food_odeng", "food_spicy":
 			_skewer(root, Vector3.ZERO, Color("#d8a25e") if id == "food_odeng" else Color("#d2462a"))
 		"food_tteok":
@@ -418,4 +421,5 @@ static func _carton(n: Node3D, body: Color, face: Color) -> void:
 	Mk.part(n, Goods.extrude(PackedVector2Array([Vector2(-w / 2.0, 0), Vector2(w / 2.0, 0), Vector2(w / 2.0, 0.09), Vector2(0, 0.112), Vector2(-w / 2.0, 0.09)]), w), Vector3.ZERO, Mk.mat(body, 0.6), Vector3(0, 90, 0))
 	Mk.box(n, Vector3(w, 0.01, 0.004), Vector3(0, 0.117, 0), Mk.mat(body, 0.6))
 	Mk.box(n, Vector3(0.044, 0.04, 0.002), Vector3(0, 0.048, w / 2.0 + 0.0011), Mk.mat(face, 0.6))
-	Mk.cyl(n, 0.003, 0.08, Vector3(0.012, 0.13, 0.014), Mk.mat(Color("#f2f2f2"), 0.4), Vector3(0, 0, -12), -1.0, 6)
+	if _straw:
+		Mk.cyl(n, 0.003, 0.08, Vector3(0.012, 0.13, 0.014), Mk.mat(Color("#f2f2f2"), 0.4), Vector3(0, 0, -12), -1.0, 6)

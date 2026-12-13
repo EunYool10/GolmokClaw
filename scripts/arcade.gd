@@ -1,7 +1,7 @@
 class_name Arcade
 extends Node
 ## 2층 놀이방 and 쉼터: the punch and rhythm machines, the photo booth, the prize counter,
-## the drink machine, the water cooler and the lockers. main.gd hands uses and keys over here.
+## the drink and snack machine, the water cooler and the lockers. main.gd hands uses and keys over here.
 
 const DRINKS := [
 	["barley", "보리차", Color("#c99a4f"), "구수하고 깔끔해요"],
@@ -11,6 +11,11 @@ const DRINKS := [
 	["soda", "탄산수", Color("#7fc8e8"), "톡 쏘고 시원해요"],
 	["rice", "식혜", Color("#e9d7a6"), "밥알이 동동 떠 있어요"],
 ]
+## 1.14.3: snacks in the same machine (음식 도감 · 골목 슈퍼와 같은 것)
+const SNACKS := ["food_chips", "food_cookie", "food_kimbap"]
+## Where each stands in the machine's window (upstairs.gd): shelf and column, as on its yellow tag
+const SLOT := {"food_barley": 11, "food_soda": 14, "food_apple": 21, "food_rice": 24, "food_berry": 31, "food_choco": 34,
+	"food_chips": 41, "food_cookie": 43, "food_kimbap": 51}
 const LOCKER_NOTE := [
 	"내 사물함이에요. 앞치마와 모자가 걸려 있어요",
 	"점장님 사물함이에요. 우산과 서류 가방이 있어요",
@@ -618,12 +623,12 @@ func drink(i: int) -> void:
 	if not Save.pay(1):
 		Sfx.play("fail")
 		main.hud.page_note = "코인이 모자라요."
-		main.hud.show_menu("vend")
+		main.hud.show_menu("vend", "", "drink:%d" % i)
 		return
 	main._unpause()
 	var d: Array = DRINKS[i]
 	Sfx.play("coin")
-	up.drop_can(d[2])
+	up.vend_drop("food_" + str(d[0]))
 	await get_tree().create_timer(0.3).timeout
 	Sfx.play("clunk", -4.0, 1.3)
 	Food.eat("food_" + str(d[0]))
@@ -639,6 +644,26 @@ func drink(i: int) -> void:
 		msg += " · 자판기 음료를 모두 마셔 봤어요!"
 		Sfx.play("chime")
 	main.hud.toast_msg(msg, 3.5)
+
+
+func snack(id: String) -> void:
+	var t := Food.by_id(id)
+	if t.is_empty() or not SNACKS.has(id):
+		return
+	var price := int(t.price)
+	if not Save.pay(price):
+		Sfx.play("fail")
+		main.hud.page_note = "코인이 모자라요."
+		main.hud.show_menu("vend", "", "snack:" + id)
+		return
+	main._unpause()
+	Sfx.play("coin")
+	up.vend_drop(id)
+	await get_tree().create_timer(0.3).timeout
+	Sfx.play("clunk", -4.0, 1.3)
+	Food.eat(id)
+	main._after_eat(id)
+	main.hud.toast_msg("%s 먹었어요. %s" % [main._josa(str(t.name)), str(t.get("taste", ""))], 3.5)
 
 
 func water() -> void:

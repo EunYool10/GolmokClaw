@@ -25,7 +25,7 @@ const SIZE := {
 	"bag": Vector3(0.17, 0.24, 0.075), "bag_s": Vector3(0.12, 0.17, 0.05), "bag_w": Vector3(0.3, 0.2, 0.09),
 	"box": Vector3(0.15, 0.1, 0.06), "box_t": Vector3(0.12, 0.2, 0.05), "tube": Vector3(0.075, 0.23, 0.075),
 	"cup": Vector3(0.1, 0.106, 0.1), "bowl": Vector3(0.142, 0.077, 0.142), "rice": Vector3(0.136, 0.124, 0.116),
-	"tuna": Vector3(0.085, 0.078, 0.085), "choco": Vector3(0.09, 0.15, 0.014), "gum": Vector3(0.075, 0.05, 0.022),
+	"tuna": Vector3(0.085, 0.078, 0.085), "choco": Vector3(0.09, 0.15, 0.014), "gum": Vector3(0.054, 0.092, 0.054),
 	"tissue": Vector3(0.23, 0.09, 0.115), "paste": Vector3(0.2, 0.046, 0.046), "shampoo": Vector3(0.08, 0.235, 0.056),
 	"pet": Vector3(0.066, 0.214, 0.066), "pet_l": Vector3(0.09, 0.305, 0.09), "can": Vector3(0.066, 0.123, 0.066),
 	"can_s": Vector3(0.053, 0.111, 0.053), "milk": Vector3(0.07, 0.235, 0.07), "milk_s": Vector3(0.055, 0.126, 0.055),
@@ -35,7 +35,7 @@ const SIZE := {
 }
 
 ## Kinds that can stand one on another.
-const STACKS := ["box", "cup", "bowl", "tuna", "can", "tissue", "paste", "gum"]
+const STACKS := ["box", "cup", "bowl", "tuna", "can", "tissue", "paste"]
 const DRINK_KINDS := ["pet", "pet_l", "can", "can_s"]
 
 
@@ -75,33 +75,61 @@ static func make(p: Node3D, kind: String, at: Vector3, b: int, yaw := 0.0, back 
 					for k in 3:
 						var cz := bag_pt(s.x, s.y, s.z, -0.2 + k * 0.2, -0.16, 1.0).z
 						Mk.sph(n, 0.018, Vector3(-0.034 + k * 0.034, s.y * 0.42 - (k % 2) * 0.012, cz + 0.002), Mk.mat(Color("#f2cf6a"), 0.6), Vector3(1.0, 0.75, 0.12), 8)
-		"box", "box_t", "gum", "tissue", "paste":
+		"gum":
+			# 1.14.3: a gum bottle like the ones by every till: printed body, a flip cap in the print colour
+			Mk.part(n, lathe(GUM, 16), Vector3.ZERO, Mk.mat(c1, 0.3, 0.1))
+			Mk.cyl(n, 0.0272, 0.02, Vector3(0, 0.082, 0), m2, Vector3.ZERO, -1.0, 16)
+			Mk.cyl(n, 0.0276, 0.003, Vector3(0, 0.0745, 0), Mk.mat(c2.darkened(0.25), 0.5), Vector3.ZERO, -1.0, 16)
+			if not back:
+				Mk.part(n, lathe([Vector2(0.0264, 0.022), Vector2(0.0264, 0.05)], 16), Vector3.ZERO, wh)
+				Mk.box(n, Vector3(0.03, 0.008, 0.002), Vector3(0, 0.036, 0.0268), m1)
+		"box", "box_t", "tissue", "paste":
 			Mk.box(n, s, Vector3(0, s.y / 2.0, 0), m1)
 			if not back:
 				var fz := s.z / 2.0 + 0.0011
+				# 1.14.3: a printed window, a brand plate (white, rounded) with a coloured mark, small print lines
 				Mk.box(n, Vector3(s.x * 0.88, s.y * 0.4, 0.002), Vector3(0, s.y * 0.42, fz), m2)
-				Mk.sph(n, minf(s.x, s.y) * 0.15, Vector3(-s.x * 0.2, s.y * 0.8, fz), wh, Vector3(1.7, 1.0, 0.06), 10)
+				Mk.soft(n, Vector3(s.x * 0.46, s.y * 0.15, 0.0022), Vector3(-s.x * 0.18, s.y * 0.8, fz), wh, 0.003)
+				Mk.box(n, Vector3(s.x * 0.3, s.y * 0.05, 0.0025), Vector3(-s.x * 0.18, s.y * 0.8, fz + 0.0003), m1)
+				Mk.box(n, Vector3(s.x * 0.22, s.y * 0.1, 0.0022), Vector3(s.x * 0.3, s.y * 0.13, fz), Mk.mat(Color("#d9232e") if b % 2 == 0 else Color("#f6d24a"), 0.6))
 				match kind:
 					"box":
-						for k in 2:
-							Mk.cyl(n, s.y * 0.14, 0.002, Vector3(s.x * (0.06 + k * 0.18), s.y * 0.42, fz + 0.0015), Mk.mat(Color("#5a3320"), 0.6), Vector3(90, 0, 0), -1.0, 14)
+						var ck := Mk.mat(Color("#b9773e"), 0.7)
+						var ck2 := Mk.mat(Color("#5a3320"), 0.6)
+						for k in 3:
+							var cx := s.x * (-0.25 + k * 0.25)
+							Mk.cyl(n, s.y * 0.15, 0.002, Vector3(cx, s.y * 0.42, fz + 0.0015), ck, Vector3(90, 0, 0), -1.0, 14)
+							Mk.cyl(n, s.y * 0.06, 0.002, Vector3(cx + 0.006, s.y * 0.44, fz + 0.0025), ck2, Vector3(90, 0, 0), -1.0, 10)
 					"box_t":
-						Mk.cyl(n, s.x * 0.24, 0.002, Vector3(0, s.y * 0.42, fz + 0.0015), Mk.mat(Color("#f2cf6a"), 0.6), Vector3(90, 0, 0), -1.0, 16)
+						Mk.cyl(n, s.x * 0.3, 0.002, Vector3(0, s.y * 0.4, fz + 0.0015), Mk.mat(Color("#f4f4f0"), 0.5), Vector3(90, 0, 0), -1.0, 18)
+						for k in 5:
+							Mk.sph(n, s.x * 0.05, Vector3(s.x * (-0.12 + (k % 3) * 0.12), s.y * (0.42 + (k / 3) * 0.04), fz + 0.003), Mk.mat(Color("#e8b04a"), 0.7), Vector3(1, 0.8, 0.2), 6)
 					"tissue":
 						Mk.box(n, Vector3(0.11, 0.002, 0.026), Vector3(0, s.y + 0.0011, 0), dark)
 						if on_top:
 							Mk.soft(n, Vector3(0.07, 0.045, 0.01), Vector3(0, s.y + 0.02, 0), wh, 0.004, Vector3(0, 0, 6))
 		"choco":
-			Mk.box(n, s, Vector3(0, s.y / 2.0, 0), m1)
+			# 1.14.3: a chocolate bar in its wrapper: foil showing at both ends, the brand band, a picture of
+			# the squares, a white name plate
+			Mk.box(n, Vector3(s.x, s.y - 0.016, s.z), Vector3(0, s.y / 2.0, 0), m1)
+			var foil := Mk.mat(Color("#c9ccd0"), 0.25, 0.85)
+			for fy in [0.004, s.y - 0.004]:
+				Mk.box(n, Vector3(s.x * 0.97, 0.008, s.z * 0.8), Vector3(0, fy, 0), foil)
 			if not back:
-				Mk.box(n, Vector3(s.x, s.y * 0.22, 0.002), Vector3(0, s.y * 0.62, s.z / 2.0 + 0.0011), m2)
-				Mk.sph(n, s.x * 0.22, Vector3(0, s.y * 0.35, s.z / 2.0 + 0.0011), wh, Vector3(1.0, 0.6, 0.05), 10)
+				var fz := s.z / 2.0 + 0.0011
+				Mk.box(n, Vector3(s.x, s.y * 0.2, 0.002), Vector3(0, s.y * 0.7, fz), m2)
+				Mk.soft(n, Vector3(s.x * 0.6, s.y * 0.1, 0.0022), Vector3(0, s.y * 0.7, fz + 0.0004), wh, 0.003)
+				var sq := Mk.mat(Color("#4a2a1a"), 0.5)
+				for k in 6:
+					Mk.box(n, Vector3(s.x * 0.17, s.y * 0.1, 0.002), Vector3(s.x * (-0.19 + (k % 3) * 0.19), s.y * (0.4 - (k / 3) * 0.12), fz), sq)
 		"tube":
 			Mk.cyl(n, 0.036, 0.214, Vector3(0, 0.107, 0), Mk.mat(c1, 0.35, 0.3), Vector3.ZERO, -1.0, 16)
 			Mk.cyl(n, 0.0375, 0.016, Vector3(0, 0.222, 0), m2, Vector3.ZERO, -1.0, 16)
 			if not back:
 				Mk.part(n, lathe([Vector2(0.0366, 0.07), Vector2(0.0366, 0.13)], 16), Vector3.ZERO, m2)
-				Mk.sph(n, 0.02, Vector3(0, 0.165, 0.035), wh, Vector3(1.3, 0.7, 0.12), 10)
+				Mk.soft(n, Vector3(0.04, 0.018, 0.004), Vector3(0, 0.165, 0.0352), wh, 0.003)
+				for k in 3:
+					Mk.sph(n, 0.009, Vector3(-0.012 + k * 0.012, 0.1, 0.0372), Mk.mat(Color("#f2cf6a"), 0.6), Vector3(1.3, 0.8, 0.3), 6)
 		"cup", "bowl", "ice_cup":
 			var prof: Array = CUP if kind == "cup" else (BOWL if kind == "bowl" else ICE_CUP)
 			Mk.part(n, lathe(prof, 16), Vector3.ZERO, wh if kind == "cup" else m1)
@@ -132,7 +160,7 @@ static func make(p: Node3D, kind: String, at: Vector3, b: int, yaw := 0.0, back 
 			Mk.cyl(n, 0.0145 * sc.x, 0.016, Vector3(0, 0.198 * sc.y + 0.008, 0), Mk.mat(Color(str(dr[2])), 0.4), Vector3.ZERO, -1.0, 10)
 			if not back:
 				Mk.part(n, lathe([Vector2(0.0338, 0.062), Vector2(0.0338, 0.118)], 12), Vector3.ZERO, Mk.mat(Color(str(dr[1])), 0.5), Vector3.ZERO, sc)
-				Mk.sph(n, 0.012 * sc.x, Vector3(0, 0.09 * sc.y, 0.0335 * sc.x), wh, Vector3(1.4, 0.8, 0.1), 8)
+				Mk.soft(n, Vector3(0.028 * sc.x, 0.014 * sc.y, 0.003), Vector3(0, 0.09 * sc.y, 0.0338 * sc.x), wh, 0.002)
 		"can", "can_s":
 			var dr: Array = DRINKS[b % DRINKS.size()]
 			var sc := Vector3.ONE if kind == "can" else Vector3(0.8, 0.9, 0.8)
@@ -150,7 +178,7 @@ static func make(p: Node3D, kind: String, at: Vector3, b: int, yaw := 0.0, back 
 			Mk.box(n, Vector3(w, 0.012, 0.004), Vector3(0, hb + hr + 0.005, 0), wh)
 			if not back:
 				Mk.box(n, Vector3(w * 0.9, hb * 0.5, 0.002), Vector3(0, hb * 0.38, w / 2.0 + 0.0011), m1 if b % 3 != 0 else Mk.mat(Color("#2f6fd0"), 0.5))
-				Mk.sph(n, w * 0.24, Vector3(0, hb * 0.78, w / 2.0 + 0.0011), m2, Vector3(1.3, 0.8, 0.05), 10)
+				Mk.soft(n, Vector3(w * 0.6, hb * 0.14, 0.0022), Vector3(0, hb * 0.78, w / 2.0 + 0.0011), m2, 0.003)
 		"yakult5":
 			for k in 5:
 				var bx := -0.08 + k * 0.04
@@ -275,6 +303,7 @@ const ICE_CUP := [Vector2(0, 0), Vector2(0.038, 0), Vector2(0.038, 0), Vector2(0
 const PET := [Vector2(0, 0.003), Vector2(0.024, 0), Vector2(0.031, 0.005), Vector2(0.033, 0.014), Vector2(0.033, 0.03),
 	Vector2(0.031, 0.036), Vector2(0.033, 0.042), Vector2(0.033, 0.128), Vector2(0.031, 0.146), Vector2(0.024, 0.168),
 	Vector2(0.016, 0.184), Vector2(0.0135, 0.19), Vector2(0.0135, 0.198), Vector2(0, 0.198)]
+const GUM := [Vector2(0, 0), Vector2(0.024, 0), Vector2(0.0264, 0.004), Vector2(0.0264, 0.072), Vector2(0.025, 0.074)]
 const CAN := [Vector2(0, 0.005), Vector2(0.022, 0), Vector2(0.028, 0.002), Vector2(0.033, 0.012), Vector2(0.033, 0.108)]
 const CAN_TOP := [Vector2(0.033, 0.108), Vector2(0.029, 0.118), Vector2(0.0272, 0.1228), Vector2(0.0255, 0.1228),
 	Vector2(0.0255, 0.1195), Vector2(0, 0.1195)]

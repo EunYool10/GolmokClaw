@@ -56,6 +56,10 @@ var album_list: Array = []
 var album_where := ""
 var viewer: PlushViewer
 var paper: Paper
+var gear: Gear
+var photos: Photos
+var _vend_info: Array = []  # 자판기 메뉴 오른쪽 아래 설명: [이름, 맛, 칸 · 값]
+var menu_frame: Control
 var frame_art: FrameArt
 ## Set by the game before it opens a page that needs it (기록 옮기기).
 var pending: Dictionary = {}
@@ -70,7 +74,7 @@ var looks_back := "together"  # 내 캐릭터 고르기를 연 곳: together, ma
 const TITLES := {"voice": "마이크 · 스피커", "start": "시작하기", "together": "같이 놀기", "tg_looks": "내 캐릭터", "tg_mem": "같이 있는 사람", "main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
 	"changer": "동전 교환기", "shop": "꾸미기 가게", "gift": "선물", "coin_gift": "코인 선물", "giftbox": "선물함",
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
-	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "음료 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
+	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "간식 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
 	"su_snack": "골목 슈퍼 · 과자 진열대", "su_fridge": "골목 슈퍼 · 음료 냉장고", "su_case": "골목 슈퍼 · 삼각김밥 칸",
 	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기"}
 const FOOD_PAGES := ["cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]
@@ -526,6 +530,12 @@ func _build_menu() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.add_child(center)
+	menu_frame = center
+	photos = Photos.new()
+	add_child(photos)
+	gear = Gear.new()
+	gear.hud = self
+	menu.add_child(gear)
 	var frame := PanelContainer.new()
 	var fsb := StyleBoxFlat.new()
 	fsb.bg_color = BEZEL
@@ -659,6 +669,7 @@ func _close_ending() -> void:
 
 func hide_menu() -> void:
 	menu.visible = false
+	gear.close()
 	_stop_mic_test()
 	if title_sub != null:
 		title_sub.visible = true
@@ -1165,36 +1176,6 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if not nx.is_empty():
 				_note("음식 도감 보상: %d가지를 먹어 보면 코인 %d개 (지금 %d가지)" % [int(nx[0]), int(nx[1]), Food.tried()])
 			_row("닫기", "resume")
-		"pa":
-			var cm: Comms = get_parent().comms
-			var tg: Together = get_parent().together
-			_note("고른 구역에 있는 사람에게 딩동 소리와 함께 방송이 나가요. 같이 노는 사람에게도 들려요.")
-			first = _row(_pair("방송 구역", Comms.ZONES[cm.pa_zone]), "pa_zone", false, true)
-			_section("안내 방송")
-			for i in Comms.PA_LINES.size():
-				_row(str(Comms.PA_LINES[i][0]), "pa_say:%d" % i)
-			_section("마이크")
-			if tg.in_room() and tg.voice_ok:
-				_row(_pair("마이크로 직접 방송", "켜짐" if cm.pa_mic else "꺼짐"), "pa_mic")
-			else:
-				_note("같이 놀기 방에서는 마이크로 직접 방송할 수 있어요.")
-			_row("닫기", "resume")
-		"radio":
-			var cm: Comms = get_parent().comms
-			var tg: Together = get_parent().together
-			_note("무전기를 든 사람끼리는 어디에 있든 들려요. 혼자일 때는 상황실이 대답해요.")
-			_section("짧게 부르기")
-			for i in Comms.RD_LINES.size():
-				var rr := _row(str(Comms.RD_LINES[i]), "rd_say:%d" % i)
-				if first == null:
-					first = rr
-			_section("마이크")
-			if tg.in_room() and tg.voice_ok:
-				_row(_pair("무전으로 말하기", "켜짐" if cm.rd_mic else "꺼짐"), "rd_mic")
-			else:
-				_note("같이 놀기 방에서는 마이크로 무전할 수 있어요.")
-			_note("다 쓰면 3층 상황실 충전기에 다시 꽂아 두세요.")
-			_row("닫기", "resume")
 		"todo":
 			var td := Save.todo()
 			_note("하루에 세 가지예요. 하나 끝낼 때마다 코인 %d개, 셋 다 끝내면 %d개를 더 드려요. 내일이 되면 새로 바뀌어요." % [Save.TODO_GIFT, Save.TODO_ALL])
@@ -1213,27 +1194,134 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if page_note != "":
 				_note(page_note)
 				page_note = ""
-			for i in Arcade.DRINKS.size():
+			# every item with its photo, its number in the window and its price (1.14.3)
+			_section("음료")
+			var top := _vend_row()
+			for i: int in [0, 4, 1, 5, 2, 3]:  # as they stand in the window
 				var dk: Array = Arcade.DRINKS[i]
-				var bd := _row(_pair(str(dk[1]), "코인 1개" + ("  · 마셔 봤어요" if tried.has(dk[0]) else "")), "drink:%d" % i)
+				var bd := _vend_card(top, "food_" + str(dk[0]), "drink:%d" % i, str(dk[3]), 1, tried.has(dk[0]))
 				if first == null:
 					first = bd
+			_section("과자 · 간식")
+			var low := _vend_row()
+			for id in Arcade.SNACKS:
+				var sn := Food.by_id(str(id))
+				_vend_card(low, str(id), "snack:" + str(id), str(sn.taste), int(sn.price), Food.count(str(id)) > 0)
+			_vend_about(low)
 			_row("닫기", "resume")
 		"reset":
 			_note("뽑은 인형, 코인, 행운 램프가 모두 처음 상태로 돌아가요. 설정은 그대로예요. 지운 기록은 되돌릴 수 없어요.")
 			first = _row("그대로 두기", "back")
 			_row("모두 지우기", "reset_yes", true)
 	menu.visible = true
+	# 무전기 · 비상 방송 are drawn as the equipment itself (1.14.3)
+	var dev := p == "radio" or p == "pa"
+	menu_frame.visible = not dev
+	if dev:
+		gear.open(p)
+	else:
+		gear.close()
 	if keep != "":
-		for c in list.get_children():
-			var bc: Node = c if c is Button else c.find_child("RowButton", true, false)
-			if bc is Button and bc.get_meta("action", "") == keep:
+		for bc in list.find_children("*", "Button", true, false):
+			if bc.get_meta("action", "") == keep:
 				first = bc
 	if first != null:
 		var fb := first
 		(func() -> void:
 			if is_instance_valid(fb) and fb.is_inside_tree():
 				fb.grab_focus()).call_deferred()
+
+
+func _vend_row() -> HBoxContainer:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	list.add_child(hb)
+	return hb
+
+
+## One item of the 간식 자판기 menu: the photo with its yellow number tag, the name, the price.
+func _vend_card(into: HBoxContainer, id: String, action: String, taste: String, price: int, had: bool) -> Button:
+	var nm := str(Food.by_id(id).name)
+	var b := Button.new()
+	b.name = "RowButton"
+	b.custom_minimum_size = Vector2(154, 204)
+	b.set_meta("action", action)
+	b.tooltip_text = ""
+	var off := StyleBoxFlat.new()
+	off.bg_color = Color(AMBER_DIM, 0.07)
+	off.border_color = Color(AMBER_DIM, 0.45)
+	off.set_border_width_all(2)
+	off.set_corner_radius_all(3)
+	var on := off.duplicate() as StyleBoxFlat
+	on.bg_color = Color(AMBER, 0.2)
+	on.border_color = AMBER
+	on.set_border_width_all(3)
+	for sbn in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(sbn, off)
+	b.add_theme_stylebox_override("focus", on)
+	into.add_child(b)
+	var pic := TextureRect.new()
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	pic.position = Vector2(7, 7)
+	pic.size = Vector2(140, 119)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.z_index = 1  # over the screen's scan lines
+	b.add_child(pic)
+	photos.fill(id + "_shelf", pic)
+	var tag := ColorRect.new()
+	tag.color = Color("#f2c53a")
+	tag.position = Vector2(7, 102)
+	tag.size = Vector2(36, 24)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.z_index = 1
+	b.add_child(tag)
+	var put := func(t: String, r: Rect2, f: Font, px: int, c: Color) -> Label:
+		var l := Label.new()
+		l.text = t
+		l.position = r.position
+		l.size = r.size
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_style(l, f, px, c)
+		b.add_child(l)
+		return l
+	(put.call(str(Arcade.SLOT.get(id, "")), Rect2(7, 102, 36, 24), Mk.font_b, 19, Color("#1d2024")) as Label).z_index = 1
+	var name_l: Label = put.call(nm, Rect2(4, 132, 146, 34), Mk.ui, 24, Color(AMBER, 0.8))
+	put.call("코인 %d개" % price, Rect2(4, 166, 146, 30), Mk.ui, 22, Color(AMBER, 0.7))
+	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(func() -> void:
+		name_l.add_theme_color_override("font_color", AMBER)
+		if _vend_info.size() == 3 and is_instance_valid(_vend_info[0]):
+			_vend_info[0].text = nm
+			_vend_info[1].text = taste
+			_vend_info[2].text = "%d번 칸 · 코인 %d개%s" % [int(Arcade.SLOT.get(id, 0)), price, " · 먹어 봤어요" if had else ""])
+	b.focus_exited.connect(func() -> void: name_l.add_theme_color_override("font_color", Color(AMBER, 0.8)))
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		act.emit(action))
+	return b
+
+
+## The words about the chosen item, beside the snacks.
+func _vend_about(into: HBoxContainer) -> void:
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 8)
+	var m := MarginContainer.new()
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.add_theme_constant_override("margin_left", 22)
+	m.add_child(vb)
+	into.add_child(m)
+	_vend_info = []
+	for k in 3:
+		var l := Label.new()
+		_style(l, Mk.ui_b if k == 0 else Mk.ui, [33, 24, 22][k], AMBER if k < 2 else AMBER_DIM)
+		vb.add_child(l)
+		_vend_info.append(l)
 
 
 func show_album(paths: Array, where: String) -> void:

@@ -44,3 +44,15 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    Copyright 2018 The Jua Project Authors
    https://github.com/google/fonts/tree/main/ofl/jua
    전문: assets/fonts/Jua-OFL.txt
+6) 글꼴: 도현 Do Hyeon (SIL Open Font License 1.1)
+   Copyright 2018 The Do Hyeon Project Authors
+   https://github.com/google/fonts/tree/main/ofl/dohyeon
+   전문: assets/fonts/DoHyeon-OFL.txt
+7) 글꼴: 검은고딕 Black Han Sans (SIL Open Font License 1.1)
+   Copyright 2015 The Black Han Sans Project Authors
+   https://github.com/zesstype/Black-Han-Sans
+   전문: assets/fonts/BlackHanSans-OFL.txt
+8) 글꼴: 연성 Yeon Sung (SIL Open Font License 1.1)
+   Copyright 2018 The BM YEONSUNG Project Authors
+   https://github.com/google/fonts/tree/main/ofl/yeonsung
+   전문: assets/fonts/YeonSung-OFL.txt

@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.14.2"
+const VERSION := "1.14.3"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -107,7 +107,7 @@ const PROMPTS := {
 	"prize": [["E"], "경품 교환소"],
 	"punch": [["E"], "펀치 세기 · 코인 1개"],
 	"rhythm": [["E"], "박자 맞추기 · 코인 1개"],
-	"vend": [["E"], "음료 자판기"],
+	"vend": [["E"], "간식 자판기"],
 	"cart": [["E"], "포장마차에서 사 먹기"],
 	"svend": [["E"], "음료 사기"],
 	"su_snack": [["E"], "과자 고르기"],
@@ -115,6 +115,7 @@ const PROMPTS := {
 	"su_case": [["E"], "삼각김밥 고르기"],
 	"su_ramen": [["E"], "컵라면 먹기"],
 	"su_ice": [["E"], "아이스크림 고르기"],
+	"lw_wash": [["E"], "빨래 돌리기"],
 	"todo": [["E"], "오늘의 할 일 보기"],
 	"water": [["E"], "정수기 물 마시기"],
 	"pa": [["E"], "비상 방송 하기"],
@@ -142,7 +143,7 @@ const GATE_MSG := {
 	"up": "도감 %d종! STAFF 상위 키를 받았어요. 2층 문이 열려요",
 	"dev": "도감 %d종! 지하 창고 안쪽 문이 열려요",
 }
-const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목", "super": "골목 슈퍼"}
+const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목", "super": "골목 슈퍼", "laundry": "골목 세탁소"}
 const WEATHER_NAME := {"clear": "맑음", "cloudy": "흐림", "rain": "비", "snow": "눈"}
 const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
 ## Seoul's weather now (no key needed); only fixed coordinates are sent.
@@ -1239,7 +1240,7 @@ static func _short_place(g: Variant) -> String:
 func _outside_changed() -> void:
 	_set_board()
 	if mode != "intro":
-		Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0}.get(area, -80.0))
+		Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0}.get(area, -80.0))
 
 
 # --- modes and camera ------------------------------------------------------------
@@ -1381,6 +1382,7 @@ func _process(dt: float) -> void:
 		if (a as Node3D).visible:
 			pts.append((a as Node3D).global_position)
 	floors.super_door_tick(pts, dt)
+	floors.laundry_tick(pts, dt)
 	var ar := floors.area_of(player.global_position)
 	if ar != area:
 		area = ar
@@ -1876,6 +1878,12 @@ func _use(id: String) -> void:
 		"prize", "vend", "cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice", "todo":
 			Sfx.play("click" if kind != "todo" else "rustle")
 			_pause(kind)
+		"lw_wash":
+			if floors.laundry_wash():
+				Sfx.play("door", -6.0, 0.8)
+				hud.toast_msg("빨래가 돌아가기 시작했어요", 2.5)
+			else:
+				hud.toast_msg("벌써 돌아가고 있어요", 1.6)
 		"punch", "rhythm":
 			_enter_inspect(kind)
 		"water":
@@ -2463,7 +2471,7 @@ func _area_changed() -> void:
 	var nm: String = AREA_NAME.get(area, "")
 	if mode != "machine":
 		hud.menu_sub.text = "골목 뽑기방" + ((" · " + nm) if nm != "" else "")
-	Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0}.get(area, -80.0))
+	Sfx.set_rain(floors.weather == "rain", {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0}.get(area, -80.0))
 	floors.ctrl.set_active(area == "f3")
 	if area == "street":
 		_todo("street")
@@ -2734,6 +2742,9 @@ func _on_act(a: String) -> void:
 		return
 	if a.begins_with("drink:"):
 		arcade.drink(int(a.substr(6)))
+		return
+	if a.begins_with("snack:"):
+		arcade.snack(a.substr(6))
 		return
 	if a.begins_with("eat:"):
 		_eat(a.substr(4))

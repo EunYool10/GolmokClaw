@@ -1,12 +1,12 @@
 ; 골목 뽑기방 설치 프로그램 (NSIS 3, Modern UI 2)
-; makensis -INPUTCHARSET UTF8 -DVERSION=1.14.2 installer\GolmokClaw.nsi
+; makensis -INPUTCHARSET UTF8 -DVERSION=1.14.3 installer\GolmokClaw.nsi
 Unicode true
 !include "MUI2.nsh"
 
 !define APPNAME "골목 뽑기방"
 !define APPID "GolmokClaw"
 !ifndef VERSION
-  !define VERSION "1.14.2"
+  !define VERSION "1.14.3"
 !endif
 !define PUBLISHER "은율"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPID}"
@@ -96,6 +96,9 @@ Section "install"
   !insertmacro InstallFile "..\assets\fonts\Galmuri-OFL.txt" "OFL-갈무리.txt"
   !insertmacro InstallFile "..\assets\fonts\Gaegu-OFL.txt" "OFL-개구.txt"
   !insertmacro InstallFile "..\assets\fonts\Jua-OFL.txt" "OFL-주아.txt"
+  !insertmacro InstallFile "..\assets\fonts\DoHyeon-OFL.txt" "OFL-도현.txt"
+  !insertmacro InstallFile "..\assets\fonts\BlackHanSans-OFL.txt" "OFL-검은고딕.txt"
+  !insertmacro InstallFile "..\assets\fonts\YeonSung-OFL.txt" "OFL-연성.txt"
   DetailPrint "제거 프로그램 생성: $INSTDIR\Uninstall.exe"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
@@ -120,6 +123,9 @@ Section "Uninstall"
   Delete "$INSTDIR\OFL-갈무리.txt"
   Delete "$INSTDIR\OFL-개구.txt"
   Delete "$INSTDIR\OFL-주아.txt"
+  Delete "$INSTDIR\OFL-도현.txt"
+  Delete "$INSTDIR\OFL-검은고딕.txt"
+  Delete "$INSTDIR\OFL-연성.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
