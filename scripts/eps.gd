@@ -8,11 +8,13 @@ extends Node3D
 ## panel. Breaker positions are not saved: every visit starts with everything on.
 
 signal note(msg: String)
+## 발신기가 눌리거나(on) 복구됐다. at: 누른 곳 (FireSys.CABINETS의 번호, -1: EPS실), remote: 상황실에서 원격으로.
+signal pulled(on: bool, at: int, remote: bool)
 ## A circuit that main.gd looks after (1, 2: the 1층 lights) changed.
 signal power(k: int, on: bool)
 
 const CIRCUITS := ["주 차단기", "1층 천장 조명", "1층 스포트 조명", "1층 에어컨", "2층 · 놀이방 조명", "2층 에어컨",
-	"3층 상황실 조명", "CCTV · 영상 벽", "직원 통로 조명", "지하 창고 조명", "예비"]
+	"3층 상황실 조명", "CCTV · 영상 벽", "직원 통로 조명", "지하 창고 조명", "3층 에어컨 · 환풍기"]
 ## Panel geometry, from _panel_guts with ducts: row 0 rail height, main breaker x, first branch x.
 const ROW_Y := 0.27
 const MAIN_X := -0.218
@@ -54,6 +56,25 @@ func build(o: Vector3) -> void:
 	_meter(o)
 	_hydrant(o + Vector3(4.4, 0, 1.86))
 	_valve(o + Vector3(4.1, 0, -0.27))
+
+
+## The breakers that are down (0: the main one).
+func down() -> Array:
+	var out: Array = []
+	for k in on.size():
+		if not bool(on[k]):
+			out.append(k)
+	return out
+
+
+## Puts up every breaker that is down (only those in which, if given): somebody was asked to on the phone.
+func raise(which: Array = []) -> int:
+	var n := 0
+	for k in down():
+		if which.is_empty() or k in which:
+			_flip(k, true, true)
+			n += 1
+	return n
 
 
 func powered(k: int) -> bool:
@@ -164,7 +185,7 @@ func _name(k: int) -> String:
 	return CIRCUITS[0] if k == 0 else "%d번 %s" % [k, CIRCUITS[k]]
 
 
-func _flip(k: int, up: bool) -> void:
+func _flip(k: int, up: bool, quiet := false) -> void:
 	if bool(on[k]) == up:
 		note.emit(_name(k) + (" · 이미 올라가 있어요" if up else " · 이미 내려가 있어요"))
 		return
@@ -176,13 +197,15 @@ func _flip(k: int, up: bool) -> void:
 	if k == 0:
 		for c in range(1, CIRCUITS.size()):
 			_apply(c)
-		note.emit("주 차단기를 " + ("올렸어요. 전기가 다시 들어와요" if up else "내렸어요. 건물 전기가 모두 끊겼어요"))
+		if not quiet:
+			note.emit("주 차단기를 " + ("올렸어요. 전기가 다시 들어와요" if up else "내렸어요. 건물 전기가 모두 끊겼어요"))
 	else:
 		_apply(k)
 		var s := _name(k) + (" 회로를 올렸어요" if up else " 회로를 내렸어요")
 		if up and not bool(on[0]):
 			s += " (주 차단기가 내려가 있어요)"
-		note.emit(s)
+		if not quiet:
+			note.emit(s)
 
 
 func _apply(k: int) -> void:
@@ -205,12 +228,17 @@ func _apply(k: int) -> void:
 			fl.lamp_power("hall", p)
 		9:
 			fl.lamp_power("b1", p)
+		10:
+			if not p:
+				fl.ac_cut(2)
+			if fl.hvac != null:
+				fl.hvac.power_changed()
 
 
 ## How many circuits are drawing power, for the meter.
 func _load() -> int:
 	var n := 0
-	for k in range(1, CIRCUITS.size() - 1):
+	for k in range(1, CIRCUITS.size()):
 		if powered(k):
 			n += 1
 	return n
@@ -310,10 +338,7 @@ func alarm_press(remote := false, at := -1) -> void:
 		tw.tween_property(_btn, "position:z", _btn.position.z + (0.006 if alarm_btn else -0.006), 0.08)
 	Sfx.play("click", 0.0, 0.8)
 	_ring()
-	if remote:
-		note.emit("원격으로 화재 경보를 울렸어요" if alarm_btn else "원격으로 경보를 멈췄어요")
-	else:
-		note.emit("발신기를 눌렀어요. 경종과 사이렌이 울리고 스프링클러가 물을 뿌려요 (다시 누르면 복구돼요)" if alarm_btn else "발신기를 복구했어요")
+	pulled.emit(alarm_btn, alarm_at, remote)
 
 
 func _ring() -> void:

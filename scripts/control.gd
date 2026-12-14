@@ -123,6 +123,7 @@ var _log_t := 20.0
 var _kw: Array = []
 var _temp := 23.4
 var _hum := 45.0
+var _stand_l: Label3D
 var _pa := 0.4
 ## 방송 (1.14.2): until when each zone's speakers are busy, the charger's first radio (gone while you
 ## carry it)
@@ -156,6 +157,7 @@ func build() -> void:
 	_server_tv()
 	_weather_tv()
 	_weather_ctl()
+	_hvac_ctl()
 	_credits_tv()
 	_rack()
 	_machines()
@@ -559,12 +561,28 @@ func set_alarm(on: bool, msg := "") -> void:
 		note.emit("상황실 전광판: " + msg.get_slice("   ", 0))
 
 
+var _hold := false
+
+
+## 화재 때는 상황실 계단 문 두 개가 열린 채로 있다.
+func doors_hold(on: bool) -> void:
+	if on == _hold:
+		return
+	_hold = on
+	for id in _doors:
+		var r: float = _doors[id][1]
+		var tw := create_tween()
+		tw.tween_property(_doors[id][0], "rotation_degrees:y", r + (80.0 if on else 0.0), 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
 ## Opens a stair door, and closes it again once you have gone through.
 func door_go(id: String) -> void:
 	var d: Array = _doors[id]
 	var pv: Node3D = d[0]
 	var r: float = d[1]
 	Sfx.play("door")
+	if _hold:
+		return
 	var tw := create_tween()
 	tw.tween_property(pv, "rotation_degrees:y", r + 80.0, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_interval(1.5)
@@ -712,7 +730,10 @@ func _tick_second() -> void:
 	_kw.append(clampf((float(_kw[-1]) if _kw.size() > 0 else 5.2) + _rng.randf_range(-0.35, 0.35), 3.4, 7.6))
 	if _kw.size() > 40:
 		_kw.pop_front()
-	_temp = clampf(_temp + _rng.randf_range(-0.1, 0.1), 22.6, 24.4)
+	if fl.hvac != null:
+		var hv: Dictionary = fl.hvac.info(2)
+		_temp = float(hv.room)
+		_stand_l.text = ("%d°" % int(hv.set)) if bool(hv.on) else "--"
 	_hum = clampf(_hum + _rng.randf_range(-0.4, 0.4), 41.0, 49.0)
 	_pa = clampf(_pa + _rng.randf_range(-0.2, 0.2), 0.15, 0.75)
 	_log_t -= 1.0
@@ -1015,6 +1036,10 @@ func bms_press(k: String) -> void:
 
 ## 모든 문 열기 · 닫기. 내가 직접 열 수 있는 문만 열고, 내가 서 있는 자리로 닫히는 문은 그대로 둔다.
 func doors_all(open: bool) -> void:
+	if fl.fire_open and not open:
+		Sfx.play("fail", -6.0)
+		note.emit("화재 경보가 울리는 동안에는 문이 닫히지 않아요")
+		return
 	var m: Node = fl.get_parent()
 	var me: Vector3 = (m.get("player") as Node3D).global_position
 	var done := 0
@@ -1227,10 +1252,58 @@ func _weather_ctl() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE)
 
 
+## 1.16.0: 왼쪽 벽, 프린터 위의 냉난방 · 환기 제어기. 세 곳의 에어컨과 네 곳의 환풍기를 여기서 다 켜고 끈다. 벽의 화면은 날씨 제어기처럼
+## Pads 하나가 그리고, 무언가 바뀌었을 때 상황실에 사람이 있으면 다시 그린다.
+func _hvac_ctl() -> void:
+	var at := Vector3(-4.0, 1.6, 0.3)
+	var n := Node3D.new()
+	n.position = P(at)
+	n.rotation_degrees.y = 90.0
+	add_child(n)
+	Mk.soft(n, Vector3(0.66, 0.45, 0.034), Vector3(0, 0, 0.017), Mk.mat(Color("#eeece5"), 0.5), 0.012)
+	Mk.box(n, Vector3(0.618, 0.356, 0.004), Vector3(0, 0.026, 0.0345), Mk.mat(Color("#2a2d30"), 0.45))
+	_hv_vp = SubViewport.new()
+	_hv_vp.size = Vector2i(1064, 610)
+	_hv_vp.disable_3d = true
+	_hv_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_hv_vp)
+	_hv_pd = Pads.new()
+	_hv_pd.wall = true
+	_hv_pd.fl = fl
+	_hv_pd.kind = "hvac"
+	_hv_vp.add_child(_hv_pd)
+	_hv_pd.visible = true
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = _hv_vp.get_texture()
+	_panel_mats.append(m)
+	_screen(n, Vector2(0.602, 0.345), Vector3(0, 0.026, 0.0372), m)
+	Mk.label(n, "냉난방 · 환기", Vector3(-0.2, -0.186, 0.0346), 44, Color("#2a2c2e"), Mk.font_b, 0.0007)
+	Mk.sph(n, 0.004, Vector3(0.28, -0.186, 0.034), Mk.glow(Color("#3ddc84"), 2.0), Vector3.ONE, 8)
+	fl._usable("hvac", Vector3(0.08, 0.48, 0.7), P(at + Vector3(0.05, 0, 0)))
+	_hv_dirty.call_deferred()
+
+
+var _hv_vp: SubViewport
+var _hv_pd: Pads
+var _hv_wait := false
+
+
+func _hv_dirty() -> void:
+	if fl.hvac != null and not fl.hvac.changed.is_connected(_hv_dirty):
+		fl.hvac.changed.connect(_hv_dirty)
+	_hv_wait = true
+
+
 var _wx_pk := ""
 
 
 func _wx_tick(dt: float) -> void:
+	if _hv_wait and (ins or _hv_pd.get_meta("first", true)):
+		_hv_wait = false
+		_hv_pd.set_meta("first", false)
+		_hv_pd.queue_redraw()
+		_hv_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_wx_d -= dt
 	if _wx_d <= 0.0 or fl.wx_at != _wx_seen or fl.wx_pick != _wx_pk:
 		_wx_pk = fl.wx_pick
@@ -1530,9 +1603,7 @@ func _room() -> void:
 		om.light_color = Color(1.0, 0.95, 0.88)
 		add_child(om)
 		_lamps.append(om)
-	# two square exhaust vents (1.14.3)
-	for z in [-1.0, 1.0]:
-		Floors.vent_square(self, P(Vector3(0, 2.99, z)), 0.46)
+	# (the two exhaust fans and the cassette air conditioner in the ceiling: hvac.gd)
 	Mk.cyl(self, 0.055, 0.03, P(Vector3(-2.0, 2.975, 1.0)), white, Vector3.ZERO, -1.0, 24)
 	Mk.sph(self, 0.004, P(Vector3(-1.97, 2.958, 1.0)), Mk.glow(Color("#ff3b30"), 2.0), Vector3.ONE, 6)
 	Mk.cyl(self, 0.1, 0.008, P(Vector3(2.0, 2.985, 1.0)), Mk.tex_mat(Mk.dots(Color("#ececea"), Color("#8b8d90")), 0.6, Vector3(3, 3, 1)), Vector3.ZERO, -1.0, 28)
@@ -1958,7 +2029,8 @@ func _machines() -> void:
 	for k in 8:
 		Mk.box(an, Vector3(0.24, 0.008, 0.024), Vector3(0, 1.05 + k * 0.077, 0.163), Mk.mat(Color("#d6d9db"), 0.4), Vector3(-25, 0, 0))
 	Mk.cyl(an, 0.05, 0.006, Vector3(0, 0.86, 0.151), Mk.mat(Color("#1b1d21"), 0.3), Vector3(90, 0, 0), -1.0, 24)
-	Mk.label(an, "24°", Vector3(0, 0.865, 0.1545), 60, Color("#7fd6ff"), Mk.dot_b, 0.0007).shaded = false
+	_stand_l = Mk.label(an, "24°", Vector3(0, 0.865, 0.1545), 60, Color("#7fd6ff"), Mk.dot_b, 0.0007)
+	_stand_l.shaded = false
 	for k in 6:
 		Mk.box(an, Vector3(0.26, 0.01, 0.004), Vector3(0, 0.2 + k * 0.04, 0.151), Mk.mat(Color("#c9ccce"), 0.5))
 	fl._block(Vector3(0.3, 1.8, 0.36), P(Vector3(3.84, 0.9, -1.27)))
@@ -2114,37 +2186,83 @@ static func _sheet(q: Array, nm: Vector3) -> ArrayMesh:
 	return st.commit()
 
 
-## The CCTV junction box on the street light pole, with its sign and pipes.
+## 가로등 기둥의 분배함과 안내판. 1.16.0: 기둥 앞뒤에 하나씩 있어서 어느 쪽에서 봐도 문과 글씨가 보인다. 글씨는 판에 맞춰
+## 크기를 잡는다 (전에는 문과 판 밖으로 넘쳤다).
 func _pole_box() -> void:
 	var root := Node3D.new()
 	add_child(root)
-	var grey := Mk.mat(Color("#9ea4a8"), 0.5, 0.4)
 	var dk := Mk.mat(Color("#3a3d42"), 0.5, 0.4)
-	var bp := Vector3(0.0, 2.15, 5.47)
-	Mk.box(root, Vector3(0.06, 0.36, 0.05), Vector3(0, 2.15, 5.53), dk)
-	for y in [2.02, 2.28]:
-		Mk.cyl(root, 0.052, 0.022, Vector3(0, y, 5.6), dk, Vector3.ZERO, -1.0, 16)
-	Mk.box(root, Vector3(0.3, 0.42, 0.12), bp, grey)
-	Mk.box(root, Vector3(0.34, 0.022, 0.16), bp + Vector3(0, 0.222, -0.006), grey)
-	for p in [[Vector3(0.27, 0.004, 0.002), Vector3(0, 0.19, -0.061)], [Vector3(0.27, 0.004, 0.002), Vector3(0, -0.19, -0.061)], [Vector3(0.004, 0.38, 0.002), Vector3(-0.135, 0, -0.061)], [Vector3(0.004, 0.38, 0.002), Vector3(0.135, 0, -0.061)]]:
-		Mk.box(root, p[0], bp + p[1], dk)
-	for y in [-0.12, 0.12]:
-		Mk.box(root, Vector3(0.012, 0.05, 0.012), bp + Vector3(-0.152, y, -0.05), dk)
-	Mk.cyl(root, 0.01, 0.012, bp + Vector3(0.11, 0, -0.064), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
-	for k in 4:
-		Mk.box(root, Vector3(0.12, 0.007, 0.006), bp + Vector3(0, -0.15 + k * 0.02, -0.062), dk)
-	var l := Mk.label(root, "CCTV 분배함", bp + Vector3(0, 0.12, -0.0625), 44, Color("#1d1f23"), Mk.font_b, 0.0011)
-	l.rotation_degrees.y = 180.0
-	Mk.box(root, Vector3(0.08, 0.05, 0.002), bp + Vector3(-0.06, 0.03, -0.0615), Mk.mat(Color("#f2c230"), 0.6))
-	var l2 := Mk.label(root, "감전 주의", bp + Vector3(-0.06, 0.03, -0.063), 30, Color("#1d1f23"), Mk.font_b, 0.0007)
-	l2.rotation_degrees.y = 180.0
-	Mk.tube(root, [bp + Vector3(0.1, 0.21, 0.0), Vector3(0.07, 2.5, 5.6), Vector3(0.06, 2.82, 5.6), Vector3(0.0, 2.92, 5.655), Vector3(-0.05, 2.95, 5.64)], 0.011, dk)
+	for s in 2:
+		var n := Node3D.new()
+		n.position = Vector3(0, 0, 5.6)
+		n.rotation_degrees.y = 180.0 if s == 0 else 0.0
+		root.add_child(n)
+		_pole_side(n, s == 0)
+	# bands that hold the two boxes and the two signs together round the pole
+	for y in [2.0, 2.3, 2.6, 2.8]:
+		Mk.cyl(root, 0.052, 0.024, Vector3(0, y, 5.6), dk, Vector3.ZERO, -1.0, 20)
+	# the conduit from the ground, the cable up to the cameras
 	Mk.cyl(root, 0.014, 1.94, Vector3(-0.07, 0.97, 5.5), dk, Vector3.ZERO, -1.0, 10)
-	# the sign that says so
-	Mk.box(root, Vector3(0.3, 0.2, 0.006), Vector3(0, 2.62, 5.548), Mk.mat(Color("#fbfaf6"), 0.5))
-	Mk.box(root, Vector3(0.3, 0.04, 0.007), Vector3(0, 2.7, 5.548), Mk.mat(Color("#c8323d"), 0.5))
-	var s1 := Mk.label(root, "CCTV 촬영 중", Vector3(0, 2.61, 5.5435), 60, Color("#1d1f23"), Mk.font_b, 0.0011)
-	s1.rotation_degrees.y = 180.0
-	var s2 := Mk.label(root, "24시간 녹화", Vector3(0, 2.555, 5.5435), 34, Color("#c8323d"), Mk.font_b, 0.0011)
-	s2.rotation_degrees.y = 180.0
+	Mk.tube(root, [Vector3(0.1, 2.36, 5.48), Vector3(0.1, 2.44, 5.5), Vector3(0.07, 2.5, 5.6), Vector3(0.06, 2.82, 5.6), Vector3(0.0, 2.92, 5.655), Vector3(-0.05, 2.95, 5.64)], 0.011, dk)
 	fl._layer_all(root)
+
+
+## One side of the pole, its front toward local +z: a steel cabinet with its door, and the sign over it.
+func _pole_side(n: Node3D, meter: bool) -> void:
+	var grey := Mk.mat(Color("#a9afb3"), 0.5, 0.35)
+	var lite := Mk.mat(Color("#c4c9cc"), 0.5, 0.3)
+	var dk := Mk.mat(Color("#33363b"), 0.5, 0.3)
+	var chr := Mk.chrome()
+	var b := Vector3(0, 2.15, 0.13)
+	# the cabinet: body, a rain lid that runs out over the door, the door with its gasket line
+	Mk.box(n, Vector3(0.07, 0.34, 0.04), Vector3(0, 2.15, 0.065), dk)
+	Mk.box(n, Vector3(0.34, 0.42, 0.11), b, grey)
+	Mk.box(n, Vector3(0.38, 0.012, 0.16), b + Vector3(0, 0.222, 0.012), lite, Vector3(5, 0, 0))
+	Mk.box(n, Vector3(0.316, 0.396, 0.003), b + Vector3(0, 0, 0.0555), dk)
+	Mk.box(n, Vector3(0.308, 0.388, 0.01), b + Vector3(0, 0, 0.0605), lite)
+	for y in [-0.13, 0.13]:
+		Mk.cyl(n, 0.006, 0.05, b + Vector3(-0.163, y, 0.06), dk, Vector3.ZERO, -1.0, 12)
+	var f := b + Vector3(0, 0, 0.0655)
+	# name plate, warning plate with its triangle, handle with a keyhole, louvres at the bottom
+	Mk.box(n, Vector3(0.26, 0.082, 0.003), f + Vector3(0, 0.126, 0.0015), Mk.mat(Color("#24425f"), 0.5))
+	Loft.text(n, "CCTV · 가로등", f + Vector3(0, 0.1515, 0.0035), 0.2, 0.023, Color("#dbe7f1"), Mk.font_b)
+	Loft.text(n, "분배함", f + Vector3(0, 0.115, 0.0035), 0.2, 0.04, Color.WHITE, Mk.font_b)
+	Mk.box(n, Vector3(0.19, 0.066, 0.003), f + Vector3(-0.03, 0.028, 0.0015), Mk.mat(Color("#f2c230"), 0.6))
+	_warn_tri(n, f + Vector3(-0.092, 0.028, 0.0033), 0.05)
+	Loft.text(n, "감전 주의", f + Vector3(0.0, 0.037, 0.0035), 0.11, 0.032, Color("#1d1f23"), Mk.font_b)
+	Loft.text(n, "열지 마세요", f + Vector3(0.0, 0.012, 0.0035), 0.1, 0.018, Color("#1d1f23"), Mk.font_b)
+	Mk.box(n, Vector3(0.024, 0.09, 0.006), f + Vector3(0.122, 0.02, 0.003), dk)
+	Mk.box(n, Vector3(0.012, 0.06, 0.012), f + Vector3(0.122, 0.03, 0.011), chr)
+	Mk.cyl(n, 0.005, 0.004, f + Vector3(0.122, -0.012, 0.007), chr, Vector3(90, 0, 0), -1.0, 12)
+	for k in 5:
+		Mk.box(n, Vector3(0.16, 0.005, 0.008), f + Vector3(0, -0.145 + k * 0.017, 0.003), dk, Vector3(-28, 0, 0))
+	Loft.text(n, "관리  3층 상황실 · 내선 001", f + Vector3(0, -0.045, 0.001), 0.2, 0.02, Color("#3a3f45"), Mk.font_b)
+	if meter:
+		Mk.sph(n, 0.005, f + Vector3(-0.13, 0.178, 0.001), Mk.glow(Color("#3ddc84"), 2.4), Vector3(1, 1, 0.5), 10)
+	# the sign: a white board in a blue frame held off the pole
+	var g := Vector3(0, 2.7, 0.07)
+	Mk.box(n, Vector3(0.06, 0.2, 0.02), g + Vector3(0, 0, -0.012), dk)
+	Mk.box(n, Vector3(0.46, 0.3, 0.006), g, Mk.mat(Color("#1f4f8f"), 0.45))
+	Mk.box(n, Vector3(0.444, 0.284, 0.002), g + Vector3(0, 0, 0.0035), Mk.mat(Color("#fbfaf6"), 0.5))
+	Mk.box(n, Vector3(0.444, 0.088, 0.002), g + Vector3(0, 0.098, 0.0045), Mk.mat(Color("#1f4f8f"), 0.45))
+	var p := g + Vector3(0, 0, 0.0062)
+	# a little camera
+	Mk.box(n, Vector3(0.052, 0.026, 0.0015), p + Vector3(-0.176, 0.102, 0), Mk.mat(Color.WHITE, 0.5), Vector3(0, 0, -12))
+	Mk.box(n, Vector3(0.012, 0.018, 0.0015), p + Vector3(-0.146, 0.0955, 0), Mk.mat(Color.WHITE, 0.5), Vector3(0, 0, -12))
+	Mk.box(n, Vector3(0.006, 0.03, 0.0015), p + Vector3(-0.19, 0.08, -0.0002), Mk.mat(Color.WHITE, 0.5))
+	Loft.text(n, "CCTV 촬영 중", p + Vector3(0.032, 0.098, 0.0004), 0.31, 0.062, Color.WHITE, Mk.font_b)
+	Loft.text(n, "24시간 녹화", p + Vector3(0, 0.018, 0), 0.34, 0.058, Color("#c8323d"), Mk.font_b)
+	Loft.text(n, "사고 예방 · 시설 안전", p + Vector3(0, -0.044, 0), 0.34, 0.034, Color("#1d1f23"), Mk.font_b)
+	Mk.box(n, Vector3(0.38, 0.0016, 0.001), p + Vector3(0, -0.072, 0), Mk.mat(Color("#c5ccd3"), 0.6))
+	Loft.text(n, "관리  골목 뽑기방 3층 상황실 (내선 001)", p + Vector3(0, -0.102, 0), 0.38, 0.026, Color("#4a525b"), Mk.font_b)
+
+
+## 노란 바탕에 검은 번개가 든 세모.
+func _warn_tri(n: Node3D, at: Vector3, w: float) -> void:
+	var h := w * 0.88
+	var tri := func(k: float) -> PackedVector2Array: return PackedVector2Array([Vector2(-w / 2.0, -h * 0.34) * k, Vector2(w / 2.0, -h * 0.34) * k, Vector2(0, h * 0.66) * k])
+	Mk.part(n, Goods.extrude(tri.call(1.0), 0.0006), at, Mk.mat(Color("#1d1f23"), 0.6))
+	Mk.part(n, Goods.extrude(tri.call(0.8), 0.0006), at + Vector3(0, 0, 0.0004), Mk.mat(Color("#f2c230"), 0.6))
+	for q in [[Vector3(0.0018, 0.0085, 0.0009), 24.0], [Vector3(-0.0018, -0.0025, 0.0009), 24.0]]:
+		Mk.box(n, Vector3(0.0042, 0.013, 0.0006), at + (q[0] as Vector3) * (w / 0.05), Mk.mat(Color("#1d1f23"), 0.6), Vector3(0, 0, -float(q[1])))
+

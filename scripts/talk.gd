@@ -1,0 +1,707 @@
+class_name Talk
+extends RefCounted
+## 1.16.0: 근무 중인 사람과 하는 통화. 같은 말에도 대답이 여러 가지이고(방금 한 대답은 바로 다시 하지 않는다), 상황실과 EPS실에는
+## 전기 · 에어컨 · 환풍기를 부탁할 수 있고, 메모지에 직접 적은 말도 알아듣는다. 걸려 오는 전화도 여기서 고른다. 소리는 모두
+## assets/voice에 녹음해 둔 것 (tel_*)이고, 적은 말에는 뜻이 가장 가까운 녹음으로 답한다.
+
+const SFX := ["", "_b", "_c", "_d"]
+const HI := [["네, 3층 상황실입니다.", "여보세요, 3층 상황실이에요."], ["네, 1층 가게입니다.", "여보세요, 1층 가게예요."], ["네, 2층 홀입니다.", "여보세요, 2층 홀이에요."],
+	["네, 지하 창고입니다.", "여보세요, 지하 창고예요."], ["네, EPS실입니다.", "여보세요, EPS실이에요."]]
+const OK := [["네, 카메라로 보고 있는데 이상 없어요.", "화면 전부 확인했어요. 조용해요.", "네, 방금 한 바퀴 돌려 봤는데 괜찮아요."],
+	["네, 조용하고 이상 없어요.", "네, 기계도 다 잘 돌아가고 있어요.", "네, 바닥도 깨끗하고 문제없어요."],
+	["네, 2층도 이상 없어요.", "네, 놀이방 기계도 모두 괜찮아요.", "네, 여기는 아주 평화로워요."],
+	["네, 창고도 이상 없어요.", "네, 상자도 그대로 잘 있어요.", "네, 조금 서늘하지만 괜찮아요."],
+	["네, 전기 설비 모두 정상이에요.", "네, 전압도 안정적이에요.", "네, 소방 밸브도 이상 없어요."]]
+const DOING := [["카메라 화면을 하나씩 돌려 보고 있어요.", "순찰 일지를 쓰고 있었어요.", "커피 한 잔 타서 자리에 앉은 참이에요.", "녹화된 화면을 정리하고 있어요."],
+	["동전 교환기에 동전을 채우고 있어요.", "뽑기 기계 유리를 닦고 있어요.", "떨어진 인형을 다시 세워 놓고 있어요.", "바닥을 쓸고 있었어요."],
+	["쉼터 자판기를 채우고 있어요.", "놀이방 의자를 제자리에 놓고 있어요.", "사진 부스를 닦고 있어요.", "창밖을 잠깐 보고 있었어요."],
+	["인형 상자를 정리하고 있어요.", "새로 온 상자에 이름표를 붙이고 있어요.", "선반 먼지를 털고 있어요.", "상자 수를 세고 있었어요. 어디까지 셌더라."],
+	["차단기를 하나씩 점검하고 있어요.", "계량기 숫자를 적고 있어요.", "전선 정리를 하고 있어요.", "소화전 안을 점검하고 있었어요."]]
+const ACK := ["네, 확인했어요. 고마워요.", "네, 알겠어요. 다행이네요.", "네, 그렇게 적어 둘게요."]
+const COME := ["네, 지금 바로 갈게요.", "네, 하던 것만 마치고 바로 갈게요.", "알겠어요. 조금만 기다려 주세요."]
+const BYE := ["네, 수고하세요.", "네, 고생하세요. 또 전화 주세요.", "네, 들어가세요."]
+const FIRE := "지금 화재 경보가 울리고 있어요. 어서 확인해 주세요!"
+const BLIND := "여기서는 밖이 안 보여요. 1층에 물어봐 주세요."
+const SKY := {"clear": ["밖은 맑아요. 걷기 좋은 날씨예요.", "구름 한 점 없이 맑아요."], "few": ["구름이 조금 있지만 맑은 편이에요.", "구름 사이로 하늘이 잘 보여요."],
+	"cloudy": ["하늘이 잔뜩 흐려요.", "구름이 하늘을 다 덮었어요."], "wind": ["바람이 꽤 세게 불어요. 낙엽이 날려요.", "간판이 흔들릴 만큼 바람이 세요."],
+	"fog": ["안개가 껴서 골목 끝이 잘 안 보여요.", "안개가 자욱해요. 천천히 다니세요."], "dust": ["황사가 심해요. 나갈 때 마스크 쓰세요.", "하늘이 누렇게 보여요. 황사예요."],
+	"drizzle": ["이슬비가 조금씩 내려요.", "가랑비가 내려요. 모자만 써도 될 것 같아요."], "rain": ["비가 와요. 우산 챙기세요.", "빗소리 들리시죠? 꽤 많이 와요."],
+	"storm": ["천둥 번개가 쳐요. 밖에 나가지 마세요.", "방금 번개가 쳤어요. 안에 계세요."], "sleet": ["진눈깨비가 내려요. 길이 질척거려요.", "비랑 눈이 섞여서 내려요."],
+	"snow": ["눈이 와요. 길이 하얘졌어요.", "눈이 소복소복 쌓이고 있어요."], "blizzard": ["눈보라가 쳐요. 앞이 잘 안 보여요.", "눈보라 때문에 골목이 하얗게만 보여요."]}
+## 부탁에 하는 대답 (상황실 0, EPS실 4)
+const RQ := {"rq": "네, 말씀하세요.", "acq": "네, 어떻게 해 드릴까요?", "pwfix": "차단기가 내려가 있네요. 지금 올려 드릴게요.", "pwok": "차단기는 모두 올라가 있어요. 전기는 정상이에요.",
+	"on": "네, 에어컨을 켜 드릴게요.", "off": "네, 에어컨을 꺼 드릴게요.", "cool": "네, 온도를 내려 드릴게요.", "warm": "네, 온도를 올려 드릴게요.", "mode": "네, 운전 모드를 바꿔 드릴게요.",
+	"fan": "네, 바람 세기를 바꿔 드릴게요.", "lim": "지금이 끝이에요. 더는 안 돼요.", "was": "에어컨이 꺼져 있네요. 켜고 맞춰 드릴게요.", "brk": "에어컨 차단기가 내려가 있네요. 올리고 켜 드릴게요.",
+	"von": "네, 환풍기를 켜 드릴게요.", "voff": "네, 환풍기를 꺼 드릴게요.", "set": "네, 말씀하신 온도로 맞춰 드릴게요."}
+## 적은 말에 하는 대답 (누구나)
+const CHAT := {"huh": "잘 못 들었어요. 한 번만 다시 말씀해 주시겠어요?", "huh_b": "음, 무슨 말씀인지 잘 모르겠어요. 조금 쉽게 말해 주세요.", "thx": "별말씀을요. 언제든 전화 주세요.",
+	"hello": "네, 안녕하세요. 무슨 일이세요?", "meal": "네, 맛있게 먹었어요. 식사하셨어요?", "tired": "조금 피곤하지만 괜찮아요. 걱정해 줘서 고마워요.", "joke": "농담도 잘하시네요. 덕분에 웃었어요.",
+	"bored": "저도 심심했는데 전화 잘하셨어요.", "tip": "집게를 인형 한가운데보다 조금 앞에 맞춰 보세요.", "coin": "코인은 1층 동전 교환기에서 받을 수 있어요.", "food": "밖에 포장마차와 골목 슈퍼가 있어요. 뭐라도 드세요.",
+	"memo": "네, 메모에 적어 드릴게요.", "hurt": "많이 다치셨어요? 구급상자를 들고 바로 갈게요.", "lost": "분실물은 1층 카운터에서 보관하고 있어요.", "scared": "무서워하지 마세요. 전화 끊지 않고 있을게요.",
+	"rude": "고운 말로 부탁드려요.", "no": "네, 알겠어요. 괜찮아요.", "love": "저도 통화해서 즐거웠어요.", "lit": "전기가 다시 들어왔어요. 고마워요!"}
+const REF := "그건 상황실이나 EPS실에서 할 수 있어요. 그쪽으로 전화해 주세요."
+const AF := {"oops": "다행이에요. 경보는 제가 끌게요.", "real": "바로 119에 신고할게요. 어서 밖으로 나가세요!", "drill": "네, 훈련이군요. 안내에 따라 천천히 움직여 주세요.", "look": "네, 확인하면 다시 알려 주세요. 조심하세요."}
+## 화재 경보 때: 누른 곳의 전화로 (0 1층, 1 2층, 2 상황실에서 눌렀을 때 1층이, 3 지하, 4 EPS실)
+const ALARM := ["상황실입니다. 방금 1층 발신기가 눌렸어요. 무슨 일이에요?", "상황실입니다. 방금 2층 발신기가 눌렸어요. 무슨 일이에요?", "1층입니다. 상황실 발신기가 눌렸다고 나와요. 무슨 일이에요?",
+	"상황실입니다. 방금 지하 창고 발신기가 눌렸어요. 무슨 일이에요?", "상황실입니다. 방금 EPS실 발신기가 눌렸어요. 무슨 일이에요?"]
+## 전기가 나갔을 때 (거는 곳)
+const OUT := ["상황실입니다. 건물 전기가 꺼져 있어요. 차단기를 확인해 주시겠어요?", "1층인데요, 전기가 꺼져 있어요. 차단기를 올려 주시겠어요?", "2층인데요, 여기 전기가 꺼져 있어요. 차단기를 올려 주시겠어요?",
+	"지하 창고예요. 전기가 꺼져서 아무것도 안 보여요. 차단기를 올려 주시겠어요?", "EPS실입니다. 그쪽 전기가 꺼져 있네요. 차단기를 올려 드릴까요?"]
+## 어느 차단기가 내려가면 누가 거는지
+const OUT_FROM := [0, 1, 1, 1, 2, 2, 0, 0, 3, 3, 0]
+## 걸려 오는 전화: [받는 곳들, 거는 곳, 녹음, 말, 부탁]
+const CALLS := [
+	[[1, 2, 3, 4], 0, "tel_call_0", "상황실입니다. 그쪽은 이상 없나요?", []],
+	[[0], 1, "tel_call_1", "1층입니다. 지금 손님이 없어서 조용하네요. 위에는 어때요?", []],
+	[[0, 4], 1, "tel_in_0", "1층인데요, 가게 안이 조금 더워요. 에어컨 온도를 내려 주시겠어요?", ["cool", 0]],
+	[[0, 4], 1, "tel_in_1", "1층입니다. 손님들이 조금 춥다고 하세요. 온도를 올려 주시겠어요?", ["warm", 0]],
+	[[0], 1, "tel_in_2", "1층입니다. 지금 밖에 날씨가 어떤지 봐 주시겠어요?", ["sky"]],
+	[[0, 4], 1, "tel_in_3", "1층입니다. 떡볶이 냄새가 가게까지 들어와요. 환풍기를 세게 돌려 주시겠어요?", ["vent", 0, 2]],
+	[[0, 4], 2, "tel_in_4", "2층입니다. 놀이방이 더워요. 2층 에어컨을 켜 주시겠어요?", ["on", 1]],
+	[[0, 4], 2, "tel_in_5", "2층인데요, 이제 아무도 없어요. 에어컨은 꺼 주셔도 돼요.", ["off", 1]],
+	[[0], 2, "tel_in_6", "2층입니다. 자판기를 다 채웠어요. 이제 1층으로 내려갈게요.", []],
+	[[0, 4], 3, "tel_in_7", "지하 창고입니다. 먼지가 많아요. 환풍기를 세게 돌려 주시겠어요?", ["vent", 3, 2]],
+	[[0], 3, "tel_in_8", "지하 창고입니다. 새 인형 상자가 들어왔어요. 정리하고 다시 연락할게요.", []],
+	[[0], 4, "tel_in_9", "EPS실입니다. 차단기 점검을 마쳤어요. 모두 정상이에요.", []],
+	[[0], 4, "tel_in_10", "EPS실입니다. 전압이 잠깐 흔들렸어요. 카메라 화면은 잘 나오나요?", ["say", "네, 화면은 모두 잘 나와요"]],
+	[[4], 0, "tel_in_11", "상황실입니다. 화면이 잠깐 깜빡였어요. 내려간 차단기가 있는지 봐 주시겠어요?", ["power"]],
+	[[4], 0, "tel_in_12", "상황실입니다. 계량기 숫자 좀 읽어 주시겠어요?", ["meter"]],
+	[[0, 4], 1, "tel_in_13", "1층입니다. 조명이 조금 어두운 것 같아요. 전기는 괜찮은가요?", ["power"]],
+	[[4], 2, "tel_in_14", "2층입니다. 에어컨이 안 켜져요. 차단기를 확인하고 켜 주시겠어요?", ["on", 1]],
+	[[0, 4], 3, "tel_in_15", "지하 창고입니다. 환풍기가 안 도는 것 같아요. 켜 주시겠어요?", ["vent", 3, 1]],
+	[[0, 4], 3, "tel_in_16", "지하 창고입니다. 소화전 앞을 치워 뒀어요. 나중에 한 번 봐 주세요.", []],
+]
+
+var t: Tel
+## main · rq (부탁) · ac (zone) · vent · fire · out
+var menu := "main"
+var zone := 0
+var ask: Array = []
+var _last := {}
+var _recent: Array = []
+var _rng := RandomNumberGenerator.new()
+
+
+func _init(tel: Tel) -> void:
+	t = tel
+	_rng.randomize()
+
+
+func _hv() -> Hvac:
+	return t.fl.hvac
+
+
+func _eps() -> EpsRoom:
+	return t.fl.eps
+
+
+## 상황실과 EPS실만 설비를 만질 수 있다.
+func can() -> bool:
+	return t.other == 0 or t.other == 4
+
+
+func begin(m := "main", a: Array = []) -> void:
+	menu = m
+	ask = a
+
+
+# --- 대답 고르기 -------------------------------------------------------------------------------------
+
+## One of several ways to say it, never the one said last. → [clip, words]
+func vary(base: String, words: Array) -> Array:
+	var i := _rng.randi_range(0, words.size() - 1)
+	if words.size() > 1 and int(_last.get(base, -1)) == i:
+		i = (i + 1 + _rng.randi_range(0, words.size() - 2)) % words.size()
+	_last[base] = i
+	return [base + str(SFX[i]), words[i]]
+
+
+func hi(k: int) -> Array:
+	return vary("tel_hi_%d" % k, HI[k])
+
+
+func _chat(nm: String) -> void:
+	t.answer("tel_c_%s_%d" % [nm, t.other], CHAT[nm])
+
+
+func _rq(nm: String, job := Callable()) -> void:
+	t.answer("tel_rq_%s_%d" % [nm, t.other], RQ[nm], false, job)
+
+
+func _ack(job := Callable()) -> void:
+	var v := vary("tel_ack_%d" % t.other, ACK)
+	t.answer(v[0], v[1], false, job)
+
+
+## The six old lines.
+func line(i: int) -> void:
+	var k := t.other
+	var v: Array = []
+	match i:
+		0:
+			v = ["tel_fire_%d" % k, FIRE] if t.fl.fire.ringing else vary("tel_ok_%d" % k, OK[k])
+		1:
+			v = vary("tel_ack_%d" % k, ACK)
+		2:
+			v = vary("tel_do_%d" % k, DOING[k])
+		3:
+			var w: String = t.fl.weather if SKY.has(t.fl.weather) else "clear"
+			v = vary("tel_wx_%s_%d" % [w, k], SKY[w]) if k <= 1 else ["tel_blind_%d" % k, BLIND]
+		4:
+			v = vary("tel_come_%d" % k, COME)
+		5:
+			v = vary("tel_bye_%d" % k, BYE)
+	t.answer(v[0], v[1], i == 5)
+
+
+# --- 고를 수 있는 말 ----------------------------------------------------------------------------------
+
+## What you can say now: [말, 더 고를 것이 있는지, 하면 일어나는 일]
+func options() -> Array:
+	var o: Array = []
+	match menu:
+		"rq":
+			o.append(["전기가 나갔어요. 올려 주세요", false, _power])
+			for z in 3:
+				o.append(["%s 에어컨" % Hvac.ZN[z], true, _open_ac.bind(z)])
+			o.append(["환풍기", true, _open_vent])
+			if _eps().alarm_btn:
+				o.append(["화재 경보를 꺼 주세요", false, _alarm_off])
+			o.append(["아니에요, 괜찮아요", false, _back.bind("main")])
+		"ac":
+			var d: Dictionary = _hv().info(zone)
+			o.append(["에어컨을 꺼 주세요" if bool(d.on) else "에어컨을 켜 주세요", false, _ac.bind("off" if bool(d.on) else "on", 0)])
+			o.append(["더워요. 온도를 내려 주세요", false, _ac.bind("cool", 0)])
+			o.append(["추워요. 온도를 올려 주세요", false, _ac.bind("warm", 0)])
+			for m in [0, 1, 2]:
+				if not bool(d.on) or int(d.mode) != m:
+					o.append(["%s으로 바꿔 주세요" % Floors.AC_MODES[m], false, _ac.bind("mode", m)])
+			o.append(["바람을 약하게 해 주세요" if int(d.fan) >= 2 else "바람을 세게 해 주세요", false, _ac.bind("fan", 0 if int(d.fan) >= 2 else 2)])
+			if o.size() < 8:
+				o.append(["다른 부탁이 있어요", false, _back.bind("rq")])
+		"vent":
+			o.append(["환풍기를 모두 세게 돌려 주세요", false, _vent.bind(-1, 2)])
+			for k in 4:
+				var fast: bool = int(_hv().vent[k]) == 2 and _hv().powered()
+				o.append(["%s %s" % [Hvac.VN[k], "약하게" if fast else "세게"], false, _vent.bind(k, 1 if fast else 2)])
+			o.append(["모두 꺼 주세요", false, _vent.bind(-1, 0)])
+			o.append(["다른 부탁이 있어요", false, _back.bind("rq")])
+		"fire":
+			o.append(["실수로 눌렀어요", false, _fire.bind("oops")])
+			o.append(["진짜 불이 났어요!", false, _fire.bind("real")])
+			o.append(["대피 훈련이에요", false, _fire.bind("drill")])
+			o.append(["지금 확인하고 있어요", false, _fire.bind("look")])
+		"out":
+			if t.other == 4:
+				o.append(["네, 올려 주세요", false, _out_yes])
+				o.append(["아니요, 제가 가서 볼게요", false, _refuse])
+			else:
+				o.append(["네, 지금 올려 드릴게요" if t.me == 0 or t.me == 4 else "EPS실에 올려 달라고 할게요", false, _out_yes])
+				o.append(["조금만 기다려 주세요", false, _refuse])
+			o.append(["잠깐 일부러 껐어요", false, _out_meant])
+		_:
+			if not ask.is_empty():
+				o.append([_ask_label(), false, _ask_do])
+				if not (ask[0] in ["sky", "meter", "say"]):
+					o.append(["지금은 어려워요", false, _refuse])
+			for i in Tel.LINES.size():
+				if i == 1 and not ask.is_empty():
+					continue
+				o.append([Tel.LINES[i], false, line.bind(i)])
+			if can() and o.size() < 8:
+				o.append(["부탁할 게 있어요", true, _open_rq])
+	return o
+
+
+func pick(i: int) -> void:
+	var o := options()
+	if i < 0 or i >= o.size():
+		return
+	t.log.append([1, o[i][0]])
+	(o[i][2] as Callable).call()
+
+
+func _open_rq() -> void:
+	menu = "rq"
+	_rq("rq")
+
+
+func _open_ac(z: int) -> void:
+	menu = "ac"
+	zone = z
+	_rq("acq")
+
+
+func _open_vent() -> void:
+	menu = "vent"
+	_rq("acq")
+
+
+func _back(m: String) -> void:
+	menu = m
+	if m == "main":
+		_chat("no")
+	else:
+		_rq("rq")
+
+
+func _refuse() -> void:
+	ask = []
+	menu = "main"
+	_chat("no")
+
+
+# --- 부탁 --------------------------------------------------------------------------------------------
+
+func _power() -> void:
+	if _eps().down().is_empty():
+		_rq("pwok")
+	else:
+		_rq("pwfix", _raise)
+
+
+func _raise() -> String:
+	var d := _eps().down()
+	_eps().raise()
+	if d.size() == 1:
+		return "차단기를 올렸어요 · %s" % EpsRoom.CIRCUITS[d[0]]
+	return "차단기 %d개를 올렸어요" % d.size() if d.size() > 1 else ""
+
+
+func _ac_note(z: int) -> String:
+	var d: Dictionary = _hv().info(z)
+	if not bool(d.on):
+		return "%s 에어컨 끔" % Hvac.ZN[z]
+	return "%s 에어컨 · %s %d° · 바람 %s" % [Hvac.ZN[z], Floors.AC_MODES[int(d.mode)], int(d.set), Hvac.BLOW[int(d.fan)]]
+
+
+## what: on · off · cool · warm · mode · fan · set
+func _ac(what: String, v: int) -> void:
+	var z := zone
+	var d: Dictionary = _hv().info(z)
+	var nm := what
+	if what != "off" and not bool(d.pw):
+		nm = "brk"
+	elif what in ["cool", "warm", "fan", "set"] and not bool(d.on):
+		nm = "was"
+	elif (what == "cool" and int(d.set) <= 18 and int(d.mode) == 0) or (what == "warm" and int(d.set) >= 30 and int(d.mode) == 1):
+		_rq("lim")
+		return
+	_rq(nm, _ac_job.bind(z, what, v))
+
+
+func _ac_job(z: int, what: String, v: int) -> String:
+	var h := _hv()
+	if what == "off":
+		h.ac_do(z, "off")
+		return _ac_note(z)
+	if not bool(h.info(z).pw):
+		_eps().raise([0, Floors.AC_BREAKER[z]])
+	h.ac_do(z, "on")
+	var d: Dictionary = h.info(z)
+	match what:
+		"cool":
+			# two degrees down, and below what the room is now, or nobody would feel it
+			h.ac_do(z, "mode", 0)
+			h.ac_do(z, "set", mini(int(d.set) - 2, floori(float(d.room)) - 2))
+		"warm":
+			h.ac_do(z, "mode", 1)
+			h.ac_do(z, "set", maxi(int(d.set) + 2, ceili(float(d.room)) + 2))
+		"mode":
+			h.ac_do(z, "mode", v)
+		"fan":
+			h.ac_do(z, "fan", v)
+		"set":
+			if int(d.mode) > 1:
+				h.ac_do(z, "mode", 0 if v < float(d.room) else 1)
+			h.ac_do(z, "set", v)
+	return _ac_note(z)
+
+
+func _vent(k: int, s: int) -> void:
+	if s > 0 and not _hv().powered():
+		_rq("brk", _vent_job.bind(k, s))
+	else:
+		_rq("von" if s > 0 else "voff", _vent_job.bind(k, s))
+
+
+func _vent_job(k: int, s: int) -> String:
+	if not _hv().powered():
+		_eps().raise([0, 10])
+	_hv().vent_do(k, s)
+	return "%s 환풍기 %s" % ["모든" if k < 0 else str(Hvac.VN[k]), Hvac.SPEED[s]]
+
+
+func _alarm_job() -> String:
+	if _eps().alarm_btn:
+		_eps().alarm_press(true)
+	return "화재 경보를 껐어요"
+
+
+func _alarm_off() -> void:
+	menu = "main"
+	if t.other <= 1:
+		t.answer("tel_af_oops_%d" % t.other, AF.oops, false, _alarm_job)
+	else:
+		_ack(_alarm_job)
+
+
+# --- 걸려 온 전화 --------------------------------------------------------------------------------------
+
+func _ask_label() -> String:
+	match str(ask[0]):
+		"cool":
+			return "네, 온도를 내려 드릴게요"
+		"warm":
+			return "네, 온도를 올려 드릴게요"
+		"on":
+			return "네, 에어컨을 켜 드릴게요"
+		"off":
+			return "네, 에어컨을 꺼 드릴게요"
+		"vent":
+			return "네, 세게 돌려 드릴게요" if int(ask[2]) == 2 else "네, 켜 드릴게요"
+		"sky":
+			return str(SKY.get(t.fl.weather, SKY.clear)[0])
+		"power":
+			return "내려간 차단기가 있네요. 올릴게요" if not _eps().down().is_empty() else "차단기는 모두 올라가 있어요"
+		"meter":
+			return "지금 %.1f kWh예요" % _eps().kwh
+		"say":
+			return str(ask[1])
+	return "네, 알겠어요"
+
+
+func _ask_do() -> void:
+	var a := ask
+	ask = []
+	var job := Callable()
+	match str(a[0]):
+		"cool", "warm", "on", "off":
+			job = _ac_job.bind(int(a[1]), str(a[0]), 0)
+		"vent":
+			job = _vent_job.bind(int(a[1]), int(a[2]))
+		"power":
+			if not _eps().down().is_empty():
+				job = _raise
+	# the thing is done first, then they answer
+	if job.is_valid():
+		t.log.append([2, job.call()])
+	_ack()
+
+
+func _fire(how: String) -> void:
+	menu = "main"
+	var job := Callable()
+	if how == "oops" and _eps().alarm_btn:
+		job = _alarm_job
+	t.answer("tel_af_%s_%d" % [how, clampi(t.other, 0, 1)], AF[how], false, job)
+
+
+func _out_yes() -> void:
+	menu = "main"
+	if t.other == 4:
+		_rq("pwfix", _raise)
+		return
+	t.log.append([2, _raise()])
+	_chat("lit")
+
+
+func _out_meant() -> void:
+	menu = "main"
+	t.out_calls = 9
+	_chat("no")
+
+
+## A call for the phone k that makes sense now: an index into CALLS, -1 when there is none.
+func next_call(k: int) -> int:
+	var fit: Array = []
+	for i in CALLS.size():
+		var c: Array = CALLS[i]
+		if not (k in c[0]) or int(c[1]) == k or i in _recent:
+			continue
+		var a: Array = c[4]
+		if not a.is_empty():
+			match str(a[0]):
+				"on":
+					if bool(_hv().info(int(a[1])).on):
+						continue
+				"off":
+					if not bool(_hv().info(int(a[1])).on):
+						continue
+				"cool":
+					if float(_hv().info(0).room) < 21.0:
+						continue
+				"warm":
+					if float(_hv().info(0).room) > 25.0:
+						continue
+				"vent":
+					if _hv()._run(int(a[1])) >= int(a[2]):
+						continue
+		fit.append(i)
+	if fit.is_empty():
+		_recent.clear()
+		return -1
+	var r: int = fit[_rng.randi_range(0, fit.size() - 1)]
+	_recent.append(r)
+	if _recent.size() > 5:
+		_recent.pop_front()
+	return r
+
+
+# --- 적은 말 알아듣기 ------------------------------------------------------------------------------------
+
+static func _has(s: String, words: String) -> bool:
+	for w in words.split("|"):
+		if w in s:
+			return true
+	return false
+
+
+static func flat(s: String) -> String:
+	var o := ""
+	for c in s.to_lower():
+		if not (c in " .,!~?'\"·…-:;()[]"):
+			o += c
+	return o
+
+
+## A temperature in the words: 24도, 이십사 도. 0: none.
+static func degrees(s: String) -> int:
+	var m := RegEx.create_from_string("(\\d{2})도").search(s)
+	if m != null:
+		return int(m.get_string(1))
+	var tens := {"삼십": 30, "서른": 30, "이십": 20, "스물": 20, "십": 10}
+	var ones := ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"]
+	for tn in tens:
+		for i in range(9, -1, -1):
+			if str(tn) + str(ones[i]) + "도" in s:
+				return int(tens[tn]) + i
+	return 0
+
+
+## 0 1층, 1 2층, 2 3층, 3 지하, -1 전체, -2 말하지 않음
+static func place(s: String) -> int:
+	if _has(s, "전체|모든|모두|전부|건물|다꺼|다켜|다돌"):
+		return -1
+	if _has(s, "1층|일층|매장|가게|아래층"):
+		return 0
+	if _has(s, "2층|이층|놀이방|쉼터"):
+		return 1
+	if _has(s, "3층|삼층|상황실"):
+		return 2
+	if _has(s, "지하|창고|eps"):
+		return 3
+	return -2
+
+
+## Somebody wrote a line of their own: find what it is about and answer it.
+func understand(text: String) -> void:
+	var s := flat(text)
+	var q := "?" in text or _has(s, "나요|까요|인가")
+	t.log.append([1, text])
+	if _reply_to(s):
+		return
+	if _has(s, "바보|멍청|닥쳐|시발|씨발|병신|새끼|미친|ㅅㅂ|ㅂㅅ|존나|죽어") or s in ["꺼져", "꺼져라", "시끄러", "시끄러워"]:
+		_chat("rude")
+		return
+	if _has(s, "다쳤|아파|아프|피가나|구급|넘어졌"):
+		_chat("hurt")
+		return
+	if _has(s, "경보|사이렌|발신기|스프링클러|스프링쿨러") and _has(s, "꺼|끄|멈|복구|실수|잘못|시끄"):
+		if not _eps().alarm_btn:
+			line(0)
+		else:
+			_alarm_off()
+		return
+	if _has(s, "불이났|불났|불이야|불이나고|불나고|화재|연기가|119"):
+		if _has(s, "훈련|연습") and t.other <= 1:
+			_fire("drill")
+		else:
+			t.answer("tel_af_real_%d" % t.other, AF.real)
+		return
+	if _has(s, "날씨|비와|비오|비가|눈와|눈오|눈이와|우산|밖은|밖에어때|바깥"):
+		line(3)
+		return
+	if _things(s):
+		return
+	if _has(s, "몇시|시간|시계|며칠|날짜|요일|계량기|전력|몇키로|몇킬로"):
+		_read_out(s)
+		return
+	for e in [["scared", "무서|무섭|귀신|떨려"], ["lost", "분실|잃어|잃었|두고왔|놓고왔|놓고간"], ["meal", "밥먹었|밥은|식사|점심|저녁먹|아침먹|밥드"], ["food", "배고|배가고|먹을|간식|떡볶이|어묵|라면|목말|음료|마실"],
+			["tip", "어떻게뽑|안뽑|못뽑|뽑는|뽑기|집게|요령|잡는법|팁|비결|인형"], ["coin", "코인|동전|돈이"], ["thx", "고마|감사|땡큐|고맙"], ["tired", "피곤|힘들|졸려|졸리|쉬어"], ["bored", "심심|놀아|지루"],
+			["love", "좋아해|좋아요|사랑|보고싶|재밌|재미있|즐거|친구"], ["joke", "ㅋㅋ|ㅎㅎ|하하|농담|개그|웃"]]:
+		if _has(s, e[1]):
+			_chat(e[0])
+			return
+	if _has(s, "뭐해|뭐하|뭘하|무엇을|모해"):
+		line(2)
+	elif _has(s, "누구|어디예요|어디세요|거기어디"):
+		var h := hi(t.other)
+		t.answer(h[0], h[1])
+	elif _has(s, "와주|와줘|와봐|이리와|올라와|내려와|여기로|도와"):
+		line(4)
+	elif _has(s, "수고|끊을|끊어|바이|들어가|나중에|다음에|안녕히|잘있어"):
+		line(5)
+	elif _has(s, "부탁|해줄수|해주실"):
+		if can():
+			_open_rq()
+		else:
+			t.answer("tel_c_ref_%d" % t.other, REF)
+	elif _has(s, "안녕|여보세요|하이|반가|헬로"):
+		_chat("hello")
+	elif _has(s, "이상|괜찮|별일|문제|어때|잘지내|잘있"):
+		line(0 if q or _has(s, "어때|잘") else 1)
+	elif _has(s, "아니|됐어|아냐|취소"):
+		_chat("no")
+	elif _has(s, "네|응|예|알겠|확인|그래|좋아|오케이|ok"):
+		line(1)
+	else:
+		_chat("huh" if _rng.randf() < 0.5 else "huh_b")
+
+
+## An answer to what they called for: true when the words were one.
+func _reply_to(s: String) -> bool:
+	if menu == "fire":
+		for e in [["oops", "실수|잘못|장난|아무일"], ["drill", "훈련|연습"], ["look", "확인|보고있|가볼|모르"], ["real", "불|연기|진짜|타고"]]:
+			if _has(s, e[1]):
+				_fire(e[0])
+				return true
+	elif menu == "out":
+		if _has(s, "일부러|제가껐|내가껐"):
+			_out_meant()
+			return true
+		if _has(s, "올려|올릴|네|응|예|부탁|알겠|그래|해주"):
+			_out_yes()
+			return true
+		if _has(s, "아니|나중|기다|괜찮"):
+			_refuse()
+			return true
+	elif not ask.is_empty() and menu == "main":
+		if _has(s, "안돼|안되|어려|못해|나중|싫|바빠"):
+			_refuse()
+			return true
+		var topic: String = {"cool": "내려|내릴|낮", "warm": "올려|올릴|높", "on": "켜|켤|틀", "off": "꺼|끌|끄", "vent": "돌려|돌릴|켜|켤|세게", "power": "차단기|정상|괜찮|올", "sky": "맑|흐|비|눈|바람|안개|황사",
+			"meter": "kwh|킬로", "say": "나와|괜찮|잘"}.get(str(ask[0]), "~")
+		if _has(s, topic) or s in ["네", "예", "응", "넵", "넹"] or _has(s, "알겠|그럴게|해드릴|바로할|해줄"):
+			_ask_do()
+			return true
+	return false
+
+
+## Electricity, air conditioners, fans: true when the words were about them.
+func _things(s: String) -> bool:
+	var dark := _has(s, "전기|정전|차단기|두꺼비집|불이안|불꺼졌|불이꺼|불켜|불좀|불이나갔|어두|조명|전등|캄캄|깜깜")
+	var cond := _has(s, "에어컨|온도|냉방|난방|송풍|제습|더워|더운|덥|추워|추운|춥|시원|따뜻|바람") or degrees(s) >= 10
+	var air := _has(s, "환풍|환기|공기|냄새|먼지|답답") and not "에어컨" in s
+	if not (dark or cond or air):
+		return false
+	if not can():
+		t.answer("tel_c_ref_%d" % t.other, REF)
+		return true
+	var z := place(s)
+	if dark and not air and not "에어컨" in s:
+		menu = "rq"
+		_power()
+		return true
+	if z == -2:
+		z = [2, 0, 1, 3, 3][clampi(t.me, 0, 4)]
+	if air:
+		menu = "vent"
+		var sp := 1 if _has(s, "약하|약으로|줄여") else (2 if _has(s, "세게|강|최대|냄새|먼지|답답|올려") else 1)
+		if _has(s, "꺼|끄|멈|중지") and not _has(s, "꺼져|꺼졌"):
+			sp = 0
+		elif sp == 1 and z >= 0 and _hv()._run(z) == 1 and not _has(s, "약"):
+			sp = 2
+		_vent(z, sp)
+	elif z == 3:
+		# no air conditioner down there: the fan then
+		menu = "vent"
+		_vent(3, 2)
+	elif z == -1:
+		_ac_all(s)
+	else:
+		menu = "ac"
+		zone = z
+		_ac_words(s)
+	return true
+
+
+## 시각 · 날짜 · 계량기: the number goes on the memo.
+func _read_out(s: String) -> void:
+	var d := Time.get_datetime_dict_from_system()
+	var note := "지금 %02d시 %02d분" % [d.hour, d.minute]
+	if _has(s, "계량|전력|킬로|키로"):
+		note = "계량기 %.1f kWh" % _eps().kwh
+	elif _has(s, "며칠|날짜|요일"):
+		note = "오늘은 %d월 %d일 %s요일" % [d.month, d.day, Floors.WEEK[d.weekday]]
+	t.answer("tel_c_memo_%d" % t.other, CHAT.memo, false, func() -> String: return note)
+
+
+func _ac_words(s: String) -> void:
+	var n := degrees(s)
+	if _has(s, "몇도|온도는|온도가|온도어때") and n == 0 and not _has(s, "내려|올려|낮|높"):
+		var note := "%s 지금 %.1f°" % [Hvac.ZN[zone], snappedf(float(_hv().info(zone).room), 0.5)]
+		t.answer("tel_c_memo_%d" % t.other, CHAT.memo, false, func() -> String: return note)
+	elif n > 0:
+		if n < 18 or n > 30:
+			_rq("lim")
+		else:
+			_ac("set", n)
+	elif _has(s, "꺼|끄|멈|중지") and not _has(s, "꺼져|꺼졌"):
+		_ac("off", 0)
+	elif _has(s, "난방|히터"):
+		_ac("mode", 1)
+	elif "송풍" in s:
+		_ac("mode", 2)
+	elif _has(s, "제습|습해|꿉꿉"):
+		_ac("mode", 3)
+	elif "바람" in s:
+		_ac("fan", 0 if _has(s, "약|줄|살살") else (3 if "자동" in s else 2))
+	elif _has(s, "더워|더운|덥|시원|내려|낮|줄여"):
+		_ac("cool", 0)
+	elif _has(s, "추워|추운|춥|따뜻|올려|높"):
+		_ac("warm", 0)
+	elif "냉방" in s:
+		_ac("mode", 0)
+	elif _has(s, "켜|틀|꺼져|꺼졌|돌려"):
+		_ac("on", 0)
+	else:
+		_rq("acq")
+
+
+## 건물 전체.
+func _ac_all(s: String) -> void:
+	menu = "rq"
+	var n := degrees(s)
+	var what := "on"
+	var v := 0
+	if _has(s, "꺼|끄|멈") and not _has(s, "꺼져|꺼졌"):
+		what = "off"
+	elif n >= 18 and n <= 30:
+		what = "set"
+		v = n
+	elif _has(s, "난방|히터"):
+		what = "mode"
+		v = 1
+	elif "송풍" in s:
+		what = "mode"
+		v = 2
+	elif "제습" in s:
+		what = "mode"
+		v = 3
+	elif "냉방" in s:
+		what = "mode"
+	elif _has(s, "더워|덥|시원|내려|낮"):
+		what = "cool"
+	elif _has(s, "추워|춥|따뜻|올려|높"):
+		what = "warm"
+	_rq(what, _all_job.bind(what, v))
+
+
+func _all_job(what: String, v: int) -> String:
+	for z in 3:
+		_ac_job(z, what, v)
+	if what == "off":
+		return "에어컨 세 곳 모두 끔"
+	var d: Dictionary = _hv().info(0)
+	return "에어컨 세 곳 모두 · %s %d°" % [Floors.AC_MODES[int(d.mode)], int(d.set)]

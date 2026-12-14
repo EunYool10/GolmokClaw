@@ -3,7 +3,8 @@ extends Gear
 ## 1.15: two more pieces of equipment you use by hand, drawn like the radio and the announcement desk
 ## (gear.gd). "tel": the wall phone taken off the hook, with the number card or, during a call, the
 ## memo of what was said; "wxctl": the weather controller on the 상황실 wall. The controller's screen
-## on the wall itself is one of these too (wall = true).
+## on the wall itself is one of these too (wall = true). 1.16.0: "hvac", the panel for every air conditioner
+## and exhaust fan, and a line on the memo where you write what you want to say.
 
 const PAPER := Color("#f6f2e6")
 const RULE := Color("#cfd9df")
@@ -13,12 +14,23 @@ const SCR := Rect2(268, 116, 1064, 610)
 ## Set on the one in the wall: draws only the controller's screen, for this shop.
 var wall := false
 var fl: Floors
+## 화살표로 고르고 있는 칸 (hvac), 통화 중에 글을 쓰는 칸
+var _cur := ""
+var _edit: LineEdit
 
 
 func open(k: String) -> void:
 	super(k)
+	_cur = ""
 	if k == "wxctl":
 		sel = maxi(0, Wx.KINDS.find(_floors().weather))
+
+
+func close() -> void:
+	super()
+	if _edit != null:
+		_edit.visible = false
+		_edit.release_focus()
 
 
 func _floors() -> Floors:
@@ -36,15 +48,23 @@ func _process(dt: float) -> void:
 	_down_t = maxf(0.0, _down_t - dt)
 	if kind == "tel" or _down_t > 0.0 or fmod(_t, 0.25) < dt:
 		queue_redraw()
+	if _edit != null and _edit.visible and not (kind == "tel" and _tel().st == "talk" and _tel().peer == 0):
+		_edit.visible = false
+		_edit.release_focus()
 
 
 func _press(id: String) -> void:
 	_down = id
 	_down_t = 0.14
 	if id == "close":
-		if kind == "wxctl":
+		if kind != "tel":
 			Sfx.play("click")
 		hud.act.emit("resume")
+	elif id.begins_with("ac:") or id.begins_with("v:"):
+		_cur = id
+		_floors().hvac.press(id)
+	elif id == "send":
+		_send_words()
 	elif id.begins_with("wx:"):
 		sel = int(id.substr(3))
 		Sfx.play("click")
@@ -70,6 +90,36 @@ func _move(d: int) -> void:
 		queue_redraw()
 
 
+## hvac: the nearest button that way.
+func _step(d: Vector2) -> void:
+	var from := Rect2()
+	for h in _hits:
+		if str(h[0]) == _cur:
+			from = h[1]
+	var best := ""
+	var bd := 1e9
+	for h in _hits:
+		var id := str(h[0])
+		if id == _cur or id == "close":
+			continue
+		if _cur == "":
+			best = id
+			break
+		var v: Vector2 = (h[1] as Rect2).get_center() - from.get_center()
+		var along := v.dot(d)
+		var off := absf(v.dot(Vector2(d.y, d.x)))
+		if along < 12.0 or off > along * 2.5 + 30.0:
+			continue
+		var cost := along + off * 2.2
+		if cost < bd:
+			bd = cost
+			best = id
+	if best != "":
+		_cur = best
+		Sfx.play("tick", -8.0)
+		queue_redraw()
+
+
 func _input(e: InputEvent) -> void:
 	if wall or not is_visible_in_tree() or not e.is_pressed() or e is InputEventMouse or e is InputEventScreenTouch:
 		return
@@ -90,6 +140,25 @@ func _input(e: InputEvent) -> void:
 			_press("real")
 		else:
 			used = false
+	elif kind == "hvac":
+		if e.is_action_pressed("ui_left", true):
+			_step(Vector2.LEFT)
+		elif e.is_action_pressed("ui_right", true):
+			_step(Vector2.RIGHT)
+		elif e.is_action_pressed("ui_up", true):
+			_step(Vector2.UP)
+		elif e.is_action_pressed("ui_down", true):
+			_step(Vector2.DOWN)
+		elif e.is_action_pressed("ui_accept") and _cur != "" and (not e.is_echo() or ":step:" in _cur):
+			_press(_cur)
+		else:
+			used = false
+	elif _edit != null and _edit.visible and _edit.has_focus():
+		# while a line is being written every key belongs to it, but Esc puts the pen down first
+		if key == KEY_ESCAPE or e.is_action_pressed("menu") and not (e is InputEventKey):
+			_edit.release_focus()
+		else:
+			used = false
 	else:
 		var t := _tel()
 		var num := -1
@@ -103,8 +172,10 @@ func _input(e: InputEvent) -> void:
 			_press(("say:%d" % (num - 1)) if t.st == "talk" else ("k:%d" % num))
 		elif key == KEY_BACKSPACE and t.st == "dial":
 			t.erase()
-		elif key == KEY_M and t.st == "talk":
+		elif key == KEY_M and t.st == "talk" and t.peer > 0:
 			_press("mic")
+		elif (key == KEY_ENTER or key == KEY_KP_ENTER or key == KEY_T) and t.st == "talk" and t.peer == 0 and _edit != null and not e.is_echo():
+			_edit.grab_focus()
 		else:
 			used = false
 	if used:
@@ -116,9 +187,14 @@ func _draw() -> void:
 	if wall:
 		_xf = Transform2D(0.0, -SCR.position)
 		draw_set_transform_matrix(_xf)
-		_wx_screen()
+		if kind == "hvac":
+			_hv_screen()
+		else:
+			_wx_screen()
 	elif kind == "wxctl":
 		_draw_wx()
+	elif kind == "hvac":
+		_draw_hv()
 	elif kind == "tel":
 		_draw_tel()
 
@@ -176,6 +252,114 @@ func _wx_screen() -> void:
 		Wx.icon(self, r.position + Vector2(78.5, 74), 45.0, k, day, Color("#e3eefb") if on else Color.WHITE)
 		_tx(r.position + Vector2(78.5, 154), Wx.title(k), Mk.font_b, 23, BLUE if on else ink, 1)
 		_hit(id, r)
+
+
+# --- 냉난방 · 환기 -----------------------------------------------------------------------------------
+
+func _draw_hv() -> void:
+	_frame()
+	_rr(Rect2(226, 76, 1148, 764), Color("#c9c6bd"), 30, 0, Color.BLACK, 30)
+	_rr(Rect2(226, 72, 1148, 762), Color("#eeece5"), 30, 2, Color("#d7d4cb"))
+	_rr(SCR.grow(10), Color("#2a2d30"), 12)
+	_hv_screen()
+	_tx(Vector2(280, 784), "냉난방 · 환기", Mk.font_b, 28, INK)
+	_tx(Vector2(456, 786), "골목 뽑기방 3층 상황실", Mk.font_b, 18, Color("#77756c"))
+	draw_circle(Vector2(1130, 785), 6.0, Color("#2fa860"))
+	_tx(Vector2(1146, 786), "전원", Mk.font_b, 17, Color("#55544e"))
+	_key("close", Rect2(1214, 760, 112, 50), "닫기", Color("#3c3f42"), Color("#f1f2f0"), 20)
+	if not Save.mobile():
+		_tx(Vector2(880, 786), "방향키 고르기    Enter 누르기    Esc 닫기", Mk.font_b, 16, Color("#8b897f"), 1)
+
+
+## One button of the panel's screen.
+func _hb(id: String, r: Rect2, s: String, on: bool, live := true, px := 20) -> void:
+	var c := BLUE if on and live else (Color("#aab4bd") if on else (Color("#e9eef4") if _hover == id else Color.WHITE))
+	if _is_down(id):
+		c = c.darkened(0.08)
+	var pick := id == _cur and not wall
+	_rr(r, c, 6, 4 if pick else 2, Color("#e08a1e") if pick else (c if on else Color("#c3ccd4")))
+	_tx(r.get_center(), s, Mk.font_b, px, Color.WHITE if on else (Color("#1b242c") if live else Color("#97a1aa")), 1)
+	_hit(id, r)
+
+
+## The panel's own screen: a table of the three air conditioners with a row for all of them on top, the four
+## exhaust fans under it.
+func _hv_screen() -> void:
+	draw_rect(SCR, Color("#fafaf8"))
+	var hv := _floors().hvac
+	if hv == null:
+		return
+	var ink := Color("#1b242c")
+	var muted := Color("#6d7780")
+	var rule := Color("#dfe3e6")
+	var x0 := SCR.position.x
+	var y0 := SCR.position.y
+	for c in [[24, "에어컨", 0], [200, "지금 온도", 1], [294, "전원", 1], [470, "운전 모드", 1], [698, "희망 온도", 1], [921, "바람", 1]]:
+		_tx(Vector2(x0 + float(c[0]), y0 + 26), str(c[1]), Mk.font_b, 18, muted, int(c[2]))
+	draw_line(Vector2(x0 + 18, y0 + 48), Vector2(SCR.end.x - 18, y0 + 48), Color("#aeb8c0"), 2.0)
+	var info: Array = [hv.info(0), hv.info(1), hv.info(2)]
+	for i in 4:
+		var z := i - 1
+		var y := y0 + 88.0 + i * 78.0
+		var d: Dictionary = info[maxi(z, 0)]
+		var same := func(k: String) -> bool: return info[0][k] == info[1][k] and info[1][k] == info[2][k]
+		var pw := true
+		var on := false
+		if z < 0:
+			pw = bool(info[0].pw) or bool(info[1].pw) or bool(info[2].pw)
+			on = hv.any_on()
+		else:
+			pw = bool(d.pw)
+			on = bool(d.on)
+		if z < 0:
+			draw_rect(Rect2(x0 + 12, y - 36, SCR.size.x - 24, 72), Color("#eef2f5"))
+		_tx(Vector2(x0 + 24, y), "전체" if z < 0 else Hvac.ZN[z], Mk.font_b, 23, ink if pw else muted)
+		if z < 0:
+			_tx(Vector2(x0 + 200, y), "한 번에", Mk.font_b, 18, muted, 1)
+		else:
+			_tx(Vector2(x0 + 200, y), "%.1f°" % snappedf(float(d.room), 0.5), Mk.font_b, 25, ink if pw else muted, 1)
+		if not pw:
+			_tx(Vector2(x0 + 258, y), "차단기가 내려가 있어요. EPS실에서 올리면 다시 켤 수 있어요", Mk.font_b, 20, Color("#b23a30"))
+		else:
+			_hb("ac:%d:toggle" % z, Rect2(x0 + 252, y - 25, 84, 50), "켜짐" if on else "꺼짐", on)
+			for k in 4:
+				_hb("ac:%d:mode:%d" % [z, k], Rect2(x0 + 354 + k * 59, y - 25, 55, 50), Floors.AC_MODES[k], (z >= 0 or bool(same.call("mode"))) and int(d.mode) == k, on, 19)
+			_hb("ac:%d:step:-1" % z, Rect2(x0 + 608, y - 25, 50, 50), "−", false, on, 28)
+			_hb("ac:%d:step:1" % z, Rect2(x0 + 738, y - 25, 50, 50), "+", false, on, 28)
+			_tx(Vector2(x0 + 698, y), ("%d°" % int(d.set)) if z >= 0 or bool(same.call("set")) else "제각각", Mk.font_b, 28 if z >= 0 or bool(same.call("set")) else 18, (BLUE if on else muted), 1)
+			for k in 4:
+				_hb("ac:%d:fan:%d" % [z, k], Rect2(x0 + 806 + k * 59, y - 25, 55, 50), Hvac.BLOW[k], (z >= 0 or bool(same.call("fan"))) and int(d.fan) == k, on, 19)
+		if i > 0 and i < 3:
+			draw_line(Vector2(x0 + 18, y + 39), Vector2(SCR.end.x - 18, y + 39), rule, 1.5)
+	var vy := y0 + 388.0
+	draw_line(Vector2(x0 + 18, vy - 26), Vector2(SCR.end.x - 18, vy - 26), Color("#aeb8c0"), 2.0)
+	_tx(Vector2(x0 + 24, vy + 6), "환풍기", Mk.font_b, 23, ink)
+	var pv := hv.powered()
+	if pv:
+		_tx(Vector2(x0 + 804, vy + 6), "한 번에", Mk.font_b, 18, muted, 2)
+		for s in 3:
+			_hb("v:-1:%d" % s, Rect2(x0 + 820 + s * 75, vy - 16, 70, 44), Hvac.SPEED[s], hv.vent.count(s) == 4, true, 19)
+	else:
+		_tx(Vector2(x0 + 112, vy + 7), "차단기가 내려가 있어요. EPS실에서 올리면 다시 돌아요", Mk.font_b, 20, Color("#b23a30"))
+	for k in 4:
+		var r := Rect2(x0 + 20 + k * 258, vy + 46, 250, 158)
+		draw_rect(r, Color.WHITE)
+		draw_rect(r, Color("#d5dbe0"), false, 2.0)
+		_tx(r.position + Vector2(16, 26), Hvac.VN[k], Mk.font_b, 21, ink)
+		# a little fan that turns while the real one does
+		var c := r.position + Vector2(216, 32)
+		var run := hv._run(k)
+		draw_arc(c, 19.0, 0, TAU, 32, Color("#aeb8c0"), 2.0, true)
+		for b in 5:
+			var a := TAU * b / 5.0 + (_t * (2.0 + run * 3.0) if run > 0 and not wall else 0.3)
+			draw_colored_polygon(PackedVector2Array([c + Vector2.from_angle(a) * 4.0, c + Vector2.from_angle(a - 0.28) * 15.0, c + Vector2.from_angle(a + 0.38) * 15.0]), Color("#2f9a62") if run > 0 else Color("#b5bec6"))
+		var ppm := float(hv.co2[k])
+		var w := Hvac.air_word(ppm)
+		var wc: Color = {"좋음": Color("#2f8f5b"), "보통": Color("#a87412"), "나쁨": Color("#b23a30")}[w]
+		_tx(r.position + Vector2(16, 62), "공기 %s" % w, Mk.font_b, 19, wc)
+		_tx(r.position + Vector2(16, 86), "이산화탄소 %d ppm" % (int(ppm / 10.0) * 10), Mk.font_b, 16, muted)
+		for s in 3:
+			_hb("v:%d:%d" % [k, s], Rect2(r.position + Vector2(12 + s * 76, 102), Vector2(72, 44)), Hvac.SPEED[s], int(hv.vent[k]) == s, pv, 19)
 
 
 # --- 내선 전화 -----------------------------------------------------------------------------------------
@@ -320,12 +504,13 @@ func _memo(t: Tel, mob: bool) -> void:
 	for k in 9:
 		var ly := -h / 2.0 + 88.0 + k * 33.0
 		draw_line(Vector2(-w / 2.0 + 24, ly), Vector2(w / 2.0 - 24, ly), RULE, 1.5)
+	# 0 the other, 1 you, 2 what was done about it
 	var rows: Array = []
 	for k in range(t.log.size() - 1, -1, -1):
 		var en: Array = t.log[k]
 		var ls := _wrap_px(str(en[1]), Mk.font_b, 21, w - 160.0)
 		for j in range(ls.size() - 1, -1, -1):
-			rows.append([ls[j], bool(en[0]), j == 0, k == t.log.size() - 1])
+			rows.append([ls[j], int(en[0]), j == 0, k >= t.log.size() - 2])
 		if rows.size() >= 8:
 			break
 	rows = rows.slice(0, 8)
@@ -333,23 +518,33 @@ func _memo(t: Tel, mob: bool) -> void:
 	for k in rows.size():
 		var rw: Array = rows[k]
 		var y := -h / 2.0 + 105.0 + k * 33.0
-		var col := Color("#1f5f9c") if bool(rw[1]) else INK
+		var side := int(rw[1])
+		var col: Color = [INK, Color("#1f5f9c"), Color("#2a7d4c")][side]
 		if bool(rw[2]):
-			_tx(Vector2(x0, y), "나" if bool(rw[1]) else "상대", Mk.font_b, 18, Color(col, 0.75))
+			_tx(Vector2(x0, y), ["상대", "나", "처리"][side], Mk.font_b, 18, Color(col, 0.75))
 		_tx(Vector2(x0 + 62, y), str(rw[0]), Mk.font_b, 21, Color(col, 1.0 if bool(rw[3]) else 0.72))
 	if t.log.is_empty():
 		_tx(Vector2(x0, -h / 2.0 + 105), "연결됐어요", Mk.font_b, 21, Color("#8b8678"))
 	var wait: bool = t.peer == 0 and (not t._reply.is_empty() or t._say.playing)
-	for i in Tel.LINES.size():
-		var y := -h / 2.0 + 396.0 + i * 46.0
+	var ops := t.options()
+	var room := 268.0 if t.peer == 0 else 282.0
+	var step := minf(46.0, room / maxf(ops.size(), 1.0))
+	var px := 24 if step > 40.0 else 21
+	for i in ops.size():
+		var y := -h / 2.0 + 396.0 + i * step
 		var id := "say:%d" % i
 		if _hover == id and not wait:
-			draw_rect(Rect2(-w / 2.0 + 22, y - 22, w - 44, 44), Color(0, 0, 0, 0.06))
+			draw_rect(Rect2(-w / 2.0 + 22, y - step * 0.48, w - 44, step * 0.96), Color(0, 0, 0, 0.06))
 		var c := Color(INK, 0.4) if wait else INK
-		draw_arc(Vector2(x0 + 16, y), 15.0, 0, TAU, 28, c, 2.0, true)
-		_tx(Vector2(x0 + 16, y), str(i + 1), Mk.font_b, 18, c, 1)
-		_tx(Vector2(x0 + 48, y), str(Tel.LINES[i]), Mk.font_b, 24, c)
-		_hit(id, Rect2(-w / 2.0 + 20, y - 23, w - 40, 46))
+		var cr := minf(15.0, step * 0.42)
+		draw_arc(Vector2(x0 + 16, y), cr, 0, TAU, 28, c, 2.0, true)
+		_tx(Vector2(x0 + 16, y), str(i + 1), Mk.font_b, 18 if cr > 14.0 else 16, c, 1)
+		var aw := _tx(Vector2(x0 + 48, y), str(ops[i][0]), Mk.font_b, px, c)
+		if bool(ops[i][1]):
+			# it leads to more to pick from
+			var ax := x0 + 48 + aw + 12.0
+			draw_polyline(PackedVector2Array([Vector2(ax, y - 6), Vector2(ax + 7, y), Vector2(ax, y + 6)]), c, 2.2, true)
+		_hit(id, Rect2(-w / 2.0 + 20, y - step / 2.0, w - 40, step))
 	var fy := h / 2.0 - 32.0
 	if t.peer > 0:
 		var mr := Rect2(x0 - 4, fy - 24, w - 60, 46)
@@ -357,4 +552,53 @@ func _memo(t: Tel, mob: bool) -> void:
 		_tx(mr.get_center(), "마이크로 말하는 중 · 눌러서 끄기" if t.mic else "마이크로 직접 말하기", Mk.font_b, 20, Color.WHITE, 1)
 		_hit("mic", mr)
 	else:
-		_tx(Vector2(x0, fy), "말할 것을 눌러 주세요" if mob else "숫자 1~6 말하기      Esc 끊기", Mk.font_b, 18, Color("#8b8678"))
+		var er := Rect2(x0 - 6, h / 2.0 - 92.0, w - 148.0, 48)
+		_place_edit(er, wait)
+		var sr := Rect2(er.end.x + 8, er.position.y, 84, 48)
+		_rr(sr, Color("#8e9aa3") if wait else (Color("#33688f") if _hover == "send" else Color("#2b5a80")), 6)
+		_tx(sr.get_center(), "말하기", Mk.font_b, 20, Color.WHITE, 1)
+		_hit("send", sr)
+		_tx(Vector2(x0 - 4, h / 2.0 - 22.0), "고르거나, 하고 싶은 말을 직접 적어 보세요" if mob else ("Enter 말하기      Esc 그만 쓰기" if _edit.has_focus() else "숫자로 고르기      Enter 직접 적기      Esc 끊기"), Mk.font_b, 17, Color("#8b8678"))
+
+
+## The line on the memo where you write: a real text field, laid over the paper.
+func _place_edit(r: Rect2, wait: bool) -> void:
+	if _edit == null:
+		_edit = LineEdit.new()
+		_edit.max_length = 60
+		_edit.context_menu_enabled = false
+		_edit.caret_blink = true
+		_edit.placeholder_text = "직접 적어서 말하기"
+		_edit.add_theme_font_override("font", Mk.font_b)
+		_edit.add_theme_color_override("font_color", Color("#1f5f9c"))
+		_edit.add_theme_color_override("font_placeholder_color", Color("#9b9585"))
+		_edit.add_theme_color_override("caret_color", Color("#1f5f9c"))
+		for st in ["normal", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("#fffdf6")
+			sb.set_corner_radius_all(6)
+			sb.set_border_width_all(2)
+			sb.border_color = Color("#2b5a80") if st == "focus" else Color("#b9b29d")
+			sb.content_margin_left = 12
+			sb.content_margin_right = 10
+			_edit.add_theme_stylebox_override(st, sb)
+		add_child(_edit)
+		_edit.text_submitted.connect(func(_s: String) -> void: _send_words())
+	var s := _xf.get_scale().x
+	_edit.visible = true
+	_edit.add_theme_font_size_override("font_size", 22)
+	_edit.scale = Vector2(s, s)
+	_edit.position = _xf * r.position
+	_edit.size = r.size
+	_edit.modulate.a = 0.6 if wait else 1.0
+
+
+func _send_words() -> void:
+	if _edit == null:
+		return
+	if _tel().type_in(_edit.text):
+		_edit.text = ""
+	if Save.mobile():
+		_edit.release_focus()
+	else:
+		_edit.grab_focus()

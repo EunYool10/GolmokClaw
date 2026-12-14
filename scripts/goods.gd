@@ -569,6 +569,8 @@ static func _dosirak(n: Node3D, c1: Color, back: bool) -> void:
 
 # --- baking -------------------------------------------------------------------------------
 
+## Called with every base just before its products are baked into one mesh (the tests measure them here).
+static var before_bake := Callable()
 static var _tint: Dictionary = {}
 static var _vc: Dictionary = {}
 
@@ -577,6 +579,8 @@ static var _vc: Dictionary = {}
 ## vertices, so a shop full of brands draws as a few surfaces (plastic, metal, see-through film)
 ## instead of one per colour. The products' own nodes are freed.
 static func bake_into(base: Node3D) -> MeshInstance3D:
+	if before_bake.is_valid():
+		before_bake.call(base)
 	var items: Array = []
 	var done: Array = []
 	_find(base, Transform3D.IDENTITY, items, done, false)

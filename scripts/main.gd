@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.15.0"
+const VERSION := "1.16.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -39,6 +39,7 @@ const VIEWS := {
 	"badges": [Vector3(38.45, 1.45, -5.62), Vector3(37.43, 1.42, -5.62)],
 	"figures": [Vector3(41.75, 1.25, -7.0), Vector3(41.75, 1.05, -8.17)],
 	"ac2": [Vector3(42.25, 1.53, 1.05), Vector3(42.6, 1.53, 1.05)],
+	"ac3": [Vector3(76.25, 1.53, 3.15), Vector3(76.25, 1.53, 3.5)],
 	"cctv": [Vector3(80.0, 1.24, 0.12), Vector3(80.0, 1.16, -0.85)],
 	# the other four desks in 상황실 (chair eye → their monitors)
 	"seat_a": [Vector3(78.215, 1.24, 0.249), Vector3(78.383, 1.12, -0.706)],
@@ -50,7 +51,7 @@ const VIEWS := {
 	"eps_panel": [Vector3(-35.5, 1.62, 1.22), Vector3(-34.9, 1.62, 1.22)],
 }
 ## Field of view for the close looks that need more than the default 50°.
-const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "seat_d": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
+const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "ac3": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "seat_d": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
@@ -72,6 +73,7 @@ const PROMPTS := {
 	"sw_dev": [["E"], "방 불 켜고 끄기"],
 	"sw_f3": [["E"], "상황실 불 켜고 끄기"],
 	"ac2": [["E"], "에어컨 조작기"],
+	"ac3": [["E"], "에어컨 조작기"],
 	"cctv": [["E"], "관제 콘솔 앉기"],
 	"f3_up": [["E"], "3층 상황실로 올라가기"],
 	"f3_down": [["E"], "2층으로 내려가기"],
@@ -124,6 +126,7 @@ const PROMPTS := {
 	"radio": [["E"], "무전기 들기"],
 	"tel": [["E"], "내선 전화 쓰기"],
 	"wxctl": [["E"], "날씨 제어기 쓰기"],
+	"hvac": [["E"], "냉난방 · 환기 제어기 쓰기"],
 	"sofa": [["E"], "소파에 앉아 쉬기"],
 	"badges": [["E"], "배지 판 보기"],
 	"figures": [["E"], "피규어 진열장 보기"],
@@ -313,6 +316,7 @@ func _ready() -> void:
 	floors.ctrl.note.connect(func(m: String) -> void: hud.toast_msg(m, 2.5))
 	floors.eps.note.connect(func(m: String) -> void: hud.toast_msg(m, 2.5))
 	floors.eps.power.connect(func(k: int, _on: bool) -> void: _apply_light(k - 1))
+	floors.eps.pulled.connect(_on_pulled)
 	_frame_load()
 	_build_player()
 	_build_blockers()
@@ -1696,7 +1700,7 @@ func _keys() -> Array:
 				return floors.eps.keys(pad_mode)
 			if inspect == "bms":
 				return floors.ctrl.bms_keys(pad_mode)
-			if inspect in ["ac", "ac2"]:
+			if inspect in ["ac", "ac2", "ac3"]:
 				return [[["A"] if pad_mode else ["E"], "전원", "ac_power"], [["↑", "↓"], "온도", ""], [["←", "→"], "운전 모드", ""], [["Y"] if pad_mode else ["C"], "바람", "ac_fan"], [["LB"] if pad_mode else ["Space"], "스윙", "ac_swing"], [["RB"] if pad_mode else ["F"], "예약", "ac_timer"], bk]
 			if inspect == "room":
 				return [[["←", "↑", "↓", "→"], "자리 고르기", ""], [["A"] if pad_mode else ["E"], "인형 놓기", "detail"], bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
@@ -1739,7 +1743,7 @@ func _touch_buttons() -> Array:
 				return floors.eps.touch_buttons()
 			if inspect == "bms":
 				return floors.ctrl.bms_touch()
-			if inspect in ["ac", "ac2"]:
+			if inspect in ["ac", "ac2", "ac3"]:
 				return [["ac_power", "전원"], ["ac_up", "온도 +"], ["ac_down", "온도 -"], ["ac_mode", "모드"], ["ac_fan", "바람"], ["ac_swing", "스윙"], ["ac_timer", "예약"], ["back", "돌아가기"]]
 			if inspect == "room":
 				return [["detail", "놓기"], ["back", "돌아가기"]]
@@ -1799,7 +1803,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		"inspect":
 			if arcade.input(e):
 				return
-			if inspect in ["ac", "ac2"] and _ac_key(e):
+			if inspect in ["ac", "ac2", "ac3"] and _ac_key(e):
 				return
 			if inspect == "cctv" and floors.ctrl.input(e):
 				return
@@ -1993,6 +1997,9 @@ func _use(id: String) -> void:
 		"ac2":
 			floors.ac_zone_set(1)
 			_enter_inspect("ac2")
+		"ac3":
+			floors.ac_zone_set(2)
+			_enter_inspect("ac3")
 		"sw_f2", "sw_play", "sw_dev":
 			var gid: String = {"sw_f2": "f2", "sw_play": "play", "sw_dev": "dev"}[kind]
 			if floors.lamp_toggle(gid) and floors.lamp_cut(gid):
@@ -2006,7 +2013,9 @@ func _use(id: String) -> void:
 			_enter_inspect(kind)
 		"shut":
 			var did := id.substr(5)
-			if not floors.door_clear(did, player.global_position):
+			if floors.fire_open and did != "dev":
+				hud.toast_msg("화재 경보가 울리는 동안에는 문이 닫히지 않아요", 2.5)
+			elif not floors.door_clear(did, player.global_position):
 				hud.toast_msg("문이 닫히는 자리에서 조금 비켜 주세요", 2.5)
 			else:
 				floors.close_door(did)
@@ -2091,9 +2100,9 @@ func _use(id: String) -> void:
 			arcade.water()
 		"tel":
 			tel.use(_focus_machine())
-		"wxctl":
+		"wxctl", "hvac":
 			Sfx.play("click")
-			_pause("wxctl")
+			_pause(kind)
 		"pa":
 			Sfx.play("click")
 			_pause("pa")
@@ -2616,9 +2625,27 @@ func _ending() -> void:
 
 # --- behind the STAFF door ----------------------------------------------------------------
 
+## 화재 발신기: 빨간 시스템 경고를 띄우고 모든 문을 연다. 복구하면 다시 닫는다.
+func _on_pulled(on: bool, _at: int, remote: bool) -> void:
+	floors.fire_doors(on)
+	if hud == null:
+		return
+	if on:
+		hud.alert.show_it(true, "[시스템] 원격으로 경보를 울렸어요" if remote else "[시스템] 발신기를 눌렀어요", "알림과 스프링클러가 작동돼요", "모든 문이 열렸어요. 한 번 더 누르면 복구돼요")
+	else:
+		hud.alert.show_it(false, "[시스템] 발신기를 복구했어요", "알림과 스프링클러가 멈췄어요", "열렸던 문은 곧 닫혀요", 4.5)
+
+
 ## 도감으로 여는 문: 같이 놀기의 반장 · 권한 받은 사람은 그냥 지나간다.
 func _gate(g: String) -> bool:
-	return Save.gate_open(g) or together.has_pass()
+	return may_open(g) or (floors.fire_open and g != "dev")
+
+
+## 경보가 울려서 열려 있는 것 말고, 원래 열 수 있는 문인지.
+func may_open(g: String) -> bool:
+	if g == "eps":
+		return Save.is_admin() or together.has_pass()
+	return Save.GATES.has(g) and (Save.gate_open(g) or together.has_pass())
 
 
 func _pass_why() -> String:

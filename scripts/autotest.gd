@@ -115,6 +115,12 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1143_voice()
 	if args.has("v1144"):
 		await v1144()
+	if args.has("v1151t"):
+		await v1151t(str(args.get("only", "")))
+	if args.has("v1151s"):
+		await v1151s(str(args.get("only", "")))
+	if args.has("v1151"):
+		await v1151(str(args.get("only", "")))
 	if args.has("v115s"):
 		await v115s(str(args.get("only", "")))
 	if args.has("v115"):
@@ -3318,6 +3324,398 @@ func v115(only: String) -> void:
 		fl.fire.set_ring(false, false)
 		Comms.tts_off = true
 		AudioServer.set_bus_mute(0, false)
+
+
+## 1.16.0 (--v1151 [--only=goods,walk,shots]): no product of the 골목 슈퍼 sits in another one or in a shelf;
+## how wide a body still gets everywhere in there; pictures.
+func v1151(only := "") -> void:
+	main._start_walk()
+	await _wait(1.0)
+	var fl: Floors = main.floors
+	main.tel._call_t = 9999.0
+	if only == "" or "goods" in only.split(","):
+		var bad := [0, 0]
+		Goods.before_bake = func(base: Node3D) -> void:
+			var goods: Array = []
+			var rest: Array = []
+			_boxes(base, Transform3D.IDENTITY, goods, rest)
+			for e in goods + rest:
+				e.append((e[0] as Transform3D) * (e[1] as AABB).get_center())
+				e.append((e[1] as AABB).size.length() / 2.0)
+			var said := {}
+			for i in goods.size():
+				for j in range(i + 1, goods.size()):
+					if (goods[i][3] as Vector3).distance_squared_to(goods[j][3]) > 0.12:
+						continue
+					var deep := _sunk(goods[i], goods[j])
+					if deep > 0.0015:
+						bad[0] += 1
+						var key := "%s-%s" % [goods[i][2], goods[j][2]]
+						said[key] = int(said.get(key, 0)) + 1
+						if said[key] <= 3:
+							print("  물건끼리 %s %.1f mm at %s" % [key, deep * 1000.0, (goods[i][0] as Transform3D).origin.snapped(Vector3.ONE * 0.01)])
+				for r in rest:
+					# the bent wire rail of the round corner: its box is the whole corner
+					if (r[1] as AABB).size.is_equal_approx(Vector3((r[1] as AABB).size.x, (r[1] as AABB).size.y, (r[1] as AABB).size.x)) and absf((r[1] as AABB).size.x - 0.395) < 0.002:
+						continue
+					if (goods[i][3] as Vector3).distance_to(r[3]) > float(goods[i][4]) + float(r[4]):
+						continue
+					var deep := _sunk(goods[i], r)
+					if deep > 0.003:
+						bad[1] += 1
+						var key := "%s-선반" % goods[i][2]
+						said[key] = int(said.get(key, 0)) + 1
+						if said[key] <= 4:
+							print("  진열대와 %s %.1f mm at %s / %s size %s" % [goods[i][2], deep * 1000.0, (goods[i][0] as Transform3D).origin.snapped(Vector3.ONE * 0.01), ((r[0] as Transform3D) * (r[1] as AABB).get_center()).snapped(Vector3.ONE * 0.01), (r[1] as AABB).size.snapped(Vector3.ONE * 0.001)])
+			print("  물건 %d개 살핌 %s" % [goods.size(), said])
+		fl._super()
+		Goods.before_bake = Callable()
+		_check(bad[0] == 0, "물건끼리 겹친 곳 %d" % bad[0])
+		_check(bad[1] == 0, "물건이 진열대에 박힌 곳 %d" % bad[1])
+	if only == "" or "walk" in only.split(","):
+		await get_tree().physics_frame
+		var sp := main.get_world_3d().direct_space_state
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.collision_mask = 8
+		var spots := {"왼쪽 통로": Vector2(5.95, 2.2), "냉장고 앞": Vector2(7.2, 1.45), "삼각김밥 앞": Vector2(7.75, 1.9), "계산대 앞": Vector2(7.2, 3.8),
+			"계산대 안": Vector2(8.42, 3.9), "먹고 가는 곳": Vector2(6.0, -0.2), "창가": Vector2(5.8, 3.75)}
+		for r in [0.22, 0.26, 0.30, 0.33, 0.36]:
+			var cap := CapsuleShape3D.new()
+			cap.radius = r
+			cap.height = 1.6
+			q.shape = cap
+			var seen := {}
+			var todo: Array = [Vector2i(139, 84)]
+			while not todo.is_empty():
+				var c: Vector2i = todo.pop_back()
+				if seen.has(c) or c.x < 103 or c.x > 175 or c.y < -28 or c.y > 89:
+					continue
+				q.transform = Transform3D(Basis.IDENTITY, Vector3(c.x * 0.05, 0.85, c.y * 0.05))
+				if not sp.intersect_shape(q, 1).is_empty():
+					continue
+				seen[c] = true
+				for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					todo.append(c + d)
+			var no: Array = []
+			for k in spots:
+				var near := false
+				for dx in range(-3, 4):
+					for dy in range(-3, 4):
+						near = near or seen.has(Vector2i(roundi(spots[k].x / 0.05) + dx, roundi(spots[k].y / 0.05) + dy))
+				if not near:
+					no.append(k)
+			print("  몸 폭 %.0f cm: 못 가는 곳 %s" % [r * 200.0, no])
+			if r < 0.23:
+				for y in range(-14, 90, 2):
+					var row := ""
+					for x in range(103, 176):
+						row += "." if seen.has(Vector2i(x, y)) else "#"
+					print("  %5.2f %s" % [y * 0.05, row])
+			if r > 0.29:
+				# the clerk's narrow place behind the till is not an aisle
+				no.erase("계산대 안")
+			if r < 0.31:
+				_check(no.is_empty(), "몸 폭 %.0f cm로 가게를 다 돌아다님" % (r * 200.0))
+
+
+## 1.16.0 (--v1151t [--only=voice,hvac,talk,fire,out]): every recorded line is there; the panel and the phone
+## really change the air conditioners, fans and breakers; written words are understood; the alarm opens every
+## door, warns in red and somebody calls; a call comes when the power is off.
+func v1151t(only := "") -> void:
+	Comms.tts_off = true
+	main._start_walk()
+	await _wait(1.0)
+	var fl: Floors = main.floors
+	var tel: Tel = main.tel
+	var tk := tel.talk
+	var hv := fl.hvac
+	tel._call_t = 9999.0
+	fl.force_weather = "clear"
+	var go := func(k: int) -> void:
+		var q := tel.place(k)
+		var at := q * Vector3(0, 0, -0.75)
+		main.player.global_position = Vector3(at.x, 0, at.z)
+		var d := q.origin - at
+		main.yaw = atan2(-d.x, -d.z)
+		main.pitch = -0.2
+	if only == "" or "voice" in only.split(","):
+		var names: Array = []
+		var add := func(base: String, n: int) -> void:
+			for i in n:
+				names.append(base + str(Talk.SFX[i]))
+		for k in 5:
+			add.call("tel_hi_%d" % k, Talk.HI[k].size())
+			add.call("tel_ok_%d" % k, Talk.OK[k].size())
+			add.call("tel_do_%d" % k, Talk.DOING[k].size())
+			add.call("tel_ack_%d" % k, Talk.ACK.size())
+			add.call("tel_come_%d" % k, Talk.COME.size())
+			add.call("tel_bye_%d" % k, Talk.BYE.size())
+			names.append("tel_fire_%d" % k)
+			names.append("tel_al_%d" % k)
+			names.append("tel_out_%d" % k)
+			names.append("tel_af_real_%d" % k)
+			for c in Talk.CHAT:
+				names.append("tel_c_%s_%d" % [c, k])
+		for w in Wx.KINDS:
+			for e in 2:
+				add.call("tel_wx_%s_%d" % [w, e], 2)
+		for r in Talk.RQ:
+			for e in [0, 4]:
+				names.append("tel_rq_%s_%d" % [r, e])
+		for a in Talk.AF:
+			for e in 2:
+				names.append("tel_af_%s_%d" % [a, e])
+		for k in [1, 2, 3]:
+			names.append("tel_c_ref_%d" % k)
+		for c in Talk.CALLS:
+			names.append(c[2])
+		var miss: Array = []
+		for nm in names:
+			if Comms.clip(nm) == null:
+				miss.append(nm)
+		_check(miss.is_empty(), "목소리 %d개 가운데 빠진 것 %d개 %s" % [names.size(), miss.size(), str(miss.slice(0, 6))])
+	if only == "" or "hvac" in only.split(","):
+		main.player.global_position = ControlRoom.O3 + Vector3(-3.15, 0, 0.3)
+		main.yaw = PI / 2.0
+		main.pitch = -0.02
+		await _wait(0.6)
+		_check(main.focus == "hvac", "냉난방 · 환기 제어기를 바라봄 (%s)" % main.focus)
+		await _shot("hv_wall")
+		main._use(main.focus)
+		await _wait(0.4)
+		_check(main.hud.page == "hvac", "제어기 화면")
+		var pd: Pads = main.hud.pads
+		hv.ac_do(-1, "off")
+		pd._press("ac:0:mode:0")
+		pd._press("ac:0:set:22")
+		pd._press("ac:1:mode:1")
+		pd._press("ac:1:fan:3")
+		pd._press("v:0:2")
+		pd._press("v:3:0")
+		await _wait(0.4)
+		var a: Dictionary = hv.info(0)
+		var b: Dictionary = hv.info(1)
+		_check(a.on and a.mode == 0 and a.set == 22 and b.on and b.mode == 1 and b.fan == 3 and not hv.info(2).on, "구역마다 따로 조절")
+		_check(hv.vent == [2, 1, 1, 0], "환풍기 세기 (%s)" % str(hv.vent))
+		await _shot("hv_page")
+		pd._step(Vector2.RIGHT)
+		pd._step(Vector2.DOWN)
+		await _wait(0.2)
+		_check(pd._cur != "", "방향키로 고르기 (%s)" % pd._cur)
+		fl.eps._flip(10, false)
+		pd._press("v:0:1")
+		await _wait(0.4)
+		_check(hv._run(0) == 0 and not hv.info(2).pw, "차단기를 내리면 환풍기와 3층 에어컨이 꺼짐")
+		await _shot("hv_cut")
+		fl.eps.raise()
+		pd._press("close")
+		await _wait(2.5)
+		_check(hv._spd[0] > 5.0 and hv._spd[3] < 0.1, "환풍기가 돎 (%.1f)" % hv._spd[0])
+	if only == "" or "talk" in only.split(","):
+		go.call(1)
+		await _wait(0.5)
+		main._use(main.focus)
+		await _wait(0.2)
+		tel.dial_ext(0)
+		var t := 0.0
+		while tel.st != "talk" and t < 9.0:
+			await _wait(0.2)
+			t += 0.2
+		await _wait(0.8)
+		_check(tel.st == "talk" and tel.options().size() == 7, "상황실과 통화, 고를 말 %d개" % tel.options().size())
+		await _shot("tm_main")
+		for i in [6, 1, 1]:
+			main.hud.pads._press("say:%d" % i)
+			await _wait(1.2)
+		await _wait(1.4)
+		await _shot("tm_ac")
+		_check(hv.info(0).on and hv.info(0).mode == 0 and int(tel.log[-1][0]) == 2, "전화로 1층 온도 내리기: %s" % str(tel.log[-1][1]))
+		var say := func(words: String, want: String) -> void:
+			tel._reply = []
+			tel.type_in(words)
+			var got := str(tel._reply[1]) if not tel._reply.is_empty() else "-"
+			_check(got.begins_with(want), "“%s” → %s" % [words, got])
+		for w in [["2층 에어컨 켜 주세요", "tel_rq_"], ["온도 26도로 해줘", "tel_rq_"], ["너무 추워요", "tel_rq_warm"], ["환풍기 세게 돌려 줘", "tel_rq_von"], ["전기 나갔어요", "tel_rq_pwok"], ["전체 에어컨 꺼 줘", "tel_rq_off"],
+				["밖에 비 와요?", "tel_wx_"], ["지금 뭐 해요?", "tel_do_0"], ["밥 먹었어요?", "tel_c_meal"], ["안녕하세요", "tel_c_hello"], ["고마워요!", "tel_c_thx"], ["인형 어떻게 뽑아요", "tel_c_tip"],
+				["지금 몇 시예요?", "tel_c_memo"], ["거기 이상 없나요?", "tel_ok_0"], ["불이 났어요!!", "tel_af_real"], ["귀신 나올 것 같아", "tel_c_scared"], ["으아아", "tel_c_huh"], ["수고하세요", "tel_bye"]]:
+			say.call(w[0], w[1])
+		tel._reply = []
+		tk.begin()
+		fl.eps._flip(1, false, true)
+		tel.type_in("가게 불이 안 켜져요")
+		await _wait(2.4)
+		_check(fl.eps.down().is_empty(), "전기가 나갔다고 적으면 차단기를 올려 줌: %s" % str(tel.log[-1][1]))
+		await _shot("tm_typed")
+		tel.type_in("3층 에어컨 24도로 맞춰 줘")
+		main.hud.pads._press("close")
+		await _wait(0.3)
+		_check(hv.info(2).on and hv.info(2).set == 24, "먼저 끊어도 부탁한 일은 됨")
+		var seen := {}
+		for i in 12:
+			seen[tk.vary("tel_do_0", Talk.DOING[0])[0]] = true
+		_check(seen.size() == 4, "같은 물음에 대답 %d가지" % seen.size())
+		for k in [0, 4]:
+			tk._recent.clear()
+			var got: Array = []
+			for i in 30:
+				var c := tk.next_call(k)
+				if c >= 0 and not c in got:
+					got.append(c)
+			_check(got.size() >= 6, "%s에 걸려 오는 전화 %d가지" % [Tel.EXT[k][1], got.size()])
+	if only == "" or "fire" in only.split(","):
+		tel._call_t = 100.0
+		go.call(1)
+		await _wait(0.4)
+		fl.eps.alarm_press(false, 0)
+		await _wait(1.2)
+		var shut: Array = []
+		for id in fl.doors:
+			if not fl.is_open(id):
+				shut.append(id)
+		_check(shut == ["dev"] and fl._su_hold > 0.0, "경보: 문이 모두 열림 (닫힌 문 %s)" % str(shut))
+		_check(main.hud.alert.on() and main.hud.alert.danger, "빨간 시스템 경고")
+		await _shot("fire_alert")
+		await _wait(3.6)
+		_check(tel.ringing(1), "누른 곳(1층)의 전화가 울림")
+		main._use("tel:1" if main.focus == "" else main.focus)
+		await _wait(1.0)
+		_check(tel.st == "talk" and tk.menu == "fire" and "무슨 일" in str(tel.log[0][1]), "상황실: %s" % str(tel.log[0][1] if not tel.log.is_empty() else ""))
+		await _shot("tm_fire")
+		tel.type_in("죄송해요 실수로 눌렀어요")
+		await _wait(2.4)
+		_check(not fl.eps.alarm_btn and not fl.fire_open, "실수라고 하면 경보를 꺼 줌")
+		main.hud.pads._press("close")
+		await _wait(2.6)
+		var still: Array = []
+		for id in fl.doors:
+			if fl.is_open(id):
+				still.append(id)
+		_check(still.is_empty(), "문이 다시 닫힘 (%s)" % str(still))
+		await _shot("fire_reset")
+		# pressed in 상황실: 1층 calls there; and nobody is shut in
+		main.player.global_position = ControlRoom.O3 + Vector3(-0.9, 0, 2.6)
+		await _wait(0.4)
+		fl.eps.alarm_press(false, 2)
+		await _wait(4.8)
+		_check(tel.ringing(0) and int(tel.incs[0].a) == 1, "상황실에서 누르면 1층이 상황실로 전화")
+		await _shot("fire_room")
+		fl.eps.alarm_press(false, 2)
+		await _wait(1.0)
+		_check(not tel.ringing(0), "복구하면 전화도 멈춤")
+	if only == "" or "out" in only.split(","):
+		tel._call_t = 100.0
+		main.player.global_position = ControlRoom.O3 + Vector3(-0.9, 0, 2.6)
+		await _wait(0.3)
+		fl.eps._flip(1, false, true)
+		tel._out_t = 0.5
+		await _wait(1.0)
+		_check(tel.ringing(0) and str(tel.incs[0].menu) == "out", "전기가 꺼지면 전화가 옴")
+		go.call(0)
+		await _wait(0.4)
+		main._use("tel:0")
+		await _wait(1.0)
+		await _shot("tm_out")
+		tel.say(0)
+		await _wait(1.0)
+		_check(fl.eps.down().is_empty() and str(tel.log[-1][1]) == Talk.CHAT.lit, "올려 주면: %s" % str(tel.log[-1][1]))
+		main.hud.pads._press("close")
+		await _wait(0.2)
+		tel._call_t = 0.2
+		await _wait(0.8)
+		_check(not tel.incs.is_empty(), "상황실로 전화가 걸려 옴")
+
+
+## Pictures of 1.16.0's places (--v1151s [--only=a,b]).
+func v1151s(only := "") -> void:
+	main._start_walk()
+	await _wait(1.0)
+	var fl: Floors = main.floors
+	main.tel._call_t = 9999.0
+	fl.force_weather = "clear"
+	var o2 := Floors.O2
+	var o3 := ControlRoom.O3
+	var ob := Floors.OB
+	var all := {
+		"room_n": [o3 + Vector3(0, 1.6, 2.6), o3 + Vector3(0, 1.5, -3.5), 90.0], "room_s": [o3 + Vector3(0.6, 1.6, -0.6), o3 + Vector3(0.6, 1.5, 3.5), 95.0],
+		"room_e": [o3 + Vector3(-1.5, 1.6, 0.6), o3 + Vector3(4.0, 1.5, 0.6), 95.0], "room_w": [o3 + Vector3(1.5, 1.6, 0.6), o3 + Vector3(-4.0, 1.5, 0.6), 95.0],
+		"room_up": [o3 + Vector3(0, 1.4, 3.0), o3 + Vector3(0, 2.9, 0.0), 95.0],
+		"shop_up": [Vector3(0, 1.2, 4.0), Vector3(0, 2.9, 0.4), 100.0], "shop_up2": [Vector3(0, 1.2, -1.0), Vector3(0, 2.9, 2.4), 100.0],
+		"f2_up": [o2 + Vector3(0, 1.2, 2.2), o2 + Vector3(0, 2.9, -1.0), 100.0], "play_up": [o2 + Vector3(0, 1.2, -2.6), o2 + Vector3(0, 2.9, -6.0), 100.0],
+		"st_top": [o2 + Vector3(0.9, 1.6, 0.5), o2 + Vector3(2.2, -0.5, -1.9), 72.0], "st_down": [o2 + Vector3(2.2, 1.6, -0.35), o2 + Vector3(2.2, -1.5, -3.0), 78.0],
+		"st_low": [o2 + Vector3(2.2, -0.35, -2.2), o2 + Vector3(2.2, -2.0, -4.2), 78.0], "st_side": [o2 + Vector3(0.7, 1.5, -1.5), o2 + Vector3(2.3, -0.2, -1.6), 78.0],
+		"fan3": [o3 + Vector3(0.5, 1.9, 0.2), o3 + Vector3(0.0, 2.95, 1.0), 45.0], "fan1": [Vector3(-1.6, 1.9, 2.6), Vector3(-2.4, 2.9, 1.85), 45.0], "ac3": [o3 + Vector3(0.9, 1.7, 0.4), o3 + Vector3(2.0, 2.95, -1.0), 55.0],
+		"ac3c": [o3 + Vector3(-3.4, 1.5, 2.9), o3 + Vector3(-3.75, 1.42, 3.5), 45.0], "fan_b1": [ob + Vector3(-0.4, 1.5, 1.2), ob + Vector3(-1.15, 2.6, 0.45), 50.0],
+		"b1_up": [ob + Vector3(-1.0, 1.2, 2.0), ob + Vector3(0.6, 2.6, 0.0), 100.0], "b1_w": [ob + Vector3(1.2, 1.5, 1.4), ob + Vector3(-1.6, 1.2, -0.4), 90.0],
+		"su_gap": [Vector3(5.9, 1.65, 0.75), Vector3(6.9, 0.7, 2.1), 78.0], "su_front": [Vector3(7.25, 1.6, 4.3), Vector3(6.4, 0.8, 1.6), 80.0],
+		"su_back": [Vector3(6.95, 1.6, 1.25), Vector3(7.0, 0.9, 4.0), 85.0], "su_left": [Vector3(5.95, 1.6, 3.8), Vector3(5.9, 0.9, 0.6), 80.0],
+		"su_corner": [Vector3(7.35, 1.35, 2.75), Vector3(7.95, 0.55, 3.35), 60.0], "su_tray": [Vector3(7.0, 1.2, 3.9), Vector3(7.7, 0.6, 3.9), 70.0],
+		"su_till": [Vector3(8.2, 1.5, 3.8), Vector3(8.75, 1.3, 3.8), 70.0], "su_warm": [Vector3(7.4, 1.35, 4.35), Vector3(7.9, 1.12, 4.42), 45.0],
+		"bar": [Vector3(6.3, 1.6, 3.5), Vector3(5.65, 0.95, 4.5), 62.0], "bar_near": [Vector3(5.62, 1.6, 3.85), Vector3(5.5, 1.15, 4.5), 62.0],
+		"bar_side": [Vector3(6.7, 1.1, 4.2), Vector3(5.6, 0.7, 4.35), 60.0], "stool": [Vector3(6.35, 1.0, 3.55), Vector3(5.9, 0.45, 4.1), 50.0],
+		"pole_f": [Vector3(0.5, 2.2, 4.3), Vector3(0.0, 2.35, 5.5), 50.0], "pole_b": [Vector3(0.5, 2.2, 6.9), Vector3(0.0, 2.35, 5.7), 50.0],
+		"pole_eye": [Vector3(-1.2, 1.6, 7.4), Vector3(0.0, 2.35, 5.7), 50.0], "pole_s": [Vector3(1.6, 2.3, 5.7), Vector3(0.0, 2.35, 5.6), 50.0]}
+	for k in all:
+		var hit: bool = only == ""
+		for w in only.split(",", false):
+			hit = hit or str(k).begins_with(w)
+		if hit:
+			await _cam_shot(all[k][0], all[k][1], k, all[k][2], 0, 0.0)
+
+
+## Every product under nd as [where, its box, kind] into goods, every other solid part into rest.
+func _boxes(nd: Node, xf: Transform3D, goods: Array, rest: Array) -> void:
+	for c in nd.get_children():
+		if not (c is Node3D) or c is Label3D:
+			continue
+		var cx := xf * (c as Node3D).transform
+		if c.has_meta("goods"):
+			var bb := AABB()
+			var first := true
+			for m in (c as Node).find_children("*", "MeshInstance3D", true, false):
+				var mt := Transform3D.IDENTITY
+				var up: Node = m
+				while up != c:
+					mt = (up as Node3D).transform * mt
+					up = up.get_parent()
+				var a: AABB = mt * (m as MeshInstance3D).mesh.get_aabb()
+				bb = a if first else bb.merge(a)
+				first = false
+			goods.append([cx, bb, str(c.get_meta("kind"))])
+			continue
+		if c is MeshInstance3D:
+			var sm := (c as MeshInstance3D).material_override as StandardMaterial3D
+			if sm != null and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				rest.append([cx, (c as MeshInstance3D).mesh.get_aabb(), "part"])
+		_boxes(c, cx, goods, rest)
+
+
+## How deep two turned boxes are in each other (0: apart), by the separating axes.
+func _sunk(a: Array, b: Array) -> float:
+	var ta: Transform3D = a[0]
+	var tb: Transform3D = b[0]
+	var ca := ta * (a[1] as AABB).get_center()
+	var cb := tb * (b[1] as AABB).get_center()
+	var ha := (a[1] as AABB).size / 2.0
+	var hb := (b[1] as AABB).size / 2.0
+	var d := cb - ca
+	if d.length() > ha.length() + hb.length():
+		return 0.0
+	var axes: Array = [ta.basis.x, ta.basis.y, ta.basis.z, tb.basis.x, tb.basis.y, tb.basis.z]
+	for i in 3:
+		for j in 3:
+			axes.append((axes[i] as Vector3).cross(axes[3 + j]))
+	var least := 9.0
+	for ax: Vector3 in axes:
+		if ax.length() < 0.01:
+			continue
+		var u := ax.normalized()
+		var ra := absf(u.dot(ta.basis.x)) * ha.x + absf(u.dot(ta.basis.y)) * ha.y + absf(u.dot(ta.basis.z)) * ha.z
+		var rb := absf(u.dot(tb.basis.x)) * hb.x + absf(u.dot(tb.basis.y)) * hb.y + absf(u.dot(tb.basis.z)) * hb.z
+		var over := ra + rb - absf(u.dot(d))
+		if over <= 0.0:
+			return 0.0
+		least = minf(least, over)
+	return least
 
 
 ## Pictures for checking by eye (--v115s).

@@ -8,18 +8,12 @@ extends Node3D
 const EXT := [["001", "3층 상황실"], ["002", "1층 매장"], ["003", "2층"], ["004", "지하 창고"], ["005", "EPS실"]]
 ## What you can say without a microphone
 const LINES := ["거기 이상 없나요?", "네, 이상 없어요", "지금 뭐 하고 있어요?", "밖에 날씨 어때요?", "여기로 와 주세요", "수고하세요"]
-## What the person on duty says back (the clips are assets/voice/tel_*)
-const HI := ["네, 3층 상황실입니다.", "네, 1층 가게입니다.", "네, 2층 홀입니다.", "네, 지하 창고입니다.", "네, EPS실입니다."]
-const OK := ["네, 카메라로 보고 있는데 이상 없어요.", "네, 조용하고 이상 없어요.", "네, 2층도 이상 없어요.", "네, 창고도 이상 없어요.", "네, 전기 설비 모두 정상이에요."]
-const DOING := ["카메라 화면을 하나씩 돌려 보고 있어요.", "동전 교환기에 동전을 채우고 있어요.", "쉼터 자판기를 채우고 있어요.", "인형 상자를 정리하고 있어요.", "차단기를 하나씩 점검하고 있어요."]
-const SKY := {"clear": "밖은 맑아요. 걷기 좋은 날씨예요.", "few": "구름이 조금 있지만 맑은 편이에요.", "cloudy": "하늘이 잔뜩 흐려요.", "wind": "바람이 꽤 세게 불어요. 낙엽이 날려요.",
-	"fog": "안개가 껴서 골목 끝이 잘 안 보여요.", "dust": "황사가 심해요. 나갈 때 마스크 쓰세요.", "drizzle": "이슬비가 조금씩 내려요.", "rain": "비가 와요. 우산 챙기세요.",
-	"storm": "천둥 번개가 쳐요. 밖에 나가지 마세요.", "sleet": "진눈깨비가 내려요. 길이 질척거려요.", "snow": "눈이 와요. 길이 하얘졌어요.", "blizzard": "눈보라가 쳐요. 앞이 잘 안 보여요."}
-const CALLS := ["상황실입니다. 그쪽은 이상 없나요?", "1층입니다. 지금 손님이 없어서 조용하네요. 위에는 어때요?"]
 const RATE := 22050
 ## How long a phone rings before the person on duty takes it, when friends are in the room
 const WAIT_FRIEND := 14.0
-const RING_FOR := 20.0
+const RING_FOR := 26.0
+## How long after the answer begins the thing you asked for is done
+const JOB_AT := 1.1
 
 var main: Node
 var fl: Floors
@@ -29,7 +23,8 @@ var me := -1
 var other := -1
 var peer := 0  # 0: the person on duty, otherwise the friend's id
 var digits := ""
-var log: Array = []  # [mine, words]
+var log: Array = []  # [0 the other · 1 me · 2 what was done, words]
+var talk: Talk
 var mic := false
 var talk_from := 0.0
 var talk_len := 0.0
@@ -43,7 +38,16 @@ var _pick_at := 0.0
 var _go := 0.0
 var _auto: Array = []
 var _auto_t := 0.0
-var _reply: Array = []  # [seconds left, clip, words, hang up after]
+var _reply: Array = []  # [seconds left, clip, words, hang up after, job]
+var _job := Callable()
+var _job_t := 0.0
+## 전기가 나갔다고 걸려 온 횟수와 다음까지 남은 시간, 화재 때 걸 곳
+var out_calls := 0
+var _out_t := 12.0
+var _fire_to := -1
+var _fire_t := 0.0
+var _fire_n := 0
+var _was_k := -1
 var _bye := false
 var _tone: AudioStreamPlayer
 var _say: AudioStreamPlayer
@@ -57,6 +61,8 @@ var _rng := RandomNumberGenerator.new()
 func build() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
+	talk = Talk.new(self)
+	fl.eps.pulled.connect(_on_pulled)
 	_make_sounds()
 	_tone = AudioStreamPlayer.new()
 	_tone.bus = "Tel"
@@ -123,9 +129,9 @@ func _phone(k: int, at: Vector3, rot: float) -> void:
 	var rg := AudioStreamPlayer3D.new()
 	rg.stream = _tones.ring
 	rg.bus = "Sfx"
-	rg.unit_size = 3.5
-	rg.max_distance = 22.0
-	rg.volume_db = -3.0
+	rg.unit_size = 7.0
+	rg.max_distance = 30.0
+	rg.volume_db = 5.0
 	rg.position = Vector3(0, 0, -0.06)
 	n.add_child(rg)
 	_phones.append({"node": n, "ring": rg, "hand": hand, "lamp": lamp})
@@ -193,7 +199,7 @@ func _hum(nm: String) -> void:
 	_tone.stop()
 	if nm != "":
 		_tone.stream = _tones[nm]
-		_tone.volume_db = Comms.sfx_db() - 4.0
+		_tone.volume_db = Comms.sfx_db() - 13.0
 		_tone.play()
 
 
@@ -228,7 +234,8 @@ func use(k: int) -> void:
 	_go = 0.0
 	mic = false
 	_bye = false
-	Sfx.play("tel_up", -4.0)
+	talk.begin()
+	Sfx.play("tel_up", -2.0)
 	if incs.has(k):
 		var c: Dictionary = incs[k]
 		incs.erase(k)
@@ -239,8 +246,9 @@ func use(k: int) -> void:
 			_send({"op": "pick", "to": peer})
 		_connect()
 		if peer == 0:
-			var w := 1 if other == 1 else 0
-			_reply = [0.5, "tel_call_%d" % w, CALLS[w], false]
+			talk.begin(str(c.get("menu", "main")), c.get("ask", []))
+			answer(str(c.get("clip", "tel_call_0")), str(c.get("words", Talk.CALLS[0][3])))
+			_reply[0] = 0.5
 	elif _busy.has(k):
 		st = "busy"
 		_hum("busy")
@@ -329,45 +337,52 @@ func _over() -> void:
 	_hum("busy")
 
 
-## Say one of the six lines.
+## What can be said now: [words, whether it leads to more]. A friend hears only the six lines.
+func options() -> Array:
+	if peer == 0:
+		return talk.options()
+	return LINES.map(func(l: String) -> Array: return [l, false])
+
+
+func _wait() -> bool:
+	return st != "talk" or (peer == 0 and (not _reply.is_empty() or _say.playing))
+
+
+## Say one of them.
 func say(i: int) -> void:
-	if st != "talk" or i < 0 or i >= LINES.size() or (peer == 0 and (not _reply.is_empty() or _say.playing)):
+	if _wait() or i < 0 or i >= options().size():
 		return
-	log.append([true, LINES[i]])
 	Sfx.play("tick", -8.0)
 	if peer > 0:
+		log.append([1, LINES[i]])
 		_send({"op": "say", "to": peer, "i": i})
 		return
-	var k := other
-	var clip := ""
-	var words := ""
-	match i:
-		0:
-			clip = "tel_ok_%d" % k
-			words = OK[k]
-			if fl.fire.ringing:
-				clip = "tel_fire_%d" % k
-				words = "지금 화재 경보가 울리고 있어요. 어서 확인해 주세요!"
-		1:
-			clip = "tel_ack_%d" % k
-			words = "네, 확인했어요. 고마워요."
-		2:
-			clip = "tel_do_%d" % k
-			words = DOING[k]
-		3:
-			if k <= 1:
-				clip = "tel_wx_%s_%d" % [fl.weather, k]
-				words = str(SKY.get(fl.weather, SKY.clear))
-			else:
-				clip = "tel_blind_%d" % k
-				words = "여기서는 밖이 안 보여요. 1층에 물어봐 주세요."
-		4:
-			clip = "tel_come_%d" % k
-			words = "네, 지금 바로 갈게요."
-		5:
-			clip = "tel_bye_%d" % k
-			words = "네, 수고하세요."
-	_reply = [0.75, clip, words, i == 5]
+	talk.pick(i)
+
+
+## 메모지에 직접 적은 말 (근무 중인 사람과 통화할 때만).
+func type_in(s: String) -> bool:
+	s = s.strip_edges()
+	if s == "" or _wait() or peer != 0:
+		return false
+	Sfx.play("tick", -8.0)
+	talk.understand(s)
+	return true
+
+
+## The person on duty is about to say this; job runs just after they begin.
+func answer(clip: String, words: String, hang_up := false, job := Callable()) -> void:
+	_reply = [0.75, clip, words, hang_up, job]
+
+
+func _do_job() -> void:
+	if not _job.is_valid():
+		return
+	var j := _job
+	_job = Callable()
+	var note := str(j.call())
+	if note != "":
+		log.append([2, note])
 
 
 ## Put the handset back.
@@ -382,10 +397,15 @@ func hang() -> void:
 		_send({"op": "end", "to": peer})
 	_hum("")
 	_say.stop()
+	# whatever was promised is done even when the handset goes down first
+	_do_job()
+	if not _reply.is_empty() and (_reply[4] as Callable).is_valid():
+		_job = _reply[4]
+		_do_job()
 	_reply = []
 	_auto = []
 	_set_mic(false)
-	Sfx.play("tel_down", -4.0)
+	Sfx.play("tel_down", -2.0)
 	st = "off"
 	me = -1
 	other = -1
@@ -449,16 +469,27 @@ func _hands() -> void:
 		(_phones[k].hand as Node3D).visible = k != me and not _busy.has(k)
 
 
-## Someone calls the phone k: a friend (id) or the person on duty (0).
-func incoming(k: int, from: int, id: int) -> void:
+## Someone calls the phone k: a friend (id) or the person on duty (0), who has something to say (more: clip,
+## words, menu, ask).
+func incoming(k: int, from: int, id: int, more := {}) -> void:
 	if k == me or incs.has(k):
 		if id > 0:
 			_send({"op": "busy", "to": id})
 		return
 	incs[k] = {"a": from, "id": id}
+	incs[k].merge(more)
 	_ring(k, true)
-	if int({1: 1, 2: 2, 3: 0, 4: 3}.get(main.comms.my_zone(), -1)) == k or (k == 4 and main.comms.my_zone() == 4):
-		main.hud.toast_msg("%s 전화가 울려요" % place_name(k), 3.0)
+	if near() == k or (k in [3, 4] and main.comms.my_zone() == 4):
+		main.hud.toast_msg("%s 전화가 울려요" % place_name(k), 3.5)
+
+
+## The phone of the place you are in, -1 in the street and the shops there.
+func near() -> int:
+	var z: int = main.comms.my_zone()
+	if z == 4:
+		# EPS실 is at the end of the storage room
+		return 4 if (main.player as Node3D).global_position.x - Floors.OB.x > 3.1 else 3
+	return int({1: 1, 2: 2, 3: 0}.get(z, -1))
 
 
 func _process(dt: float) -> void:
@@ -492,30 +523,107 @@ func _process(dt: float) -> void:
 		if _net():
 			_send({"op": "stop"})
 		_connect()
-		_reply = [0.25, "tel_hi_%d" % other, HI[other], false]
+		var h := talk.hi(other)
+		answer(h[0], h[1])
+		_reply[0] = 0.25
+	if _job.is_valid():
+		_job_t -= dt
+		if _job_t <= 0.0:
+			_do_job()
 	if st == "talk" and not _reply.is_empty():
 		_reply[0] = float(_reply[0]) - dt
 		if float(_reply[0]) <= 0.0:
 			var r := _reply
 			_reply = []
-			log.append([false, str(r[2])])
+			log.append([0, str(r[2])])
 			_bye = bool(r[3])
+			if (r[4] as Callable).is_valid():
+				_do_job()
+				_job = r[4]
+				_job_t = JOB_AT
 			_speak(str(r[1]))
 			if _bye and not _say.playing:
 				_said()
 
 
-## On a quiet shift the 상황실 (or the shop, when you sit upstairs) rings you now and then.
+## 화재 발신기: 4초 뒤에 상황실이 누른 곳의 전화로 무슨 일인지 묻는다. 상황실에서 눌렀으면 1층이 상황실로 건다.
+func _on_pulled(on: bool, at: int, remote: bool) -> void:
+	_fire_to = -1
+	if not on:
+		for k in incs.keys():
+			if str(incs[k].get("menu", "")) == "fire":
+				incs.erase(k)
+				_ring(k, false)
+		return
+	_fire_to = 0 if remote or at == 2 else int({0: 1, 1: 2, 3: 3}.get(at, 4))
+	_fire_t = 4.0
+	_fire_n = 0
+
+
+func _fire_call() -> void:
+	var k := _fire_to
+	_fire_n += 1
+	_fire_t = RING_FOR + 14.0
+	if _fire_n >= 3 or k < 0:
+		_fire_to = -1
+	if k < 0 or not incs.is_empty():
+		return
+	var w: int = {0: 2, 1: 0, 2: 1, 3: 3, 4: 4}[k]
+	incoming(k, 1 if k == 0 else 0, 0, {"clip": "tel_al_%d" % w, "words": Talk.ALARM[w], "menu": "fire"})
+
+
+## 차단기가 내려가 있으면 12초쯤 뒤에 전기가 꺼졌다고 전화가 온다 (그래도 그대로면 한 번 더).
+func _out_call(dt: float) -> bool:
+	var d: Array = fl.eps.down()
+	if d.is_empty():
+		out_calls = 0
+		_out_t = 12.0
+		return false
+	var k := near()
+	if k < 0 or out_calls >= 2:
+		return false
+	_out_t -= dt
+	if _out_t > 0.0:
+		return false
+	out_calls += 1
+	_out_t = 90.0
+	var from: int = Talk.OUT_FROM[clampi(int(d[0]), 0, Talk.OUT_FROM.size() - 1)]
+	if from == k:
+		from = 4 if k != 4 else 0
+	incoming(k, from, 0, {"clip": "tel_out_%d" % from, "words": Talk.OUT[from], "menu": "out"})
+	return true
+
+
+## The phone near you rings now and then, in 상황실 and EPS실 often: somebody wants something, or just tells you
+## how things are. (Over 5000 seconds means a test wants it quiet.)
 func _duty(dt: float) -> void:
-	if main.mode != "walk" or get_tree().paused or main.together.in_room() or not incs.is_empty():
+	if not (main.mode in ["walk", "inspect"]) or get_tree().paused or _call_t > 5000.0:
 		return
+	if main.together.in_room() and main.together.head_count() > 1:
+		return
+	if _fire_to >= 0 and fl.eps.alarm_btn:
+		_fire_t -= dt
+		if _fire_t <= 0.0:
+			_fire_call()
+		return
+	if not incs.is_empty() or fl.fire.ringing or _out_call(dt):
+		return
+	var k := near()
+	var busy := k == 0 or k == 4
+	if k != _was_k:
+		_was_k = k
+		if busy:
+			_call_t = minf(_call_t, _rng.randf_range(14.0, 26.0))
 	_call_t -= dt
-	if _call_t > 0.0:
+	if _call_t > 0.0 or (main.mode == "inspect" and not busy):
 		return
-	_call_t = _rng.randf_range(260.0, 420.0)
-	var k := int({1: 1, 2: 2, 3: 0, 4: 3}.get(main.comms.my_zone(), -1))
-	if k >= 0:
-		incoming(k, 1 if k == 0 else 0, 0)
+	_call_t = _rng.randf_range(50.0, 90.0) if busy else _rng.randf_range(200.0, 320.0)
+	if k < 0:
+		return
+	var i := talk.next_call(k)
+	if i >= 0:
+		var c: Array = Talk.CALLS[i]
+		incoming(k, int(c[1]), 0, {"clip": c[2], "words": c[3], "ask": c[4]})
 
 
 # --- 같이 놀기 ------------------------------------------------------------------------------------
@@ -558,7 +666,7 @@ func hear(d: Dictionary) -> void:
 				_hum("busy")
 		"say":
 			if st == "talk" and peer == id:
-				log.append([false, LINES[clampi(int(d.get("i", 0)), 0, LINES.size() - 1)]])
+				log.append([0, LINES[clampi(int(d.get("i", 0)), 0, LINES.size() - 1)]])
 				Sfx.play("pop" if Sfx.streams.has("pop") else "tick", -8.0)
 	_hands()
 

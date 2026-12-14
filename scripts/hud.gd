@@ -34,6 +34,7 @@ var coin_next: Label
 var cross: Control
 var prompt: HBoxContainer
 var toast: PanelContainer
+var alert: Alert
 var toast_l: Label
 var toast_t := 0.0
 var title_box: Control
@@ -78,7 +79,7 @@ const TITLES := {"voice": "마이크 · 스피커", "start": "시작하기", "to
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
 	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "간식 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
 	"su_snack": "골목 슈퍼 · 과자 진열대", "su_fridge": "골목 슈퍼 · 음료 냉장고", "su_case": "골목 슈퍼 · 삼각김밥 칸",
-	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기", "tel": "내선 전화", "wxctl": "날씨 제어기"}
+	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기", "tel": "내선 전화", "wxctl": "날씨 제어기", "hvac": "냉난방 · 환기"}
 const FOOD_PAGES := ["cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]
 var _blink := 0.0
 var _keys_sig := ""
@@ -259,6 +260,8 @@ func _ready() -> void:
 	toast_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.add_child(toast_l)
+	alert = Alert.new()
+	root.add_child(alert)
 
 	title_box = Control.new()
 	title_box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -516,6 +519,8 @@ func _process(delta: float) -> void:
 		if toast.visible:
 			toast.reset_size()
 			toast.position.x = (root.size.x - toast.size.x) / 2.0
+			# under the red system notice while that is up
+			toast.position.y = 28.0 if not alert.on() else 22.0 + Alert.H * alert.scale.y + 12.0
 
 
 # --- service-menu screen -------------------------------------------------------------
@@ -1174,7 +1179,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 	menu.visible = true
 	# 무전기 · 비상 방송 are drawn as the equipment itself (1.14.3)
 	var dev := p == "radio" or p == "pa"
-	var pad := p == "tel" or p == "wxctl"
+	var pad := p in ["tel", "wxctl", "hvac"]
 	# 먹을거리 고르기는 사진이 든 종이 메뉴 (1.14.4)
 	var food := p == "vend" or p in FOOD_PAGES
 	menu_frame.visible = not dev and not food and not pad
@@ -1690,7 +1695,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
-		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio", "tel", "wxctl"] or page in FOOD_PAGES:
+		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio", "tel", "wxctl", "hvac"] or page in FOOD_PAGES:
 			act.emit("resume")
 		else:
 			show_menu(back_page())

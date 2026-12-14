@@ -105,7 +105,7 @@ static func make_buses() -> void:
 		cp.ratio = 4.0
 		cp.attack_us = 1500.0
 		cp.release_ms = 140.0
-		cp.gain = {"Radio": 8.0, "PA": 17.0, "Tel": 7.0}[nm]
+		cp.gain = {"Radio": 8.0, "PA": 17.0, "Tel": 17.0}[nm]
 		AudioServer.add_bus_effect(i, cp)
 		if nm == "PA":
 			var rv := AudioEffectReverb.new()
