@@ -121,6 +121,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1151s(str(args.get("only", "")))
 	if args.has("v1161"):
 		await v1161()
+	if args.has("v1162"):
+		await v1162()
 	if args.has("v1151"):
 		await v1151(str(args.get("only", "")))
 	if args.has("v115s"):
@@ -3625,6 +3627,71 @@ func v1151t(only := "") -> void:
 		tel._call_t = 0.2
 		await _wait(0.8)
 		_check(not tel.incs.is_empty(), "상황실로 전화가 걸려 옴")
+
+
+## 1.16.2 (--v1162): writing 한글 in a call. The field is left alone while nothing about it changes, and it takes one
+## line after another, with the last syllable arriving after Enter as the keyboard sends it.
+func v1162() -> void:
+	main._start_walk()
+	await _wait(1.0)
+	var tel: Tel = main.tel
+	tel._call_t = 9999.0
+	var q := tel.place(0)
+	var at := q * Vector3(0, 0, -0.75)
+	main.player.global_position = Vector3(at.x, 0, at.z)
+	await _wait(0.4)
+	tel.use(0)
+	await _wait(0.3)
+	tel.dial_ext(1)
+	for i in 100:
+		await _wait(0.1)
+		if tel.st == "talk" and not tel._wait():
+			break
+	await _wait(0.5)
+	var pd: Pads = main.hud.pads
+	var key := func(code: int, uni := 0) -> void:
+		for down in [true, false]:
+			var e := InputEventKey.new()
+			e.pressed = down
+			e.physical_keycode = code as Key
+			e.keycode = (code if uni == 0 else 0) as Key
+			e.unicode = uni if down else 0
+			Input.parse_input_event(e)
+	var ed: LineEdit = pd._edit
+	_check(tel.st == "talk" and ed != null and ed.visible, "통화 중, 글 쓰는 칸이 보임")
+	key.call(KEY_ENTER)
+	await _wait(0.2)
+	_check(ed.has_focus() and ed.is_editing(), "Enter로 쓰기 시작")
+	var n := [0]
+	ed.draw.connect(func() -> void: n[0] += 1)
+	for i in 60:
+		await get_tree().process_frame
+	_check(n[0] <= 1, "가만히 있을 때 입력칸을 건드리지 않음 (60장면에 %d번)" % n[0])
+	for round in 3:
+		var words: String = ["에어컨 꺼줘", "오늘 날씨 어때", "고마워요"][round]
+		for i in words.length() - 1:
+			key.call(KEY_G, words.unicode_at(i))
+			await get_tree().process_frame
+		_check(ed.text == words.left(-1), "%d번째 글: [%s]" % [round + 1, ed.text])
+		key.call(KEY_ENTER)
+		key.call(KEY_G, words.unicode_at(words.length() - 1))
+		await _wait(0.3)
+		var mine := ""
+		for e in tel.log:
+			if int(e[0]) == 1:
+				mine = str(e[1])
+		_check(mine == words and ed.text == "", "보낸 말: [%s] 남은 글: [%s]" % [mine, ed.text])
+		_check(ed.has_focus() and ed.is_editing(), "이어서 쓸 수 있음")
+		if round == 0:
+			await _shot("talk_ko")
+		for i in 120:
+			if not tel._wait():
+				break
+			await _wait(0.1)
+	_check(main.hud.page == "tel" and tel.st == "talk", "쓰는 동안 화면이 닫히지 않음")
+	key.call(KEY_ESCAPE)
+	await _wait(0.2)
+	_check(not ed.has_focus() and main.hud.page == "tel", "Esc는 쓰기만 멈춤")
 
 
 ## 1.16.1 (--v1161): the radio's recorded sounds. Saves what the speakers would play while I take the radio,

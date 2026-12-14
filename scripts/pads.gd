@@ -17,6 +17,8 @@ var fl: Floors
 ## 화살표로 고르고 있는 칸 (hvac), 통화 중에 글을 쓰는 칸
 var _cur := ""
 var _edit: LineEdit
+var _sending := false
+var _edit_at: Array = []  # where it was last put: [position, size, scale]
 
 
 func open(k: String) -> void:
@@ -567,9 +569,12 @@ func _place_edit(r: Rect2, wait: bool) -> void:
 		_edit = LineEdit.new()
 		_edit.max_length = 60
 		_edit.context_menu_enabled = false
-		_edit.caret_blink = true
+		_edit.caret_blink = false  # every blink would redraw it too, see below
+		# Enter sends the words, and you go on writing the next ones
+		_edit.keep_editing_on_text_submit = true
 		_edit.placeholder_text = "직접 적어서 말하기"
 		_edit.add_theme_font_override("font", Mk.font_b)
+		_edit.add_theme_font_size_override("font_size", 22)
 		_edit.add_theme_color_override("font_color", Color("#1f5f9c"))
 		_edit.add_theme_color_override("font_placeholder_color", Color("#9b9585"))
 		_edit.add_theme_color_override("caret_color", Color("#1f5f9c"))
@@ -584,21 +589,36 @@ func _place_edit(r: Rect2, wait: bool) -> void:
 			_edit.add_theme_stylebox_override(st, sb)
 		add_child(_edit)
 		_edit.text_submitted.connect(func(_s: String) -> void: _send_words())
+		_edit.focus_entered.connect(func() -> void: DisplayServer.window_set_ime_active(true))
+	# the memo is drawn again every frame, but the field is only touched when something about it changes: touching it
+	# makes it lay out its text and take hold of the keyboard again, which breaks off a 한글 syllable being put together
 	var s := _xf.get_scale().x
-	_edit.visible = true
-	_edit.add_theme_font_size_override("font_size", 22)
-	_edit.scale = Vector2(s, s)
-	_edit.position = _xf * r.position
-	_edit.size = r.size
-	_edit.modulate.a = 0.6 if wait else 1.0
+	var at := [_xf * r.position, r.size, s]
+	if at != _edit_at:
+		_edit_at = at
+		_edit.scale = Vector2(s, s)
+		_edit.position = at[0]
+		_edit.size = r.size
+	if not _edit.visible:
+		_edit.visible = true
+	var a := 0.6 if wait else 1.0
+	if _edit.modulate.a != a:
+		_edit.modulate.a = a
 
 
 func _send_words() -> void:
-	if _edit == null:
+	if _edit == null or _sending:
 		return
+	# the last syllable arrives a moment after Enter (or is still being put together when you press the button)
+	_sending = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_sending = false
+	if _edit.has_ime_text():
+		_edit.apply_ime()
 	if _tel().type_in(_edit.text):
 		_edit.text = ""
 	if Save.mobile():
 		_edit.release_focus()
-	else:
+	elif _edit.is_visible_in_tree():
 		_edit.grab_focus()
