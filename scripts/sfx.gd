@@ -1,5 +1,5 @@
 extends Node
-## Every sound is synthesised once at start-up, so the game ships no audio files.
+## Short sounds are synthesised once at start-up; music, weather and the radio are recordings in assets/audio.
 
 const RATE := 22050
 
@@ -44,6 +44,9 @@ func _ready() -> void:
 	wind = _music("res://assets/audio/wind.wav", -12.0)
 	for k in 4:
 		streams["thunder_%d" % k] = load("res://assets/audio/thunder_%d.wav" % k)
+	# 무전기: the talk button, a call coming in, the end of talk (and radio_hiss, which Comms lays under a call)
+	for k in ["radio_key", "radio_open", "radio_roger"]:
+		streams[k] = load("res://assets/audio/%s.wav" % k)
 	apply_sound()
 
 
@@ -376,33 +379,3 @@ func _build() -> void:
 			a[i] = v * 0.16 * minf(1.0, (a.size() - i) / (RATE * 0.2))
 		streams["pa_in" if k == 0 else "pa_out"] = _wav(a)
 
-	a = _buf(0.09)
-	for i in a.size():
-		var t := float(i) / RATE
-		a[i] = tanh(3.0 * sin(TAU * 1450.0 * t)) * minf(1.0, t * 400.0) * minf(1.0, (0.09 - t) * 200.0) * 0.16
-	streams["radio_key"] = _wav(a)
-
-	a = _buf(0.2)
-	for i in a.size():
-		var t := float(i) / RATE
-		var f := 1250.0 if t < 0.07 else 940.0
-		var gate := 0.0 if (t > 0.065 and t < 0.085) else 1.0
-		a[i] = tanh(3.0 * sin(TAU * f * t)) * gate * minf(1.0, t * 400.0) * minf(1.0, (0.2 - t) * 120.0) * 0.15
-	streams["radio_roger"] = _wav(a)
-
-	a = _buf(0.22)
-	_lp = 0.0
-	for i in a.size():
-		var t := float(i) / RATE
-		var hiss := _noise() - _dark(0.25)
-		a[i] = hiss * 0.22 * minf(1.0, t * 150.0) * exp(-t * 9.0) + (0.25 * exp(-t * 260.0) * sin(TAU * 900.0 * t))
-	streams["radio_open"] = _wav(a)
-
-	a = _buf(0.75)
-	for i in a.size():
-		var t := float(i) / RATE
-		var k2 := int(t / 0.125) % 3
-		var u := fmod(t, 0.125)
-		var f: float = [1046.5, 1318.5, 1568.0][k2]
-		a[i] = tanh(2.5 * sin(TAU * f * t)) * minf(1.0, u * 300.0) * exp(-u * 14.0) * 0.13
-	streams["radio_call"] = _wav(a)

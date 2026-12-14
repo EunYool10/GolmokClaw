@@ -37,6 +37,8 @@ var rd_lit_until := 0.0
 var _pa_n := 0
 var _pa_say: AudioStreamPlayer
 var _rd_say: AudioStreamPlayer
+var _bed: AudioStreamPlayer  # the static while somebody is on the air
+var _bed_until := 0.0
 var has_radio := false
 var pa_zone := 0
 var pa_mic := false
@@ -55,6 +57,13 @@ func _ready() -> void:
 	make_buses()
 	_pa_say = _player("PA")
 	_rd_say = _player("Radio")
+	_bed = _player("Sfx")
+	var hs: AudioStreamWAV = load("res://assets/audio/radio_hiss.wav")
+	hs.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	hs.loop_begin = 0
+	hs.loop_end = int(hs.get_length() * hs.mix_rate)
+	_bed.stream = hs
+	_bed.volume_db = -9.0
 	_slot.call_deferred()
 
 
@@ -293,9 +302,9 @@ func rd_say(i: int) -> void:
 	if not has_radio or i < 0 or i >= RD_LINES.size():
 		return
 	Sfx.play("radio_key", -4.0)
-	get_tree().create_timer(0.6).timeout.connect(func() -> void: Sfx.play("radio_roger", -4.0))
+	get_tree().create_timer(0.8).timeout.connect(func() -> void: Sfx.play("radio_roger", -4.0))
 	main.hud.toast_msg("[무전] 나: " + RD_LINES[i], 3.0)
-	rd_tx_until = _now() + 0.7
+	rd_tx_until = _now() + 1.2
 	_rd_note("", RD_LINES[i])
 	var tg: Together = main.together
 	tg.send_msg({"t": "rd", "i": i, "z": my_zone()})
@@ -317,19 +326,44 @@ func _rd_note(who: String, text: String) -> void:
 	rd_lit_until = _now() + 6.0
 
 
-## A call coming in: the hiss as the radio opens, the words (spoken, when it is 상황실), the end-of-talk beep.
+## Somebody is on the air for this long (a new piece of voice makes it longer): static under the words, and
+## the end-of-talk tones when it stops.
+func on_air(sec: float) -> void:
+	if not has_radio:
+		return
+	_bed_until = maxf(_bed_until, _now() + sec)
+	rd_rx_until = maxf(rd_rx_until, _bed_until)
+	if not _bed.playing and not tts_off:
+		_bed.play(_rng.randf_range(0.0, 2.0))
+
+
+func _bed_tick() -> void:
+	# the words may start late on a busy machine: never close over them
+	if _bed_until > 0.0 and _rd_say.playing:
+		_bed_until = maxf(_bed_until, _now() + 0.2)
+		rd_rx_until = maxf(rd_rx_until, _bed_until)
+	if _bed_until <= 0.0 or (has_radio and _now() < _bed_until):
+		return
+	_bed_until = 0.0
+	_bed.stop()
+	if not has_radio:
+		_rd_say.stop()
+	else:
+		Sfx.play("radio_roger", -5.0)
+
+
+## A call coming in: the tones as the radio opens, the words (spoken, when it is 상황실), the end-of-talk tones.
 func _rd_show(who: String, text: String, voice := "") -> void:
 	if not has_radio:
 		return
 	Sfx.play("radio_open", -5.0)
 	var s := clip(voice)
-	var long := 1.4 if s == null else s.get_length() + 0.35
-	rd_rx_until = _now() + long + 0.1
+	var long := 1.6 if s == null else s.get_length() + 0.75
+	on_air(long)
 	_rd_note(who if who != "" else "상황실", text if who == "" else "%s: %s" % [who, text])
 	main.hud.toast_msg(("[무전] %s: %s" % [who, text]) if who != "" else "[무전] " + text, maxf(4.5, long + 1.5))
 	if s != null:
-		get_tree().create_timer(0.22).timeout.connect(func() -> void: _play(_rd_say, s, 0.0))
-	get_tree().create_timer(long).timeout.connect(func() -> void: Sfx.play("radio_roger", -6.0))
+		get_tree().create_timer(0.5).timeout.connect(func() -> void: _play(_rd_say, s, 0.0))
 
 
 ## 상황실's own news (alarms, doors opened from the panel) over the radio, not too often.
@@ -381,6 +415,7 @@ func _mic_off() -> void:
 
 
 func _process(dt: float) -> void:
+	_bed_tick()
 	_chk -= dt
 	if _chk > 0.0 or main.player == null:
 		return

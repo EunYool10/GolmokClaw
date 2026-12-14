@@ -1509,6 +1509,8 @@ func _far_voice(id: int, ty: int) -> Array:
 		p.play()
 		v = [p, p.get_stream_playback(), 0]
 		_far[k] = v
+	if ty == 2:
+		main.comms.on_air(0.8)
 	if ty != 4 and Time.get_ticks_msec() - int(v[2]) > 1200:
 		Sfx.play("radio_open" if ty == 2 else "pa_in", -6.0 if ty == 2 else -10.0)
 	return v

@@ -119,6 +119,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1151t(str(args.get("only", "")))
 	if args.has("v1151s"):
 		await v1151s(str(args.get("only", "")))
+	if args.has("v1161"):
+		await v1161()
 	if args.has("v1151"):
 		await v1151(str(args.get("only", "")))
 	if args.has("v115s"):
@@ -3623,6 +3625,52 @@ func v1151t(only := "") -> void:
 		tel._call_t = 0.2
 		await _wait(0.8)
 		_check(not tel.incs.is_empty(), "상황실로 전화가 걸려 옴")
+
+
+## 1.16.1 (--v1161): the radio's recorded sounds. Saves what the speakers would play while I take the radio,
+## say something and 상황실 answers (radio.wav in the output folder).
+func v1161() -> void:
+	main._start_walk()
+	await _wait(1.0)
+	var cm: Comms = main.comms
+	main.tel._call_t = 9999.0
+	for k in ["radio_key", "radio_open", "radio_roger"]:
+		_check(Sfx.streams.get(k) is AudioStreamWAV and (Sfx.streams[k] as AudioStreamWAV).get_length() > 0.3, "무전기 소리 " + k)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), true)
+	var rec := AudioEffectRecord.new()
+	AudioServer.add_bus_effect(0, rec)
+	main.player.global_position = Vector3(0, 0.1, 2.0)
+	cm.has_radio = false
+	cm._chat_t = 9999.0
+	Comms.tts_off = false
+	rec.set_recording_active(true)
+	cm.take_toggle()
+	await _wait(1.2)
+	cm.rd_say(3)
+	await _wait(1.0)
+	_check(not cm._bed.playing, "내가 말할 때는 잡음 없음")
+	await _wait(2.2)
+	_check(cm._bed.playing and Comms._now() < cm.rd_rx_until, "무전이 오는 동안 잡음이 깔림")
+	var over := false
+	for i in 400:
+		if not cm._bed.playing:
+			break
+		over = cm._rd_say.playing
+		await get_tree().process_frame
+	_check(not cm._bed.playing and not cm._rd_say.playing, "말이 다 끝난 다음 잡음이 멈춤 %s" % over)
+	await _wait(1.0)
+	# a voice arriving in pieces keeps the static on; putting the radio back ends it without the tones
+	for i in 5:
+		cm.on_air(0.8)
+		await _wait(0.3)
+	_check(cm._bed.playing, "목소리가 이어지는 동안 유지")
+	cm.take_toggle()
+	await _wait(0.2)
+	_check(not cm._bed.playing and not cm.has_radio, "무전기를 꽂으면 바로 멈춤")
+	rec.set_recording_active(false)
+	rec.get_recording().save_to_wav(dir.path_join("radio.wav"))
+	Comms.tts_off = true
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), false)
 
 
 ## Pictures of 1.16.0's places (--v1151s [--only=a,b]).
