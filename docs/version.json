@@ -1,17 +1,17 @@
 {
-  "version": "1.16.0",
+  "version": "1.16.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "통화에 직접 말하기, 상황실·EPS실 전화, 냉난방과 환풍기 제어, 화재 때 모든 문 열림, 골목 슈퍼 통로와 계단 새 단장",
+  "notes": "무전기 소리가 진짜 무전기 녹음으로 바뀌었어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.16.0/GolmokClaw-1.16.0-windows.zip",
-      "sha256": "4dcb4b2afe45977082972756a3a326d344d27ce12abfece7ac66363555875006",
-      "size": 60416794
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.16.1/GolmokClaw-1.16.1-windows.zip",
+      "sha256": "e335ee495d78c211870b4d934b25596a0616b0cdd89b65029d89624720a9827d",
+      "size": 60458082
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.16.0/GolmokClaw-1.16.0.apk",
-      "sha256": "e7541d0e77b5f397fc5f4a9c01ba9264812bc3e63ea4abb9170ff2ebbef7196f",
-      "size": 49483864
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.16.1/GolmokClaw-1.16.1.apk",
+      "sha256": "207e5b95a9136e6a58dcfce06b2e9b2479d2814e1b51d7a0a72f45e55a921ceb",
+      "size": 49529760
     }
   }
 }
