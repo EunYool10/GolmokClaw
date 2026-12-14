@@ -1,17 +1,17 @@
 {
-  "version": "1.15.0",
+  "version": "1.16.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "날씨 열두 가지와 날씨 제어기, 층마다 내선 전화, 자연스러운 목소리 방송, 의자 앉기, 사진 메뉴판이 생겼어요.",
+  "notes": "통화에 직접 말하기, 상황실·EPS실 전화, 냉난방과 환풍기 제어, 화재 때 모든 문 열림, 골목 슈퍼 통로와 계단 새 단장",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.15.0/GolmokClaw-1.15.0-windows.zip",
-      "sha256": "584e9f81d75c190f2041286ea8403f2c6bf81aedfdb3ea061c38bd8e35304dea",
-      "size": 56777913
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.16.0/GolmokClaw-1.16.0-windows.zip",
+      "sha256": "4dcb4b2afe45977082972756a3a326d344d27ce12abfece7ac66363555875006",
+      "size": 60416794
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.15.0/GolmokClaw-1.15.0.apk",
-      "sha256": "8e73ce2d6fb4b443239cae4c48283a56f07001d42e20fed05cb497fbceb616cb",
-      "size": 45583489
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.16.0/GolmokClaw-1.16.0.apk",
+      "sha256": "e7541d0e77b5f397fc5f4a9c01ba9264812bc3e63ea4abb9170ff2ebbef7196f",
+      "size": 49483864
     }
   }
 }
