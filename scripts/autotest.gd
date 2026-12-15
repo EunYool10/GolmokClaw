@@ -70,6 +70,24 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v16()
 	if args.has("layout"):
 		await layout()
+	if args.has("hanedit"):
+		await hanedit()
+	if args.has("dumpuse"):
+		main._start_walk()
+		await _wait(0.5)
+		var fl: Floors = main.floors
+		for id in fl.usables:
+			var u: Node3D = fl.usables[id]
+			if is_instance_valid(u):
+				var p := u.global_position
+				print("USE %s %s %s %.2f %.2f %.2f" % [id, fl.area_of(p), main.crew.region_of(p), p.x, p.y, p.z])
+		for sb in main.find_children("*", "StaticBody3D", true, false):
+			if sb.has_meta("use") and not fl.usables.has(str(sb.get_meta("use"))):
+				var p2: Vector3 = (sb as Node3D).global_position
+				print("USE %s %s %s %.2f %.2f %.2f" % [sb.get_meta("use"), fl.area_of(p2), main.crew.region_of(p2), p2.x, p2.y, p2.z])
+		for k in main.machines.size():
+			var p3: Vector3 = (main.machines[k] as Node3D).global_position
+			print("MAC %d %s %.2f %.2f rot %.0f" % [k, fl.area_of(p3), p3.x, p3.z, (main.machines[k] as Node3D).global_rotation_degrees.y])
 	if args.has("board"):
 		main._start_walk()
 		main._enter_inspect("board")
@@ -125,6 +143,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1162()
 	if args.has("v117"):
 		await v117()
+	if args.has("v118"):
+		await v118(str(args.get("only", "")))
 	if args.has("v1151"):
 		await v1151(str(args.get("only", "")))
 	if args.has("v115s"):
@@ -155,6 +175,15 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await wc_shots()
 	if args.has("ovl"):
 		ovl_report(Vector3(4.7, -0.1, 0.2), Vector3(9.3, 3.3, 6.6))
+	if args.has("top"):
+		main._start_walk()
+		await _wait(1.0)
+		main.floors.ctrl.set_active(true)
+		await _top_shot(ControlRoom.O3, 8.6, "top_3f")
+		await _top_shot(Vector3(-5.5, 0, -2.2), 8.0, "top_1f_wc")
+		await _top_shot(Vector3(0, 0, 1.6), 10.5, "top_1f")
+	if args.has("ovlwc"):
+		ovl_wc()
 	if args.has("ovl3"):
 		ovl_report(ControlRoom.O3 + Vector3(-4.1, -0.1, -3.6), ControlRoom.O3 + Vector3(4.1, 3.3, 3.6))
 	if args.has("f3"):
@@ -338,14 +367,28 @@ func lineup(which := "eggs") -> void:
 	elif which == "keys":
 		ids = ["k_bear", "k_cat", "k_rabbit", "k_chick", "k_frog", "k_penguin", "k_pig", "k_panda", "k_octopus", "k_egg", "k_coin", "k_claw"]
 		back = 1.5
+	var turn := 12.0
+	if which.begins_with("@"):
+		if which.begins_with("@@"):
+			turn = 160.0
+		ids = Array(which.trim_prefix("@@").trim_prefix("@").split(","))
+		back = 0.2 + ids.size() * 0.6
 	for i in ids.size():
+		var npc: Dictionary = Plush.staff_by(ids[i]) if str(ids[i]).begins_with("staff_") else Plush.guest_by(ids[i])
+		if not npc.is_empty():
+			var mi := MeshInstance3D.new()
+			mi.mesh = Plush.mesh(npc)
+			root.add_child(mi)
+			mi.position = Vector3(-(ids.size() - 1) * 0.11 + i * 0.22, 1.0 - mi.mesh.get_aabb().position.y, 0.0)
+			mi.rotation_degrees.y = turn
+			continue
 		var tp := Plush.by_id(ids[i])
 		var v := Plush.visual(tp)
 		root.add_child(v)
 		v.position = Vector3(-(ids.size() - 1) * 0.11 + i * 0.22, 1.0 - Plush.bottom(tp), 0.0)
 		v.rotation_degrees = Vector3(0, 180 if (which != "ltd" and i == ids.size() - 1) else 12, 0)
 	main.mode = "intro"
-	main.cam.fov = 50.0
+	main.cam.fov = 21.0 if which.begins_with("@") else 50.0
 	main.cam.global_position = root.global_position + Vector3(0, 1.24, back)
 	main.cam.look_at(root.global_position + Vector3(0, 1.07, 0.0))
 	await _wait(0.6)
@@ -1064,8 +1107,44 @@ func _obb_hit(p: Array, q: Array) -> bool:
 func _corners(t: Transform3D, sz: Vector3) -> Array:
 	var out: Array = []
 	for k in 8:
-		out.append(t * Vector3((k & 1) - 0.5, ((k >> 1) & 1) - 0.5, ((k >> 2) & 1) - 0.5) * sz)
+		out.append(t * (Vector3((k & 1) - 0.5, ((k >> 1) & 1) - 0.5, ((k >> 2) & 1) - 0.5) * sz))
 	return out
+
+
+## 1.18: 한글을 게임이 직접 조합하는 입력 칸 (무전기 · 방송 · 내선 전화 · 말하기): 여러 글자를 이어 쓴다.
+func hanedit() -> void:
+	var ed := HanEdit.new(false)
+	main.hud.add_child(ed)
+	HanEdit.hangul = true
+	for e in [["dkssudgktpdy", "안녕하세요"], ["rhfahr Qhqrlqkd", "골목 뽑기방"], ["tkdghkdtlf anwjs dhktjdy", "상황실 무전 와서요"],
+			["Rhcl ajrrhRkd", "꼬치 먹고깡"], ["dkfmaekdns gksrmf answkddp", "아름다운 한글 문장에"], ["xptmxm 123!", "테스트 123!"]]:
+		ed.text = ""
+		for ch in str(e[0]):
+			var k := InputEventKey.new()
+			k.pressed = true
+			var up := ch.to_upper()
+			if up >= "A" and up <= "Z":
+				k.physical_keycode = OS.find_keycode_from_string(up)
+				k.keycode = k.physical_keycode
+				k.shift_pressed = ch != ch.to_lower()
+				k.unicode = ch.unicode_at(0)
+			else:
+				k.physical_keycode = KEY_SPACE if ch == " " else OS.find_keycode_from_string(ch)
+				k.unicode = ch.unicode_at(0)
+			ed.key(k)
+		_check(ed.text == str(e[1]), "한글 이어 쓰기: %s → %s (%s)" % [e[0], ed.text, e[1]])
+	# 한/영 바꾸기, 지우기
+	ed.text = ""
+	ed.toggle()
+	for ch in "hi":
+		var k2 := InputEventKey.new()
+		k2.pressed = true
+		k2.physical_keycode = OS.find_keycode_from_string(ch.to_upper())
+		k2.unicode = ch.unicode_at(0)
+		ed.key(k2)
+	_check(ed.text == "hi", "영어로 바꾸면 영어 (%s)" % ed.text)
+	ed.toggle()
+	ed.queue_free()
 
 
 ## Furniture that collides with furniture (or pokes through a wall), from the blockers, and the shop's walls.
@@ -1079,7 +1158,7 @@ func layout() -> void:
 		for cs in b.get_children():
 			if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:
 				var sz: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size
-				if sz.x >= 2.5 or sz.z >= 2.5:
+				if sz.x >= 2.5 or sz.z >= 2.5 or sz.y >= 1.9:  # 벽 · 기둥 이음새는 겹쳐도 된다
 					continue
 				boxes.append([(cs as CollisionShape3D).global_transform * AABB(-sz / 2.0, sz), b.global_position, (cs as CollisionShape3D).global_transform, sz])
 	var bad := 0
@@ -1495,6 +1574,32 @@ func chute() -> void:
 
 
 ## 1.7: 2층 놀이방, 쉼터, 사물함 방 — the new things work, and pictures of each new place.
+## 1.18.0: straight down from under the ceiling, no perspective (a floor plan you can see)
+func _top_shot(c: Vector3, span: float, sname: String) -> void:
+	main.player.global_position = c + Vector3(0, 0, 0.0)
+	var sv := SubViewport.new()
+	sv.size = Vector2i(1280, 720)
+	sv.world_3d = get_viewport().world_3d
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	main.add_child(sv)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = span
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.near = 0.75
+	cam.far = 6.0
+	cam.cull_mask = 0xFFFFF & ~ControlRoom.LAYER_STILL
+	sv.add_child(cam)
+	cam.global_transform = Transform3D(Basis.looking_at(Vector3.DOWN, Vector3.FORWARD), c + Vector3(0, 3.15, 0))
+	cam.current = true
+	await _wait(0.8)
+	await RenderingServer.frame_post_draw
+	n += 1
+	sv.get_texture().get_image().save_png(dir.path_join("%02d_%s.png" % [n, sname]))
+	print("shot ", sname)
+	sv.queue_free()
+
+
 func _cam_shot(at: Vector3, look: Vector3, sname: String, fov := 64.0, mask := 0, away := 0.0) -> void:
 	# away: the player stands that far behind the camera (so their head is not in a low shot)
 	var back := Vector3(at.x - look.x, 0, at.z - look.z).normalized() * away
@@ -2799,6 +2904,10 @@ func ovl_report(lo: Vector3, hi: Vector3) -> int:
 		var a: AABB = r[0]
 		if region.encloses(a):
 			items.append(r)
+	return _ovl_pairs(items)
+
+
+func _ovl_pairs(items: Array, tag := "") -> int:
 	items.sort_custom(func(p, q): return (p[0] as AABB).position.x < (q[0] as AABB).position.x)
 	var hits := 0
 	var zf := 0
@@ -2835,9 +2944,64 @@ func ovl_report(lo: Vector3, hi: Vector3) -> int:
 			if not deep or _encl(a, c) or _encl(c, a):
 				continue
 			hits += 1
-			print("OVL %s %s #%s %s  x  %s %s #%s %s  (in %s)" % [str(a.get_center().snapped(Vector3.ONE * 0.001)), str(a.size.snapped(Vector3.ONE * 0.001)), items[i][1], items[i][2], str(c.get_center().snapped(Vector3.ONE * 0.001)), str(c.size.snapped(Vector3.ONE * 0.001)), rb[1], rb[2], str(o.size.snapped(Vector3.ONE * 0.001))])
+			print(tag + "OVL %s %s #%s %s  x  %s %s #%s %s  (in %s)" % [str(a.get_center().snapped(Vector3.ONE * 0.001)), str(a.size.snapped(Vector3.ONE * 0.001)), items[i][1], items[i][2], str(c.get_center().snapped(Vector3.ONE * 0.001)), str(c.size.snapped(Vector3.ONE * 0.001)), rb[1], rb[2], str(o.size.snapped(Vector3.ONE * 0.001))])
 	print("OVL total %d of %d parts · ZF %d" % [hits, items.size(), zf])
 	return hits
+
+
+## 1.18.0 (--ovlwc with --ovl): what pokes into a restroom from outside it, and other blockers standing in one.
+func ovl_wc() -> void:
+	var fl: Floors = main.floors
+	var b: Array = fl.get_meta("wc_built")
+	var n := 0
+	for f in 4:
+		var xf := Restroom.xf(f)
+		var vol := xf * AABB(Vector3(-0.19, 0.03, -3.24), Vector3(5.38, 2.47, 6.48))
+		for k in Mk.rec.size():
+			if k >= int(b[0]) and k < int(b[2]):
+				continue
+			var p: AABB = Mk.rec[k][0]
+			if not p.intersects(vol):
+				continue
+			var o := p.intersection(vol)
+			if o.size.x < 0.004 or o.size.y < 0.004 or o.size.z < 0.004:
+				continue
+			n += 1
+			print("WCOVL %s %s %s #%s %s  in %s" % [Restroom.FLOORS[f], str(p.get_center().snapped(Vector3.ONE * 0.001)), str(p.size.snapped(Vector3.ONE * 0.001)), Mk.rec[k][1], Mk.rec[k][2], str(o.size.snapped(Vector3.ONE * 0.001))])
+		for k in fl.get_child_count():
+			if k >= int(b[1]) and k < int(b[3]):
+				continue
+			var sb := fl.get_child(k) as StaticBody3D
+			if sb == null or sb.collision_layer & 8 == 0:
+				continue
+			for cs in sb.get_children():
+				if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:
+					var sz := ((cs as CollisionShape3D).shape as BoxShape3D).size
+					var ab := (sb.global_transform * (cs as CollisionShape3D).transform) * AABB(-sz / 2.0, sz)
+					if ab.intersects(vol) and ab.intersection(vol).get_volume() > 0.0005:
+						n += 1
+						print("WCBLK %s %s %s" % [Restroom.FLOORS[f], str(ab.get_center().snapped(Vector3.ONE * 0.01)), str(ab.size.snapped(Vector3.ONE * 0.01))])
+	_check(n == 0, "화장실에 들어온 다른 것 %d개" % n)
+	# the restroom's own parts against each other: its shared rooms built again on their own, then what each floor adds
+	var wc: Restroom = fl.wc
+	for job in [["inside_m", 0], ["inside_w", 1], ["foyer_side", 2], ["foyer_front", 3]]:
+		var at := Mk.rec.size()
+		var nb := Node3D.new()
+		if int(job[1]) < 2:
+			wc._inside(nb, int(job[1]), 1.0 if int(job[1]) == 0 else -1.0)
+		else:
+			wc._foyer(nb, int(job[1]) == 2)
+		Mk.merge(nb)
+		nb.free()
+		var own := Mk.rec.slice(at)
+		var hits := _ovl_pairs(own, "WC_%s " % job[0])
+		print("WCSELF %s %d" % [job[0], hits])
+	var placed: Array = []
+	for k in range(int(b[0]), int(b[2])):
+		var p: AABB = Mk.rec[k][0]
+		if Restroom.floor_at(p.get_center()) == 0:
+			placed.append(Mk.rec[k])
+	print("WCSELF placed %d" % _ovl_pairs(placed, "WC_placed "))
 
 
 func before() -> void:
@@ -3838,6 +4002,280 @@ func v117() -> void:
 	_check(miss.is_empty(), "새 녹음 파일 %s" % ("모두 있음" if miss.is_empty() else "없음: " + str(miss)))
 
 
+## 1.18.0 (--v118 [--only=path,work,chat,guest,ops,shots]): 운영진이 맡은 곳을 돌아다니며 일하고, 비켜 달라 · 와 달라는
+## 말을 알아듣고, 손님이 기계를 차지하면 상황실이 사람을 보내고, 운영 컴퓨터로 환풍기와 손님을 다룬다.
+func args_map() -> bool:
+	return "--gridmap" in OS.get_cmdline_user_args()
+
+
+func v118(only := "") -> void:
+	main._start_walk()
+	await _wait(1.0)
+	main.tel._call_t = 9999.0
+	main.comms._chat_t = 9999.0
+	Comms.tts_off = true
+	var cr: Crew = main.crew
+	var cm: Comms = main.comms
+	var on := func(p: String) -> bool: return only == "" or p in only.split(",")
+	var tp := func(p: Vector3) -> void:
+		main.player.global_position = p
+		main.player.velocity = Vector3.ZERO
+	var until := func(f: Callable, sec: float) -> bool:
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < sec * 1000.0:
+			if f.call():
+				return true
+			await _wait(0.1)
+		return f.call()
+	tp.call(Vector3(1.0, 0, 2.6))
+	if args_map():
+		for pt: Vector3 in [Vector3(-5.5, 0.8, 4.1), Vector3(-5.5, 0.8, 3.9), Vector3(-5.9, 0.8, 4.1), Vector3(0.4, 0.8, 9.5), Vector3(0.4, 0.8, 9.2), Vector3(1.8, 0.8, 9.5), Vector3(2.7, 0.8, 9.4), Vector3(-2.7, 0.8, 9.4),
+				Vector3(8.4, 0.8, 6.5), Vector3(-7.6, 0.8, 6.5), Vector3(-37.4, 0.8, -1.35), Vector3(-37.4, 0.8, -0.6), Vector3(42.2, 0.8, -0.7), Vector3(42.2, 0.8, -2.6), Vector3(-2.3, 0.8, -1.9)]:
+			var q := PhysicsShapeQueryParameters3D.new()
+			var sh := BoxShape3D.new()
+			sh.size = Vector3(0.4, 1.4, 0.4)
+			q.shape = sh
+			q.collision_mask = 8
+			q.transform = Transform3D(Basis(), pt)
+			for hit in main.get_world_3d().direct_space_state.intersect_shape(q, 8):
+				var b: Node3D = hit.collider
+				var s0 := b.get_child(0) as CollisionShape3D
+				print("MAP hit ", pt, " ", b.global_position, " ", (s0.shape as BoxShape3D).size if s0 != null and s0.shape is BoxShape3D else s0)
+		for r in ["f1", "st", "f2", "f3", "b1"]:
+			var G := cr._grid(r)
+			print("MAP ", r, " o ", G.o, " ", G.w, "x", G.h)
+			var marks := {}
+			for k in Crew.G0:
+				for s: Array in cr.c[k].spots:
+					if cr.region_of(s[0]) == r:
+						marks[cr._cell(G, s[0])] = char(97 + k)
+			for P: Array in Crew.PORT:
+				if P[0] == r:
+					marks[cr._cell(G, P[1])] = "X"
+				if P[2] == r:
+					marks[cr._cell(G, P[3])] = "O"
+			for y in int(G.h):
+				var line := "%6.1f " % (G.o.y + (y + 0.5) * Crew.CELL)
+				for x in int(G.w):
+					var q := Vector2i(x, y)
+					line += str(marks[q]) if marks.has(q) else ("#" if (G.g as AStarGrid2D).is_point_solid(q) else ".")
+				print("MAP ", line)
+	if on.call("path"):
+		# 모든 자리에 길이 닿는지
+		for k in Crew.NAMES.size():
+			var C: Dictionary = cr.c[k]
+			var sp: Array = C.spots
+			if not sp.is_empty():
+				cr._grid(cr.region_of(sp[0][0]))  # 자리가 빈 곳으로 맞춰진 뒤에 본다
+			var bad: Array = []
+			var miss: int = (Crew.SPOTS[C.job] as Array).size() - sp.size()
+			for i in sp.size():
+				var a: Vector3 = sp[i][0]
+				var b: Vector3 = sp[(i + 1) % sp.size()][0]
+				var r := cr.region_of(a)
+				if cr.region_of(b) != r:
+					bad.append("%d 다른 층(%s-%s)" % [i, r, cr.region_of(b)])
+					continue
+				var G := cr._grid(r)
+				var pts := cr._path(a, b)
+				var last: Vector3 = pts[-1]
+				if cr._solid(G, b) and not cr._in_cart(b):
+					bad.append("%d 막힌 칸 %s (%.2fm)" % [(i + 1) % sp.size(), str(b), last.distance_to(b)])
+				elif Vector2(last.x - b.x, last.z - b.z).length() > 0.05:
+					bad.append("%d→%d 안 닿음 %s" % [i, (i + 1) % sp.size(), str(last)])
+				# 계단 · 문까지도
+			for P: Array in Crew.PORT:
+				if sp.is_empty() or str(P[0]) != cr.region_of(sp[0][0]):
+					continue
+				var pe: Vector3 = cr._path(sp[0][0], P[1])[-1]
+				if Vector2(pe.x - P[1].x, pe.z - P[1].z).length() > 0.35:
+					bad.append("출구 %s 안 닿음 (%s)" % [str(P[1]), str(pe)])
+			_check(bad.is_empty() and miss == 0, "%s 자리 %d곳 (%s)%s%s" % [Crew.NAMES[k], sp.size(), C.job, " 없는 물건 %d" % miss if miss > 0 else "", "" if bad.is_empty() else " " + str(bad)])
+	if on.call("work"):
+		# 스스로 돌아다니며 일한다
+		var went := {}
+		var first := {}
+		for k in Crew.G0:
+			first[k] = (cr.c[k].n as Node3D).position
+			went[k] = {}
+			cr.c[k].wait = 2.0
+		cr.fast = 5.0
+		var stuck := {}
+		var last := {}
+		for i in 220:
+			await _wait(0.1)
+			for k in Crew.G0:
+				var p: Vector3 = (cr.c[k].n as Node3D).position
+				if str(cr.c[k].st) == "work":
+					went[k][int(cr.c[k].si)] = true
+				var moving := str(cr.c[k].st) in ["walk", "back", "go"]
+				if moving and last.has(k) and p.distance_to(last[k][0]) < 0.02:
+					last[k][1] += 1
+					if last[k][1] > 25:
+						stuck[k] = "%s %s" % [str(p), cr.c[k].st]
+				else:
+					last[k] = [p, 0]
+		cr.fast = 1.0
+		for k in Crew.G0:
+			_check(went[k].size() >= 2 or k < 3 and went[k].size() >= 1, "%s이(가) 옮겨 다니며 일함: 자리 %s" % [Crew.NAMES[k], str(went[k].keys())])
+		_check(stuck.is_empty(), "걷다가 멈춰 있는 사람 없음 %s" % ("" if stuck.is_empty() else str(stuck)))
+	if on.call("chat"):
+		# 비켜 달라는 말
+		var C3: Dictionary = cr.c[3]
+		await until.call(func() -> bool: return str(C3.st) == "work", 20.0)
+		C3.wait = 60.0
+		var p3: Vector3 = (C3.n as Node3D).position
+		tp.call(p3 + Vector3(0, 0, 1.0))
+		main.player.rotation.y = 0.0
+		await _wait(0.4)
+		var got := cr.hear("좀 비켜 주세요")
+		_check(got != "", "“좀 비켜 주세요” → %s" % got)
+		await _wait(1.6)
+		_check(p3.distance_to((C3.n as Node3D).position) > 0.6, "고양이가 %.1fm 비켜섬" % p3.distance_to((C3.n as Node3D).position))
+		C3.wait = 0.1
+		tp.call(Vector3(1.0, 0, 3.2))
+		_check(await until.call(func() -> bool: return str(C3.st) == "work", 12.0), "잠시 뒤 하던 일로 돌아감")
+		for w in [["안녕하세요", "c_hi"], ["고마워요", "c_thx"], ["고양이 뭐 해요?", "doing"], ["이름이 뭐예요?", "who"]]:
+			tp.call((C3.n as Node3D).position + Vector3(0, 0, 1.2))
+			var g2 := cr.hear(w[0])
+			_check(g2 != "", "“%s” → %s" % [w[0], g2])
+		# 이름을 불러 다른 층에서 오게
+		tp.call(Vector3(1.0, 0, 2.6))
+		cr.fast = 5.0
+		for w in [["판다야 이리 와", 5], ["여우 이리 와 주세요", 6], ["북극곰 와 줘", 10], ["햄스터야 와", 7]]:
+			var k: int = w[1]
+			var r := cr.hear(w[0])
+			var from := cr.place_of(k)
+			var ok: bool = await until.call(func() -> bool: return str(cr.c[k].st) == "stay", 45.0)
+			var d := (cr.c[k].n as Node3D).position.distance_to(main.player.global_position)
+			_check(ok and d < 2.2, "“%s” → %s, %s에서 %.1fm 앞까지 옴" % [w[0], r, from, d])
+			cr.hear("%s 이제 가도 돼요" % Crew.NAMES[k].substr(4))
+			_check(str(cr.c[k].st) in ["back", "gate"], "돌아가라니 돌아감 (%s)" % cr.c[k].st)
+		# 무전으로 부르기
+		cm.has_radio = true
+		_check(cm.rd_type("호랑이 이쪽으로 와 주세요"), "무전에 이름을 적음")
+		_check(await until.call(func() -> bool: return str(cr.c[15].st) == "stay", 45.0), "무전으로 부른 호랑이가 옴")
+		cr.go_back(15)
+		cm.rd_call(12)
+		_check(await until.call(func() -> bool: return str(cr.c[12].st) == "stay", 60.0), "무전 카드에서 고른 병아리가 3층에서 옴")
+		cr.go_back(12)
+		cr.fast = 1.0
+	if on.call("guest"):
+		tp.call(Vector3(-2.6, 0, 1.8))  # 가게 문을 막지 않게
+		cr.fast = 5.0
+		var k := cr.guest_come(2)
+		_check(k == 19, "고슴도치 손님이 옴")
+		_check(await until.call(func() -> bool: return str(cr.c[k].st) == "play", 40.0), "기계 앞에 서서 뽑기를 함 (%s)" % str(cr.c[k].st))
+		cr.fast = 1.0
+		var mi: int = cr.c[k].mac
+		_check(cr.guest_at(mi) == k, "%d번 기계를 차지함" % int(main.machines[mi].th.no))
+		main.focus = "machine:%d" % mi
+		main._use(main.focus)
+		_check(main.mode == "walk", "손님이 하는 기계는 할 수 없음")
+		var sp2 := cr._mac_spot(mi)
+		var bk: Vector3 = (main.machines[mi] as Node3D).global_basis.z
+		await _cam_shot(sp2 + bk * 1.5 + Vector3(0.7, 1.5, 0), sp2 + Vector3(0, 0.8, 0), "guest_play", 64.0, 0, 0.5)
+		tp.call(sp2 + bk * 1.2)
+		await _wait(0.3)
+		var a1 := cr.hear("비켜 주세요")
+		var a2 := cr.hear("비켜 달라니까요")
+		_check(a1 != "" and a2 != "" and str(cr.c[k].st) == "play", "두 번 말해도 안 비켜 줌: %s / %s" % [a1, a2])
+		cm.has_radio = true
+		cm.rd_type("손님이 안 비켜요")
+		_check(await until.call(func() -> bool: return cr.c.any(func(C: Dictionary) -> bool: return int(C.task) == k), 5.0), "무전을 듣고 상황실이 사람을 보냄")
+		cr.fast = 4.0
+		_check(await until.call(func() -> bool: return str(cr.c[k].st) in ["out", "gone"], 40.0), "운영진이 말하니 나감")
+		_check(await until.call(func() -> bool: return str(cr.c[k].st) == "gone", 40.0), "가게 밖으로 나가 사라짐")
+		_check(main.mode == "walk" and cr.guest_at(mi) < 0, "기계를 다시 할 수 있음")
+		k = cr.guest_come(0)
+		await until.call(func() -> bool: return str(cr.c[k].st) == "play", 40.0)
+		tp.call((cr.c[k].n as Node3D).position + Vector3(0, 0, 1.2))
+		await _wait(0.2)
+		var b1 := cr.hear("비켜 줄래요?")
+		_check(str(cr.c[k].st) in ["gmove", "out"], "코알라는 바로 비켜 줌: %s" % b1)
+		main._pause("ops")
+		await _wait(0.5)
+		main.hud.pads._press("tab:1")
+		await _wait(0.3)
+		await _shot("ops_guest")
+		main.hud.pads._press("gb:0:1")
+		_check(cr.banned(0) and str(cr.c[k].st) == "out", "운영 컴퓨터에서 출입 금지")
+		await _wait(0.3)
+		await _shot("ops_ban")
+		main.hud.pads._press("gb:0:0")
+		_check(not cr.banned(0), "풀어 주기")
+		main.hud.act.emit("resume")
+		cr.fast = 1.0
+	if on.call("ops"):
+		tp.call(ControlRoom.P(Vector3(0, 0, -1.0)))
+		await _wait(0.3)
+		_check(main.floors.usables.has("ops"), "운영 컴퓨터가 있음")
+		main._use("ops")
+		await _wait(0.5)
+		var pd: Pads = main.hud.pads
+		_check(pd.kind == "ops" and pd.visible, "운영 컴퓨터가 열림")
+		pd._press("tab:0")
+		pd._press("v:-1:2")
+		_check(main.floors.hvac.vent.count(2) == 4, "일반 환풍기 네 대를 강으로")
+		pd._press("v:1:0")
+		_check(int(main.floors.hvac.vent[1]) == 0, "한 대만 끔")
+		pd._press("wf:-1:2")
+		await _wait(0.2)
+		_check(main.floors.wc.fan(0) == 2 and main.floors.wc.fan(7) == 2, "새 환풍기 여덟 대를 강으로")
+		pd._press("wf:2:0")
+		_check(main.floors.wc.fan(2) == 0, "2층 남자 화장실만 끔")
+		await _wait(0.3)
+		await _shot("ops_fans")
+		pd._press("wf:-1:-1")
+		pd._press("v:-1:1")
+		pd._press("tab:2")
+		await _wait(0.3)
+		await _shot("ops_staff")
+		main.hud.act.emit("resume")
+		await _wait(0.3)
+		cm.has_radio = true
+		main._pause("radio")
+		await _wait(0.4)
+		await _shot("radio_card")
+		main.hud.gear._roster = true
+		await _wait(0.3)
+		await _shot("radio_roster")
+		main.hud.act.emit("resume")
+		await _wait(0.3)
+		cr.open_bar()
+		await _wait(0.5)
+		await _shot("talk_bar")
+		cr.close_bar()
+	if on.call("shots"):
+		for k in range(3, Crew.G0):
+			if "cart" in OS.get_cmdline_user_args() and not k in [7, 8]:
+				continue
+			var C: Dictionary = cr.c[k]
+			await until.call(func() -> bool: return str(C.st) == "work", 20.0)
+			C.wait = 30.0
+			var p: Vector3 = (C.n as Node3D).position
+			var yw := (C.n as Node3D).rotation.y
+			var side := Vector3(0, 0, 1)
+			var G := cr._grid(cr.region_of(p))
+			if cr._in_cart(p):
+				side = Vector3(0.3, 0.3, -2.6)
+			else:
+				# 앞옆에서 보이는 빈 쪽을 고른다
+				var bd := -1.0
+				for a in 12:
+					var d := Vector3(sin(yw + TAU * a / 12.0), 0, cos(yw + TAU * a / 12.0))
+					var far := 0.0
+					for s in 9:
+						if not cr._clear(G, p, p + d * (s + 1) * 0.2):
+							break
+						far = (s + 1) * 0.2
+					var sc := minf(far, 1.6) - 0.35 * d.dot(Vector3(sin(yw), 0, cos(yw)))
+					if sc > bd:
+						bd = sc
+						side = d * maxf(far, 0.5)
+			await _cam_shot(p + side + Vector3(0, 1.25, 0), p + Vector3(0, 0.5, 0), "at_%s" % C.job, 66.0)
+
+
 ## 1.16.2 (--v1162): writing 한글 in a call. The field is left alone while nothing about it changes, and it takes one
 ## line after another, with the last syllable arriving after Enter as the keyboard sends it.
 func v1162() -> void:
@@ -3866,11 +4304,12 @@ func v1162() -> void:
 			e.keycode = (code if uni == 0 else 0) as Key
 			e.unicode = uni if down else 0
 			Input.parse_input_event(e)
-	var ed: LineEdit = pd._edit
+	var ed: HanEdit = pd._edit
+	HanEdit.hangul = false
 	_check(tel.st == "talk" and ed != null and ed.visible, "통화 중, 글 쓰는 칸이 보임")
 	key.call(KEY_ENTER)
 	await _wait(0.2)
-	_check(ed.has_focus() and ed.is_editing(), "Enter로 쓰기 시작")
+	_check(ed.focused(), "Enter로 쓰기 시작")
 	var n := [0]
 	ed.draw.connect(func() -> void: n[0] += 1)
 	for i in 60:
@@ -3890,7 +4329,7 @@ func v1162() -> void:
 			if int(e[0]) == 1:
 				mine = str(e[1])
 		_check(mine == words and ed.text == "", "보낸 말: [%s] 남은 글: [%s]" % [mine, ed.text])
-		_check(ed.has_focus() and ed.is_editing(), "이어서 쓸 수 있음")
+		_check(ed.focused(), "이어서 쓸 수 있음")
 		if round == 0:
 			await _shot("talk_ko")
 		for i in 120:
@@ -3900,7 +4339,7 @@ func v1162() -> void:
 	_check(main.hud.page == "tel" and tel.st == "talk", "쓰는 동안 화면이 닫히지 않음")
 	key.call(KEY_ESCAPE)
 	await _wait(0.2)
-	_check(not ed.has_focus() and main.hud.page == "tel", "Esc는 쓰기만 멈춤")
+	_check(not ed.focused() and main.hud.page == "tel", "Esc는 쓰기만 멈춤")
 
 
 ## 1.16.1 (--v1161): the radio's recorded sounds. Saves what the speakers would play while I take the radio,

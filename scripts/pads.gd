@@ -16,6 +16,8 @@ var wall := false
 var fl: Floors
 ## 화살표로 고르고 있는 칸 (hvac), 통화 중에 글을 쓰는 칸
 var _cur := ""
+## 운영 컴퓨터(ops)의 화면: 0 환풍기, 1 손님, 2 운영진
+var tab := 0
 
 
 func open(k: String) -> void:
@@ -27,9 +29,6 @@ func open(k: String) -> void:
 
 func close() -> void:
 	super()
-	if _edit != null:
-		_edit.visible = false
-		_edit.release_focus()
 
 
 func _floors() -> Floors:
@@ -49,7 +48,7 @@ func _process(dt: float) -> void:
 		queue_redraw()
 	if _edit != null and _edit.visible and not (kind == "tel" and _tel().st == "talk" and _tel().peer == 0):
 		_edit.visible = false
-		_edit.release_focus()
+		_edit.unfocus()
 
 
 func _press(id: String) -> void:
@@ -62,6 +61,8 @@ func _press(id: String) -> void:
 	elif id.begins_with("ac:") or id.begins_with("v:"):
 		_cur = id
 		_floors().hvac.press(id)
+	elif kind == "ops" and _ops_press(id):
+		_cur = id
 	elif id == "send":
 		_send_words()
 	elif id.begins_with("wx:"):
@@ -139,7 +140,9 @@ func _input(e: InputEvent) -> void:
 			_press("real")
 		else:
 			used = false
-	elif kind == "hvac":
+	elif kind == "ops" and key >= KEY_1 and key <= KEY_3 and not e.is_echo():
+		_press("tab:%d" % (key - KEY_1))
+	elif kind in ["hvac", "ops"]:
 		if e.is_action_pressed("ui_left", true):
 			_step(Vector2.LEFT)
 		elif e.is_action_pressed("ui_right", true):
@@ -152,10 +155,10 @@ func _input(e: InputEvent) -> void:
 			_press(_cur)
 		else:
 			used = false
-	elif _edit != null and _edit.visible and _edit.has_focus():
+	elif _edit != null and _edit.visible and _edit.focused():
 		# while a line is being written every key belongs to it, but Esc puts the pen down first
 		if key == KEY_ESCAPE or e.is_action_pressed("menu") and not (e is InputEventKey):
-			_edit.release_focus()
+			_edit.unfocus()
 		else:
 			used = false
 	else:
@@ -174,7 +177,7 @@ func _input(e: InputEvent) -> void:
 		elif key == KEY_M and t.st == "talk" and t.peer > 0:
 			_press("mic")
 		elif (key == KEY_ENTER or key == KEY_KP_ENTER or key == KEY_T) and t.st == "talk" and t.peer == 0 and _edit != null and not e.is_echo():
-			_edit.grab_focus()
+			_edit.focus()
 		else:
 			used = false
 	if used:
@@ -194,6 +197,8 @@ func _draw() -> void:
 		_draw_wx()
 	elif kind == "hvac":
 		_draw_hv()
+	elif kind == "ops":
+		_draw_ops()
 	elif kind == "tel":
 		_draw_tel()
 
@@ -359,6 +364,209 @@ func _hv_screen() -> void:
 		_tx(r.position + Vector2(16, 86), "이산화탄소 %d ppm" % (int(ppm / 10.0) * 10), Mk.font_b, 16, muted)
 		for s in 3:
 			_hb("v:%d:%d" % [k, s], Rect2(r.position + Vector2(12 + s * 76, 102), Vector2(72, 44)), Hvac.SPEED[s], int(hv.vent[k]) == s, pv, 19)
+
+
+# --- 운영 컴퓨터 (1.18) --------------------------------------------------------------------------------
+## 상황실장 책상의 컴퓨터. 벽에 달린 환풍기와 화장실 천장의 새 환풍기를 같이 다루고, 손님에게 경고 · 내보내기 ·
+## 출입 금지를 하고, 운영진이 어디서 무엇을 하는지 보고 부른다.
+
+const TABS := ["환풍기", "손님", "운영진"]
+const FAN4 := ["자동", "끔", "약", "강"]
+
+
+func _crew() -> Crew:
+	return hud.get_parent().get("crew")
+
+
+func _ops_press(id: String) -> bool:
+	var fl2 := _floors()
+	var cr := _crew()
+	if id.begins_with("tab:"):
+		tab = int(id.substr(4))
+		Sfx.play("click")
+		return true
+	if id.begins_with("wf:"):
+		var p := id.substr(3).split(":")
+		Sfx.play("click")
+		fl2.wc.set_fan(int(p[0]), int(p[1]))
+		return true
+	if cr == null:
+		return false
+	if id == "gw":
+		Sfx.play("click")
+		cr.guest_warn()
+		return true
+	if id.begins_with("gs:"):
+		Sfx.play("click")
+		var s := cr.guest_send_staff(int(id.substr(3)))
+		hud.toast_msg("%s 손님에게 가고 있어요" % hud.get_parent()._josa(cr.nm(s), "이", "가") if s >= 0 else "지금 갈 수 있는 사람이 없어요", 3.0)
+		return true
+	if id.begins_with("go:"):
+		Sfx.play("click")
+		cr.guest_out(int(id.substr(3)))
+		return true
+	if id.begins_with("gb:"):
+		var q := id.substr(3).split(":")
+		Sfx.play("click")
+		cr.set_ban(int(q[0]), int(q[1]) == 1)
+		return true
+	if id.begins_with("call:"):
+		Sfx.play("click")
+		var k := cr.send((hud.get_parent().player as Node3D).global_position, int(id.substr(5)))
+		hud.toast_msg("%s 불렀어요" % hud.get_parent()._josa(cr.nm(k)) if k >= 0 else "지금은 올 수 없어요", 3.0)
+		return true
+	return false
+
+
+func _draw_ops() -> void:
+	_frame()
+	# the monitor: a thin dark bezel on a stand, the screen inside
+	_rr(Rect2(252, 92, 1096, 660), Color("#16181a"), 18, 0, Color.BLACK, 24)
+	draw_rect(Rect2(744, 752, 112, 46), Color("#1d2023"))
+	_rr(Rect2(640, 790, 320, 22), Color("#26292c"), 8)
+	_ops_screen()
+	if not Save.mobile():
+		_tx(Vector2(800, 832), "1 · 2 · 3 화면 바꾸기    방향키 고르기    Enter 누르기    Esc 닫기", Mk.font_b, 16, Color("#8b897f"), 1)
+
+
+func _ops_screen() -> void:
+	draw_rect(SCR, Color("#fafaf8"))
+	var ink := Color("#1b242c")
+	var muted := Color("#6d7780")
+	var x0 := SCR.position.x
+	var y0 := SCR.position.y
+	draw_rect(Rect2(SCR.position, Vector2(SCR.size.x, 46)), Color("#24384a"))
+	_tx(Vector2(x0 + 20, y0 + 24), "골목 뽑기방 운영 관리", Mk.font_b, 20, Color("#eef3f6"))
+	var tm := Time.get_time_dict_from_system()
+	_tx(Vector2(SCR.end.x - 118, y0 + 24), "%02d:%02d" % [tm.hour, tm.minute], Mk.font_b, 18, Color("#b9c6d0"), 2)
+	var cb := Rect2(SCR.end.x - 102, y0 + 8, 88, 30)
+	_rr(cb, Color("#3a5368") if _hover != "close" else Color("#4a6a84"), 5)
+	_tx(cb.get_center(), "닫기", Mk.font_b, 16, Color.WHITE, 1)
+	_hit("close", cb)
+	draw_rect(Rect2(x0, y0 + 46, 168, SCR.size.y - 46), Color("#e9edf0"))
+	for i in 3:
+		var r := Rect2(x0, y0 + 60 + i * 58, 168, 54)
+		if i == tab:
+			draw_rect(r, Color.WHITE)
+			draw_rect(Rect2(r.position, Vector2(5, 54)), BLUE)
+		elif _hover == "tab:%d" % i:
+			draw_rect(r, Color("#dfe6eb"))
+		_tx(r.position + Vector2(24, 27), TABS[i], Mk.font_b, 22, ink if i == tab else muted)
+		_tx(r.position + Vector2(146, 27), str(i + 1), Mk.font_b, 14, muted, 1)
+		_hit("tab:%d" % i, r)
+	var cx := x0 + 190.0
+	match tab:
+		0:
+			_ops_fans(cx, y0 + 62.0, ink, muted)
+		1:
+			_ops_guests(cx, y0 + 62.0, ink, muted)
+		2:
+			_ops_staff(cx, y0 + 62.0, ink, muted)
+
+
+func _rule(x: float, y: float) -> void:
+	draw_line(Vector2(x, y), Vector2(SCR.end.x - 22, y), Color("#dfe3e6"), 1.5)
+
+
+func _ops_fans(x: float, y: float, ink: Color, muted: Color) -> void:
+	var fl2 := _floors()
+	var hv := fl2.hvac
+	var right := SCR.end.x - 22.0
+	_tx(Vector2(x, y + 14), "일반 환풍기", Mk.font_b, 21, ink)
+	_tx(Vector2(x + 128, y + 15), "벽에 달린 것", Mk.font_b, 15, muted)
+	if hv == null or not hv.powered():
+		_tx(Vector2(x, y + 60), "차단기가 내려가 있어요. EPS실에서 올리면 다시 돌아요", Mk.font_b, 18, Color("#b23a30"))
+	else:
+		for s in 3:
+			_hb("v:-1:%d" % s, Rect2(right - 3 * 72 + s * 72, y - 4, 66, 36), Hvac.SPEED[s], hv.vent.count(s) == 4, true, 17)
+		_tx(Vector2(right - 3 * 72 - 12, y + 14), "한 번에", Mk.font_b, 15, muted, 2)
+		for k in 4:
+			var ry := y + 58.0 + k * 44.0
+			_rule(x, ry + 21)
+			_tx(Vector2(x, ry), Hvac.VN[k], Mk.font_b, 19, ink)
+			var ppm := float(hv.co2[k])
+			_tx(Vector2(x + 250, ry), "공기 %s · 이산화탄소 %d" % [Hvac.air_word(ppm), int(ppm / 10.0) * 10], Mk.font_b, 15, muted)
+			for s in 3:
+				_hb("v:%d:%d" % [k, s], Rect2(right - 3 * 72 + s * 72, ry - 17, 66, 34), Hvac.SPEED[s], int(hv.vent[k]) == s, true, 17)
+	var y2 := y + 252.0
+	_tx(Vector2(x, y2 + 14), "새 환풍기", Mk.font_b, 21, ink)
+	_tx(Vector2(x + 108, y2 + 15), "화장실 천장 · 사람이 있으면 저절로 돌아요 (자동)", Mk.font_b, 15, muted)
+	var wc := fl2.wc
+	if wc == null:
+		return
+	for v in 4:
+		_hb("wf:-1:%d" % (v - 1), Rect2(right - 4 * 62 + v * 62, y2 - 4, 57, 34), FAN4[v], wc.rooms.all(func(r: Dictionary) -> bool: return int(r.mode) == v - 1), true, 16)
+	for i in wc.rooms.size():
+		var col := i % 2
+		var row := floori(i / 2.0)
+		var w := (right - x - 18.0) / 2.0
+		var rx := x + col * (w + 18.0)
+		var ry2 := y2 + 58.0 + row * 46.0
+		if col == 0:
+			_rule(x, ry2 + 22)
+		_tx(Vector2(rx, ry2), "%s %s" % [Restroom.FLOORS[floori(i / 2.0)], Restroom.KIND[i % 2]], Mk.font_b, 18, ink)
+		var sp := wc.fan(i)
+		_tx(Vector2(rx + 88, ry2), Restroom.FAN_WORD[sp] if sp > 0 else "멈춤", Mk.font_b, 14, Color("#2f8f5b") if sp > 0 else muted)
+		for v in 4:
+			_hb("wf:%d:%d" % [i, v - 1], Rect2(rx + w - 4 * 54 + v * 54, ry2 - 16, 50, 32), FAN4[v], int(wc.rooms[i].mode) == v - 1, true, 15)
+
+
+func _ops_guests(x: float, y: float, ink: Color, muted: Color) -> void:
+	var cr := _crew()
+	var right := SCR.end.x - 22.0
+	_tx(Vector2(x, y + 14), "지금 온 손님", Mk.font_b, 21, ink)
+	if cr == null:
+		return
+	var gs: Array = cr.guests_now()
+	_hb("gw", Rect2(right - 130, y - 4, 130, 36), "경고 방송", false, not gs.is_empty(), 17)
+	var ry := y + 62.0
+	if gs.is_empty():
+		_tx(Vector2(x, ry), "가게에 손님이 없어요.", Mk.font_b, 18, muted)
+		ry += 46.0
+	for g: Array in gs:
+		_rule(x, ry + 24)
+		_tx(Vector2(x, ry), str(g[1]), Mk.font_b, 20, ink)
+		_tx(Vector2(x + 190, ry), ("%d번 기계 · %s" % [int(g[2]), str(g[3])]) if int(g[2]) > 0 else str(g[3]), Mk.font_b, 16, muted)
+		var live := str(g[3]) != "나가는 중"
+		_hb("gs:%d" % int(g[0]), Rect2(right - 344, ry - 18, 118, 36), "운영진 보내기", false, live, 15)
+		_hb("go:%d" % int(g[0]), Rect2(right - 220, ry - 18, 92, 36), "내보내기", false, live, 15)
+		_hb("gb:%d:1" % (int(g[0]) - Crew.G0), Rect2(right - 122, ry - 18, 122, 36), "출입 금지", false, true, 15)
+		ry += 50.0
+	ry += 26.0
+	_tx(Vector2(x, ry), "출입 금지 손님", Mk.font_b, 21, ink)
+	ry += 46.0
+	var any := false
+	for g in 3:
+		if not cr.banned(g):
+			continue
+		any = true
+		_rule(x, ry + 24)
+		_tx(Vector2(x, ry), str(Plush.GUESTS[g].name), Mk.font_b, 20, ink)
+		_tx(Vector2(x + 190, ry), "가게에 다시 오지 않아요", Mk.font_b, 16, muted)
+		_hb("gb:%d:0" % g, Rect2(right - 122, ry - 18, 122, 36), "풀어 주기", false, true, 15)
+		ry += 50.0
+	if not any:
+		_tx(Vector2(x, ry), "없어요.", Mk.font_b, 18, muted)
+	_tx(Vector2(x, SCR.end.y - 30), "손님은 아주 가끔 놀러 와요. 안 비켜 주면 경고 방송이나 운영진을 먼저 보내 주세요.", Mk.font_b, 16, muted)
+
+
+func _ops_staff(x: float, y: float, ink: Color, muted: Color) -> void:
+	var cr := _crew()
+	if cr == null:
+		return
+	var right := SCR.end.x - 22.0
+	_tx(Vector2(x, y + 14), "운영진", Mk.font_b, 21, ink)
+	_tx(Vector2(x + 78, y + 15), "부르면 지금 있는 곳으로 걸어와요", Mk.font_b, 15, muted)
+	var rows: Array = cr.roster()
+	var w := (right - x - 20.0) / 2.0
+	for i in rows.size():
+		var r: Array = rows[i]
+		var rx := x + floori(i / 9.0) * (w + 20.0)
+		var ry := y + 62.0 + (i % 9) * 52.0
+		draw_line(Vector2(rx, ry + 25), Vector2(rx + w, ry + 25), Color("#dfe3e6"), 1.5)
+		_tx(Vector2(rx, ry - 7), str(r[1]), Mk.font_b, 18, ink)
+		_tx(Vector2(rx, ry + 13), "%s · %s" % [r[2], r[3]] if str(r[3]) != "" else str(r[2]), Mk.font_b, 14, muted)
+		_hb("call:%d" % i, Rect2(rx + w - 78, ry - 17, 78, 34), "부르기", false, true, 15)
 
 
 # --- 내선 전화 -----------------------------------------------------------------------------------------
@@ -561,7 +769,7 @@ func _memo(t: Tel, mob: bool) -> void:
 		_rr(sr, Color("#8e9aa3") if wait else (Color("#33688f") if _hover == "send" else Color("#2b5a80")), 6)
 		_tx(sr.get_center(), "말하기", Mk.font_b, 20, Color.WHITE, 1)
 		_hit("send", sr)
-		_tx(Vector2(x0 - 4, h / 2.0 - 22.0), "고르거나, 하고 싶은 말을 직접 적어 보세요" if mob else ("Enter 말하기      Esc 그만 쓰기" if _edit.has_focus() else "숫자로 고르기      Enter 직접 적기      Esc 끊기"), Mk.font_b, 17, Color("#8b8678"))
+		_tx(Vector2(x0 - 4, h / 2.0 - 22.0), "고르거나, 하고 싶은 말을 직접 적어 보세요" if mob else ("Enter 말하기   한/영 바꾸기   Esc 그만 쓰기" if _edit.focused() else "숫자로 고르기      Enter 직접 적기      Esc 끊기"), Mk.font_b, 17, Color("#8b8678"))
 
 
 ## 적은 말은 통화하는 곳에 (입력 칸은 Gear에 있다)

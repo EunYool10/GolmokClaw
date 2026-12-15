@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.17.0"
+const VERSION := "1.18.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -127,6 +127,7 @@ const PROMPTS := {
 	"tel": [["E"], "내선 전화 쓰기"],
 	"wxctl": [["E"], "날씨 제어기 쓰기"],
 	"hvac": [["E"], "냉난방 · 환기 제어기 쓰기"],
+	"ops": [["E"], "운영 컴퓨터 쓰기"],
 	"sofa": [["E"], "소파에 앉아 쉬기"],
 	"badges": [["E"], "배지 판 보기"],
 	"figures": [["E"], "피규어 진열장 보기"],
@@ -676,7 +677,8 @@ func _build_player() -> void:
 	# 1.14.4: always slide along what you walk into, even nearly head-on
 	player.wall_min_slide_angle = 0.0
 	player.collision_layer = 0
-	player.collision_mask = 8
+	# 1.18: 운영진 · 손님의 몸(64)도 지나갈 수 없다
+	player.collision_mask = 8 | 64
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.22
@@ -1746,8 +1748,7 @@ func _touch_buttons() -> Array:
 			if flying:
 				return [["use", "사용"], ["fly_up", "위로"], ["fly", "내려오기"], ["fly_down", "아래로"]]
 			var tb: Array = [["use", "사용"]]
-			if together.in_room():
-				tb.append(["emote", "말"])
+			tb.append(["emote", "말"])
 			if _can_fly():
 				tb.append(["fly", "날기"])
 			return tb
@@ -1905,7 +1906,12 @@ func _touch_btn(id: String) -> void:
 		return
 	match id:
 		"emote":
-			together.toggle_box()
+			if together.in_room():
+				together.toggle_box()
+			elif crew.typing():
+				crew.close_bar()
+			else:
+				crew.open_bar()
 		"fly":
 			set_flying(not flying)
 		"use":
@@ -1994,6 +2000,11 @@ func _use(id: String) -> void:
 		"sit":
 			sit_down(_focus_machine())
 		"machine":
+			var gk := crew.guest_at(_focus_machine())
+			if gk >= 0:
+				hud.toast_msg("%s이 하고 있어요. 비켜 달라고 말해 보세요 (Enter)" % crew.nm(gk) if not Save.mobile() else "%s이 하고 있어요" % crew.nm(gk), 3.0)
+				Sfx.play("fail", -6.0)
+				return
 			_enter_machine(_focus_machine())
 		"door":
 			var mc: Machine = machines[_focus_machine()]
@@ -2125,7 +2136,7 @@ func _use(id: String) -> void:
 			arcade.water()
 		"tel":
 			tel.use(_focus_machine())
-		"wxctl", "hvac":
+		"wxctl", "hvac", "ops":
 			Sfx.play("click")
 			_pause(kind)
 		"pa":

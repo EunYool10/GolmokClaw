@@ -261,6 +261,15 @@ func come(to := Vector3.INF) -> void:
 		return
 	if to == Vector3.INF:
 		to = place(me) * Vector3(0, -1.42, -0.7) if me >= 0 else (main.player as Node3D).global_position
+	# 1.18: 적은 말에 이름이 있으면 그 사람이 온다
+	var pk := -1
+	for i in range(log.size() - 1, -1, -1):
+		if int(log[i][0]) == 1:
+			pk = cr.pick_in(str(log[i][1]))
+			break
+	if pk >= 2 and pk < Crew.G0 and cr.send(to, pk) >= 0:
+		log.append([2, "%s 보냄" % Crew.NAMES[pk]])
+		return
 	cr.send(to, 1 if talk.fem else 0)
 
 

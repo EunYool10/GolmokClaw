@@ -38,7 +38,12 @@ const R_SAY := {
 	"r_thx": ["별말씀을요. 언제든 무전 주세요."], "r_bored": ["저도 심심했는데 무전 잘하셨어요."],
 	"r_scared": ["무서워하지 마세요. 무전 계속 듣고 있을게요."], "r_love": ["저도 얘기해서 즐거웠어요."],
 	"r_bye": ["네, 수고하세요. 상황실은 대기할게요.", "네, 조심히 다니세요."],
-	"r_out2": ["지금은 둘 다 나와 있어요. 조금만 기다려 주세요."]}
+	"r_out2": ["지금은 둘 다 나와 있어요. 조금만 기다려 주세요."],
+	# 1.18: 사람 부르기 · 손님
+	"r_busy": ["지금은 그 사람이 올 수 없어요. 조금 뒤에 다시 불러 주세요."],
+	"r_guest": ["알겠어요. 바로 사람 보낼게요.", "카메라로 봤어요. 지금 정리하러 갈게요."],
+	"r_noguest": ["손님이 안 보이는데요? 카메라로 다시 볼게요."],
+	"r_noone": ["지금 갈 수 있는 사람이 없어요. 조금만 기다려 주세요."]}
 const SUF := ["", "_b", "_c", "_d"]
 ## 밖으로 나갈 때 상황실이 물으면 고르는 대답 → 상황실의 대답
 const OUT_LINES := [["간식 사러 가요", "r_snack"], ["골목 순찰 돌아요", "r_patrol"], ["바람 쐬러 가요", "r_air"], ["금방 들어갈게요", "r_soon"]]
@@ -465,11 +470,92 @@ func rd_type(text: String) -> bool:
 		_out_words(text)
 		return true
 	var w: String = Words.read(text)[0]
+	# 1.18: 이름을 부르면 그 사람이, 손님이 안 비켜 준다고 하면 상황실이 사람을 보낸다
+	var cr: Crew = main.get("crew")
+	if cr != null:
+		if _guest_words(w, text):
+			get_tree().create_timer(2.2).timeout.connect(rd_guest)
+			return true
+		var pk := cr.pick_in(text)
+		var it := cr.intent(text)
+		if pk >= 0 and pk < Crew.G0 and (it in ["come", "follow"] or Talk._has(w, "와|오세|불러|부탁")):
+			get_tree().create_timer(2.0).timeout.connect(_send_staff.bind(pk))
+			return true
 	if alone or Talk._has(w, "상황실|운영진|곰|토끼|와주|와줘|와봐|도와|도움|살려|불이|화재|다쳤"):
 		if rtalk == null:
 			rtalk = RadioTalk.new(self)
 		rtalk.hear(text, _rd_pick())
 	return true
+
+
+func _guest_words(w: String, raw: String) -> bool:
+	var g := Talk._has(w, "손님") or "guest" in raw.to_lower()
+	return g and (Talk._has(w, "비켜|안비|방해|안나가|안나와|오래|독차지|양보|안가|안해|버텨|막고") or "move" in raw.to_lower() or "won't" in raw.to_lower())
+
+
+## 사람 부르기에서 고른 운영진 (1.18): 그 사람이 무전으로 대답하고 걸어온다
+func rd_call(k: int) -> void:
+	if not has_radio or k < 0 or k >= Crew.NAMES.size():
+		return
+	var line := "%s, 이리 와 주세요" % Crew.NAMES[k]
+	_rd_send_line(line)
+	get_tree().create_timer(2.0).timeout.connect(_send_staff.bind(k))
+
+
+## 손님이 안 비켜 준다는 무전
+func rd_guest_ask() -> void:
+	if not has_radio:
+		return
+	_rd_send_line("손님이 안 비켜요")
+	get_tree().create_timer(2.2).timeout.connect(rd_guest)
+
+
+func _rd_send_line(line: String) -> void:
+	Sfx.play("radio_key", -4.0)
+	get_tree().create_timer(0.8).timeout.connect(func() -> void: Sfx.play("radio_roger", -4.0))
+	main.hud.toast_msg("[무전] 나: " + line, 3.0)
+	rd_tx_until = _now() + 1.2
+	_rd_note("", line)
+	var tg: Together = main.together
+	if not _alone() and tg.tx_ok:
+		tg.send_msg({"t": "rd", "i": -1, "z": my_zone(), "s": line})
+
+
+func _send_staff(k: int) -> void:
+	var cr: Crew = main.get("crew")
+	if cr == null:
+		return
+	var went := cr.send((main.player as Node3D).global_position, k)
+	if went < 0:
+		crew_say(_rd_pick(), "r_busy")
+		return
+	var lines: Array = Crew.SAY["c_come"]
+	var j := _vary("c_come", lines.size())
+	_rd_show(Crew.NAMES[went], lines[j], "c_come" + SUF[j] + ("_f" if Crew.FEM[went] else "_m"))
+
+
+## 상황실이 손님에게 사람을 보낸다 (가장 가까운 손님)
+func rd_guest() -> void:
+	var cr: Crew = main.get("crew")
+	var a := _rd_pick()
+	if cr == null:
+		return
+	var gs: Array = cr.guests_now()
+	var me: Vector3 = (main.player as Node3D).global_position
+	var best := -1
+	var bd := 1e9
+	for g: Array in gs:
+		var d := (cr.c[g[0]].n as Node3D).position.distance_to(me)
+		if d < bd and str(g[3]) != "나가는 중":
+			bd = d
+			best = int(g[0])
+	if best < 0:
+		crew_say(a, "r_noguest")
+		return
+	if cr.guest_send_staff(best) < 0:
+		crew_say(a, "r_noone")
+		return
+	crew_say(a, "r_guest")
 
 
 func rd_hear(id: int, i: int, z: int, s := "") -> void:
@@ -690,6 +776,10 @@ func act(a: String) -> void:
 		rd_say(int(a.substr(7)))
 	elif a.begins_with("rd_out:"):
 		rd_out(int(a.substr(7)))
+	elif a.begins_with("rd_call:"):
+		rd_call(int(a.substr(8)))
+	elif a == "rd_guest":
+		rd_guest_ask()
 	elif a == "rd_mic":
 		set_rd_mic(not rd_mic)
 	elif a == "radio":

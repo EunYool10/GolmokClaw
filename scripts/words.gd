@@ -145,10 +145,10 @@ static func _syllables(s: String) -> float:
 
 
 ## 두벌식 자판으로 친 영문을 한글로 조합한다.
-static func from_keys(text: String) -> String:
-	# 휴대폰이 첫 글자를 대문자로 바꾼 것은 소문자로 본다
+static func from_keys(text: String, strict := false) -> String:
+	# 휴대폰이 첫 글자를 대문자로 바꾼 것은 소문자로 본다 (strict: 글 쓰는 칸이 Shift까지 그대로 넘겨 줄 때는 그대로)
 	var s := text
-	if s.length() > 1 and s[0] == s[0].to_upper() and s.substr(1) == s.substr(1).to_lower():
+	if not strict and s.length() > 1 and s[0] == s[0].to_upper() and s.substr(1) == s.substr(1).to_lower():
 		s = s[0].to_lower() + s.substr(1)
 	var out := ""
 	var c := ""

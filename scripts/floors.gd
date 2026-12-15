@@ -431,6 +431,7 @@ func build(day: int, hour: int) -> void:
 	up.fl = self
 	add_child(up)
 	up.build()
+	SEATS = SEATS0.duplicate()
 	ctrl = ControlRoom.new()
 	ctrl.fl = self
 	add_child(ctrl)
@@ -442,7 +443,9 @@ func build(day: int, hour: int) -> void:
 	wc = Restroom.new()
 	wc.fl = self
 	add_child(wc)
+	var wc_at := [Mk.rec.size(), get_child_count()]
 	wc.build()
+	set_meta("wc_built", wc_at + [Mk.rec.size(), get_child_count()])
 	_storage()
 	_dev_room()
 	_my_room()
@@ -3874,7 +3877,7 @@ func _backpack(p: Vector3) -> void:
 
 ## A powder fire extinguisher on a floor stand: body with its label band, valve, carry handle and lever,
 ## safety pin, pressure gauge, hose down the side to a nozzle; a red sign on the wall above.
-func _extinguisher(fe: Vector3) -> void:
+func _extinguisher(fe: Vector3, sign_at := Vector3(-4.547, 1.3, NAN), sign_yaw := 90.0) -> void:
 	var red := Mk.mat(Color("#c8323d"), 0.3, 0.1)
 	var blk := Mk.mat(Color("#18191c"), 0.6)
 	var chr := Mk.chrome()
@@ -3904,9 +3907,13 @@ func _extinguisher(fe: Vector3) -> void:
 	_rod(fe + Vector3(0, 0.47, -0.09), fe + Vector3(0, 0.2, -0.09), 0.009, blk)
 	Mk.cyl(self, 0.012, 0.06, fe + Vector3(0, 0.17, -0.09), blk, Vector3.ZERO, 0.016, 12)
 	Mk.box(self, Vector3(0.022, 0.012, 0.014), fe + Vector3(0, 0.36, -0.082), blk)
-	Mk.box(self, Vector3(0.006, 0.13, 0.3), Vector3(-4.547, 1.3, fe.z), red)
-	var fx := Mk.label(self, "소화기", Vector3(-4.5435, 1.3, fe.z), 72, Color("#fbfaf6"), Mk.dot_b, 0.0007)
-	fx.rotation_degrees.y = 90.0
+	# 1.18.0: the sign goes on the wall next to it (it used to land on the 1층 left wall for every extinguisher)
+	var sg := Node3D.new()
+	sg.position = Vector3(sign_at.x, sign_at.y, fe.z) if is_nan(sign_at.z) else sign_at
+	sg.rotation_degrees.y = sign_yaw
+	add_child(sg)
+	Mk.box(sg, Vector3(0.3, 0.13, 0.006), Vector3.ZERO, red)
+	Mk.label(sg, "소화기", Vector3(0, 0, 0.0035), 72, Color("#fbfaf6"), Mk.dot_b, 0.0007)
 
 
 ## 1.14.3: a round ceiling diffuser after a real one: a neck down from the duct, a wide bell with a rolled
@@ -4262,12 +4269,14 @@ const SVEND_AT := Vector3(-0.95, 0, 4.98)
 const CART_AT := Vector3(0.4, 0, 8.85)
 ## 1.15: stools you really sit down on: where the seat is (its top), which way you face, where you stand
 ## up again. Two at the 슈퍼 table, two at its window bar, one in the 세탁소, two at the 포장마차.
-const SEATS := [
+const SEATS0 := [
 	[Vector3(7.71, 0.547, -0.06), PI, Vector3(7.71, 0, -0.42)], [Vector3(8.33, 0.547, -0.06), PI, Vector3(8.33, 0, -0.42)],
 	[Vector3(5.7, 0.8, 4.08), PI, Vector3(5.7, 0, 3.68)], [Vector3(6.08, 0.8, 4.08), PI, Vector3(6.08, 0, 3.68)],
 	[Vector3(-6.14, 0.53, 4.28), 0.0, Vector3(-6.14, 0, 3.86)],
 	[Vector3(1.9, 0.46, 8.5), PI / 2.0, Vector3(1.95, 0, 7.95)], [Vector3(-1.1, 0.46, 8.35), -PI / 2.0, Vector3(-1.15, 0, 7.8)],
 ]
+## 1.18: plus the 상황실 desks' chairs (ControlRoom._desks adds them while it builds)
+static var SEATS: Array = SEATS0.duplicate()
 ## Sample drinks in the machine's window, bottom shelf first (the top shelf is the warm one).
 const SVEND_ROWS := [
 	["food_orange", "food_orange", "food_banana", "food_banana", "food_water", "food_water"],
@@ -6627,7 +6636,7 @@ func _eps_room(o: Vector3) -> void:
 	Mk.box(self, Vector3(0.002, 0.08, 0.14), rp + Vector3(-0.095, 1.16, 0), Mk.mat(Color("#fbfaf6"), 0.9))
 	_text(self, "알람 밸브\n평상시 열림", rp + Vector3(-0.097, 1.16, 0), 26, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
 	_block(Vector3(0.3, 2.6, 0.3), rp + Vector3(0, 1.3, 0))
-	_extinguisher(o + Vector3(3.35, 0, -0.25))
+	_extinguisher(o + Vector3(3.35, 0, -0.25), o + Vector3(3.35, 1.3, -0.444), 0.0)
 	# ceiling: smoke detector, sprinkler head; exit sign over the door; the monthly check sheet
 	Mk.cyl(self, 0.06, 0.03, c + Vector3(0.4, 2.585, 0.4), Mk.mat(Color("#f2f1ec"), 0.5), Vector3.ZERO, -1.0, 20)
 	Mk.sph(self, 0.004, c + Vector3(0.43, 2.568, 0.4), Mk.glow(Color("#ff4a3d"), 2.0), Vector3.ONE, 6)

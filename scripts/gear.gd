@@ -13,6 +13,8 @@ const LCD_INK := Color("#1c2615")
 var hud: Node
 var kind := ""
 var sel := 0
+var _roster := false  # 1.18: 무전 카드의 사람 부르기
+var _rsel := 0
 var _hits: Array = []
 var _xf := Transform2D.IDENTITY
 var _hover := ""
@@ -21,8 +23,8 @@ var _down_t := 0.0
 var _needle := 0.0
 var _t := 0.0
 var _boxes := {}
-## 1.17.0: 글을 적는 칸 (내선 전화 메모, 무전 카드, 방송 장비가 같이 쓴다)
-var _edit: LineEdit
+## 1.17.0: 글을 적는 칸 (내선 전화 메모, 무전 카드, 방송 장비가 같이 쓴다). 1.18.0: 게임이 직접 한글을 조합하는 HanEdit
+var _edit: HanEdit
 var _sending := false
 var _edit_at: Array = []  # where it was last put: [position, size, scale]
 
@@ -37,6 +39,7 @@ func _ready() -> void:
 func open(k: String) -> void:
 	if kind != k:
 		sel = 0
+	_roster = false
 	kind = k
 	visible = true
 	_hover = ""
@@ -50,7 +53,7 @@ func close() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
 	if _edit != null:
 		_edit.visible = false
-		_edit.release_focus()
+		_edit.unfocus()
 
 
 func _comms() -> Comms:
@@ -97,6 +100,14 @@ func _press(id: String) -> void:
 		hud.act.emit(("rd_out:%d" % clampi(sel, 0, Comms.OUT_LINES.size() - 1)) if asking else ("rd_say:%d" % sel))
 	elif id.begins_with("out:"):
 		hud.act.emit("rd_out:" + id.substr(4))
+	elif id == "roster":
+		_roster = not _roster
+		Sfx.play("click")
+	elif id.begins_with("pick:"):
+		_rsel = int(id.substr(5))
+		hud.act.emit("rd_call:%d" % _rsel)
+	elif id == "guest":
+		hud.act.emit("rd_guest")
 	elif id == "type":
 		_send_words()
 	elif id == "start":
@@ -132,6 +143,10 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _move(d: int) -> void:
+	if _roster and kind == "radio":
+		_rsel = posmod(_rsel + d, Crew.NAMES.size())
+		Sfx.play("tick", -8.0)
+		return
 	var n := Comms.RD_LINES.size() if kind == "radio" else Comms.PA_LINES.size()
 	if kind == "radio" and _comms().rd_ask == "out":
 		n = Comms.OUT_LINES.size()
@@ -145,14 +160,23 @@ func _input(e: InputEvent) -> void:
 	var used := true
 	var key := (e as InputEventKey).physical_keycode if e is InputEventKey else KEY_NONE
 	var asking: bool = kind == "radio" and _comms().rd_ask == "out"
-	if _edit != null and _edit.visible and _edit.has_focus():
+	if _edit != null and _edit.visible and _edit.focused():
 		# while a line is being written every key belongs to it, but Esc puts the pen down first
 		if key == KEY_ESCAPE or e.is_action_pressed("menu") and not (e is InputEventKey):
-			_edit.release_focus()
+			_edit.unfocus()
 		else:
 			used = false
+	elif _roster and kind == "radio" and (e.is_action_pressed("ui_left", true) or e.is_action_pressed("ui_right", true)):
+		_rsel = posmod(_rsel + (9 if e.is_action_pressed("ui_right", true) else -9), Crew.NAMES.size())
+		Sfx.play("tick", -8.0)
+	elif _roster and kind == "radio" and e.is_action_pressed("ui_accept") and not e.is_echo():
+		_press("pick:%d" % _rsel)
+	elif key == KEY_R and kind == "radio" and not asking and not e.is_echo():
+		_press("roster")
+	elif _roster and kind == "radio" and key >= KEY_1 and key <= KEY_6:
+		used = false
 	elif key == KEY_T and _edit != null and _edit.visible and not e.is_echo():
-		_edit.grab_focus()
+		_edit.focus()
 	elif asking and key >= KEY_1 and key <= KEY_4 and not e.is_echo():
 		_press("out:%d" % (key - KEY_1))
 	elif e.is_action_pressed("ui_up", true):
@@ -182,29 +206,11 @@ func _input(e: InputEvent) -> void:
 ## A real text field laid over the drawing (the drawing must not be turned there).
 func _place_edit(r: Rect2, wait: bool, hint := "직접 적어서 말하기") -> void:
 	if _edit == null:
-		_edit = LineEdit.new()
+		_edit = HanEdit.new(Save.mobile())
 		_edit.max_length = 60
-		_edit.context_menu_enabled = false
-		_edit.caret_blink = false  # every blink would redraw it too, see below
-		# Enter sends the words, and you go on writing the next ones
-		_edit.keep_editing_on_text_submit = true
-		_edit.add_theme_font_override("font", Mk.font_b)
-		_edit.add_theme_font_size_override("font_size", 22)
-		_edit.add_theme_color_override("font_color", Color("#1f5f9c"))
-		_edit.add_theme_color_override("font_placeholder_color", Color("#9b9585"))
-		_edit.add_theme_color_override("caret_color", Color("#1f5f9c"))
-		for st in ["normal", "focus"]:
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color("#fffdf6")
-			sb.set_corner_radius_all(6)
-			sb.set_border_width_all(2)
-			sb.border_color = Color("#2b5a80") if st == "focus" else Color("#b9b29d")
-			sb.content_margin_left = 12
-			sb.content_margin_right = 10
-			_edit.add_theme_stylebox_override(st, sb)
+		_edit.style(Mk.font_b, 22, Color("#1f5f9c"), Color("#9b9585"))
 		add_child(_edit)
 		_edit.text_submitted.connect(func(_s: String) -> void: _send_words())
-		_edit.focus_entered.connect(func() -> void: DisplayServer.window_set_ime_active(true))
 	if _edit.placeholder_text != hint:
 		_edit.placeholder_text = hint
 	# the page is drawn again every frame, but the field is only touched when something about it changes: touching it
@@ -226,19 +232,19 @@ func _place_edit(r: Rect2, wait: bool, hint := "직접 적어서 말하기") -> 
 func _send_words() -> void:
 	if _edit == null or _sending:
 		return
-	# the last syllable arrives a moment after Enter (or is still being put together when you press the button)
-	_sending = true
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_sending = false
-	if _edit.has_ime_text():
-		_edit.apply_ime()
+	# on phones the keyboard may still be putting the last syllable together when you press the button
+	if Save.mobile():
+		_sending = true
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_sending = false
+	_edit.finish()
 	if _submit(_edit.text):
 		_edit.text = ""
 	if Save.mobile():
-		_edit.release_focus()
+		_edit.unfocus()
 	elif _edit.is_visible_in_tree():
-		_edit.grab_focus()
+		_edit.focus()
 
 
 ## Where the written words go: true when they were taken.
@@ -420,14 +426,25 @@ func _draw_radio() -> void:
 	var w := 440.0
 	var h := 690.0
 	var asking: bool = cm.rd_ask == "out"
+	if asking:
+		_roster = false
 	draw_polyline(_cord(Vector2(0, -h / 2.0 + 24), Vector2(120, -620)), Color("#1f3f6b"), 7.0, true)
 	draw_polyline(_cord(Vector2(0, -h / 2.0 + 24), Vector2(60, -620)), Color("#2b5690"), 7.0, true)
 	_rr(Rect2(-w / 2.0 - 10, -h / 2.0 - 10, w + 20, h + 20), Color(0.93, 0.95, 0.96, 0.5), 16, 1, Color(1, 1, 1, 0.6), 18)
 	_rr(Rect2(-w / 2.0, -h / 2.0, w, h), Color("#f4efdf"), 8)
 	_rr(Rect2(-24, -h / 2.0 + 12, 48, 14), Color("#3a3c3e"), 7)
-	_tx(Vector2(-w / 2.0 + 30, -h / 2.0 + 66), "상황실이 물어요" if asking else "무전 카드", Mk.font_pen, 36, Color("#9a3b2c") if asking else INK)
-	_tx(Vector2(w / 2.0 - 30, -h / 2.0 + 70), "어디 가세요?" if asking else "짧게, 또박또박", Mk.font_b, 18, Color("#7d776a"), 2)
+	_tx(Vector2(-w / 2.0 + 30, -h / 2.0 + 66), "상황실이 물어요" if asking else ("사람 부르기" if _roster else "무전 카드"), Mk.font_pen, 36, Color("#9a3b2c") if asking else INK)
+	if asking:
+		_tx(Vector2(w / 2.0 - 30, -h / 2.0 + 70), "어디 가세요?", Mk.font_b, 18, Color("#7d776a"), 2)
+	else:
+		var tr := Rect2(w / 2.0 - 176, -h / 2.0 + 46, 148, 40)
+		_rr(tr, Color("#2b5a80") if _hover != "roster" else Color("#33688f"), 6)
+		_tx(tr.get_center(), "무전 카드로" if _roster else "사람 부르기", Mk.font_b, 19, Color.WHITE, 1)
+		_hit("roster", tr)
 	draw_line(Vector2(-w / 2.0 + 26, -h / 2.0 + 98), Vector2(w / 2.0 - 26, -h / 2.0 + 98), INK, 2.0)
+	if _roster and not asking:
+		_draw_roster(w, h)
+		return
 	var n := Comms.OUT_LINES.size() if asking else Comms.RD_LINES.size()
 	var cur := clampi(sel, 0, n - 1)
 	for i in n:
@@ -457,6 +474,45 @@ func _draw_radio() -> void:
 	for k in 3:
 		_tx(Vector2(-w / 2.0 + 28, ny + 2 + k * 27), str(notes[k]), Mk.font_b, 18, Color("#5d584c"))
 	_tx(Vector2(-w / 2.0 + 28, ny + 96), "눌러서 바로 보내기" if Save.mobile() else "숫자 · Enter 보내기    T 적기    ↑↓ 고르기    B · Esc 내려놓기", Mk.font_b, 16, Color("#9a3b2c"))
+
+
+## 1.18: 부를 사람을 고른다. 이름과 지금 있는 곳 · 하는 일. 손님이 와 있으면 맨 위에 알리기.
+func _draw_roster(w: float, h: float) -> void:
+	if _edit != null and _edit.visible:
+		_edit.visible = false
+		_edit.unfocus()
+	var cr: Crew = hud.get_parent().get("crew")
+	if cr == null:
+		return
+	var y0 := -h / 2.0 + 112.0
+	var gs: Array = cr.guests_now()
+	var gr := Rect2(-w / 2.0 + 22, y0, w - 44, 46)
+	if gs.is_empty():
+		_tx(Vector2(-w / 2.0 + 30, y0 + 23), "부르면 그 사람이 걸어와요. 층이 다르면 조금 걸려요.", Mk.font_b, 18, Color("#7d776a"))
+	else:
+		_rr(gr, Color("#b5402f") if _hover != "guest" else Color("#c64c39"), 6)
+		_tx(gr.get_center(), "손님이 안 비켜요 · 상황실에 알리기", Mk.font_b, 20, Color.WHITE, 1)
+		_hit("guest", gr)
+	var rows: Array = cr.roster()
+	for i in rows.size():
+		var r: Array = rows[i]
+		var col := floori(i / 9.0)
+		var ry := y0 + 80.0 + (i % 9) * 46.0
+		var rx := -w / 2.0 + 22 + col * 202.0
+		var rr := Rect2(rx, ry - 21, 194, 42)
+		var id := "pick:%d" % i
+		if i == _rsel:
+			_rr(rr, Color("#ffe25c"), 5)
+		elif _hover == id:
+			_rr(rr, Color(0, 0, 0, 0.06), 5)
+		_tx(Vector2(rx + 10, ry - 6), str(r[1]).trim_prefix("운영진 "), Mk.font_b, 22, INK)
+		_tx(Vector2(rx + 10, ry + 12), str(r[2]), Mk.font_b, 14, Color("#7d776a"))
+		_tx(Vector2(rx + 186, ry), str(r[3]), Mk.font_b, 14, Color("#3f7a4d") if "와 있" in str(r[3]) else Color("#8d8678"), 2)
+		_hit(id, rr)
+	var ny := h / 2.0 - 70.0
+	draw_dashed_line(Vector2(-w / 2.0 + 26, ny - 14), Vector2(w / 2.0 - 26, ny - 14), Color(INK, 0.5), 1.5, 6.0)
+	_tx(Vector2(-w / 2.0 + 28, ny + 8), "이름을 적어서 불러도 돼요. 예: 여우 이리 와 줘", Mk.font_b, 18, Color("#5d584c"))
+	_tx(Vector2(-w / 2.0 + 28, ny + 38), "눌러서 부르기" if Save.mobile() else "↑↓←→ 고르기    Enter 부르기    R 무전 카드    B 내려놓기", Mk.font_b, 16, Color("#9a3b2c"))
 
 
 func _cord(a: Vector2, b: Vector2) -> PackedVector2Array:

@@ -154,6 +154,7 @@ func build() -> void:
 	_wall()
 	_wings()
 	_consoles()
+	_desks()
 	_server_tv()
 	_weather_tv()
 	_weather_ctl()
@@ -1630,9 +1631,9 @@ func _room() -> void:
 	_map_board(frame)
 	_rockers = fl._plate(P(Vector3(-3.75, 1.25, 3.5)), "switch1", 0.0)
 	fl._usable("sw_f3", Vector3(0.1, 0.14, 0.06), P(Vector3(-3.75, 1.25, 3.47)))
-	fl._extinguisher(P(Vector3(-2.2, 0, 3.32)))
-	fl._block(Vector3(0.3, 1.0, 0.3), P(Vector3(-2.2, 0.5, 3.32)))
-	for b in [[Vector3(0.2, 3.2, 6.0), Vector3(-4.05, 1.6, -0.7)], [Vector3(0.2, 3.2, 0.6), Vector3(-4.05, 1.6, 3.4)], [Vector3(0.2, 3.2, 7.4), Vector3(4.05, 1.6, 0)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, -3.55)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, 3.55)]]:
+	fl._extinguisher(P(Vector3(-3.8, 0, 3.32)), P(Vector3(-3.8, 1.75, 3.444)), 180.0)
+	fl._block(Vector3(0.3, 1.0, 0.3), P(Vector3(-3.8, 0.5, 3.32)))
+	for b in [[Vector3(0.2, 3.2, 6.0), Vector3(-4.05, 1.6, -0.7)], [Vector3(0.2, 3.2, 0.6), Vector3(-4.05, 1.6, 3.4)], [Vector3(0.2, 3.2, 7.4), Vector3(4.05, 1.6, 0)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, -3.55)], [Vector3(8.3, 3.2, 0.2), Vector3(0.05, 1.6, 3.55)]]:
 		fl._block(b[0], P(b[1]))
 
 
@@ -1756,6 +1757,80 @@ func _consoles() -> void:
 			[Vector3(0.85, 0, 1.75), 5.0, [-5, -6, -7], false, true]]:
 		_console(c[0], c[1], c[2], c[3], c.size() > 4)
 	fl._usable("cctv", Vector3(1.0, 0.5, 0.4), P(Vector3(0, 1.12, -0.86)))
+
+
+## 1.18: five more desks, ten in all: one at each end of the back row, a pair in the left corner facing
+## that monitor wing, and the 실장 desk behind the main console with the 운영 컴퓨터 (fans, guests, staff).
+## desk_spots: [chair seat, facing yaw, where you stand up] in world space, also where the staff sit.
+var desk_spots: Array = []
+
+
+func _desks() -> void:
+	var m := Vector3(-3.155, 0, -2.2)
+	var nn := Vector3(0.766, 0, 0.643)
+	var uu := Vector3(-0.643, 0, 0.766)
+	var c1 := m + nn * 0.45 + uu * 0.55
+	var c2 := m + nn * 0.45 - uu * 0.35
+	for d in [[Vector3(-2.4, 0, 1.75), -10.0, 1.1, [11, 12], null], [Vector3(2.4, 0, 1.75), 10.0, 1.1, [13, 14], null],
+			[c1, 50.0, 0.84, [15], Vector3(-2.78, 0, -0.72)], [c2, 50.0, 0.84, [16], c2 + nn * 1.02],
+			[Vector3(0, 0, -1.8), 180.0, 1.2, [17, 18], Vector3(0.75, 0, -2.45)]]:
+		var q := Basis(Vector3.UP, deg_to_rad(d[1]))
+		var at: Vector3 = d[0]
+		var up: Vector3 = at + q * Vector3(0, 0, 1.05) if d[4] == null else d[4]
+		_desk2(at, d[1], d[2], d[3], desk_spots.size() == 4)
+		desk_spots.append([P(at + q * Vector3(0, 0.51, 0.6)), deg_to_rad(d[1]), P(up)])
+	for s in desk_spots:
+		Floors.SEATS.append(s)
+
+
+func _desk2(pos: Vector3, rot: float, w: float, mons: Array, chief: bool) -> void:
+	var n := Node3D.new()
+	n.position = P(pos)
+	n.rotation_degrees.y = rot
+	add_child(n)
+	var top := Mk.mat(Color("#34373d"), 0.55)
+	var side := Mk.mat(Color("#c3c7cc"), 0.6, 0.1)
+	var blk := Mk.mat(Color("#141518"), 0.4, 0.2)
+	var alu := Mk.mat(Color("#8d9196"), 0.35, 0.6)
+	Mk.box(n, Vector3(w, 0.035, 0.6), Vector3(0, 0.7425, 0), top)
+	Mk.cyl(n, 0.019, w, Vector3(0, 0.742, 0.3), Mk.mat(Color("#1d1e21"), 0.7), Vector3(0, 0, 90), -1.0, 12)
+	for sx in [-1.0, 1.0]:
+		Mk.box(n, Vector3(0.035, 0.725, 0.58), Vector3(sx * (w / 2.0 - 0.02), 0.3625, -0.01), side)
+	Mk.box(n, Vector3(w - 0.07, 0.5, 0.02), Vector3(0, 0.47, -0.27), side)
+	var nm := mons.size()
+	for k in nm:
+		var mx := 0.0 if nm == 1 else (k - (nm - 1) / 2.0) * 0.5
+		var s := Node3D.new()
+		s.position = Vector3(mx, 1.02, -0.17 + absf(mx) * 0.12)
+		s.rotation_degrees.y = -signf(mx) * 14.0
+		n.add_child(s)
+		Mk.box(s, Vector3(0.48, 0.29, 0.026), Vector3.ZERO, blk)
+		_screen(s, Vector2(0.464, 0.264), Vector3(0, 0.004, 0.0135), _mat_for(mons[k]))
+		Mk.sph(s, 0.003, Vector3(0.22, -0.138, 0.014), Mk.glow(Color("#4aa3ff"), 2.0), Vector3.ONE, 6)
+		Mk.box(s, Vector3(0.05, 0.16, 0.02), Vector3(0, -0.18, -0.03), alu)
+		Mk.box(s, Vector3(0.18, 0.01, 0.13), Vector3(0, -0.255, -0.03), alu)
+	var keys := Mk.tex_mat(Mk.tiles(Color("#2a2b2f"), Color("#26272b"), Color("#0e0f11"), 128), 0.7, Vector3(16, 5, 1))
+	Mk.box(n, Vector3(0.42, 0.02, 0.14), Vector3(-0.04, 0.77, 0.12), blk)
+	Mk.box(n, Vector3(0.4, 0.004, 0.12), Vector3(-0.04, 0.781, 0.12), keys)
+	Mk.box(n, Vector3(0.22, 0.003, 0.19), Vector3(0.3, 0.7615, 0.12), Mk.mat(Color("#1f2a3a"), 0.9))
+	Mk.sph(n, 0.03, Vector3(0.3, 0.772, 0.13), blk, Vector3(0.62, 0.4, 1.0), 12)
+	if chief:
+		# a desk phone and a name plate; the monitors are the 운영 컴퓨터
+		Mk.box(n, Vector3(0.2, 0.05, 0.2), Vector3(-0.44, 0.775, 0.02), Mk.mat(Color("#2a2c30"), 0.5), Vector3(-10, 0, 0))
+		Mk.cap(n, 0.022, 0.2, Vector3(-0.525, 0.81, 0.02), blk, Vector3(90, 0, 0))
+		var pl := Node3D.new()
+		pl.position = Vector3(0, 0.79, -0.29)
+		n.add_child(pl)
+		Mk.box(pl, Vector3(0.3, 0.06, 0.012), Vector3.ZERO, Mk.mat(Color("#2b2e33"), 0.4, 0.3))
+		Mk.label(pl, "운영 관리", Vector3(0, 0, -0.0065), 44, Color("#e8ecef"), Mk.font_b, 0.0007).rotation_degrees.y = 180.0
+		var q2 := Basis(Vector3.UP, deg_to_rad(rot))
+		fl._usable("ops", Vector3(1.0, 0.36, 0.12), n.position + q2 * Vector3(0, 1.02, -0.12), rot)
+	else:
+		Mk.cyl(n, 0.04, 0.1, Vector3(-0.42, 0.81, -0.05), Mk.mat(Color("#eae6dc"), 0.4), Vector3.ZERO, -1.0, 18)
+	_chair(n, Vector3(0, 0, 0.6))
+	var q := Basis(Vector3.UP, deg_to_rad(rot))
+	fl._block(Vector3(w + 0.04, 1.2, 0.62), n.position + q * Vector3(0, 0.6, -0.01), rot)
+	fl._block(Vector3(0.48, 1.0, 0.48), n.position + q * Vector3(0, 0.5, 0.62), rot)
 
 
 func _console(pos: Vector3, rot: float, mons: Array, main_desk: bool, bms := false) -> void:

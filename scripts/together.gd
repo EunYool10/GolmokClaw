@@ -167,6 +167,8 @@ func look_choices() -> Array:
 
 ## 지금 채팅을 쓰는 중인지 (걷기 · 집게 조작을 멈춘다).
 func typing() -> bool:
+	if main != null and main.get("crew") != null and (main.crew as Crew).typing():
+		return true
 	return _edit != null and is_instance_valid(_edit) and _edit.has_focus()
 
 
@@ -1179,6 +1181,9 @@ func _send_chat(_t := "") -> void:
 	if s == "" or not chat_ok or not in_room():
 		return
 	_send({"t": "chat", "s": s})
+	# 1.18: 가까운 운영진 · 손님도 듣는다
+	if main.get("crew") != null:
+		get_tree().create_timer(0.6).timeout.connect((main.crew as Crew).hear.bind(s))
 
 
 # --- 채팅 기록 (화면 왼쪽 아래) --------------------------------------------------------

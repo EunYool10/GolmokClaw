@@ -211,7 +211,26 @@ const STAFF: Array = [
 	{"id": "staff_cat", "name": "운영진 고양이", "base": "cat", "s": 1.0, "w": 0, "c": Color("#33313a"), "c2": Color("#f6f2ea"), "set": "staff"},
 	{"id": "staff_dog", "name": "운영진 강아지", "base": "dog", "s": 1.0, "w": 0, "c": Color("#f1ebe0"), "c2": Color("#fffaf2"), "set": "staff"},
 	{"id": "staff_rabbit", "name": "운영진 토끼", "base": "rabbit", "s": 1.0, "w": 0, "c": Color("#e8edf4"), "c2": Color("#7d9dd4"), "set": "staff"},
-	{"id": "staff_penguin", "name": "운영진 펭귄", "base": "penguin", "s": 1.0, "w": 0, "c": Color("#223152"), "c2": Color("#f7f6f1"), "set": "staff"},
+	{"id": "staff_penguin", "name": "운영진 펭귄", "base": "penguin", "s": 1.0, "w": 0, "c": Color("#223152"), "c2": Color("#f7f6f1"), "set": "staff", "rb": 0.05},
+	# 1.18: 가게 곳곳에서 일하는 운영진 (crew.gd)
+	{"id": "staff_panda", "name": "운영진 판다", "base": "panda", "s": 1.0, "w": 0, "c": Color("#f7f5ef"), "c2": Color("#2c2b30"), "set": "staff"},
+	{"id": "staff_fox", "name": "운영진 여우", "base": "fox", "s": 1.0, "w": 0, "c": Color("#e07a35"), "c2": Color("#fbf3e6"), "set": "staff"},
+	{"id": "staff_hamster", "name": "운영진 햄스터", "base": "hamster", "s": 1.0, "w": 0, "c": Color("#e9ad62"), "c2": Color("#fdf4e3"), "set": "staff"},
+	{"id": "staff_pig", "name": "운영진 돼지", "base": "pig", "s": 1.0, "w": 0, "c": Color("#f3b9c4"), "c2": Color("#e68da1"), "set": "staff"},
+	{"id": "staff_sheep", "name": "운영진 양", "base": "sheep", "s": 1.0, "w": 0, "c": Color("#f6f1e6"), "c2": Color("#f0d8c4"), "set": "staff", "rb": 0.05},
+	{"id": "staff_polar", "name": "운영진 북극곰", "base": "polar", "s": 1.0, "w": 0, "c": Color("#f4f2ec"), "c2": Color("#2f5fb3"), "set": "staff"},
+	{"id": "staff_frog", "name": "운영진 개구리", "base": "frog", "s": 1.0, "w": 0, "c": Color("#6fbf5a"), "c2": Color("#eef6d2"), "set": "staff", "rb": 0.047},
+	{"id": "staff_chick", "name": "운영진 병아리", "base": "chick", "s": 1.0, "w": 0, "c": Color("#ffd94d"), "c2": Color("#f08a2c"), "set": "staff", "rb": 0.054},
+	{"id": "staff_raccoon", "name": "운영진 너구리", "base": "raccoon", "s": 1.0, "w": 0, "c": Color("#8e9097"), "c2": Color("#efede8"), "set": "staff"},
+	{"id": "staff_reindeer", "name": "운영진 사슴", "base": "reindeer", "s": 1.0, "w": 0, "c": Color("#9a6a45"), "c2": Color("#ecdcc2"), "set": "staff"},
+	{"id": "staff_tiger", "name": "운영진 호랑이", "base": "tiger", "s": 1.0, "w": 0, "c": Color("#f0a040"), "c2": Color("#fbf4e6"), "set": "staff"},
+	{"id": "staff_dino", "name": "운영진 공룡", "base": "dino", "s": 1.0, "w": 0, "c": Color("#5db389"), "c2": Color("#f2d27a"), "set": "staff", "rb": 0.048},
+]
+## 1.18: 아주 가끔 놀러 오는 손님 인형 (뽑기 · 도감에는 없다)
+const GUESTS: Array = [
+	{"id": "guest_koala", "name": "코알라 손님", "base": "koala", "s": 1.0, "c": Color("#a3a7ad"), "c2": Color("#f3f1ec"), "set": "guest"},
+	{"id": "guest_squirrel", "name": "다람쥐 손님", "base": "squirrel", "s": 1.0, "c": Color("#b8733d"), "c2": Color("#f7e8d0"), "set": "guest"},
+	{"id": "guest_hedgehog", "name": "고슴도치 손님", "base": "hedgehog", "s": 1.0, "c": Color("#6b513e"), "c2": Color("#f2e0c8"), "set": "guest"},
 ]
 
 
@@ -221,6 +240,13 @@ static func is_staff(id: String) -> bool:
 
 static func staff_by(id: String) -> Dictionary:
 	for t in STAFF:
+		if t.id == id:
+			return t
+	return {}
+
+
+static func guest_by(id: String) -> Dictionary:
+	for t in GUESTS:
 		if t.id == id:
 			return t
 	return {}
@@ -406,7 +432,9 @@ static func mesh(t: Dictionary) -> ArrayMesh:
 			_dog(root, float(t.s), t.c, t.c2)
 		else:
 			_build_into(root, {"id": t.base, "s": t.s, "c": t.c, "c2": t.c2})
-		_staff_card(root, 0.046 * float(t.s), float(t.s))
+		_staff_card(root, float(t.get("rb", 0.046)) * float(t.s), float(t.s))
+	elif set_of(t) == "guest":
+		_build_into(root, {"id": t.base, "s": t.s, "c": t.c, "c2": t.c2})
 	elif t.has("of"):
 		if set_of(t) == "badges":
 			_badge(root, t)
@@ -492,6 +520,22 @@ static func _build_into(root: Node3D, t: Dictionary) -> void:
 			_icecream(root, s, c, c2)
 		"duck":
 			_duck(root, s, c, c2)
+		"fox":
+			_fox(root, s, c, c2)
+		"hamster":
+			_hamster(root, s, c, c2)
+		"sheep":
+			_sheep(root, s, c, c2)
+		"raccoon":
+			_raccoon(root, s, c, c2)
+		"tiger":
+			_tiger(root, s, c, c2)
+		"koala":
+			_koala(root, s, c, c2)
+		"squirrel":
+			_squirrel(root, s, c, c2)
+		"hedgehog":
+			_hedgehog(root, s, c, c2)
 
 
 # --- shared parts --------------------------------------------------------------
@@ -599,6 +643,259 @@ static func _dog(r: Node3D, s: float, c: Color, c2: Color) -> void:
 	Mk.cyl(r, rb * 0.64, 0.007 * s, Vector3(0, rb * 0.78, 0), Mk.fabric(Color("#d8434b")))
 	Mk.sph(r, 0.006 * s, Vector3(0, rb * 0.7, rb * 0.62), Mk.mat(Color("#f2c64a"), 0.35, 0.6), Vector3.ONE, 10)
 	Mk.cap(r, 0.009 * s, 0.05 * s, Vector3(0, rb * 0.3, -rb * 1.0), f, Vector3(-38, 0, 0))
+	_tag(r, rb, s)
+
+
+# --- 1.18: 운영진 · 손님 ---------------------------------------------------------------
+
+static func _fox(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var b := _bh(r, s, c)
+	var rb: float = b[0]
+	var hr: float = b[1]
+	var hc: Vector3 = b[2]
+	var f := Mk.fabric(c)
+	var f2 := Mk.fabric(c2)
+	var dark := Mk.fabric(Color("#3b2b25"))
+	for sx in [-1.0, 1.0]:
+		var ep := hc + Vector3(sx * hr * 0.55, hr * 0.84, -0.004 * s)
+		Mk.cone(r, 0.019 * s, 0.038 * s, ep, f, Vector3(-4, 0, -sx * 16))
+		Mk.cone(r, 0.0105 * s, 0.024 * s, ep + Vector3(-sx * 0.001 * s, -0.003 * s, 0.006 * s), f2, Vector3(-4, 0, -sx * 16))
+		var tip := ep + Basis.from_euler(Vector3(deg_to_rad(-4), 0, deg_to_rad(-sx * 16))) * Vector3(0, 0.014 * s, 0)
+		Mk.cone(r, 0.0085 * s, 0.012 * s, tip, dark, Vector3(-4, 0, -sx * 16))
+		# white cheeks that run into the muzzle
+		var cd := Vector3(sx * 0.5, -0.32, 0.8).normalized()
+		var ch := Mk.sph(r, 0.019 * s, hc + cd * (hr * 0.8), f2, Vector3(1.0, 0.8, 0.7), 14)
+		Mk.aim_z(ch, cd)
+	var md := Vector3(0, -0.28, 1).normalized()
+	var mz := Mk.sph(r, 0.017 * s, hc + md * (hr * 0.9), f2, Vector3(1.05, 0.78, 1.25))
+	Mk.aim_z(mz, md)
+	Mk.sph(r, 0.0062 * s, hc + md * (hr * 0.9 + 0.019 * s) + Vector3(0, 0.003 * s, 0), _ink(), Vector3(1.25, 0.9, 0.8), 10)
+	_eyes(r, hc, hr, s, 0.4, 0.16, 0.0062)
+	_belly(r, rb, c2, 0.6)
+	_limbs(r, rb, s, dark)
+	var tl := Mk.sph(r, 0.024 * s, Vector3(rb * 0.4, -rb * 0.25, -rb * 1.2), f, Vector3(0.85, 0.85, 1.7))
+	tl.rotation_degrees = Vector3(-28, 28, 0)
+	Mk.sph(r, 0.016 * s, Vector3(rb * 0.82, rb * 0.22, -rb * 1.72), f2, Vector3(0.9, 0.9, 1.2), 14)
+	_tag(r, rb, s)
+
+
+static func _hamster(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var b := _bh(r, s, c, Vector3(1.14, 0.94, 0.98))
+	var rb: float = b[0]
+	var hr: float = b[1]
+	var hc: Vector3 = b[2]
+	var f := Mk.fabric(c)
+	var f2 := Mk.fabric(c2)
+	var pink := Mk.fabric(Color("#f3a9ad"))
+	for sx in [-1.0, 1.0]:
+		var ep := hc + Vector3(sx * hr * 0.66, hr * 0.74, -0.006 * s)
+		Mk.sph(r, 0.0125 * s, ep, f, Vector3(1, 1, 0.55), 14)
+		Mk.sph(r, 0.008 * s, ep + Vector3(0, 0, 0.005 * s), pink, Vector3(1, 1, 0.4), 12)
+		var cd := Vector3(sx * 0.62, -0.32, 0.72).normalized()
+		var ch := Mk.sph(r, 0.02 * s, hc + cd * (hr * 0.84), f2, Vector3(1.0, 0.86, 0.75), 16)
+		Mk.aim_z(ch, cd)
+	var md := Vector3(0, -0.2, 1).normalized()
+	Mk.sph(r, 0.0125 * s, hc + md * (hr * 0.94), f2, Vector3(1.2, 0.8, 0.7), 12)
+	Mk.sph(r, 0.0042 * s, hc + md * (hr * 0.94 + 0.009 * s) + Vector3(0, 0.003 * s, 0), pink, Vector3(1.3, 0.9, 0.8), 8)
+	_eyes(r, hc, hr, s, 0.4, 0.14, 0.0066)
+	_belly(r, rb, c2, 0.68)
+	_limbs(r, rb, s, f2, pink)
+	_tag(r, rb, s)
+
+
+static func _sheep(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var rb := 0.05 * s
+	var hr := 0.04 * s
+	var hc := Vector3(0, 0.064 * s, 0.008 * s)
+	var wool := Mk.fabric(c)
+	var face := Mk.fabric(c2)
+	Mk.sph(r, rb, Vector3.ZERO, wool, Vector3(1, 0.94, 0.95))
+	for k in 12:
+		var a := TAU * k / 12.0
+		if cos(a) > 0.6:
+			continue
+		Mk.sph(r, 0.017 * s, Vector3(sin(a) * rb * 0.84, (0.012 if k % 2 == 0 else -0.004) * s, cos(a) * rb * 0.8), wool, Vector3.ONE, 12)
+	for k in 5:
+		var a2 := TAU * k / 5.0 + 0.3
+		Mk.sph(r, 0.015 * s, Vector3(sin(a2) * rb * 0.5, rb * 0.62, cos(a2) * rb * 0.48), wool, Vector3.ONE, 12)
+	Mk.sph(r, hr, hc, face, Vector3(0.98, 1.06, 1.0))
+	for k in 6:
+		var a3 := TAU * k / 6.0
+		Mk.sph(r, 0.0135 * s, hc + Vector3(sin(a3) * 0.014 * s, hr * 0.82, cos(a3) * 0.012 * s - 0.006 * s), wool, Vector3.ONE, 12)
+	var pink := Mk.fabric(Color("#f2a7ad"))
+	for sx in [-1.0, 1.0]:
+		var e := Mk.sph(r, 0.0135 * s, hc + Vector3(sx * hr * 1.02, hr * 0.28, -0.002 * s), face, Vector3(1.7, 0.62, 0.95), 14)
+		e.rotation_degrees.z = sx * -22.0
+		var ei := Mk.sph(r, 0.008 * s, hc + Vector3(sx * hr * 1.08, hr * 0.26, 0.006 * s), pink, Vector3(1.7, 0.55, 0.4), 12)
+		ei.rotation_degrees.z = sx * -22.0
+	Mk.sph(r, 0.0048 * s, hc + Vector3(0, -0.012 * s, hr * 0.96), Mk.fabric(Color("#c98a8f")), Vector3(1.3, 0.8, 0.7), 10)
+	_eyes(r, hc, hr, s, 0.38, 0.08, 0.0062)
+	_cheeks(r, hc, hr, s, Color("#f4aab3"), 0.62, -0.24)
+	for sx in [-1.0, 1.0]:
+		Mk.sph(r, 0.016 * s, Vector3(sx * 0.022 * s, -rb * 0.74, rb * 0.5), face, Vector3(1, 0.72, 1.25), 14)
+	_tag(r, rb, s)
+
+
+static func _raccoon(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var b := _bh(r, s, c)
+	var rb: float = b[0]
+	var hr: float = b[1]
+	var hc: Vector3 = b[2]
+	var f := Mk.fabric(c)
+	var f2 := Mk.fabric(c2)
+	var dark := Mk.fabric(Color("#2e2d31"))
+	for sx in [-1.0, 1.0]:
+		var ep := hc + Vector3(sx * hr * 0.6, hr * 0.78, -0.004 * s)
+		Mk.cone(r, 0.017 * s, 0.026 * s, ep, f, Vector3(-6, 0, -sx * 24))
+		Mk.cone(r, 0.0095 * s, 0.016 * s, ep + Vector3(-sx * 0.001 * s, -0.002 * s, 0.006 * s), f2, Vector3(-6, 0, -sx * 24))
+		# the mask, a white brow over it
+		var d := Vector3(sx * 0.4, 0.1, 1.0).normalized()
+		var mk := Mk.sph(r, 0.0165 * s, hc + d * (hr * 0.9), dark, Vector3(1.35, 0.82, 0.35), 14)
+		Mk.aim_z(mk, d, sx * 14.0)
+		var bd := Vector3(sx * 0.36, 0.38, 1.0).normalized()
+		var br := Mk.sph(r, 0.011 * s, hc + bd * (hr * 0.93), f2, Vector3(1.4, 0.6, 0.35), 12)
+		Mk.aim_z(br, bd)
+		var wd := Vector3(sx * 0.36, 0.1, 1.0).normalized()
+		Mk.sph(r, 0.0088 * s, hc + wd * (hr * 0.985), f2, Vector3(1, 1.1, 0.4), 12)
+	var md := Vector3(0, -0.3, 1).normalized()
+	var mz := Mk.sph(r, 0.018 * s, hc + md * (hr * 0.86), f2, Vector3(1.15, 0.8, 0.85))
+	Mk.aim_z(mz, md)
+	Mk.sph(r, 0.006 * s, hc + md * (hr * 0.86 + 0.015 * s) + Vector3(0, 0.004 * s, 0), _ink(), Vector3(1.3, 0.9, 0.8), 10)
+	_eyes(r, hc, hr, s, 0.36, 0.1, 0.0058, 1.0)
+	_belly(r, rb, c2, 0.58)
+	_limbs(r, rb, s, dark)
+	for k in 4:
+		var tp := Vector3(rb * 0.15 * k, -rb * 0.3 + rb * 0.28 * k, -rb * (1.0 + 0.2 * k))
+		Mk.sph(r, (0.017 - 0.0015 * k) * s, tp, f if k % 2 == 0 else dark, Vector3(1, 1, 1.15), 14)
+	_tag(r, rb, s)
+
+
+static func _tiger(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var b := _bh(r, s, c)
+	var rb: float = b[0]
+	var hr: float = b[1]
+	var hc: Vector3 = b[2]
+	var f := Mk.fabric(c)
+	var f2 := Mk.fabric(c2)
+	var dark := Mk.fabric(Color("#2c2422"))
+	for sx in [-1.0, 1.0]:
+		var ep := hc + Vector3(sx * hr * 0.66, hr * 0.7, -0.004 * s)
+		Mk.sph(r, 0.016 * s, ep, f, Vector3(1, 1, 0.6), 16)
+		Mk.sph(r, 0.0095 * s, ep + Vector3(0, 0, 0.006 * s), f2, Vector3(1, 1, 0.4), 12)
+		for k in 2:
+			var d := Vector3(sx * 0.94, 0.04 - k * 0.2, 0.42).normalized()
+			var st := Mk.sph(r, 0.0075 * s, hc + d * (hr * 0.97), dark, Vector3(1.9, 0.38, 0.3), 10)
+			Mk.aim_z(st, d, sx * 8.0)
+	for k in [-1.0, 0.0, 1.0]:
+		var d2 := Vector3(k * 0.2, 0.82, 0.5).normalized()
+		var st2 := Mk.sph(r, 0.008 * s, hc + d2 * (hr * 0.97), dark, Vector3(0.5, 1.6 - absf(k) * 0.4, 0.3), 10)
+		Mk.aim_z(st2, d2)
+	var md := Vector3(0, -0.36, 1).normalized()
+	var mp := hc + md * (hr * 0.82)
+	var mz := Mk.sph(r, 0.021 * s, mp, f2, Vector3(1.3, 0.86, 0.7))
+	Mk.aim_z(mz, md)
+	Mk.sph(r, 0.0068 * s, mp + md * (0.013 * s) + Vector3(0, 0.006 * s, 0), Mk.fabric(Color("#d9757f")), Vector3(1.3, 0.85, 0.8), 10)
+	_eyes(r, hc, hr, s, 0.37, 0.13)
+	_belly(r, rb, c2)
+	for k in 3:
+		var a := -0.9 + k * 0.9
+		var d3 := Vector3(sin(a) * 0.9, 0.1 + (k % 2) * 0.15, -cos(a) * 0.5 - 0.5).normalized()
+		var bs := Mk.sph(r, 0.01 * s, d3 * (rb * 0.93), dark, Vector3(0.45, 1.7, 0.3), 10)
+		Mk.aim_z(bs, d3)
+	_limbs(r, rb, s, f, f2)
+	var tl := Mk.cap(r, 0.0095 * s, 0.07 * s, Vector3(rb * 0.5, -rb * 0.3, -rb * 0.95), f, Vector3(60, 30, 0))
+	tl.name = "tail"
+	Mk.sph(r, 0.011 * s, Vector3(rb * 0.86, -rb * 0.02, -rb * 1.36), dark, Vector3.ONE, 10)
+	_tag(r, rb, s)
+
+
+static func _koala(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var b := _bh(r, s, c, Vector3(1.1, 0.95, 0.95))
+	var rb: float = b[0]
+	var hr: float = b[1]
+	var hc: Vector3 = b[2]
+	var f := Mk.fabric(c)
+	var f2 := Mk.fabric(c2)
+	for sx in [-1.0, 1.0]:
+		var ep := hc + Vector3(sx * hr * 0.95, hr * 0.5, -0.004 * s)
+		Mk.sph(r, 0.025 * s, ep, f, Vector3(1, 1, 0.55), 18)
+		Mk.sph(r, 0.017 * s, ep + Vector3(sx * 0.001 * s, 0, 0.008 * s), f2, Vector3(1, 1, 0.4), 14)
+	Mk.sph(r, 0.0125 * s, hc + Vector3(0, -0.003 * s, hr * 0.97), Mk.mat(Color("#2a2a2e"), 0.35), Vector3(0.85, 1.2, 0.7), 14)
+	_eyes(r, hc, hr, s, 0.44, 0.12, 0.0058)
+	_cheeks(r, hc, hr, s, Color("#f1b2b6"), 0.66, -0.22)
+	_belly(r, rb, c2, 0.6)
+	_limbs(r, rb, s, f, f2)
+	_tag(r, rb, s)
+
+
+static func _squirrel(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var b := _bh(r, s, c)
+	var rb: float = b[0]
+	var hr: float = b[1]
+	var hc: Vector3 = b[2]
+	var f := Mk.fabric(c)
+	var f2 := Mk.fabric(c2)
+	var dark := Mk.fabric(c.darkened(0.35))
+	for sx in [-1.0, 1.0]:
+		var ep := hc + Vector3(sx * hr * 0.5, hr * 0.86, -0.006 * s)
+		Mk.cone(r, 0.012 * s, 0.026 * s, ep, f, Vector3(-4, 0, -sx * 12))
+		Mk.cone(r, 0.006 * s, 0.014 * s, ep + Vector3(0, 0.014 * s, 0), dark, Vector3(-4, 0, -sx * 12))
+		var sd := Vector3(sx * 0.8, 0.3, 0.5).normalized()
+		var stp := Mk.sph(r, 0.006 * s, hc + sd * (hr * 0.97), f2, Vector3(1.8, 0.4, 0.3), 10)
+		Mk.aim_z(stp, sd)
+	var md := Vector3(0, -0.3, 1).normalized()
+	var mz := Mk.sph(r, 0.016 * s, hc + md * (hr * 0.88), f2, Vector3(1.25, 0.82, 0.8))
+	Mk.aim_z(mz, md)
+	Mk.sph(r, 0.005 * s, hc + md * (hr * 0.88 + 0.012 * s) + Vector3(0, 0.004 * s, 0), _ink(), Vector3(1.2, 0.9, 0.8), 10)
+	_eyes(r, hc, hr, s, 0.4, 0.14)
+	_cheeks(r, hc, hr, s, Color("#f2a39c"))
+	_belly(r, rb, c2, 0.6)
+	_limbs(r, rb, s, f, f2)
+	# the big tail up the back, curling over at the top
+	Mk.sph(r, 0.026 * s, Vector3(0, -rb * 0.05, -rb * 1.2), f, Vector3(1.0, 1.3, 0.8), 16)
+	Mk.sph(r, 0.024 * s, Vector3(0, rb * 0.85, -rb * 1.38), f, Vector3(1.0, 1.2, 0.85), 16)
+	Mk.sph(r, 0.02 * s, Vector3(0, rb * 1.55, -rb * 1.05), f, Vector3(1.0, 0.9, 1.1), 16)
+	Mk.sph(r, 0.012 * s, Vector3(0, rb * 1.58, -rb * 0.72), f2, Vector3(1.0, 0.8, 1.0), 12)
+	_tag(r, rb, s)
+
+
+static func _hedgehog(r: Node3D, s: float, c: Color, c2: Color) -> void:
+	var rb := 0.048 * s
+	var hr := 0.042 * s
+	var hc := Vector3(0, 0.055 * s, 0.008 * s)
+	var spine := Mk.fabric(c)
+	var f2 := Mk.fabric(c2)
+	Mk.sph(r, rb, Vector3.ZERO, f2, Vector3(1, 0.94, 0.96))
+	Mk.sph(r, hr, hc, f2, Vector3(1.04, 0.96, 1.0))
+	# the spiny coat over the back of head and body
+	Mk.sph(r, rb * 1.06, Vector3(0, 0.004 * s, -0.008 * s), spine, Vector3(1.04, 0.98, 0.9))
+	Mk.sph(r, hr * 1.04, hc + Vector3(0, 0.006 * s, -0.012 * s), spine, Vector3(1.04, 0.96, 0.92))
+	var tip := Mk.fabric(c.lightened(0.25))
+	var n := 130
+	for k in n:
+		var y := 1.0 - 2.0 * (k + 0.5) / n
+		var rr := sqrt(1.0 - y * y)
+		var a := k * 2.39996
+		var d := Vector3(cos(a) * rr, y, sin(a) * rr)
+		if d.z > 0.1 or d.y < -0.55:
+			continue
+		var head := d.y > 0.25
+		var cen := hc + Vector3(0, 0.006 * s, -0.012 * s) if head else Vector3(0, 0.004 * s, -0.008 * s)
+		var rad := hr * 1.0 if head else rb * 1.0
+		var sp := Mk.cone(r, 0.0046 * s, 0.021 * s, cen + d * (rad + 0.008 * s), spine if k % 3 else tip)
+		Mk.aim_y(sp, (d + Vector3(0, 0.15, -0.35)).normalized())
+	var md := Vector3(0, -0.22, 1).normalized()
+	var mz := Mk.sph(r, 0.016 * s, hc + md * (hr * 0.9), f2, Vector3(1.0, 0.8, 1.35))
+	Mk.aim_z(mz, md)
+	Mk.sph(r, 0.0058 * s, hc + md * (hr * 0.9 + 0.02 * s), _ink(), Vector3.ONE, 10)
+	for sx in [-1.0, 1.0]:
+		Mk.sph(r, 0.008 * s, hc + Vector3(sx * hr * 0.62, hr * 0.62, 0.004 * s), f2, Vector3(1, 1, 0.55), 10)
+	_eyes(r, hc, hr, s, 0.4, 0.12, 0.0056)
+	_cheeks(r, hc, hr, s, Color("#f1a7a7"), 0.64, -0.26)
+	for sx in [-1.0, 1.0]:
+		Mk.sph(r, 0.015 * s, Vector3(sx * 0.022 * s, -rb * 0.74, rb * 0.5), f2, Vector3(1, 0.72, 1.25), 14)
+		var a2 := Mk.sph(r, 0.013 * s, Vector3(sx * rb * 0.86, 0.0, rb * 0.35), f2, Vector3(0.85, 1.3, 0.9), 14)
+		a2.rotation_degrees = Vector3(-20, 0, sx * 28)
 	_tag(r, rb, s)
 
 

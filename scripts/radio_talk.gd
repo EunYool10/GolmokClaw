@@ -17,6 +17,7 @@ var talk: Talk
 var cm: Comms
 var main: Node
 var _t := -999.0
+var _said := ""
 
 
 func _init(comms: Comms) -> void:
@@ -32,6 +33,7 @@ func hear(text: String, who: int) -> void:
 	var f := Comms.floor_of(Comms.zone_of((main.player as Node3D).global_position))
 	me = [1, 2, 0, 3][f]
 	talk.fem = who == 1
+	_said = text
 	# 오래 지나면 하던 이야기는 잊는다
 	if Comms._now() - _t > 60.0:
 		talk.begin()
@@ -70,5 +72,9 @@ func come(to := Vector3.INF) -> void:
 		return
 	if to == Vector3.INF:
 		to = (main.player as Node3D).global_position
+	if _said != "":
+		var pk := cr.pick_in(_said)
+		if pk >= 2 and pk < Crew.G0 and cr.send(to, pk) >= 0:
+			return
 	if cr.send(to, 1 if talk.fem else 0) < 0:
 		cm.get_tree().create_timer(4.5).timeout.connect(cm.crew_say.bind(1 if talk.fem else 0, "r_out2"))

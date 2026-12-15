@@ -67,7 +67,11 @@ static func floor_at(p: Vector3) -> int:
 		return 1 if p.x < 37.3 else -1
 	if p.x < -20.0:
 		return 3 if p.z < -2.3 and p.x > -42.0 else -1
-	return 0 if p.x < -4.65 and p.z < 1.2 else -1
+	# 1층: 앞방은 가게 왼쪽 벽 밖, 화장실 두 칸은 가게 뒤로 x -3.1까지 (1.18.0: 남자 화장실 안쪽도 화장실로)
+	if p.x > -9.7 and p.z < 0.3 and p.z > -5.3:
+		if p.x < -4.62 or (p.x < -3.0 and p.z < -1.25):
+			return 0
+	return -1
 
 
 ## [방 번호 또는 -1(앞방), 칸 번호 또는 -1, 층]. 화장실이 아니면 빈 배열.
