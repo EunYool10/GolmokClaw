@@ -20,7 +20,7 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MODES = new Set(["walk", "machine", "inspect", "other"]);
 // 운영자 확인: 게임 로그인과 같은 프로젝트의 로그인 토큰을 확인하고, 이메일은 게임과 같은 해시로만 비교한다.
 const PROJECT = CFG.LOGIN_PROJECT;
-const ADMIN_HASH = CFG.ADMIN_HASH;
+const ADMIN_HASHES = CFG.ADMIN_HASHES;
 const CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
 let certs = null;
 let certsUntil = 0;
@@ -53,7 +53,7 @@ async function isAdmin(tok) {
     const ok = crypto.createVerify("RSA-SHA256").update(h + "." + p).verify(cert, Buffer.from(sig, "base64url"));
     if (!ok) return false;
     const hash = crypto.createHash("sha256").update("golmok-admin:" + body.email.toLowerCase()).digest("hex");
-    return hash === ADMIN_HASH;
+    return ADMIN_HASHES.has(hash);
   } catch {
     return false;
   }
@@ -167,7 +167,7 @@ function enter(peer, room) {
   const ps = [...room.players.values()].filter((p) => p !== peer).map(info);
   const lk = {};
   for (const [k, id] of room.locks) lk[k] = id;
-  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed, ch: CFG.CHAT, vo: CFG.VOICE, ea: true, tl: true, tx: true, wx: room.wx });
+  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed, ch: CFG.CHAT, vo: CFG.VOICE, ea: true, tl: true, tx: true, wx: room.wx, mo: room.mo });
   cast(room, { t: "pj", ...info(peer) }, peer);
 }
 
@@ -266,7 +266,7 @@ function create(peer) {
   if (rooms.size >= MAX_ROOMS) return send(peer, { t: "err", e: "busy" });
   const code = newCode();
   if (!code) return send(peer, { t: "err", e: "busy" });
-  const r = { code, players: new Map(), locks: new Map(), leader: 0, closed: false, wx: null };
+  const r = { code, players: new Map(), locks: new Map(), leader: 0, closed: false, wx: null, mo: 0 };
   rooms.set(code, r);
   enter(peer, r);
 }
@@ -358,6 +358,13 @@ function relay(peer, room, m) {
       if (typeof m.k !== "string" || !/^[a-z]{0,10}$/.test(m.k)) return;
       room.wx = m.k;
       cast(room, { t: "wx", id: peer.id, k: m.k }, peer);
+      return;
+    case "mo":
+      // 운영진 태블릿 (1.8.0): 멈춘 뽑기 기계 (비트마다 한 대). 운영진만 바꿀 수 있다.
+      if (!peer.adm || !calm(peer)) return;
+      if (!Number.isInteger(m.m) || m.m < 0 || m.m > 65535) return;
+      room.mo = m.m;
+      cast(room, { t: "mo", id: peer.id, m: m.m }, peer);
       return;
     case "eat":
       // 같이 먹기 (1.4.0): 무엇을 먹는지, 한턱이면 방 사람 모두에게

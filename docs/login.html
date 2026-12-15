@@ -71,7 +71,11 @@ if (!fromGame) {
         const cred = await A.signInWithPopup(auth, provider);
         const token = await cred.user.getIdToken();
         const keep = cred.user.refreshToken || '';
-        say('로그인했어요. 게임으로 돌아가는 중…');
+        // 휴대폰에서는 게임이 뒤에 가 있는 동안 멈춰 있어서, 게임을 다시 열어야 로그인이 끝난다.
+        const phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        $('title').textContent = '로그인했어요';
+        $('lead').textContent = phone ? '이제 골목 뽑기방을 다시 열어 주세요. 열면 바로 로그인돼요.' : '게임 창으로 돌아가세요.';
+        say(phone ? '' : '게임으로 돌아가는 중…');
         location.replace(`http://127.0.0.1:${port}/cb?s=${state}&t=${encodeURIComponent(token)}&r=${encodeURIComponent(keep)}`);
       } catch (e) {
         const code = String((e && e.code) || '');

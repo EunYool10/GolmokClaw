@@ -38,7 +38,7 @@ function flag(key, def) {
 }
 
 const MAX_ROOM = num("MAX_ROOM", 4, 2, 4);
-const ADMIN_SLOTS = num("ADMIN_SLOTS", 1, 0, 1);
+const ADMIN_SLOTS = num("ADMIN_SLOTS", 1, 0, 4);
 
 module.exports = Object.freeze({
   // 서버 주소와 포트는 호스팅이 넣어 준다.
@@ -62,7 +62,14 @@ module.exports = Object.freeze({
 
   // 운영자 확인: 게임 로그인과 같은 프로젝트의 토큰만 받고, 이메일은 해시로만 비교한다.
   LOGIN_PROJECT: text("LOGIN_PROJECT", "egggame-eunyool", /^[a-z0-9-]{4,40}$/),
-  ADMIN_HASH: text("ADMIN_HASH", "1594ab5b0574128363869f57dadb72c8f64e5a2b56b9232949aad3e69bd66f34", /^[0-9a-f]{64}$/),
+  // 운영진 이메일의 해시. 기본 명단은 늘 들어 있고, ADMIN_HASH에 쉼표로 이어 적으면 더해진다 (1.8.0).
+  ADMIN_HASHES: new Set([
+    "1594ab5b0574128363869f57dadb72c8f64e5a2b56b9232949aad3e69bd66f34",
+    "defc5b9d4b98c0a600812193018eff1c788c5d9eaeb8d9f3e362acb282585706",
+    "2ac9741796ad539f1748326eac2e279131c7c4a2442d6232c53962e666ff6207",
+    "12b5137ea5a14f2e143f70884fae4dcab31082c3bc61b4f9a1de08cdda662792",
+    ...text("ADMIN_HASH", "", /^[0-9a-f]{64}(\s*,\s*[0-9a-f]{64})*$/).split(",").map((s) => s.trim()).filter(Boolean),
+  ]),
 
   // 늘 깨어 있기: 무료 서버는 15분 동안 요청이 없으면 잠든다.
   KEEP_AWAKE_MIN: num("KEEP_AWAKE_MIN", 10, 0, 14), // 0이면 끔
