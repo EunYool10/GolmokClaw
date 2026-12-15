@@ -392,6 +392,10 @@ func _ops_press(id: String) -> bool:
 		return true
 	if cr == null:
 		return false
+	if id == "drill":
+		Sfx.play("click")
+		hud.get_parent().comms.drill(cr.drill_t < 0.0)
+		return true
 	if id == "gw":
 		Sfx.play("click")
 		cr.guest_warn()
@@ -506,7 +510,10 @@ func _ops_fans(x: float, y: float, ink: Color, muted: Color) -> void:
 			_rule(x, ry2 + 22)
 		_tx(Vector2(rx, ry2), "%s %s" % [Restroom.FLOORS[floori(i / 2.0)], Restroom.KIND[i % 2]], Mk.font_b, 18, ink)
 		var sp := wc.fan(i)
-		_tx(Vector2(rx + 88, ry2), Restroom.FAN_WORD[sp] if sp > 0 else "멈춤", Mk.font_b, 14, Color("#2f8f5b") if sp > 0 else muted)
+		if int(wc.rooms[i].bell) >= 0:
+			_tx(Vector2(rx + 88, ry2), "비상벨 " + wc.bell_word(i).replace("번 칸", "번"), Mk.font_b, 14, Color("#d0342c"))
+		else:
+			_tx(Vector2(rx + 88, ry2), Restroom.FAN_WORD[sp] if sp > 0 else "멈춤", Mk.font_b, 14, Color("#2f8f5b") if sp > 0 else muted)
 		for v in 4:
 			_hb("wf:%d:%d" % [i, v - 1], Rect2(rx + w - 4 * 54 + v * 54, ry2 - 16, 50, 32), FAN4[v], int(wc.rooms[i].mode) == v - 1, true, 15)
 
@@ -536,7 +543,7 @@ func _ops_guests(x: float, y: float, ink: Color, muted: Color) -> void:
 	_tx(Vector2(x, ry), "출입 금지 손님", Mk.font_b, 21, ink)
 	ry += 46.0
 	var any := false
-	for g in 3:
+	for g in Crew.GN:
 		if not cr.banned(g):
 			continue
 		any = true
@@ -547,7 +554,7 @@ func _ops_guests(x: float, y: float, ink: Color, muted: Color) -> void:
 		ry += 50.0
 	if not any:
 		_tx(Vector2(x, ry), "없어요.", Mk.font_b, 18, muted)
-	_tx(Vector2(x, SCR.end.y - 30), "손님은 아주 가끔 놀러 와요. 안 비켜 주면 경고 방송이나 운영진을 먼저 보내 주세요.", Mk.font_b, 16, muted)
+	_tx(Vector2(x, SCR.end.y - 30), "1층에는 가끔, 2층에는 늘 두세 명이 와요. 안 비켜 주면 경고 방송이나 운영진을 먼저 보내 주세요.", Mk.font_b, 16, muted)
 
 
 func _ops_staff(x: float, y: float, ink: Color, muted: Color) -> void:
@@ -556,13 +563,14 @@ func _ops_staff(x: float, y: float, ink: Color, muted: Color) -> void:
 		return
 	var right := SCR.end.x - 22.0
 	_tx(Vector2(x, y + 14), "운영진", Mk.font_b, 21, ink)
-	_tx(Vector2(x + 78, y + 15), "부르면 지금 있는 곳으로 걸어와요", Mk.font_b, 15, muted)
+	_tx(Vector2(x + 78, y + 15), "부르면 지금 있는 곳으로 걸어와요" if cr.drill_t < 0.0 else "대피 훈련 중이에요. 모두 골목으로 나가고 있어요", Mk.font_b, 15, muted)
+	_hb("drill", Rect2(right - 168, y - 4, 168, 36), "대피 훈련 시작" if cr.drill_t < 0.0 else "대피 훈련 끝내기", cr.drill_t >= 0.0, true, 16)
 	var rows: Array = cr.roster()
 	var w := (right - x - 20.0) / 2.0
 	for i in rows.size():
 		var r: Array = rows[i]
-		var rx := x + floori(i / 9.0) * (w + 20.0)
-		var ry := y + 62.0 + (i % 9) * 52.0
+		var rx := x + (i % 2) * (w + 20.0)
+		var ry := y + 70.0 + floori(i / 2.0) * 62.0
 		draw_line(Vector2(rx, ry + 25), Vector2(rx + w, ry + 25), Color("#dfe3e6"), 1.5)
 		_tx(Vector2(rx, ry - 7), str(r[1]), Mk.font_b, 18, ink)
 		_tx(Vector2(rx, ry + 13), "%s · %s" % [r[2], r[3]] if str(r[3]) != "" else str(r[2]), Mk.font_b, 14, muted)

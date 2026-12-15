@@ -753,6 +753,27 @@ func drop() -> void:
 	_enter(S.DROP)
 
 
+## 1.19.0: 운영진 태블릿에서 중지한 기계. 유리에 '점검 중' 판이 걸리고 코인을 넣을 수 없다.
+var off := false
+var _off_sign: Node3D
+
+
+func set_off(v: bool) -> void:
+	off = v
+	if v and _off_sign == null:
+		_off_sign = Node3D.new()
+		_off_sign.position = Vector3(0, 1.28, 0.475)
+		add_child(_off_sign)
+		Mk.box(_off_sign, Vector3(0.36, 0.17, 0.006), Vector3.ZERO, Mk.mat(Color("#f4f2ea"), 0.6))
+		Mk.box(_off_sign, Vector3(0.36, 0.03, 0.007), Vector3(0, 0.07, 0.0002), Mk.mat(Color("#c8372d"), 0.6))
+		for sx in [-1.0, 1.0]:
+			Mk.cyl(_off_sign, 0.016, 0.008, Vector3(sx * 0.15, 0.07, 0.004), Mk.mat(Color("#d7dade"), 0.3, 0.4), Vector3(90, 0, 0), -1.0, 14)
+		var l := Mk.label(_off_sign, "점검 중", Vector3(0, -0.018, 0.0045), 90, Color("#2a2c2e"), Mk.font_b, 0.0009)
+		l.shaded = true
+	if _off_sign != null:
+		_off_sign.visible = v
+
+
 func say(text: String, dur := 3.0) -> void:
 	msg_text = text
 	msg_t = dur

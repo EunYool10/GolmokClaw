@@ -69,6 +69,11 @@ func cancel() -> void:
 		_server = null
 
 
+## 메뉴에서 로그인할 때는 게임이 멈춰 있다. 그동안에도 브라우저의 대답을 받아야 한다 (1.19.0 수정).
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
 func _process(dt: float) -> void:
 	if _server == null:
 		return
@@ -133,7 +138,7 @@ func _reply(c: StreamPeerTCP, code: int, msg: String) -> void:
 	var status: String = {200: "OK", 400: "Bad Request", 403: "Forbidden", 404: "Not Found"}.get(code, "OK")
 	var body := ("<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>골목 뽑기방</title>"
 		+ "<body style=\"margin:0;background:#f4efe3;color:#2b2723;font:17px/1.6 sans-serif\"><main style=\"max-width:440px;margin:0 auto;padding:56px 22px\">"
-		+ "<p style=\"color:#c8323d;font-weight:700;font-size:14px;margin:0\">골목 뽑기방</p><p>%s</p></main></body></html>" % msg).to_utf8_buffer()
+		+ "<p style=\"color:#c8323d;font-weight:700;font-size:14px;margin:0\">골목 뽑기방</p><p>%s</p></main>%s</body></html>" % [msg, "<script>setTimeout(function(){window.close()},900)</script>" if code == 200 else ""]).to_utf8_buffer()
 	var head := ("HTTP/1.1 %d %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n" % [code, status, body.size()]).to_utf8_buffer()
 	c.put_data(head + body)
 	c.disconnect_from_host()

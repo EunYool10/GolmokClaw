@@ -11,7 +11,8 @@ const MAX_PLAYERS := 4
 const EMOTES := ["안녕하세요!", "잘했어요!", "아깝다!", "같이 해요", "고마워요", "이쪽이에요"]
 const TAG_FONTS := [["도트 굵게", "ui_b"], ["도트", "ui"], ["고딕 굵게", "font_b"], ["손글씨", "font_hand"], ["둥근 글씨", "font_pen"]]
 const TAG_COLORS := [["빨강", Color("#ff5a4e")], ["주황", Color("#ff9b3d")], ["노랑", Color("#ffd84a")], ["초록", Color("#5fd068")],
-	["하늘", Color("#55c3ff")], ["파랑", Color("#5b86ff")], ["보라", Color("#b583ff")], ["분홍", Color("#ff7ab8")], ["흰색", Color("#ffffff")]]
+	["하늘", Color("#55c3ff")], ["파랑", Color("#5b86ff")], ["보라", Color("#b583ff")], ["분홍", Color("#ff7ab8")], ["흰색", Color("#ffffff")],
+	["무지개", Color("#fffffe")]]
 const LEADER_COL := Color("#ffd84a")
 const AV_SCALE := 6.0
 const WAKE_WAIT := 90.0
@@ -45,7 +46,7 @@ var tx_ok := false  # 서버가 무전 · 방송에 직접 쓴 글(1.7.0)을 넘
 var blocked := {}  # 차단한 사람 id -> true (이 방에 있는 동안). 운영자는 차단할 수 없다.
 var _log: VBoxContainer
 var _lines: Array = []  # [Label, 남은 시간]
-var _edit: LineEdit
+var _edit: HanEdit
 var _send_btn: Button
 var _mic_btn: Button
 # 음성 채팅: 8000Hz 한 줄 소리를 0.1초씩 4비트(IMA ADPCM)로 줄여 보낸다. 서버는 넘겨주기만 한다.
@@ -169,7 +170,7 @@ func look_choices() -> Array:
 func typing() -> bool:
 	if main != null and main.get("crew") != null and (main.crew as Crew).typing():
 		return true
-	return _edit != null and is_instance_valid(_edit) and _edit.has_focus()
+	return _edit != null and is_instance_valid(_edit) and _edit.focused()
 
 
 # --- 연결 --------------------------------------------------------------------------
@@ -253,6 +254,7 @@ func _cleanup() -> void:
 		# back to the weather I had picked for myself
 		main.floors.pick_weather(str(Save.data.get("wx_pick", "")) if not main.testing else main.floors.wx_pick)
 		main.tel.room_off()
+		main.machines_mask(int(Save.data.get("m_off", 0)))
 	tel_ok = false
 	tx_ok = false
 	state = "off"
@@ -278,9 +280,9 @@ func _cleanup() -> void:
 	_far.clear()
 	set_mic(false, true)
 	if _edit != null:
-		_edit.release_focus()
+		_edit.unfocus()
 	for ln in _lines:
-		(ln[0] as Label).queue_free()
+		(ln[0] as Control).queue_free()
 	_lines.clear()
 	if _box != null:
 		_show_box(false)
@@ -613,7 +615,9 @@ func _msg(d: Dictionary) -> void:
 			hud.page_note = ""
 			if d.get("wx") is String:
 				main.floors.pick_weather(str(d.wx))
-			elif leader == my_id and main.floors.wx_pick != "":
+			if d.get("mo") is float or d.get("mo") is int:
+				main.machines_mask(int(d.mo))
+			if not (d.get("wx") is String) and leader == my_id and main.floors.wx_pick != "":
 				_send({"t": "wx", "k": main.floors.wx_pick})
 			if leader == my_id:
 				DisplayServer.clipboard_set(code)
@@ -721,6 +725,10 @@ func _msg(d: Dictionary) -> void:
 		"wx":
 			main.floors.pick_weather(str(d.get("k", "")))
 			hud.toast_msg("%s님이 날씨를 바꿨어요: %s" % [who(int(d.get("id", 0))), Wx.title(main.floors.weather)], 3.5)
+		"mo":
+			# 운영진이 태블릿에서 기계를 멈추거나 다시 켰다
+			main.machines_mask(int(d.get("m", 0)))
+			hud.toast_msg("운영진 %s님이 뽑기 기계를 %s" % [who(int(d.get("id", 0))), "멈췄어요" if int(d.get("m", 0)) != 0 else "다시 켰어요"], 3.5)
 		"rd":
 			main.comms.rd_hear(int(d.get("id", 0)), int(d.get("i", 0)), int(d.get("z", 0)), str(d.get("s", "")))
 
@@ -906,6 +914,8 @@ func _tag_row(row: Node3D, parts: Array, layer: int) -> void:
 		l.position = Vector3(x, 0, 0)
 		l.layers = layer
 		row.add_child(l)
+		if l.modulate == TAG_COLORS[-1][1]:
+			l.add_to_group("rainbow")  # 색은 crew.gd가 바꾼다
 		x += float(widths[i]) + gap
 
 
@@ -938,7 +948,7 @@ func _move_avatars(dt: float) -> void:
 		a.position = a.position.lerp(a.get_meta("to"), w)
 		a.rotation.y = lerp_angle(a.rotation.y, float(a.get_meta("yaw")), w)
 		# inside 골목 슈퍼 only its own lamps light them (see Floors.SU_LIT)
-		var su: bool = main.floors.area_of(a.position) in ["super", "wc"]
+		var su: bool = main.floors.area_of(a.position) in Floors.SU_IN
 		if su != bool(a.get_meta("su", false)):
 			a.set_meta("su", su)
 			_relayer(a, su)
@@ -1081,9 +1091,9 @@ func toggle_box(chat := false) -> void:
 	_update_box()
 	_show_box(chat or not _box.visible)
 	if _box.visible and chat and chat_ok:
-		_edit.grab_focus()
+		_edit.focus()
 	elif not _box.visible:
-		_edit.release_focus()
+		_edit.unfocus()
 
 
 ## 채팅 상자를 열면 마우스를 풀어 버튼을 누를 수 있게 하고, 닫으면 다시 시점 조작으로 돌린다.
@@ -1105,63 +1115,44 @@ func _update_box() -> void:
 	_edit.visible = chat_ok
 	_send_btn.visible = chat_ok
 	_mic_btn.visible = voice_ok
-	_mic_btn.text = "마이크 끄기" if mic else "마이크 켜기"
-
-
-func _button(t: String, size := 22) -> Button:
-	var b := Button.new()
-	b.text = t
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_override("font", Mk.ui)
-	b.add_theme_font_size_override("font_size", size)
-	b.custom_minimum_size = Vector2(0, 52)
-	return b
+	_mic_btn.text = "마이크 켜짐" if mic else "마이크"
+	TalkUI.paint(_mic_btn, false, mic)
 
 
 func _build_box() -> void:
-	_box = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.08, 0.1, 0.88)
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	_box.add_theme_stylebox_override("panel", sb)
+	_box = TalkUI.card()
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 10)
+	col.custom_minimum_size = Vector2(TalkUI.W, 0)
 	_box.add_child(col)
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 7)
+	row.add_theme_constant_override("v_separation", 7)
+	col.add_child(row)
+	for i in EMOTES.size():
+		var b := TalkUI.button(("%d  %s" % [i + 1, EMOTES[i]]) if not Save.mobile() else EMOTES[i])
+		b.pressed.connect(emote.bind(i))
+		row.add_child(b)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	col.add_child(top)
-	_edit = LineEdit.new()
-	_edit.placeholder_text = "채팅 쓰기 (80자까지)" if Save.mobile() else "채팅 쓰기 · Enter 보내기 · Esc 닫기"
+	_edit = HanEdit.new(Save.mobile())
+	_edit.placeholder_text = "친구에게 할 말"
 	_edit.max_length = 80
-	_edit.custom_minimum_size = Vector2(520, 52)
+	_edit.custom_minimum_size = Vector2(0, 50)
 	_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_edit.add_theme_font_override("font", Mk.ui)
-	_edit.add_theme_font_size_override("font_size", 22)
+	_edit.bg = Color.WHITE
+	_edit.edge = TalkUI.LINE
+	_edit.edge_on = TalkUI.INK
+	_edit.style(Mk.ui, 21, TalkUI.INK, TalkUI.MUTED)
 	_edit.text_submitted.connect(_send_chat)
-	_edit.focus_entered.connect(func() -> void: DisplayServer.window_set_ime_active(true))
-	_edit.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventKey and e.pressed and (e as InputEventKey).keycode == KEY_ESCAPE:
-			_edit.release_focus()
-			_show_box(false)
-			_edit.accept_event())
 	top.add_child(_edit)
-	_send_btn = _button("보내기")
-	_send_btn.pressed.connect(func() -> void: _send_chat(_edit.text))
+	_send_btn = TalkUI.button("보내기", true, 20)
+	_send_btn.pressed.connect(func() -> void: _send_chat())
 	top.add_child(_send_btn)
-	_mic_btn = _button("마이크 켜기")
+	_mic_btn = TalkUI.button("마이크", false, 20)
 	_mic_btn.pressed.connect(func() -> void: set_mic(not mic))
 	top.add_child(_mic_btn)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	col.add_child(row)
-	for i in EMOTES.size():
-		var b := _button(("%d  %s" % [i + 1, EMOTES[i]]) if not Save.mobile() else EMOTES[i])
-		b.pressed.connect(emote.bind(i))
-		row.add_child(b)
 	_box.anchor_left = 0.5
 	_box.anchor_right = 0.5
 	_box.anchor_top = 1.0
@@ -1174,9 +1165,10 @@ func _build_box() -> void:
 
 
 func _send_chat(_t := "") -> void:
+	_edit.finish()
 	var s := _edit.text.strip_edges().left(80)
 	_edit.text = ""
-	_edit.release_focus()
+	_edit.unfocus()
 	_show_box(false)
 	if s == "" or not chat_ok or not in_room():
 		return
@@ -1197,22 +1189,26 @@ func _log_line(nm: String, s: String, mine: bool) -> void:
 		_log.offset_bottom = -300 if Save.mobile() else -230
 		_log.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_log.add_theme_constant_override("separation", 2)
+		_log.add_theme_constant_override("separation", 5)
 		main.hud.add_child(_log)
-	var l := Label.new()
-	l.text = "%s: %s" % [nm, s]
-	l.add_theme_font_override("font", Mk.ui)
-	l.add_theme_font_size_override("font_size", 20)
-	l.add_theme_color_override("font_color", Color("#ffe9a8") if mine else Color(1, 1, 1))
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	l.add_theme_constant_override("outline_size", 8)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(520, 0)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_log.add_child(l)
-	_lines.append([l, 12.0])
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", TalkUI.flat(Color(0.07, 0.075, 0.09, 0.62), 8, 11, 5))
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 9)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	var who := TalkUI.text(nm, 18, Color("#ffd98a") if mine else Color("#a9d2f5"), true)
+	who.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(who)
+	var l := TalkUI.text(s, 19, Color.WHITE)
+	TalkUI.fit(l, 340.0)
+	h.add_child(l)
+	_log.add_child(p)
+	_lines.append([p, 12.0, l])
 	while _lines.size() > 8:
-		(_lines[0][0] as Label).queue_free()
+		(_lines[0][0] as Control).queue_free()
 		_lines.pop_front()
 
 
@@ -1222,7 +1218,7 @@ func _fade_log(dt: float) -> void:
 	var open := _box != null and _box.visible
 	for ln in _lines:
 		ln[1] = float(ln[1]) - dt
-		(ln[0] as Label).modulate.a = 1.0 if open else clampf(float(ln[1]), 0.0, 1.0)
+		(ln[0] as Control).modulate.a = 1.0 if open else clampf(float(ln[1]), 0.0, 1.0)
 
 
 # --- 음성 채팅 ---------------------------------------------------------------------------
@@ -1597,6 +1593,13 @@ func _my_tags() -> void:
 		if not parts.is_empty():
 			_tag_row(row, parts, Mirror.LAYER_SELF_TAG)
 	row.global_basis = (main.cam as Camera3D).global_basis
+
+
+func _input(e: InputEvent) -> void:
+	if _box != null and _box.visible and e is InputEventKey and e.pressed and (e as InputEventKey).physical_keycode == KEY_ESCAPE:
+		_edit.unfocus()
+		_show_box(false)
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(e: InputEvent) -> void:

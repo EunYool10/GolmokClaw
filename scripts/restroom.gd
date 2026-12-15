@@ -7,7 +7,7 @@ extends Node3D
 ## 저마다의 좌표: X는 앞방(0..1.3)에서 화장실(1.4..5.0) 안쪽으로, Z는 옆으로(+가 남자, −가 여자 화장실).
 
 signal changed
-signal bell_rang(i: int)
+signal bell_rang(i: int, k: int)
 
 const FLOORS := ["1층", "2층", "3층", "지하"]
 const KIND := ["남자", "여자"]
@@ -28,12 +28,15 @@ const WOMEN := Color("#8a3346")
 const FAN_WORD := ["끔", "약", "강"]
 ## 한 번 쓸 때마다 줄어드는 양
 const USE := {"soap": 4.0, "towel": 6.0, "paper": 9.0}
-const SCR := Vector2(960, 600)
+const SCR := Vector2(1200, 750)
+## 물을 튼 채로 두면 저절로 잠기는 시간, 세면대에서 떨어지면 잠기는 거리 (1.19.0)
+const TAP_FOR := 12.0
+const TAP_FAR := 1.5
 
 var fl: Floors
 var floors: Array = []  # 층마다 Node3D
 var rooms: Array = []
-var _scr: Array = []  # 층마다 {vp, cv, sig}
+var _scr: Array = []  # 방마다 {vp, cv, sig} (sig는 층의 첫 방 것만 쓴다)
 var _t := 0.0
 var _sec := 0.0
 var _sh_room: Array = [null, null]
@@ -44,7 +47,7 @@ var _glass_m: StandardMaterial3D
 func build() -> void:
 	for i in 8:
 		rooms.append({"stalls": [], "sinks": [], "soap": 92.0 - i * 5.0, "paper": 88.0 - (i * 13) % 40, "towel": 95.0 - (i * 17) % 50,
-			"smell": 0.1, "mode": -1, "fan": 0, "here": [], "busy": 0, "bell": -1, "bell_t": 0.0, "count": 6 + (i * 7) % 11, "lit": 0.3,
+			"smell": 0.1, "mode": -1, "fan": 0, "here": [], "busy": 0, "bells": [false, false, false], "bell": -1, "bell_t": 0.0, "bell_n": 0, "count": 6 + (i * 7) % 11, "lit": 0.3,
 			"door": 0.0, "hold": 0.0, "wash": -1, "wash_t": 0.0})
 	for f in 4:
 		_floor(f)
@@ -160,9 +163,9 @@ func _floor(f: int) -> void:
 		Mk.cyl(n, 0.05, 0.004, Vector3(0.6, 2.496, z), lamp, Vector3.ZERO, -1.0, 20)
 	_lamp(n, Vector3(0.5, 2.2, 0.0), 2.8, 1.0)
 	_signs(n, short)
-	_screen(f, n)
 	for g in 2:
 		_room(f, g, n)
+		_screen(f, g, rooms[f * 2 + g].node)
 	# 막는 것: 앞방의 벽, 가운데 벽과 세면대, 바깥 벽
 	for s in [-1.0, 1.0]:
 		_solid(f, 1.3, 1.4, s * 1.5, s * 3.15)
@@ -199,7 +202,8 @@ func _foyer(b: Node3D, short: bool) -> void:
 	var tile := _tile()
 	var core := Mk.mat(Color("#cfc9be"), 0.85)
 	Mk.box(b, Vector3(1.4, 0.02, 3.4), Vector3(0.7, -0.01, 0), _marble())
-	Mk.box(b, Vector3(1.5, 0.06, 3.6), Vector3(0.65, 2.53, 0), Mk.mat(Color("#e8e5de"), 0.85))
+	# (벽 속에서 끝난다: 1.19.0 전에는 끝이 가게 벽의 겉과 한 면이라 간판 위에 줄로 보였다)
+	Mk.box(b, Vector3(1.44, 0.06, 3.5), Vector3(0.68, 2.53, 0), Mk.mat(Color("#e8e5de"), 0.85))
 	# 문 위로 낮춘 천장
 	Mk.box(b, Vector3(0.34, 0.1, 3.4), Vector3(1.13, 2.45, 0), dark)
 	for s: float in [-1.0, 1.0]:
@@ -350,7 +354,7 @@ func _room(f: int, g: int, n: Node3D) -> void:
 	var d := Node3D.new()
 	d.position = Vector3(1.35, 0, s * 1.1)
 	n.add_child(d)
-	Mk.box(d, Vector3(0.024, 2.07, 0.8), Vector3(0, 1.045, 0), _glass_m)
+	Mk.box(d, Vector3(0.024, 2.06, 0.79), Vector3(0, 1.045, 0), _glass_m)
 	for y in [0.03, 2.06]:
 		Mk.box(d, Vector3(0.032, 0.04, 0.8), Vector3(0, y, 0), _black())
 	for q: float in [-1.0, 1.0]:
@@ -589,26 +593,31 @@ func _urinals(b: Node3D, s: float, wood: Material, white: Material, chrome: Mate
 		_bx(b, x - 0.012, x + 0.012, 0.45, 1.5, 2.62, ZO, s, wood)
 
 
-# --- 앞방의 화면 --------------------------------------------------------------------------------------
+# --- 안내판 -----------------------------------------------------------------------------------------
 
-func _screen(f: int, n: Node3D) -> void:
+## 화장실 안쪽, 들어가면 마주 보이는 끝 벽의 손 건조기 위 (1.19.0: 앞방에 있던 것을 안으로 옮겼다)
+func _screen(f: int, g: int, n: Node3D) -> void:
 	var h := Node3D.new()
-	h.position = Vector3(1.284, 1.52, -0.14)
+	h.position = Vector3(X1, 1.72, 1.12 if g == 0 else -1.12)
 	h.rotation_degrees.y = -90.0
 	n.add_child(h)
 	Mk.soft(h, Vector3(0.92, 0.59, 0.03), Vector3(0, 0, 0.015), _black(), 0.01)
 	var vp := SubViewport.new()
-	vp.size = Vector2i(SCR)
+	vp.size = Vector2i(SCR * 0.8)
+	vp.size_2d_override = Vector2i(SCR)
+	vp.size_2d_override_stretch = true
 	vp.disable_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp)
 	var cv := Control.new()
 	cv.size = SCR
 	vp.add_child(cv)
-	cv.draw.connect(_draw_floor.bind(cv, f))
+	cv.draw.connect(_draw_floor.bind(cv, f, g))
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = vp.get_texture()
+	# 손님 눈높이보다 조금 위라 살짝 어둡게 (불 켜진 방에서 눈부시지 않게)
+	m.albedo_color = Color(0.94, 0.94, 0.94)
 	var q := QuadMesh.new()
 	q.size = Vector2(0.89, 0.556)
 	var mi := Mk.part(h, q, Vector3(0, 0, 0.0308), m)
@@ -621,57 +630,223 @@ func _s(cv: Control, at: Vector2, t: String, px: int, c: Color, al := 0) -> void
 	cv.draw_string(Mk.font_b, at - Vector2([0.0, w / 2.0, w][al], 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 
 
-## 그 층의 여자(왼쪽) · 남자(오른쪽) 화장실: 칸마다 누가 쓰는지. 문이 있는 쪽과 같은 자리에 놓는다.
-func _draw_floor(cv: Control, f: int) -> void:
-	var ink := Color("#1d242b")
-	var mute := Color("#6c767f")
-	cv.draw_rect(Rect2(Vector2.ZERO, SCR), Color("#f7f7f4"))
-	_s(cv, Vector2(36, 62), "%s 화장실" % FLOORS[f], 40, ink)
+## 1.19.0: 휴게소 화장실 안내판처럼. 왼쪽은 빈자리 · 사용 중 · 비품, 오른쪽은 그 층 화장실의 지도다.
+## 빈 칸은 초록, 쓰는 칸은 주황, 비상벨이 울리는 칸은 빨간 경고등이 깜빡인다. 화면을 보고 섰을 때의 방향과 같게 그린다
+## (왼쪽이 여자, 오른쪽이 남자, 위가 안쪽).
+const B_BG := Color("#15181c")
+const B_LINE := Color("#3b4249")
+const B_OK := Color("#39c46d")
+const B_USE := Color("#f39a2b")
+const B_RED := Color("#ef4637")
+const B_YEL := Color("#f5c842")
+const MAP_O := Vector2(806, 700)
+const MAP_K := 112.0
+## 안내판 앞에 선 사람의 자리 (x 안쪽으로)
+const ME_X := 4.2
+
+
+## 지도 위의 자리: x 안쪽으로, z 옆으로 (m)
+func _mp(x: float, z: float) -> Vector2:
+	return MAP_O + Vector2(z * MAP_K, -x * MAP_K)
+
+
+func _mr(cv: Control, x0: float, x1: float, z0: float, z1: float, c: Color, fill := true, w := 2.0) -> Rect2:
+	var r := Rect2(_mp(x1, minf(z0, z1)), Vector2(absf(z1 - z0), x1 - x0) * MAP_K)
+	cv.draw_rect(r, c, fill, -1.0 if fill else w)
+	return r
+
+
+func _draw_floor(cv: Control, f: int, me_g: int) -> void:
+	var blink := int(_t * 2.0) % 2 == 0
+	cv.draw_rect(Rect2(Vector2.ZERO, SCR), B_BG)
+	# 왼쪽: 제목, 빈자리와 사용 중
+	cv.draw_rect(Rect2(0, 0, 372, 104), Color("#b3261e"))
+	_s(cv, Vector2(24, 40), "골목 뽑기방", 24, Color(1, 1, 1, 0.85))
+	_s(cv, Vector2(24, 86), "%s 화장실" % FLOORS[f], 42, Color.WHITE)
 	var t := Time.get_time_dict_from_system()
-	_s(cv, Vector2(SCR.x - 36, 60), "%02d:%02d" % [t.hour, t.minute], 34, mute, 2)
-	cv.draw_line(Vector2(36, 88), Vector2(SCR.x - 36, 88), Color("#b9c0c6"), 2.0)
+	_s(cv, Vector2(352, 40), "%02d:%02d" % [t.hour, t.minute], 24, Color(1, 1, 1, 0.85), 2)
+	cv.draw_line(Vector2(372, 0), Vector2(372, SCR.y), B_LINE, 2.0)
+	for g in 2:
+		var i := f * 2 + (1 - g)  # 여자 먼저
+		var R: Dictionary = rooms[i]
+		var y := 104.0 + g * 258.0
+		var n: int = (R.stalls as Array).size()
+		var left := vacant(i)
+		var col := Color("#e0738c") if i % 2 == 1 else Color("#5c9be0")
+		cv.draw_rect(Rect2(0, y, 372, 46), Color("#22272d"))
+		cv.draw_rect(Rect2(0, y, 8, 46), col)
+		_s(cv, Vector2(24, y + 34), KIND[i % 2], 28, Color.WHITE)
+		_s(cv, Vector2(352, y + 33), "공기 %s · %d°" % [air(i), roundi(temp(i))], 20, Color("#a9b2ba"), 2)
+		_s(cv, Vector2(24, y + 86), "빈자리", 25, Color("#dfe4e8"))
+		_s(cv, Vector2(178, y + 102), str(left), 60, B_OK if left > 0 else Color("#6d757d"), 2)
+		_s(cv, Vector2(212, y + 86), "사용 중", 25, Color("#dfe4e8"))
+		_s(cv, Vector2(352, y + 102), str(n - left), 60, B_USE if n > left else Color("#6d757d"), 2)
+		# 비품: 그림과 남은 양
+		for q in 3:
+			var key: String = ["paper", "soap", "towel"][q]
+			var v := float(R[key])
+			var c := B_OK if v >= 50.0 else (B_YEL if v >= 20.0 else B_RED)
+			var at := Vector2(68 + q * 118, y + 160)
+			_supply(cv, key, at, c)
+			_s(cv, at + Vector2(0, 62), "%d%%" % int(v), 25, c, 1)
+			_s(cv, at + Vector2(0, 86), ["휴지", "물비누", "종이 타월"][q], 17, Color("#a9b2ba"), 1)
+	# 아래: 비상벨, 아니면 색이 뜻하는 것
+	var rings: Array = []
+	for g in 2:
+		var i2 := f * 2 + (1 - g)
+		if int(rooms[i2].bell) >= 0:
+			rings.append("%s %s" % [KIND[i2 % 2], bell_word(i2)])
+	if not rings.is_empty():
+		cv.draw_rect(Rect2(0, 620, 372, 130), B_RED if blink else Color("#7d1d16"))
+		_s(cv, Vector2(186, 670), "비상벨", 34, Color.WHITE, 1)
+		var w := ", ".join(rings)
+		var px := 25
+		while px > 15 and Mk.font_b.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 350.0:
+			px -= 1
+		_s(cv, Vector2(186, 712), w, px, Color.WHITE, 1)
+	else:
+		cv.draw_line(Vector2(0, 620), Vector2(372, 620), B_LINE, 2.0)
+		for q in 3:
+			var c2: Color = [B_OK, B_YEL, B_RED][q]
+			cv.draw_rect(Rect2(24, 642 + q * 33, 20, 20), c2)
+			_s(cv, Vector2(54, 660 + q * 33), ["비품이 넉넉해요", "곧 모자랄 수 있어요", "모자라요"][q], 20, Color("#dfe4e8"))
+	_draw_map(cv, f, blink, me_g)
+
+
+## 비품 그림: 두루마리 휴지, 물비누 통, 종이 타월
+func _supply(cv: Control, key: String, at: Vector2, c: Color) -> void:
+	var dk := c.darkened(0.45)
+	match key:
+		"paper":
+			cv.draw_rect(Rect2(at + Vector2(-22, -16), Vector2(40, 34)), c)
+			_oval(cv, at + Vector2(18, 1), 9.0, 17.0, c)
+			_oval(cv, at + Vector2(-22, 1), 9.0, 17.0, c.lightened(0.35))
+			_oval(cv, at + Vector2(-22, 1), 3.5, 6.0, dk)
+			cv.draw_rect(Rect2(at + Vector2(9, 12), Vector2(18, 20)), c.lightened(0.2))
+		"soap":
+			cv.draw_rect(Rect2(at + Vector2(-15, -6), Vector2(30, 36)), c)
+			cv.draw_rect(Rect2(at + Vector2(-6, -16), Vector2(12, 10)), c.lightened(0.2))
+			cv.draw_line(at + Vector2(0, -16), at + Vector2(0, -23), c, 4.0)
+			cv.draw_line(at + Vector2(2, -23), at + Vector2(-18, -23), c, 5.0)
+			cv.draw_line(at + Vector2(-17, -23), at + Vector2(-17, -15), c, 4.0)
+			cv.draw_rect(Rect2(at + Vector2(-10, 4), Vector2(20, 14)), dk)
+		"towel":
+			cv.draw_rect(Rect2(at + Vector2(-22, -22), Vector2(44, 34)), c)
+			cv.draw_rect(Rect2(at + Vector2(-14, 6), Vector2(28, 4)), dk)
+			cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-12, 10), at + Vector2(12, 10), at + Vector2(9, 30), at + Vector2(-3, 26), at + Vector2(-13, 30)]), c.lightened(0.35))
+
+
+func _oval(cv: Control, at: Vector2, rx: float, ry: float, c: Color) -> void:
+	var p := PackedVector2Array()
+	for k in 24:
+		p.append(at + Vector2(cos(TAU * k / 24.0) * rx, sin(TAU * k / 24.0) * ry))
+	cv.draw_colored_polygon(p, c)
+
+
+func _draw_map(cv: Control, f: int, blink: bool, me_g: int) -> void:
+	var wall := Color("#8c959d")
+	# 바닥: 앞방, 남자 · 여자 화장실
+	_mr(cv, 0.0, 1.3, -1.9, 1.9, Color("#2a3036"))
+	for g in 2:
+		var s := 1.0 if g == 0 else -1.0
+		_mr(cv, X0, X1, s * 0.03, s * ZO, Color("#1f3247") if g == 0 else Color("#3d2430"))
 	for g in 2:
 		var i := f * 2 + g
+		var s := 1.0 if g == 0 else -1.0
 		var R: Dictionary = rooms[i]
-		var x := 496.0 if g == 0 else 36.0
-		cv.draw_rect(Rect2(x, 108, 428, 60), MEN if g == 0 else WOMEN)
-		_s(cv, Vector2(x + 20, 150), "%s 화장실" % KIND[g], 32, Color.WHITE)
-		var left := vacant(i)
-		_s(cv, Vector2(x + 408, 149), "모두 사용 중" if left == 0 else "빈 칸 %d" % left, 28, Color.WHITE, 2)
-		var y := 168.0
-		for k in (R.stalls as Array).size():
-			y = _row(cv, x, y, "%d번 칸" % (k + 1), str(R.stalls[k].who))
+		# 세면대와 거울, 종이 타월
+		_mr(cv, 1.5, X1 - 0.06, s * 0.07, s * 0.6, Color("#59636c"))
+		for x: float in SINKS:
+			var sp := _mp(x, s * 0.35)
+			_oval(cv, sp, 17.0, 20.0, Color("#cfe6f5"))
+			_oval(cv, sp, 10.0, 13.0, Color("#7fb6d8"))
+		# 칸
+		var st: Array = STALLS[g]
+		for k in st.size():
+			var x0: float = st[k]
+			var used := str(R.stalls[k].who) != ""
+			var bell := bool(R.bells[k])
+			var c := B_USE if used else B_OK
+			if bell:
+				c = B_RED if blink else Color("#8f241b")
+			var r := _mr(cv, x0 + 0.05, x0 + SW - 0.05, s * (ZF + 0.06), s * (ZO - 0.05), c)
+			# 문 (칸의 통로 쪽)
+			var d0 := _mp(x0 + 0.08, s * (ZF + 0.02))
+			var d1 := _mp(x0 + 0.6, s * (ZF + 0.02))
+			if used:
+				cv.draw_line(d0, d1, Color.WHITE, 5.0)
+			_toilet_mark(cv, r.get_center() + Vector2(s * 26.0, 0), s)
+			_s(cv, r.get_center() + Vector2(-s * 38.0, 14), str(k + 1), 40, Color("#0f1215"), 1)
+			if bell:
+				_beacon(cv, Vector2(r.get_center().x - s * 4.0, r.position.y + 24), blink)
 		if g == 0:
-			y = _row(cv, x, y, "소변기", _names(i, -2))
-		y = _row(cv, x, y, "세면대", _names(i, -1))
-		if int(R.bell) >= 0:
-			cv.draw_rect(Rect2(x, 494, 428, 52), Color("#c62f25"))
-			_s(cv, Vector2(x + 214, 530), "%d번 칸에서 비상벨이 울려요" % (int(R.bell) + 1), 27, Color.WHITE, 1)
-		else:
-			_s(cv, Vector2(x, 528), "공기 %s   %d°   환풍기 %s" % [air(i), roundi(temp(i)), FAN_WORD[int(R.fan)]], 24, mute)
-		_s(cv, Vector2(x, 570), _stock_word(i), 22, mute if not low(i) else Color("#b3541e"))
+			# 소변기
+			for q in URINALS.size():
+				var up := _mp(URINALS[q], s * 2.86)
+				cv.draw_rect(Rect2(up - Vector2(13, 17), Vector2(26, 34)), Color("#e9eef2"))
+				_oval(cv, up - Vector2(5, 0), 7.0, 10.0, Color("#9fb4c2"))
+		# 벽
+		_mr(cv, X0, X1, s * 0.03, s * ZO, wall, false, 4.0)
+		# 들어가는 문
+		cv.draw_line(_mp(X0, s * 0.72), _mp(X0, s * 1.48), Color("#1c2126"), 9.0)
+		var nm: String = KIND[g]
+		_s(cv, _mp(0.66, s * 1.1) + Vector2(0, 10), nm, 34, Color("#7fb4ee") if g == 0 else Color("#ee8fa5"), 1)
+		if g != me_g:
+			continue
+		# 가장 가까운 빈 칸까지의 길
+		var go := -1
+		for k in st.size():
+			if str(R.stalls[k].who) == "" and not bool(R.bells[k]):
+				go = k
+				break
+		if go >= 0:
+			var xk := float(st[go]) + 0.33
+			if absf(xk - ME_X) > 0.3:
+				_path_mark(cv, [_mp(ME_X - 0.16 * signf(ME_X - xk), s * 1.12), _mp(xk, s * 1.12), _mp(xk, s * 1.56)])
+			else:
+				_path_mark(cv, [_mp(xk, s * 1.26), _mp(xk, s * 1.56)])
+	_mr(cv, 0.0, 1.3, -1.9, 1.9, wall, false, 4.0)
+	cv.draw_line(_mp(0.0, -0.45), _mp(0.0, 0.45), B_BG, 9.0)
+	# 지금 있는 곳
+	var me := _mp(ME_X, 1.12 if me_g == 0 else -1.12)
+	cv.draw_circle(me + Vector2(0, -15), 13.0, B_RED)
+	cv.draw_colored_polygon(PackedVector2Array([me + Vector2(-11, -8), me + Vector2(11, -8), me + Vector2(0, 11)]), B_RED)
+	cv.draw_circle(me + Vector2(0, -15), 5.0, Color.WHITE)
+	_s(cv, me + Vector2(0, -34), "현위치", 20, Color.WHITE, 1)
+	# 색이 뜻하는 것
+	for q in 3:
+		var at := Vector2(404 + q * 124, 40)
+		cv.draw_rect(Rect2(at - Vector2(0, 17), Vector2(22, 22)), [B_OK, B_USE, B_RED][q])
+		_s(cv, at + Vector2(30, 2), ["비어 있음", "사용 중", "비상벨"][q], 20, Color("#dfe4e8"))
 
 
-func _row(cv: Control, x: float, y: float, a: String, who: String) -> float:
-	var on := who != ""
-	var c := Color("#cf3a2f") if on else Color("#2f9e62")
-	cv.draw_circle(Vector2(x + 18, y + 33), 10.0, c)
-	_s(cv, Vector2(x + 40, y + 43), a, 28, Color("#1d242b"))
-	var px := 28
-	while px > 17 and Mk.font_b.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 260.0:
-		px -= 1
-	_s(cv, Vector2(x + 420, y + 43), who if on else "비어 있음", px, c, 2)
-	cv.draw_line(Vector2(x, y + 64), Vector2(x + 428, y + 64), Color("#dcdfe2"), 1.5)
-	return y + 65.0
+func _toilet_mark(cv: Control, at: Vector2, s: float) -> void:
+	cv.draw_rect(Rect2(at + Vector2(s * 22.0 - 7.0, -17), Vector2(14, 34)), Color.WHITE)
+	_oval(cv, at + Vector2(-s * 2.0, 0), 20.0, 14.0, Color.WHITE)
+	_oval(cv, at + Vector2(-s * 3.0, 0), 13.0, 8.5, Color("#9fb4c2"))
 
 
-## 칸 밖에 있는 사람들. kind: -1 세면대 쪽, -2 소변기 쪽
-func _names(i: int, kind: int) -> String:
-	var out: Array = []
-	for h in rooms[i].here:
-		if int(h[1]) == kind:
-			out.append(str(h[0]))
-	return ", ".join(out)
+func _beacon(cv: Control, at: Vector2, on: bool) -> void:
+	var c := Color("#ffe36a") if on else Color("#ffffff")
+	cv.draw_rect(Rect2(at + Vector2(-16, 8), Vector2(32, 7)), Color("#0f1215"))
+	var p := PackedVector2Array()
+	for k in 13:
+		p.append(at + Vector2(-cos(PI * k / 12.0) * 12.0, 8.0 - sin(PI * k / 12.0) * 19.0))
+	cv.draw_colored_polygon(p, c)
+	if on:
+		for a: float in [-150.0, -120.0, -90.0, -60.0, -30.0]:
+			var d := Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a)))
+			cv.draw_line(at + d * 19.0, at + d * 27.0, c, 3.0)
+
+
+func _path_mark(cv: Control, pts: Array) -> void:
+	var col := Color("#ffb347")
+	for q in pts.size() - 1:
+		cv.draw_dashed_line(pts[q], pts[q + 1], col, 5.0, 12.0)
+	var a: Vector2 = pts[-1]
+	var d := (a - (pts[-2] as Vector2)).normalized()
+	var n := Vector2(-d.y, d.x)
+	cv.draw_colored_polygon(PackedVector2Array([a + d * 12.0, a + n * 10.0 - d * 4.0, a - n * 10.0 - d * 4.0]), col)
 
 
 ## 지금 이 화장실에 있는 사람들, 칸까지 모두 (상황실 화면).
@@ -788,20 +963,25 @@ func tick(dt: float) -> void:
 
 
 func _show(f: int, near: bool) -> void:
-	var e: Dictionary = _scr[f]
+	var e: Dictionary = _scr[f * 2]
 	var t := Time.get_time_dict_from_system()
 	var sg := "%d:%d" % [t.hour, t.minute]
 	for g in 2:
 		var i := f * 2 + g
-		sg += "|%d%s%d%s%s%d" % [int(rooms[i].bell), air(i), int(rooms[i].fan), _stock_word(i), who_in(i), roundi(temp(i))]
+		sg += "|%s%s%d%s%s%d" % [bell_word(i), air(i), int(rooms[i].fan), _stock_word(i), who_in(i), roundi(temp(i))]
+		if int(rooms[i].bell) >= 0:
+			sg += str(int(_t * 2.0) % 2)  # 경고등이 깜빡인다
 	if sg == str(e.sig):
 		return
 	if near:
 		e.sig = sg
-		(e.cv as Control).queue_redraw()
-		(e.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
-	if sg != str(e.get("told", "")):
-		e.told = sg
+		for g in 2:
+			var e2: Dictionary = _scr[f * 2 + g]
+			(e2.cv as Control).queue_redraw()
+			(e2.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+	var plain := sg if int(rooms[f * 2].bell) < 0 and int(rooms[f * 2 + 1].bell) < 0 else "bell" + bell_word(f * 2) + "/" + bell_word(f * 2 + 1)
+	if plain != str(e.get("told", "")):
+		e.told = plain
 		changed.emit()
 
 
@@ -852,27 +1032,44 @@ func _room_tick(i: int, ppl: Array, at: Array, dt: float, near: bool, beat: bool
 		if str(st.who) != "":
 			R.busy = int(R.busy) + 1
 	# 불
-	var lit := move_toward(float(R.lit), 1.0 if int(R.busy) > 0 or by else 0.3, dt * 1.6)
+	# lt 0: 태블릿에서 껐다 (1.19.0), 아니면 사람이 있을 때 밝아진다
+	var lit := move_toward(float(R.lit), 0.0 if int(R.get("lt", -1)) == 0 else (1.0 if int(R.busy) > 0 or by else 0.3), dt * 1.6)
 	if lit != float(R.lit) or dt == 0.0:
 		R.lit = lit
 		(R.lamp as StandardMaterial3D).emission_energy_multiplier = 3.0 * lit
 		for k in 3:
 			(R.omni[k] as OmniLight3D).light_energy = [0.8, 0.8, 0.45][k] * lit
+	# 비상벨이 울리는 동안 불이 빨갛게 깜빡인다
+	var red := int(R.bell) >= 0 and bell_on()
+	if red != bool(R.get("red", false)):
+		R.red = red
+		for k in 3:
+			(R.omni[k] as OmniLight3D).light_color = Color("#ff2418") if red else Color("#fff0dc")
+			(R.omni[k] as OmniLight3D).light_energy = [1.5, 1.5, 1.0][k] if red else [0.8, 0.8, 0.45][k] * lit
+		var lm2 := R.lamp as StandardMaterial3D
+		lm2.emission = Color("#ff3a2a") if red else Color("#fff1da")
+		lm2.emission_energy_multiplier = 2.2 if red else 3.0 * lit
 	# 공기
 	var v := float(R.smell)
 	v += dt * (0.006 * int(R.busy) - [0.002, 0.007, 0.016][int(R.fan)] * (v - 0.06))
 	R.smell = clampf(v, 0.05, 1.0)
-	if float(R.wash_t) > 0.0:
+	if int(R.wash) >= 0:
 		R.wash_t = float(R.wash_t) - dt
-		if float(R.wash_t) <= 0.0:
-			(R.sinks[int(R.wash)] as Node3D).visible = false
-			R.wash = -1
+		var sk: Node3D = R.sinks[int(R.wash)]
+		var me: Vector3 = ppl[0][0] if not ppl.is_empty() else sk.global_position
+		if float(R.wash_t) <= 0.0 or Vector2(me.x - sk.global_position.x, me.z - sk.global_position.z).length() > TAP_FAR:
+			tap_off(i)
 	if int(R.bell) >= 0:
 		R.bell_t = float(R.bell_t) - dt
 		if float(R.bell_t) <= 0.0:
+			# 울리는 칸을 돌아가며, 칸마다 다른 높이로
 			R.bell_t = 1.4
+			for j in 3:
+				R.bell_n = (int(R.bell_n) + 1) % 3
+				if bool(R.bells[R.bell_n]):
+					break
 			if near:
-				_play(i, "wcbell", -4.0)
+				_play(i, "wcbell", -4.0, [1.0, 1.19, 0.84][int(R.bell_n)])
 
 
 func _stalls(i: int, ins: Dictionary, dt: float, mine: bool, beat: bool) -> void:
@@ -931,6 +1128,8 @@ func _stalls(i: int, ins: Dictionary, dt: float, mine: bool, beat: bool) -> void
 			(st.use as StaticBody3D).collision_layer = 16 if float(st.shut) > 0.6 else 0
 		var lm: StandardMaterial3D = st.lamp
 		var c := Color("#ff4434") if who != "" or bool(st.want) else Color("#39d07e")
+		if bool(R.bells[k]):
+			c = Color("#ff2a1c") if bell_on() else Color("#2c0604")  # 비상벨이 울리는 칸의 등은 빨갛게 깜빡인다
 		if lm.emission != c:
 			lm.emission = c
 			lm.albedo_color = c
@@ -967,13 +1166,13 @@ func prompt(id: String) -> String:
 	var i := int(a[1])
 	match a[0]:
 		"wc_sink":
-			return "손 씻기"
+			return "물 잠그기" if int(rooms[i].wash) == int(a[2]) else "손 씻기"
 		"wc_towel":
 			return "종이 타월 뽑기"
 		"wc_dry":
 			return "손 말리기"
 		"wc_bell":
-			return "비상벨 끄기" if int(rooms[i].bell) >= 0 else "비상벨 누르기"
+			return ("%d번 칸 비상벨 끄기" if bool(rooms[i].bells[int(a[2])]) else "%d번 칸 비상벨 누르기") % (int(a[2]) + 1)
 		"wc_flush":
 			return "물 내리기"
 		"wc_door":
@@ -993,16 +1192,19 @@ func use(id: String) -> String:
 	var R: Dictionary = rooms[i]
 	match a[0]:
 		"wc_sink":
-			if int(R.wash) >= 0:
-				(R.sinks[int(R.wash)] as Node3D).visible = false
+			if int(R.wash) == int(a[2]):
+				tap_off(i)
+				Sfx.play("click", -10.0, 0.8)
+				return "물을 잠갔어요"
+			tap_off(i)
 			R.wash = int(a[2])
-			R.wash_t = 3.4
+			R.wash_t = TAP_FOR
 			(R.sinks[int(a[2])] as Node3D).visible = true
-			_play(i, "tap", -6.0)
+			_tap_snd(i, int(a[2]))
 			if float(R.soap) < 1.0:
 				return "물비누가 떨어져서 물로만 씻었어요. 상황실에서 채울 수 있어요"
 			_spend(i, "soap")
-			return "손을 깨끗이 씻었어요"
+			return "손을 씻고 있어요. 한 번 더 누르면 물이 잠겨요"
 		"wc_towel":
 			if float(R.towel) < 1.0:
 				Sfx.play("fail", -8.0)
@@ -1017,15 +1219,18 @@ func use(id: String) -> String:
 			_play(i, "flush", -2.0)
 		"wc_bell":
 			Sfx.play("click")
-			if int(R.bell) >= 0:
-				bell_off(i)
-				return "비상벨을 껐어요"
-			R.bell = int(a[2])
+			var bk := int(a[2])
+			if bool(R.bells[bk]):
+				bell_off(i, bk)
+				return "%d번 칸 비상벨을 껐어요" % (bk + 1)
+			R.bells[bk] = true
+			R.bell = R.bells.find(true)
 			R.bell_t = 0.0
-			fl.ctrl._log_add("비상벨 · %s %d번 칸" % [title(i), int(a[2]) + 1])
-			bell_rang.emit(i)
+			R.bell_n = (bk + 2) % 3
+			fl.ctrl._log_add("비상벨 · %s %d번 칸" % [title(i), bk + 1])
+			bell_rang.emit(i, bk)
 			changed.emit()
-			return "비상벨이 울려요. 상황실에서 이 층 화장실 전화로 곧 전화할 거예요"
+			return "%d번 칸 비상벨이 울려요. 상황실에서 이 층 화장실 전화로 전화하고, 안 받으면 사람이 와요" % (bk + 1)
 		"wc_door":
 			var st: Dictionary = R.stalls[int(a[2])]
 			if str(st.who) != "" and str(st.who) != "나":
@@ -1036,10 +1241,69 @@ func use(id: String) -> String:
 	return ""
 
 
-func bell_off(i: int) -> void:
-	rooms[i].bell = -1
-	fl.ctrl._log_add("비상벨 끔 · %s" % title(i))
-	changed.emit()
+## 비상벨 끄기. k: 칸 번호, -1이면 그 화장실 전부.
+func bell_off(i: int, k := -1) -> void:
+	var R: Dictionary = rooms[i]
+	var any := false
+	for j in 3:
+		if bool(R.bells[j]) and (k < 0 or j == k):
+			R.bells[j] = false
+			any = true
+			fl.ctrl._log_add("비상벨 끔 · %s %d번 칸" % [title(i), j + 1])
+	R.bell = R.bells.find(true)
+	if any:
+		changed.emit()
+
+
+## 울리는 칸들의 이름 ("1 · 3번 칸")
+## 깜빡임: 켜져 있는 때 (1초에 한 번)
+func bell_on() -> bool:
+	return fmod(_t, 1.0) < 0.5
+
+
+## 지금 울리는 곳들: ["1층 여자 화장실", "2번 칸"] …
+func ringing() -> Array:
+	var out: Array = []
+	for i in rooms.size():
+		if int(rooms[i].bell) >= 0:
+			out.append([title(i), bell_word(i)])
+	return out
+
+
+func bell_word(i: int) -> String:
+	var out: Array = []
+	for j in 3:
+		if bool(rooms[i].bells[j]):
+			out.append(str(j + 1))
+	return "" if out.is_empty() else " · ".join(out) + "번 칸"
+
+
+## 물을 잠근다 (소리도)
+func tap_off(i: int) -> void:
+	var R: Dictionary = rooms[i]
+	if int(R.wash) >= 0:
+		(R.sinks[int(R.wash)] as Node3D).visible = false
+	R.wash = -1
+	R.wash_t = 0.0
+	if R.has("tap"):
+		(R.tap as AudioStreamPlayer3D).stop()
+
+
+## 물소리는 잠글 때까지 이어진다
+func _tap_snd(i: int, k: int) -> void:
+	var R: Dictionary = rooms[i]
+	if not R.has("tap"):
+		var p := AudioStreamPlayer3D.new()
+		p.bus = "Sfx"
+		p.unit_size = 1.8
+		p.max_distance = 7.0
+		p.volume_db = -6.0
+		p.pitch_scale = 1.7
+		p.stream = EpsRoom._water_wav()
+		add_child(p)
+		R.tap = p
+	(R.tap as AudioStreamPlayer3D).global_position = (R.sinks[k] as Node3D).global_position
+	(R.tap as AudioStreamPlayer3D).play()
 
 
 func any_bell() -> int:

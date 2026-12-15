@@ -68,7 +68,7 @@ static func pole(p: Node3D, at: Vector3, arm: float, no: String, face: float, tr
 		for j in 25:
 			var a := TAU * j / 24.0
 			var y := y0 + 0.06 + k * 0.32 + absf(fmod(j / 24.0 * 2.0, 2.0) - 1.0) * 0.14
-			var r := _r(y) + 0.0055
+			var r := _r(y) + 0.0068
 			lo.append(Vector3(cos(a) * r, minf(y, y1), sin(a) * r))
 			hi.append(Vector3(cos(a) * r, minf(y + 0.13, y1), sin(a) * r))
 		Mk.part(n, Loft.skin([lo, hi], [], false), Vector3.ZERO, Mk.mat(Color("#e8b41c"), 0.45))

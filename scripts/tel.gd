@@ -62,6 +62,8 @@ var _rng := RandomNumberGenerator.new()
 ## 화장실 비상벨: 몇 초 뒤 상황실이 그 층 화장실 전화로 건다
 var _bell_f := -1
 var _bell_t := 0.0
+var _bell_q: Array = []  # 울린 순서대로 [화장실 번호, 칸]: 칸마다 따로 전화한다
+var bell_at := [-1, -1]  # 지금 이야기하는 비상벨
 var _fem_next := false
 
 
@@ -87,9 +89,11 @@ func build() -> void:
 	_phone(4, Floors.OB + Vector3(4.56, 1.42, -0.45), 180.0)
 	for f in 4:
 		_phone(5 + f, Restroom.xf(f) * Vector3(1.276, 1.42, 0.5), float(Restroom.AT[f][1]) + 90.0)
-	fl.wc.bell_rang.connect(func(i: int) -> void:
-		_bell_f = i / 2
-		_bell_t = 5.0)
+	fl.wc.bell_rang.connect(func(i: int, k: int) -> void:
+		_bell_q.append([i, k])
+		if _bell_f < 0:
+			_bell_f = i / 2
+			_bell_t = 5.0)
 
 
 ## A wall phone: the wall plate, the body with its little display, twelve keys and a ringing lamp,
@@ -297,6 +301,7 @@ func use(k: int) -> void:
 		if peer == 0:
 			talk.fem = bool(c.get("fem", false))
 			talk.begin(str(c.get("menu", "main")), c.get("ask", []))
+			bell_at = c.get("at", [-1, -1])
 			answer(str(c.get("clip", "tel_call_0")), str(c.get("words", Talk.CALLS[0][3])))
 			_reply[0] = 0.5
 	elif _busy.has(k):
@@ -557,7 +562,7 @@ func _process(dt: float) -> void:
 		(_phones[k].lamp as MeshInstance3D).material_override = _lamp_on if lit else _lamp_off
 		if incs.has(k) and float(_ringing[k]) > RING_FOR:
 			if str(incs[k].get("menu", "")) == "bell" and main.get("crew") != null:
-				main.crew.send(Restroom.xf(k - 5) * Vector3(0.7, 0, 0.0), 1 if bool(incs[k].get("fem", false)) else 0)
+				bell_come(incs[k].get("at", [-1, -1]), bool(incs[k].get("fem", false)))
 			incs.erase(k)
 			_ring(k, false)
 	if st == "off":
@@ -641,12 +646,30 @@ func _fire_call() -> void:
 
 
 ## 화장실 비상벨: 상황실이 그 층 화장실 전화로 묻는다. 아무도 안 받으면 한 사람이 가 본다.
-func _bell_call() -> void:
-	var k := 5 + _bell_f
+func _bell_call(at: Array) -> void:
+	var k := 5 + int(at[0]) / 2
 	var fem: Variant = _desk()
 	var f := bool(fem) if fem != null else false
 	var v := talk.vary("bell_ask", Talk.BELL.ask)
-	incoming(k, 0, 0, {"clip": "%s_%s" % [v[0], "f" if f else "m"], "words": v[1], "menu": "bell", "fem": f})
+	incoming(k, 0, 0, {"clip": "%s_%s" % [v[0], "f" if f else "m"], "words": v[1], "menu": "bell", "fem": f, "at": at})
+
+
+## 비상벨이 울린 칸 앞으로 한 사람이 걸어간다 (그 칸 문 앞, 사람이 화장실에 없으면 앞방까지)
+func bell_come(at: Array, fem: bool) -> void:
+	var cr: Crew = main.get("crew")
+	var i := int(at[0])
+	if cr == null or i < 0:
+		return
+	var f := i / 2
+	var to := Restroom.xf(f) * Vector3(0.7, 0, 0.0)
+	var me: Array = Restroom.spot((main.player as Node3D).global_position)
+	if not me.is_empty() and int(me[2]) == f and int(me[0]) >= 0:
+		var s := 1.0 if i % 2 == 0 else -1.0
+		to = Restroom.xf(f) * Vector3(float(Restroom.STALLS[i % 2][int(at[1])]) + 0.5, 0, s * 1.1)
+	if cr.send(to, 1 if fem else 0, -1, "bell") < 0:
+		for j in [3, 4, 8]:
+			if cr.send(to, j, -1, "bell") >= 0:
+				return
 
 
 ## 차단기가 내려가 있으면 12초쯤 뒤에 전기가 꺼졌다고 전화가 온다 (그래도 그대로면 한 번 더).
@@ -681,9 +704,19 @@ func _duty(dt: float) -> void:
 	if _bell_f >= 0:
 		_bell_t -= dt
 		if _bell_t <= 0.0:
-			if incs.is_empty() and fl.wc.any_bell() >= 0:
-				_bell_call()
+			if not incs.is_empty():
+				_bell_t = 3.0
+				return
+			# 아직 울리는 벨만, 울린 순서대로 하나씩
 			_bell_f = -1
+			while not _bell_q.is_empty():
+				var at: Array = _bell_q.pop_front()
+				if bool(fl.wc.rooms[at[0]].bells[at[1]]):
+					_bell_call(at)
+					break
+			if not _bell_q.is_empty():
+				_bell_f = int(_bell_q[0][0]) / 2
+				_bell_t = 8.0
 		return
 	if _fire_to >= 0 and fl.eps.alarm_btn:
 		_fire_t -= dt

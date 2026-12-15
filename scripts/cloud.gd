@@ -26,13 +26,14 @@ var _after: Array = []
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # 메뉴를 보는 동안에도 기록을 맞춘다
 	_sig = _signature()
 	Save.changed.connect(_on_changed)
 
 
 ## Signed in with Google on this device (so the record can be kept in the cloud).
 func on() -> bool:
-	return str(Save.data.uid) != "" and str(Save.data.rt) != ""
+	return str(Save.data.uid) != "" and str(Save.data.rt) != "" and Save.agreed()
 
 
 func forget() -> void:
@@ -255,6 +256,28 @@ static func merge(base: Dictionary, other: Dictionary) -> Array:
 			d[k] = true
 			extra = true
 	return [d, extra]
+
+
+## 온라인에 저장된 기록을 지운다 (탈퇴). 끝나면 cb("" 또는 안 된 까닭).
+func erase(cb: Callable) -> void:
+	if str(Save.data.uid) == "" or str(Save.data.rt) == "":
+		cb.call("로그인이 끝나 있어요. 로그아웃한 뒤 다시 로그인하면 지울 수 있어요")
+		return
+	var left := 100
+	while busy and left > 0:
+		left -= 1
+		await get_tree().create_timer(0.2, true, false, true).timeout
+	busy = true
+	dirty = false
+	_with_token(func(tok: String) -> void:
+		if tok == "":
+			busy = false
+			cb.call("지우지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요")
+			return
+		_request(DOC + str(Save.data.uid), ["Authorization: Bearer " + tok], HTTPClient.METHOD_DELETE, "",
+			func(ok: bool, code: int, _j: Variant) -> void:
+				busy = false
+				cb.call("" if ok and code in [200, 404] else "지우지 못했어요. 잠시 뒤 다시 해 주세요")))
 
 
 func push() -> void:

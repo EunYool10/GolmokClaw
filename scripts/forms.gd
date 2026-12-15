@@ -275,7 +275,7 @@ func _draw_map(cv: Control) -> void:
 	cv.draw_rect(_mr(-5.8, 5.15, -4.95, 5.75), Color("#efe39a"))
 	cv.draw_string(fr, _mp(-6.4, 6.35), "쓰레기 배출", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
 	# 1.13: the 포장마차 across the alley, the drinks machine by the door
-	var cart := _mr(-0.85, 8.4, 1.65, 9.3)
+	var cart := _mr(-0.85, 8.08, 1.65, 9.3)
 	cv.draw_rect(cart, Color("#f2b48a"))
 	cv.draw_rect(cart, Color("#c4521f"), false, 2.0)
 	cv.draw_string(fb, Vector2(cart.position.x, cart.get_center().y + 7), "포장마차", HORIZONTAL_ALIGNMENT_CENTER, cart.size.x, 18, Color("#8a3410"))

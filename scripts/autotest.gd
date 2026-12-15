@@ -143,6 +143,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1162()
 	if args.has("v117"):
 		await v117()
+	if args.has("v119"):
+		await v119(str(args.get("only", "")))
 	if args.has("v118"):
 		await v118(str(args.get("only", "")))
 	if args.has("v1151"):
@@ -2455,7 +2457,7 @@ func mp2(code_file: String) -> void:
 	_check(tg._lines.size() > 0, "친구 채팅이 기록에 뜸 (%d줄)" % tg._lines.size())
 	var txt := ""
 	for l in tg._lines:
-		txt += (l[0] as Label).text + " | "
+		txt += (l[2] as Label).text + " | "
 	print("LOG: ", txt)
 	_check(not txt.contains("시발"), "욕설은 가려짐")
 	await _wait(0.4)
@@ -4776,3 +4778,519 @@ func v1143_voice() -> void:
 	await _wait(Comms.CHIME_LEN + 1.5)
 	cm.act("pa_stop")
 	_check(cm.pa_now.is_empty() and not cm._pa_say.playing, "방송 멈춤")
+
+
+## 1.19.0: 같은 자리에 겹친 면 (색이 다른 두 면이 한 평면에서 겹쳐 번쩍이는 곳)을 건물 전체의 삼각형에서 찾는다.
+## 방향이 같고 사이가 1.2 mm보다 좁고 4 cm² 넘게 겹치는 것만.
+func coplanar(tag: String) -> int:
+	var bucket := {}
+	var tris := 0
+	for nd in main.find_children("*", "MeshInstance3D", true, false):
+		var mi := nd as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree() or mi.has_meta("goods"):
+			continue
+		var skip := false
+		var up: Node = mi
+		while up != null and up != main:
+			if up is Machine or up is Crew or up.has_meta("goods"):
+				skip = true
+				break
+			up = up.get_parent()
+		if skip:
+			continue
+		var xf := mi.global_transform
+		for s in mi.mesh.get_surface_count():
+			if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var m: Material = mi.get_active_material(s)
+			if m is BaseMaterial3D and ((m as BaseMaterial3D).no_depth_test or (m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and (m as BaseMaterial3D).albedo_color.a < 0.4):
+				continue
+			var ar: Array = mi.mesh.surface_get_arrays(s)
+			if ar.is_empty() or ar[Mesh.ARRAY_VERTEX] == null:
+				continue
+			var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+			var ix := PackedInt32Array()
+			if ar[Mesh.ARRAY_INDEX] != null:
+				ix = ar[Mesh.ARRAY_INDEX]
+			var cnt := ix.size() if ix.size() > 0 else vs.size()
+			if cnt > 90000:
+				continue
+			for k in range(0, cnt - 2, 3):
+				var a := vs[ix[k]] if ix.size() > 0 else vs[k]
+				var b := vs[ix[k + 1]] if ix.size() > 0 else vs[k + 1]
+				var c := vs[ix[k + 2]] if ix.size() > 0 else vs[k + 2]
+				a = xf * a
+				b = xf * b
+				c = xf * c
+				var cr := (c - a).cross(b - a)
+				var ln := cr.length()
+				if ln < 0.0008:
+					continue
+				tris += 1
+				var nm := cr / ln
+				var d := nm.dot(a)
+				var key := Vector4i(roundi(nm.x * 60.0), roundi(nm.y * 60.0), roundi(nm.z * 60.0), floori(d / 0.0024))
+				if not bucket.has(key):
+					bucket[key] = []
+				(bucket[key] as Array).append([a, b, c, nm, d, m, mi])
+	print("COP triangles %d planes %d" % [tris, bucket.size()])
+	var found := {}
+	for key: Vector4i in bucket:
+		var lst: Array = (bucket[key] as Array).duplicate()
+		var own := lst.size()
+		var nx := key + Vector4i(0, 0, 0, 1)
+		if bucket.has(nx):
+			lst.append_array(bucket[nx])
+		var m0: Variant = lst[0][5]
+		var mixed := false
+		for e in lst:
+			if e[5] != m0:
+				mixed = true
+				break
+		if not mixed:
+			continue
+		var nm: Vector3 = lst[0][3]
+		var ux := nm.cross(Vector3.UP if absf(nm.y) < 0.9 else Vector3.RIGHT).normalized()
+		var uy := nm.cross(ux)
+		var fl2: Array = []
+		for q in lst.size():
+			var e: Array = lst[q]
+			var p := PackedVector2Array()
+			for v: Vector3 in [e[0], e[1], e[2]]:
+				p.append(Vector2(v.dot(ux), v.dot(uy)))
+			if (p[1] - p[0]).cross(p[2] - p[0]) < 0.0:
+				p = PackedVector2Array([p[0], p[2], p[1]])
+			var r := Rect2(p[0], Vector2.ZERO).expand(p[1]).expand(p[2])
+			fl2.append([r, p, e, q < own])
+		fl2.sort_custom(func(x, y): return (x[0] as Rect2).position.x < (y[0] as Rect2).position.x)
+		for i in fl2.size():
+			var ra: Rect2 = fl2[i][0]
+			var ea: Array = fl2[i][2]
+			var j := i + 1
+			while j < fl2.size() and (fl2[j][0] as Rect2).position.x < ra.end.x - 0.002:
+				var eb: Array = fl2[j][2]
+				var rb: Rect2 = fl2[j][0]
+				var any: bool = fl2[i][3] or fl2[j][3]
+				var pb: PackedVector2Array = fl2[j][1]
+				j += 1
+				if not any or ea[5] == eb[5] or absf(float(ea[4]) - float(eb[4])) > 0.0012 or (ea[3] as Vector3).dot(eb[3]) < 0.9995 or not ra.intersects(rb):
+					continue
+				var area := 0.0
+				var at := Vector2.ZERO
+				for pl: PackedVector2Array in Geometry2D.intersect_polygons(fl2[i][1] as PackedVector2Array, pb):
+					var ar2 := 0.0
+					for z in range(1, pl.size() - 1):
+						ar2 += (pl[z] - pl[0]).cross(pl[z + 1] - pl[0]) / 2.0
+					if absf(ar2) > area:
+						area = absf(ar2)
+						at = Vector2.ZERO
+						for zz: Vector2 in pl:
+							at += zz / float(pl.size())
+				if area < 0.0004:
+					continue
+				var w: Vector3 = ux * at.x + uy * at.y + (ea[3] as Vector3) * float(ea[4])
+				var names := [_cop_name(ea), _cop_name(eb)]
+				names.sort()
+				var id := "%s|%s|%d,%d,%d|%s" % [names[0], names[1], key.x, key.y, key.z, str((w * 2.0).round())]
+				if not found.has(id):
+					found[id] = [0.0, w, ea[3], names, float(ea[4]) - float(eb[4])]
+				found[id][0] += area
+	var rows: Array = found.values()
+	rows.sort_custom(func(x, y): return x[0] > y[0])
+	for r in rows:
+		print("%s COP %6.1f cm2 at %s n %s gap %.1fmm  %s  x  %s" % [tag, float(r[0]) * 10000.0, str((r[1] as Vector3).snapped(Vector3.ONE * 0.001)), str((r[2] as Vector3).snapped(Vector3.ONE * 0.01)), float(r[4]) * 1000.0, r[3][0], r[3][1]])
+	print("%s COP total %d" % [tag, rows.size()])
+	return rows.size()
+
+
+## 건물의 모든 삼각형을 파일로 (겹친 면을 밖에서 찾는다): meshes.json, tris.bin (float32 9개 + 번호)
+func _dump_tris() -> void:
+	var fl: Floors = main.floors
+	for f in fl.wc.floors:
+		(f as Node3D).visible = true
+	for R in fl.wc.rooms:
+		(R.node as Node3D).visible = true
+	var wx := "clear"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--wx="):
+			wx = a.substr(5)
+	fl.pick_weather(wx)
+	await _wait(0.5)
+	for f in fl.wc.floors:
+		(f as Node3D).visible = true
+	for R in fl.wc.rooms:
+		(R.node as Node3D).visible = true
+	var infos: Array = []
+	var out := FileAccess.open(dir + "/tris.bin", FileAccess.WRITE)
+	for nd in main.find_children("*", "MeshInstance3D", true, false):
+		var mi := nd as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree() or mi.has_meta("goods"):
+			continue
+		var skip := false
+		var path := ""
+		var up: Node = mi
+		while up != null and up != main:
+			if up is Machine or up is Crew or up.has_meta("goods"):
+				skip = true
+				break
+			if path.length() < 60 and not str(up.name).begins_with("@"):
+				path += "/" + str(up.name)
+			up = up.get_parent()
+		if skip:
+			continue
+		var xf := mi.global_transform
+		for s in mi.mesh.get_surface_count():
+			if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var m: Material = mi.get_active_material(s)
+			var ar: Array = mi.mesh.surface_get_arrays(s)
+			if ar.is_empty() or ar[Mesh.ARRAY_VERTEX] == null:
+				continue
+			var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+			var ix := PackedInt32Array()
+			if ar[Mesh.ARRAY_INDEX] != null:
+				ix = ar[Mesh.ARRAY_INDEX]
+			var cnt := ix.size() if ix.size() > 0 else vs.size()
+			if cnt > 60000:
+				continue
+			var clear := m is BaseMaterial3D and ((m as BaseMaterial3D).no_depth_test or (m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA)
+			var two := m is BaseMaterial3D and (m as BaseMaterial3D).cull_mode == BaseMaterial3D.CULL_DISABLED
+			infos.append([str(mi.get_meta("src", path)), _cop_name([0, 0, 0, 0, 0, m]), m.get_instance_id() if m != null else 0, clear, two])
+			var buf := PackedFloat32Array()
+			buf.resize(cnt / 3 * 10)
+			var o := 0
+			for k in range(0, cnt - 2, 3):
+				for j in 3:
+					var v := xf * (vs[ix[k + j]] if ix.size() > 0 else vs[k + j])
+					buf[o] = v.x
+					buf[o + 1] = v.y
+					buf[o + 2] = v.z
+					o += 3
+				buf[o] = infos.size() - 1
+				o += 1
+			out.store_buffer(buf.to_byte_array())
+	# 글자판: 글자가 든 네모 하나로
+	for nd in main.find_children("*", "Label3D", true, false):
+		var lb := nd as Label3D
+		if not lb.is_visible_in_tree() or lb.text == "" or lb.billboard != BaseMaterial3D.BILLBOARD_DISABLED:
+			continue
+		var bb := lb.get_aabb()
+		if bb.size.x < 0.01:
+			continue
+		var g := lb.global_transform
+		var up2: Node = lb
+		var pth := ""
+		while up2 != null and up2 != main:
+			if up2 is Crew or up2 is Machine:
+				pth = "x"
+				break
+			up2 = up2.get_parent()
+		if pth == "x":
+			continue
+		infos.append(["글자 " + lb.text.substr(0, 14).replace("\n", "/"), "label", lb.get_instance_id(), false, false, true])
+		var c := [g * Vector3(bb.position.x, bb.position.y, 0), g * Vector3(bb.end.x, bb.position.y, 0), g * Vector3(bb.end.x, bb.end.y, 0), g * Vector3(bb.position.x, bb.end.y, 0)]
+		var lf := PackedFloat32Array()
+		for q in [[0, 2, 1], [0, 3, 2]]:
+			for j in 3:
+				var v: Vector3 = c[q[j]]
+				lf.append_array([v.x, v.y, v.z])
+			lf.append(infos.size() - 1)
+		out.store_buffer(lf.to_byte_array())
+	out.close()
+	# 사람이 설 수 있는 자리 (보이는지 볼 때 쓰는 눈 위치)
+	var eyes: Array = []
+	for r in Crew.CLIP:
+		var G: Dictionary = main.crew._grid(r)
+		for y in range(1, int(G.h), 2):
+			for x in range(1, int(G.w), 2):
+				if not (G.g as AStarGrid2D).is_point_solid(Vector2i(x, y)):
+					var w: Vector3 = main.crew._world(G, Vector2i(x, y))
+					eyes.append([snappedf(w.x, 0.01), snappedf(w.z, 0.01)])
+	var jf := FileAccess.open(dir + "/meshes.json", FileAccess.WRITE)
+	jf.store_string(JSON.stringify({"m": infos, "eyes": eyes}))
+	jf.close()
+	print("DUMP meshes %d eyes %d" % [infos.size(), eyes.size()])
+
+
+func _cop_name(e: Array) -> String:
+	var m: Variant = e[5]
+	var t := "?"
+	if m is BaseMaterial3D:
+		var bm := m as BaseMaterial3D
+		t = "#" + bm.albedo_color.to_html(false)
+		if bm.albedo_texture != null:
+			t += "/" + bm.albedo_texture.resource_path.get_file()
+		if bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			t += "~"
+	elif m is ShaderMaterial:
+		t = "shader"
+	return t
+
+
+## 1.19.0 (--v119 [--only=cop,doors,...])
+func v119(only := "") -> void:
+	main._start_walk()
+	await _wait(1.5)
+	main.hud.hide_menu()
+	var fl: Floors = main.floors
+	var want := func(k: String) -> bool: return only == "" or k in only.split(",")
+	if only == "dump":
+		await _dump_tris()
+		return
+	if want.call("cop"):
+		for wx in ["clear", "rain", "snow"]:
+			fl.pick_weather(wx)
+			await _wait(0.4)
+			coplanar(wx)
+	if want.call("doors"):
+		await _door_shots()
+	if only == "quick":
+		await _quick119()
+		return
+	if want.call("look"):
+		await _looks119()
+
+
+## 1.19.0에서 바뀐 모습을 한 장씩: 운영진이 든 물건, 분식집, 화장실 간판과 안내판, 비 오는 도로, 대화창, 태블릿
+func _looks119() -> void:
+	var fl: Floors = main.floors
+	var cr: Crew = main.crew
+	var only_bell := OS.get_cmdline_user_args().has("--bell")
+	for q: Array in [[3, "fold", "laundry"]] if only_bell else [[3, "mop", "shop"], [4, "mop", "hall2"], [8, "mop", "wc3"], [3, "wipe", "shop"], [4, "check", "hall2"], [4, "stock", "hall2"], [3, "fold", "laundry"], [7, "stir", "cart"]]:
+		var k: int = q[0]
+		var C: Dictionary = cr.c[k]
+		for i in (C.spots as Array).size():
+			if str(C.spots[i][2]) == q[1] and str(C.spots[i][4]) == q[2]:
+				C.si = i
+				break
+		(C.n as Node3D).global_position = C.spots[C.si][0]
+		C.path = []
+		cr._start_work(k, 90.0)
+		cr._relayer(k, fl.area_of((C.n as Node3D).position) in Floors.SU_IN)
+		(C.n as Node3D).rotation.y = C.yaw
+		var p: Vector3 = (C.n as Node3D).global_position
+		var f := Basis(Vector3.UP, float(C.yaw)) * Vector3(0, 0, -1)
+		var r := f.cross(Vector3.UP)
+		if q[2] == "cart":
+			await _cam_shot(Vector3(0.4, 1.5, 7.3), p + Vector3(0, 0.7, 0), "pig_front", 60.0)
+			await _cam_shot(p + Vector3(1.9, 1.2, -0.02), p + Vector3(0, 0.9, -0.02), "pig_side", 60.0)
+		else:
+			await _cam_shot(p + f * 0.75 + r * 0.85 + Vector3(0, 0.75, 0), p + f * 0.15 + Vector3(0, 0.35, 0), "%s_%s" % [q[1], q[2]], 62.0, 0, 6.0)
+	for f in [0] if only_bell else [0, 1, 2, 3]:
+		var X := Restroom.xf(f)
+		var o := X * (Vector3(0.68, 2.3, 1.815) if f == 0 else Vector3(-0.115, 2.3, 0))
+		var nm := X.basis * (Vector3(0, 0, 1) if f == 0 else Vector3(-1, 0, 0))
+		await _cam_shot(o + nm * 1.5 + Vector3(0.0, -0.7, 0) + X.basis * Vector3(0.0, 0, 0.0), o + Vector3(0, -0.25, 0), "wcsign_%d" % f, 72.0)
+		if f < 2:
+			for s: float in [1.0, -1.0]:
+				await _cam_shot(X * Vector3(3.0, 1.45, s * 1.12), X * Vector3(5.0, 1.5, s * 1.12), "wcboard_%d%s" % [f, "m" if s > 0.0 else "w"], 62.0)
+	var rr: Restroom = fl.wc
+	rr.rooms[1].paper = 22.0
+	rr.rooms[1].soap = 45.0
+	rr.rooms[1].bells[1] = true
+	rr.rooms[1].bell = 1
+	rr.tick(1.1)
+	await _wait(1.2)
+	await _cam_shot(Restroom.xf(0) * Vector3(4.1, 1.72, -1.12), Restroom.xf(0) * Vector3(5.0, 1.72, -1.12), "wcbell", 48.0)
+	rr.rooms[6].bells[0] = true
+	rr.rooms[6].bell = 0
+	await _cam_shot(Restroom.xf(0) * Vector3(2.0, 1.5, -1.12), Restroom.xf(0) * Vector3(5.0, 1.5, -1.5), "wcred", 75.0)
+	main.player.global_position = Vector3(80.0, 0, 0.5)
+	await _wait(1.0)
+	await _cam_shot(Vector3(80.0, 1.6, 0.4), Vector3(80.0, 1.8, -3.3), "bellwall", 70.0)
+	rr.bell_off(1)
+	rr.bell_off(6)
+	if only_bell:
+		main.player.global_position = Vector3(1.0, 0, 2.6)
+		(cr.c[3].n as Node3D).global_position = Vector3(0.2, 0, 1.0)
+		main.yaw = 0.3
+		cr.open_bar(3)
+		cr._bar_say("안녕")
+		await _wait(0.8)
+		await _shot("bar")
+		return
+	fl.pick_weather("rain")
+	await _wait(1.0)
+	await _cam_shot(Vector3(-2.5, 1.6, 9.0), Vector3(0.8, 0, 6.9), "rain_a", 70.0)
+	await _cam_shot(Vector3(3.5, 5.0, 8.6), Vector3(1.0, 0, 6.6), "rain_b", 75.0)
+	fl.pick_weather("clear")
+	main.player.global_position = Vector3(1.0, 0, 2.6)
+	(cr.c[3].n as Node3D).global_position = Vector3(0.2, 0, 1.0)
+	cr.c[3].yaw = PI
+	main.yaw = 0.3
+	cr.open_bar(3)
+	await _wait(0.8)
+	await _shot("bar")
+	cr._bar_say("안녕")
+	await _wait(0.8)
+	cr._bar_say("비밀번호 알려 줘")
+	await _wait(0.8)
+	await _shot("bar2")
+	cr.close_bar()
+	main.hud.show_menu("tablet")
+	for t in [0, 10]:
+		main.hud.tablet.tab = t
+		await _wait(0.5)
+		await _shot("tab%d" % t)
+	main.hud.hide_menu()
+
+
+## 로그인 동의 · 이야기 칸 · 비상벨 · 물 · 날기 · 대피 훈련을 한 번에
+func _quick119() -> void:
+	var fl: Floors = main.floors
+	var cr: Crew = main.crew
+	var hud: Hud = main.hud
+	# 메뉴에서 (게임이 멈춘 채) 로그인: 동의 → 브라우저의 대답을 받는다
+	hud.show_menu("main")
+	await _wait(0.3)
+	main.google.no_browser = true
+	hud.hide_menu()
+	hud.show_login("menu")
+	await _shot("login")
+	hud.login_choice.emit("google")
+	await _wait(0.2)
+	_check(hud.consent_go.disabled and not hud.consent_all.button_pressed, "동의하기 전에는 로그인 단추가 꺼져 있음")
+	await _shot("consent")
+	hud.consent_all.button_pressed = true
+	await _wait(0.2)
+	_check(not hud.consent_go.disabled, "모두 동의하면 로그인할 수 있음")
+	await _shot("consent_on")
+	get_tree().paused = true
+	hud.login_choice.emit("agree_go")
+	_check(hud.login_waiting and main.google.busy, "브라우저 로그인 시작")
+	var tcp := StreamPeerTCP.new()
+	tcp.connect_to_host("127.0.0.1", main.google.port)
+	for i in 60:
+		tcp.poll()
+		if tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+			break
+		await get_tree().process_frame
+	tcp.put_data(("GET /cb?s=%s&t=%s HTTP/1.1\r\nHost: x\r\n\r\n" % [main.google.state(), "x".repeat(150)]).to_ascii_buffer())
+	var t0 := Time.get_ticks_msec()
+	while hud.login_waiting and Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().process_frame
+	_check(not hud.login_waiting, "게임이 멈춰 있어도 브라우저의 대답을 받음 (%d ms)" % (Time.get_ticks_msec() - t0))
+	_check(str(Save.data.account) == "" and not Save.agreed(), "로그인이 안 되면 동의도 남지 않음")
+	get_tree().paused = false
+	Save.data.account = "tester@example.com"
+	hud.show_consent("title")
+	await _shot("consent_old")
+	hud.login_choice.emit("leave")
+	await _shot("leave")
+	hud.login_choice.emit("back")
+	await _shot("account")
+	Save.agree()
+	var rec := Save.parse_code(Save.export_code())
+	_check(str((rec.agree as Dictionary).get("v", "")) == Save.POLICY, "동의한 때가 기록에 남음")
+	Save.logout()
+	_check(not Save.agreed(), "로그아웃하면 동의도 지워짐")
+	hud.hide_login()
+	get_tree().paused = false
+	main.mode = "walk"
+	# 화장실: 물 · 칸마다 따로 울리는 비상벨
+	var rr: Restroom = fl.wc
+	rr.use("wc_sink:0:0")
+	_check(int(rr.rooms[0].wash) == 0, "물 틀기")
+	rr.use("wc_sink:0:0")
+	_check(int(rr.rooms[0].wash) == -1 and not (rr.rooms[0].tap as AudioStreamPlayer3D).playing, "다시 누르면 물이 꺼짐")
+	rr.use("wc_bell:1:0")
+	rr.use("wc_bell:1:2")
+	_check(rr.bell_word(1) == "1 · 3번 칸", "비상벨 따로 울림: " + rr.bell_word(1))
+	rr.bell_off(1, 0)
+	_check(rr.bell_word(1) == "3번 칸", "한 칸만 끄기: " + rr.bell_word(1))
+	var came := await _until(func() -> bool: return cr.c.any(func(C: Dictionary) -> bool: return str(C.why) != "" or str(C.ctx) == "bell"), 25.0)
+	print("BELL helper: ", came)
+	rr.bell_off(1)
+	# 사람 수
+	var by := {}
+	for C in cr.c:
+		if str(C.st) != "gone":
+			var r := cr.region_of((C.n as Node3D).position)
+			by[r] = int(by.get(r, 0)) + 1
+	print("PEOPLE ", by)
+	# 날기
+	main.player.global_position = Vector3(1.0, 0, 2.6)
+	(cr.c[3].n as Node3D).global_position = Vector3(0.2, 0, 1.0)
+	cr.c[3].st = "wait"
+	cr.c[3].wait = 60.0
+	main.fly_test = true
+	main.set_flying(true)
+	main.player.global_position.y = 0.6
+	var up := await _until(func() -> bool:
+		main.player.global_position.y = 0.6
+		return (cr.c[3].n as Node3D).position.y > 0.4, 6.0)
+	_check(up, "내가 날면 곁의 운영진도 떠오름 (%.2f, %s)" % [(cr.c[3].n as Node3D).position.y, "%s fly %s want %.2f area %s" % [cr.c[3].st, main.flying, cr._want_y(3, main.player.global_position), fl.area_of((cr.c[3].n as Node3D).position)]])
+	main.set_flying(false)
+	main.player.global_position.y = 0.0
+	# 이야기 칸
+	main.yaw = 0.3
+	cr.open_bar()
+	await _wait(0.3)
+	await _shot("say")
+	cr.close_bar()
+	cr.open_bar(3)
+	for s in ["안녕", "아니요", "응", "ㅋㅋㅋ", "뭐 해?"]:
+		cr._bar_say(s)
+		await _wait(0.9)
+	cr._bar_sel = 1
+	cr._bar_mark()
+	await _wait(0.3)
+	await _shot("bar")
+	cr.close_bar()
+	var tg: Together = main.together
+	tg._build_box()
+	tg.chat_ok = true
+	tg.voice_ok = true
+	tg._update_box()
+	tg._box.visible = true
+	tg._log_line("지우", "어디야? 나 지금 2층 놀이방이야", false)
+	tg._log_line("은율", "금방 갈게", true)
+	tg._log_line("한나", "코인 다 썼는데 같이 오뎅 먹으러 갈 사람? 포장마차 앞에서 기다리고 있을게 빨리 와", false)
+	await _wait(0.3)
+	await _shot("friends")
+	tg._box.visible = false
+	for l in tg._lines:
+		(l[0] as Control).visible = false
+	# 대피 훈련
+	main.player.global_position = Vector3(1.0, 0, 7.6)
+	cr.drill_start()
+	var all_out := await _until(func() -> bool: return cr._drill_in, 150.0)
+	_check(all_out, "대피 훈련: 모두 골목으로 나옴 (%d초)" % roundi(cr._t - cr.drill_t))
+	if not all_out:
+		for k in cr.c.size():
+			print("DRILL ", cr.nm(k), " ", cr.c[k].st, " ", cr.region_of((cr.c[k].n as Node3D).position), " ", (cr.c[k].n as Node3D).position)
+	await _cam_shot(Crew.MUSTER + Vector3(3.0, 2.0, -3.4), Crew.MUSTER + Vector3(3.0, 0.6, 0.5), "drill", 80.0)
+	cr.drill_stop()
+	await _wait(6.0)
+	print("AFTER ", cr.c.map(func(C: Dictionary) -> String: return str(C.st)))
+
+
+## 문마다: 닫힌 모습 앞뒤, 열린 모습 앞뒤
+func _door_shots() -> void:
+	var fl: Floors = main.floors
+	var list: Array = []
+	for id: String in fl.doors:
+		var d: Dictionary = fl.doors[id]
+		list.append([id, d.pivot, float(d.w), float(d.rot), float(d.swing)])
+	for k: String in fl.ctrl._doors:
+		list.append(["ctrl_" + k, fl.ctrl._doors[k][0], 0.8, float(fl.ctrl._doors[k][1]), 95.0 if k == "a" else 95.0])
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--door="):
+			only = a.substr(7)
+	for e: Array in list:
+		if only != "" and not str(e[0]) in only.split(","):
+			continue
+		var pv: Node3D = e[1]
+		var mid: Vector3 = pv.global_position + Basis(Vector3.UP, deg_to_rad(pv.global_rotation_degrees.y)) * Vector3(float(e[2]) / 2.0, 1.15, 0)
+		var nm := Basis(Vector3.UP, deg_to_rad(pv.global_rotation_degrees.y)) * Vector3(0, 0, 1)
+		print("DOOR %s at %s n %s" % [e[0], str(mid.snapped(Vector3.ONE * 0.01)), str(nm.snapped(Vector3.ONE * 0.01))])
+		for st in ["shut", "open"]:
+			if st == "open":
+				if str(e[0]).begins_with("ctrl"):
+					pv.rotation_degrees.y = float(e[3]) + float(e[4]) * (1.0)
+				else:
+					pv.rotation_degrees.y = float(e[3]) + float(e[4])
+			for sd in [1.0, -1.0]:
+				await _cam_shot(mid + nm * sd * 1.25 + Vector3(0, 0.35, 0), mid, "%s_%s_%s" % [e[0], st, "f" if sd > 0.0 else "b"], 78.0)
+		pv.rotation_degrees.y = float(e[3])

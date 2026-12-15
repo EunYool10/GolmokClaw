@@ -231,6 +231,10 @@ const GUESTS: Array = [
 	{"id": "guest_koala", "name": "코알라 손님", "base": "koala", "s": 1.0, "c": Color("#a3a7ad"), "c2": Color("#f3f1ec"), "set": "guest"},
 	{"id": "guest_squirrel", "name": "다람쥐 손님", "base": "squirrel", "s": 1.0, "c": Color("#b8733d"), "c2": Color("#f7e8d0"), "set": "guest"},
 	{"id": "guest_hedgehog", "name": "고슴도치 손님", "base": "hedgehog", "s": 1.0, "c": Color("#6b513e"), "c2": Color("#f2e0c8"), "set": "guest"},
+	# 1.19.0: 2층을 구경하는 손님
+	{"id": "guest_turtle", "name": "거북이 손님", "base": "turtle", "s": 1.0, "c": Color("#7fb069"), "c2": Color("#8a6136"), "set": "guest"},
+	{"id": "guest_hamster", "name": "햄스터 손님", "base": "hamster", "s": 1.0, "c": Color("#d9a066"), "c2": Color("#fff4e2"), "set": "guest"},
+	{"id": "guest_sheep", "name": "양 손님", "base": "sheep", "s": 1.0, "c": Color("#f3eee2"), "c2": Color("#8a7767"), "set": "guest"},
 ]
 
 

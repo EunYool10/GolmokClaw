@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.18.0"
+const VERSION := "1.19.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -352,6 +352,7 @@ func _ready() -> void:
 	crew.main = self
 	add_child(crew)
 	crew.build()
+	Save.rainbow_once()
 	dex = Dex.new()
 	dex.main = self
 	hud.add_child(dex)
@@ -1068,6 +1069,8 @@ func _end_intro(fast := false) -> void:
 		Sfx.start_music()
 		if str(Save.data.account) == "":
 			hud.show_login("title")
+		elif not Save.agreed():
+			hud.show_consent("title")  # 1.19.0 전에 로그인한 사람에게도 한 번 묻는다
 	if fast:
 		hud.set_fade(0.0)
 	else:
@@ -1706,7 +1709,10 @@ func _keys() -> Array:
 				return [[["W", "A", "S", "D"], "날기", ""], [["Space"], "위로", ""], [["Shift"], "아래로", ""], [["Space", "Space"], "내려오기", ""], [["E"], "사용하기", ""], [["Esc"], "메뉴", "menu"]]
 			if together.in_room():
 				return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["T"], "말", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
-			return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
+			var hk: Array = [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
+			if may_tablet():
+				hk.insert(2, [["G"], "태블릿", ""])
+			return hk
 		"inspect":
 			var bk: Array = [["B"] if pad_mode else ["Q"], "돌아가기", "back"]
 			if arcade.is_game(inspect):
@@ -1749,6 +1755,8 @@ func _touch_buttons() -> Array:
 				return [["use", "사용"], ["fly_up", "위로"], ["fly", "내려오기"], ["fly_down", "아래로"]]
 			var tb: Array = [["use", "사용"]]
 			tb.append(["emote", "말"])
+			if may_tablet():
+				tb.append(["tablet", "태블릿"])
 			if _can_fly():
 				tb.append(["fly", "날기"])
 			return tb
@@ -1864,6 +1872,8 @@ func _walk_input(e: InputEvent) -> void:
 		pitch = clampf(pitch - rel.y * s, -1.35, 1.35)
 	elif e.is_action_pressed("menu"):
 		_pause()
+	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).physical_keycode == KEY_G:
+		open_tablet()
 	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and ((e as InputEventKey).physical_keycode == KEY_SPACE or (e as InputEventKey).keycode == KEY_SPACE):
 		_space_tap()
 	elif e.is_action_pressed("use"):
@@ -1905,6 +1915,8 @@ func _touch_btn(id: String) -> void:
 	if hud.menu_open():
 		return
 	match id:
+		"tablet":
+			open_tablet()
 		"emote":
 			if together.in_room():
 				together.toggle_box()
@@ -2000,6 +2012,10 @@ func _use(id: String) -> void:
 		"sit":
 			sit_down(_focus_machine())
 		"machine":
+			if (machines[_focus_machine()] as Machine).off:
+				hud.toast_msg("점검 중인 기계예요. 다른 기계를 이용해 주세요", 3.0)
+				Sfx.play("fail", -6.0)
+				return
 			var gk := crew.guest_at(_focus_machine())
 			if gk >= 0:
 				hud.toast_msg("%s이 하고 있어요. 비켜 달라고 말해 보세요 (Enter)" % crew.nm(gk) if not Save.mobile() else "%s이 하고 있어요" % crew.nm(gk), 3.0)
@@ -2082,10 +2098,10 @@ func _use(id: String) -> void:
 			if Save.is_admin() or together.has_pass() or floors.unlocked("eps"):
 				var again := floors.unlocked("eps") and not Save.is_admin()
 				floors.eps_open()
-				hud.toast_msg("EPS실 문을 다시 열었어요" if again else ("관리자 계정이라 EPS실 문이 열렸어요" if Save.is_admin() else _pass_why() + " EPS실 문이 열렸어요"), 3.0)
+				hud.toast_msg("EPS실 문을 다시 열었어요" if again else ("운영진 계정이라 EPS실 문이 열렸어요" if Save.is_admin() else _pass_why() + " EPS실 문이 열렸어요"), 3.0)
 			else:
 				Sfx.play("click")
-				hud.toast_msg("잠겨 있어요. 관리자 계정만 들어갈 수 있어요")
+				hud.toast_msg("잠겨 있어요. 운영진 계정만 들어갈 수 있어요")
 		"eggbook":
 			_enter_inspect("eggbook")
 		"changer":
@@ -2236,6 +2252,10 @@ func _input(e: InputEvent) -> void:
 
 func _coin() -> void:
 	if machine.state != Machine.S.IDLE:
+		return
+	if machine.off:
+		machine.say("점검 중이에요. 다른 기계를 이용해 주세요", 3.0)
+		Sfx.play("fail", -6.0)
 		return
 	if not together.may_play(machine):
 		return
@@ -2391,7 +2411,7 @@ func _detail() -> void:
 func _show_detail() -> void:
 	var t: Dictionary = _detail_list[_detail_i]
 	var acts: Array = [["선물 코드 만들기", "admin_gift"]] if Save.is_admin() else []
-	hud.viewer.show_plush(t, int(Save.data.owned.get(t.id, 0)), str(Save.data.first.get(t.id, "")), _detail_i, _detail_list.size(), "관리자" if Save.is_admin() else "", acts)
+	hud.viewer.show_plush(t, int(Save.data.owned.get(t.id, 0)), str(Save.data.first.get(t.id, "")), _detail_i, _detail_list.size(), "운영진" if Save.is_admin() else "", acts)
 	Sfx.play("click")
 
 
@@ -2499,7 +2519,7 @@ func _pick_action(a: String) -> void:
 		if ac != "":
 			DisplayServer.clipboard_set(ac)
 			Sfx.play("chime")
-			hud.toast_msg("%s 선물 코드를 복사했어요 (관리자 · 횟수 제한 없음)" % str(at.name), 3.5)
+			hud.toast_msg("%s 선물 코드를 복사했어요 (운영진 · 횟수 제한 없음)" % str(at.name), 3.5)
 		return
 	var t: Dictionary = _pick_sets[_pick_si][1][_pick_i]
 	match a:
@@ -2940,8 +2960,166 @@ func _photo() -> void:
 	_shooting = false
 
 
+# --- 운영진 태블릿 (1.19.0) -----------------------------------------------------------------
+
+## 태블릿에서 켜고 끄는 조명: [id, 이름, EPS실 차단기 번호(없으면 -1)]
+const LAMPS := [["ceil", "1층 천장 등", 1], ["spot", "1층 스포트 조명", 2], ["hall", "직원 통로", 8], ["room", "내 방", -1], ["super", "골목 슈퍼", -1],
+	["laundry", "골목 세탁소", -1], ["cart", "포장마차", -1], ["street", "골목 가로등", -1], ["wc:0", "1층 화장실", -1],
+	["f2", "2층 홀 · 쉼터", 4], ["play", "2층 놀이방", 4], ["wc:1", "2층 화장실", -1], ["f3", "3층 상황실", 6], ["wc:2", "3층 화장실", -1],
+	["b1", "지하 창고 · 계단", 9], ["eps", "EPS실", -1], ["wc:3", "지하 화장실", -1], ["dev", "창고 안쪽 방", -1]]
+var tablet_test := false
+
+
+func may_tablet() -> bool:
+	return Save.is_admin() or (testing and tablet_test)
+
+
+func open_tablet() -> void:
+	if not may_tablet():
+		hud.toast_msg("운영진 태블릿은 운영진 계정으로 로그인해야 열려요", 3.0)
+		return
+	if mode != "walk" or _moving or hud.menu_open():
+		return
+	Sfx.play("click")
+	_pause("tablet")
+
+
+func lamp_on(id: String) -> bool:
+	match id.get_slice(":", 0):
+		"ceil":
+			return lights[0]
+		"spot":
+			return lights[1]
+		"room":
+			return floors.room_light.visible
+		"f3":
+			return floors.ctrl.lights_on
+		"wc":
+			return int(floors.wc.rooms[int(id.substr(3)) * 2].get("lt", -1)) != 0
+	return bool(floors._lamp(id).on)
+
+
+## 이 자리를 비추는 전등 (없으면 "")
+func lamp_here(p: Vector3) -> String:
+	var f := Restroom.floor_at(p)
+	if f >= 0:
+		return "wc:%d" % f
+	match floors.area_of(p):
+		"shop":
+			return "ceil"
+		"corridor":
+			return "hall"
+		"super", "laundry", "street", "f3", "dev":
+			return floors.area_of(p)
+		"f2":
+			return "play" if p.z < -2.9 else "f2"
+		"b1":
+			return "eps" if p.x - Floors.OB.x > 3.1 else "b1"
+	return ""
+
+
+## [[id, 이름, 켜짐, 차단기가 올라가 있는지]]
+func lamp_list() -> Array:
+	var out: Array = []
+	for l: Array in LAMPS:
+		if l[0] == "dev" and not bool(Save.data.dev):
+			continue
+		out.append([l[0], l[1], lamp_on(l[0]), int(l[2]) < 0 or floors.eps.powered(int(l[2]))])
+	return out
+
+
+func lamp_set(id: String, on: bool) -> void:
+	if id == "all":
+		for l: Array in LAMPS:
+			lamp_set(l[0], on)
+		return
+	if lamp_on(id) == on:
+		return
+	match id.get_slice(":", 0):
+		"ceil", "spot":
+			var i := 0 if id == "ceil" else 1
+			lights[i] = on
+			_apply_light(i)
+			(floors.sw_keys[i] as Node3D).rotation_degrees.x = 0.0 if on else 5.0
+		"room":
+			floors.room_light.visible = on
+			floors.lamp_mat.emission_enabled = on
+			(floors.room_sw[0] as Node3D).rotation_degrees.x = 0.0 if on else 5.0
+		"f3":
+			floors.ctrl.toggle_lights()
+		"wc":
+			var k := int(id.substr(3)) * 2
+			for j in 2:
+				floors.wc.rooms[k + j]["lt"] = -1 if on else 0
+		_:
+			floors.lamp_toggle(id)
+
+
+## 뽑기 기계를 멈추거나 다시 켠다 (i -1: 모두). 같이 노는 방에서는 방 사람 모두에게.
+func machine_off(i: int, off: bool) -> void:
+	var mask := 0
+	for k in machines.size():
+		if (machines[k] as Machine).off if i >= 0 and k != i else off:
+			mask |= 1 << k
+	machines_mask(mask)
+	Save.data["m_off"] = mask
+	if not testing:
+		Save.save()
+	together.send_msg({"t": "mo", "m": mask})
+
+
+func machines_mask(mask: int) -> void:
+	for k in machines.size():
+		var m: Machine = machines[k]
+		var off := mask & (1 << k) != 0
+		if m.off == off:
+			continue
+		m.set_off(off)
+		if off and crew != null:
+			crew.machine_stopped(k)
+
+
+func machine_state(i: int) -> String:
+	var m: Machine = machines[i]
+	if m.off:
+		return "중지됨 · 점검 중 표시"
+	var g := crew.guest_at(i)
+	if g >= 0:
+		return "%s 하는 중" % _josa(crew.nm(g), "이", "가")
+	var who := int(together.locks.get(i, 0)) if together.in_room() else 0
+	if who != 0 and who != together.my_id:
+		return "%s님이 하는 중" % together.who(who)
+	return "비어 있음"
+
+
+## 태블릿에서 고른 곳으로 바로 간다 (막힌 자리면 가장 가까운 빈 곳).
+func warp(p: Vector3, yw: float) -> void:
+	if _moving:
+		return
+	_unpause()
+	_moving = true
+	if flying:
+		set_flying(false)
+	stand_up()
+	var to := Vector3(p.x, 0.0, p.z)
+	var G := crew._grid(crew.region_of(to))
+	if crew._solid(G, to):
+		to = crew._world(G, crew._snap(G, crew._cell(G, to)))
+	Sfx.play("chime", -8.0, 1.5)
+	await hud.fade_to(1.0, 0.22).finished
+	player.global_position = to
+	player.velocity = Vector3.ZERO
+	yaw = yw
+	pitch = -0.05
+	cam_k = 1.0
+	cam.global_transform = _eye_xf()
+	await get_tree().create_timer(0.12).timeout
+	hud.fade_to(0.0, 0.3)
+	_moving = false
+
+
 func _pause(page := "main") -> void:
-	get_tree().paused = true
+	get_tree().paused = page != "tablet"  # 태블릿을 보는 동안에는 가게가 계속 움직인다
 	Sfx.stop_loops()
 	joy_drag = false
 	if hud.touch != null:
@@ -3223,7 +3401,10 @@ func _on_act(a: String) -> void:
 			OS.shell_open(update_page)
 		"account":
 			hud.hide_menu()
-			hud.show_login("menu")
+			if str(Save.data.account) != "" and not Save.agreed():
+				hud.show_consent("menu")
+			else:
+				hud.show_login("menu")
 		"update_page":
 			hud.page_note = ""
 			hud.show_menu("update")
@@ -3479,9 +3660,27 @@ func _cloud_pulled() -> void:
 	hud.toast_msg("다른 기기의 기록과 맞췄어요. 도감 %d종이에요" % Save.kinds(), 3.5)
 
 
+## 이번 로그인에서 동의를 마쳤다 (로그인이 끝나야 저장한다)
+var _agree_now := false
+
+
 func _login_choice(kind: String) -> void:
 	match kind:
 		"google":
+			_agree_now = false
+			hud.show_consent(hud.login_ctx)
+		"agree_no":
+			if str(Save.data.account) != "":
+				Save.logout()
+				cloud.forget()
+			hud.show_login(hud.login_ctx)
+		"agree_go":
+			if str(Save.data.account) != "":
+				Save.agree()
+				cloud.pull()
+				_login_done()
+				return
+			_agree_now = true
 			if google.start():
 				hud.login_wait()
 			else:
@@ -3499,12 +3698,50 @@ func _login_choice(kind: String) -> void:
 			Save.logout()
 			cloud.forget()
 			hud.show_login(hud.login_ctx)
+		"back":
+			hud.show_login(hud.login_ctx)
+		"leave":
+			hud.show_leave()
+		"leave_ok":
+			hud.show_leave(true)
+			cloud.erase(func(err: String) -> void:
+				if err != "":
+					hud.show_leave(false, err)
+					return
+				Save.logout()
+				cloud.forget()
+				hud.show_login(hud.login_ctx, "", "온라인에 저장된 기록을 지우고 로그아웃했어요."))
+		"terms", "privacy":
+			OS.shell_open(PAGE_URL + kind + ".html")
 		"close":
-			hud.hide_login()
+			_login_done()
+
+
+## 로그인 카드를 닫은 뒤: 제목에서는 놀이 고르기로, 게임 안에서는 멈춤을 풀고 하던 곳으로 (1.19.0 수정).
+func _login_done() -> void:
+	hud.hide_login()
+	if mode == "title":
+		_title_go()
+	else:
+		_unpause()
+
+
+## 브라우저에 가려진 게임 창을 다시 앞으로 가져온다.
+func _to_front() -> void:
+	if testing or touch_mode:
+		return
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED:
+		_apply_window()
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
+	DisplayServer.window_move_to_foreground()
+	DisplayServer.window_request_attention()
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
 
 
 ## Google answered (after the browser sign-in and Google's own check of the token).
 func _google_done(ok: bool, email: String, err: String) -> void:
+	_to_front()
 	if not ok:
 		if hud.login.visible:
 			hud.show_login(hud.login_ctx, err)
@@ -3514,6 +3751,8 @@ func _google_done(ok: bool, email: String, err: String) -> void:
 		return
 	Save.data.uid = google.last_uid
 	Save.data.rt = google.last_rt
+	if _agree_now:
+		Save.agree()
 	Save.save()
 	cloud.forget()
 	cloud.pull()
@@ -3522,9 +3761,6 @@ func _google_done(ok: bool, email: String, err: String) -> void:
 		for mm in machines:
 			(mm as Machine).set_lamps(Save.miss((mm as Machine).pset()))
 	Sfx.play("chime")
-	if hud.login_ctx == "title" and mode == "title":
-		hud.hide_login()
-		_title_go()
-	else:
-		hud.hide_login()
-	hud.toast_msg("관리자 계정으로 로그인했어요. 모든 인형을 도감에 넣었어요" if admin else "%s 계정으로 로그인했어요" % email.get_slice("@", 0), 4.5)
+	_login_done()
+	Save.rainbow_once()
+	hud.toast_msg("운영진 계정으로 로그인했어요. 모든 인형을 도감에 넣었어요" if admin else "%s 계정으로 로그인했어요" % email.get_slice("@", 0), 4.5)

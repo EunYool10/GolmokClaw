@@ -1,29 +1,28 @@
 class_name Crew
 extends Node3D
-## 1.17.0: 3층 상황실의 운영진 두 명이 부르면 걸어서 온다.
-## 1.18.0: 운영진이 열일곱 명이 됐다. 상황실의 셋은 책상에서 일하다 가끔 정수기 · 서버 랙 · 방송 장비에 다녀오고,
-## 나머지는 맡은 곳(1층 매장, 2층 홀, 쉼터, 놀이방, EPS실, 골목 슈퍼, 포장마차, 세탁소, 층마다 화장실, 지하, 창고, 골목)을
-## 돌며 닦고 · 채우고 · 쓸고 · 살핀다. 길을 막으면 말로 비켜 달라고 할 수 있고, 이름을 부르면 걸어서 온다.
-## 아주 가끔 손님 인형(코알라 · 다람쥐 · 고슴도치)이 놀러 와서 뽑기를 한다. 안 비켜 주면 상황실에 알린다.
+## 1.19.0: 운영진은 아홉 명. 3층 상황실에 셋(곰 · 토끼 · 펭귄)과 화장실 하나(병아리), 1층 · 2층에 하나씩(고양이 · 강아지),
+## 지하에 둘(여우 · 너구리), 포장마차에 하나(돼지). 맡은 층의 여러 곳을 돌며 닦고 · 채우고 · 쓸고 · 살핀다.
+## 길을 막으면 말로 비켜 달라고 할 수 있고, 이름을 부르면 걸어서 온다. E로 말을 걸면 이야기 칸이 열려서 계속 이야기할 수 있다 (chat.gd).
+## 1층에는 손님이 가끔 한 명에서 세 명까지 놀러 오고, 2층에는 늘 두세 명이 돌아다닌다. 안 비켜 주면 상황실에 알린다.
+## 내가 날면 곁의 운영진도 같이 난다. 대피 훈련을 하면 모두 골목으로 나왔다가 끝나면 제자리로 돌아간다.
 ## 길은 층마다 바닥을 격자로 나눠 벽(충돌 층 8)을 피해서 찾는다 (격자는 몇 프레임에 나눠 만든다).
 ## 문은 다가가면 열고 지나가면 닫는다. 몸은 충돌 층 64: 나는 지나갈 수 없고, 운영진끼리는 겹쳐도 된다.
 
-const NAMES := ["운영진 곰", "운영진 토끼", "운영진 펭귄", "운영진 고양이", "운영진 강아지", "운영진 판다", "운영진 여우",
-	"운영진 햄스터", "운영진 돼지", "운영진 양", "운영진 북극곰", "운영진 개구리", "운영진 병아리", "운영진 너구리",
-	"운영진 사슴", "운영진 호랑이", "운영진 공룡"]
-const LOOK := ["staff_bear", "staff_rabbit", "staff_penguin", "staff_cat", "staff_dog", "staff_panda", "staff_fox",
-	"staff_hamster", "staff_pig", "staff_sheep", "staff_polar", "staff_frog", "staff_chick", "staff_raccoon",
-	"staff_reindeer", "staff_tiger", "staff_dino"]
-const FEM := [false, true, false, true, false, false, true, true, false, true, false, false, true, false, false, false, false]
-const JOB := ["desk", "desk", "desk", "shop", "hall2", "lounge", "eps", "super", "cart", "laundry", "wc1", "wc2", "wc3",
-	"dev", "store", "street", "play"]
-## 부르는 이름 (한글은 띄어쓰기를 뺀 글에서, 영어는 그대로). 북극곰을 곰보다, 고양이를 양보다 먼저 본다.
-const CALL := ["(?<!북극)곰|\\bbear", "토끼|rabbit|bunny", "펭귄|penguin", "고양이|냥이|\\bcat\\b|kitty", "강아지|멍멍이|댕댕이|\\bdog\\b|puppy",
-	"판다|panda", "여우|\\bfox", "햄스터|햄찌|hamster", "돼지|꿀꿀이|\\bpig\\b", "(^|운영진|세탁소)양(?!보|념|말|파|배|산|식|쪽|손|치|복)|sheep",
-	"북극곰|polar", "개구리|frog", "병아리|삐약이|chick", "너구리|raccoon", "사슴|\\bdeer", "호랑이|호랭이|tiger", "공룡|dino"]
-const CALL_ORDER := [10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16]
+const NAMES := ["운영진 곰", "운영진 토끼", "운영진 펭귄", "운영진 고양이", "운영진 강아지", "운영진 여우", "운영진 너구리",
+	"운영진 돼지", "운영진 병아리"]
+const LOOK := ["staff_bear", "staff_rabbit", "staff_penguin", "staff_cat", "staff_dog", "staff_fox", "staff_raccoon", "staff_pig", "staff_chick"]
+const FEM := [false, true, false, true, false, true, false, false, true]
+const JOB := ["desk", "desk", "desk", "f1", "f2", "b1", "store", "cart", "wc3"]
+## 한 사람이 맡은 곳들과 그곳에 가는 정도
+const AREAS := {"f1": [["shop", 6], ["wc1", 2], ["super", 1], ["laundry", 1], ["street", 1]],
+	"f2": [["hall2", 3], ["lounge", 2], ["play", 3], ["wc2", 1]], "b1": [["eps", 3], ["wcb", 2]], "store": [["store", 3], ["dev", 1]],
+	"guest1": [], "guest2": [["g2", 1]]}
+const HOME := {"desk": "3층 상황실", "f1": "1층", "f2": "2층", "b1": "지하", "store": "지하 창고", "cart": "포장마차", "wc3": "3층 화장실"}
+## 부르는 이름 (한글은 띄어쓰기를 뺀 글에서, 영어는 그대로)
+const CALL := ["곰|\\bbear", "토끼|rabbit|bunny", "펭귄|penguin", "고양이|냥이|\\bcat\\b|kitty", "강아지|멍멍이|댕댕이|\\bdog\\b|puppy",
+	"여우|\\bfox", "너구리|raccoon", "돼지|꿀꿀이|\\bpig\\b", "병아리|삐약이|\\bchick\\b"]
 const PLACE := {"desk": "3층 상황실", "shop": "1층 매장", "hall2": "2층 홀", "lounge": "2층 쉼터", "eps": "EPS실", "super": "골목 슈퍼",
-	"cart": "포장마차", "laundry": "골목 세탁소", "wc1": "1층 화장실", "wc2": "2층 화장실", "wc3": "3층 화장실", "dev": "지하",
+	"cart": "포장마차", "laundry": "골목 세탁소", "wc1": "1층 화장실", "wc2": "2층 화장실", "wc3": "3층 화장실", "wcb": "지하 화장실", "dev": "지하",
 	"store": "지하 창고", "street": "골목", "play": "2층 놀이방"}
 ## 맡은 곳에서 일하는 자리: [서는 곳, 바라보는 곳, 하는 일, (더 자주 고르는 정도)] 또는 ["@물건", 그쪽에서 다가갈 곳, 하는 일]
 const SPOTS := {
@@ -43,8 +42,8 @@ const SPOTS := {
 	"eps": [["@eps_panel", Vector3(-36.1, 0, 0.75), "check"], ["@eps_valve", Vector3(-36.0, 0, 0.9), "check"], ["@eps_hydrant", Vector3(-36.1, 0, 0.6), "check"]],
 	"super": [[Vector3(8.45, 0, 3.9), Vector3(7.9, 1.0, 3.9), "type", 3], ["@su_fridge", Vector3(6.9, 0, 1.6), "stock"],
 		["@su_snack", Vector3(6.7, 0, 2.1), "stock"], ["@su_case", Vector3(7.1, 0, 2.2), "stock"]],
-	"cart": [[Vector3(0.4, 0, 9.5), Vector3(0.4, 1.0, 8.85), "stir", 2], [Vector3(-0.15, 0, 9.5), Vector3(-0.15, 1.0, 8.85), "stir"],
-		[Vector3(0.95, 0, 9.5), Vector3(0.95, 1.0, 8.85), "check"]],
+	"cart": [[Vector3(0.4, 0, 9.24), Vector3(0.4, 1.0, 8.5), "stir", 2], [Vector3(-0.15, 0, 9.24), Vector3(-0.15, 1.0, 8.5), "stir"],
+		[Vector3(0.85, 0, 9.24), Vector3(0.85, 1.0, 8.5), "stir"]],
 	"laundry": [["@lw_wash", Vector3(-6.3, 0, 3.3), "fold", 2], [Vector3(-5.6, 0, 2.5), Vector3(-5.0, 0.9, 2.5), "fold"],
 		[Vector3(-7.4, 0, 3.3), Vector3(-7.4, 0, 4.3), "mop"]],
 	"wc1": [[Vector3(-5.45, 0, -2.6), Vector3(-6.0, 1.0, -2.6), "wipe"], [Vector3(-5.2, 0, -3.9), Vector3(-5.2, 0, -4.9), "mop"],
@@ -56,6 +55,12 @@ const SPOTS := {
 	"wc3": [[Vector3(72.65, 0, 1.75), Vector3(72.65, 1.0, 2.34), "wipe"], [Vector3(71.6, 0, 1.65), Vector3(70.6, 0, 1.65), "mop"],
 		[Vector3(72.65, 0, 3.65), Vector3(72.65, 1.0, 3.06), "wipe"], [Vector3(71.6, 0, 3.75), Vector3(70.6, 0, 3.75), "mop"],
 		[Vector3(75.2, 0, 2.7), Vector3(74.2, 0, 2.7), "mop"]],
+	"wcb": [[Vector3(-37.7, 0, -4.98), Vector3(-37.7, 1.0, -5.6), "wipe"], [Vector3(-37.45, 0, -6.28), Vector3(-37.45, 0, -7.28), "mop"],
+		[Vector3(-38.6, 0, -3.0), Vector3(-37.6, 0, -3.0), "mop"]],
+	# 2층 손님이 구경하고 노는 곳
+	"g2": [["@punch", Vector3(40, 0, -5.2), "look"], ["@rhythm", Vector3(40, 0, -5.2), "look"], ["@booth", Vector3(40, 0, -5.2), "look"],
+		["@prize", Vector3(40, 0, -5.2), "look"], ["@figures", Vector3(40, 0, -5.2), "look"], ["@cap:1", Vector3(40, 0, -5.2), "look"],
+		["@vend", Vector3(39.5, 0, 0), "look"], ["@ltdshelf", Vector3(40, 0, 0.6), "look"]],
 	"dev": [["@monitor", Vector3(-44.0, 0, 0.3), "type", 2], ["@note", Vector3(-44.2, 0, 0.2), "check"]],
 	"store": [[Vector3(-40.0, 0, 0.5), Vector3(-40.0, 1.0, 1.9), "stock"], [Vector3(-39.0, 0, -0.8), Vector3(-39.0, 1.0, -2.0), "stock"],
 		[Vector3(-41.4, 0, -0.4), Vector3(-42.4, 1.0, -0.4), "check"], [Vector3(-38.6, 0, 1.0), Vector3(-38.6, 0, 2.0), "mop"]],
@@ -127,18 +132,29 @@ const SAY := {
 	"g_out": ["치, 알았어요. 나갈게요."],
 	"g_bye": ["오늘 재밌었어요. 안녕히 계세요!"],
 }
+## 말풍선으로만 하는 말 (목소리 없음)
+const G_LOOK := {"punch": ["기록이 또 안 깨지네.", "이번엔 진짜 세게 칠 거야!"], "rhythm": ["박자 맞추기 어렵다.", "손가락이 안 따라가요."], "booth": ["사진 잘 나오겠다!", "표정 연습 좀 해야지."],
+	"prize": ["저 상품 갖고 싶다.", "쿠폰을 더 모아야겠어요."], "figures": ["피규어가 정말 멋지네요.", "하나만 골라야 한다면… 어렵다."], "cap:1": ["뭐가 나올까? 두근두근.", "캡슐은 여는 맛이죠."],
+	"vend": ["뭐 마시지?", "시원한 거 하나 마셔야겠다."], "ltdshelf": ["한정 인형이다!", "이건 꼭 뽑고 싶어요."]}
+const DRILL_SAY := ["대피 훈련이에요! 밖으로 나가요!", "천천히, 뛰지 말고 나가세요!", "저를 따라오세요!", "골목으로 모여요!"]
+const DRILL_IN := ["다 나왔어요!", "무사히 도착!", "저도 왔어요!", "여기 있어요!"]
+const JOKER_K := 0
 const SUF := ["", "_b", "_c", "_d"]
 const STAY := 25.0
-## 손님: 코알라는 바로 비켜 주고, 다람쥐는 한 번 더 말하면, 고슴도치는 끝까지 안 비켜 준다.
-const G0 := 17
-const G_MOOD := ["yes", "wait", "no"]
-const G_FEM := [true, true, false]
-const G_PITCH := [1.12, 1.2, 1.08]
+## 손님: 코알라는 바로 비켜 주고, 다람쥐는 한 번 더 말하면, 고슴도치는 끝까지 안 비켜 준다. 앞의 셋은 1층, 뒤의 셋은 2층 손님.
+const G0 := 9
+const GN := 6
+const G1N := 3
+const G_MOOD := ["yes", "wait", "no", "yes", "wait", "yes"]
+const G_FEM := [true, true, false, true, false, true]
+const G_PITCH := [1.12, 1.2, 1.08, 1.16, 1.14, 1.05]
 ## 운영진마다 목소리 높이가 조금씩 다르다
-const PITCH := [1.0, 1.0, 1.08, 1.07, 1.12, 0.9, 0.95, 1.16, 0.87, 1.03, 0.84, 1.1, 1.2, 0.97, 0.93, 0.88, 1.04]
-const G_CALL := ["코알라|koala", "다람쥐|squirrel", "고슴도치|hedgehog"]
-## 1분마다 이만큼의 확률로 손님이 온다
-const G_CHANCE := 0.015
+const PITCH := [1.0, 1.0, 1.08, 1.07, 1.12, 0.95, 0.97, 0.87, 1.2]
+const G_CALL := ["코알라|koala", "다람쥐|squirrel", "고슴도치|hedgehog", "거북이|turtle", "햄스터|햄찌|hamster", "양손님|아기양|\\bsheep"]
+## 1분마다 이만큼의 확률로 1층에 손님이 한 명에서 세 명 온다
+const G_CHANCE := 0.1
+## 대피 훈련 때 골목에 모이는 자리 (두 줄)
+const MUSTER := Vector3(-3.6, 0, 6.2)
 
 var main: Node
 var fl: Floors
@@ -151,6 +167,22 @@ var _held := {}  # 운영진이 연 문 id → 연 시각
 var _t := 0.0
 var _asked_grids := false
 var _g_t := 0.0
+var _g2_t := 0.0
+var _g2_want := 2
+## 대피 훈련: 시작한 시각 (아니면 -1), 모두 모였는지, 나도 나왔는지
+var drill_t := -1.0
+var _drill_in := false
+var _drill_me := false
+var _drill_end := 0.0
+var _bar_k := -1
+var _bar_log: VBoxContainer
+var _bar_opts: HFlowContainer
+var _bar_title: Label
+var _bar_head: HBoxContainer
+var _bar_foot: Label
+var _bar_sel := -1
+var _bar_list: Array = []
+var _bar_text := ""
 var _uses := {}  # "@물건" 자리 찾기용: use id → 위치
 var _re := {}
 var _bar: PanelContainer
@@ -179,6 +211,8 @@ func build() -> void:
 		body.add_child(mi)
 		var top := bb.size.y * SCALE
 		var tag := _label(nm(i), 30, Color(1, 1, 1) if not guest else Color(0.85, 0.95, 1.0))
+		if not guest:
+			tag.add_to_group("rainbow")
 		tag.position.y = top + 0.12
 		a.add_child(tag)
 		var bub := _label("", 40, Color(1.0, 0.95, 0.7))
@@ -220,13 +254,14 @@ func build() -> void:
 		snd.pitch_scale = G_PITCH[i - G0] if guest else PITCH[i]
 		a.add_child(snd)
 		var job: String = "guest" if guest else JOB[i]
-		var spots := _spots(job)
+		var spots := _spots(job if not guest else ("guest2" if i >= G0 + G1N else "guest1"))
 		var acts: Array = []
 		for s in spots:
 			acts.append(s[2])
 		c.append({"n": a, "body": body, "bub": bub, "snd": snd, "tag": tag, "use": use, "col": col, "st": "desk", "path": [], "legs": [],
 			"goal": Vector3.ZERO, "me": false, "wait": 0.0, "ph": randf() * 10.0, "su": false, "yaw": 0.0, "gp": -1, "gt": 0.0,
-			"follow": 0, "ok": false, "replan": 0.0, "job": job, "spots": spots, "si": -1, "act": "", "props": _props(body, acts),
+			"follow": 0, "ok": false, "replan": 0.0, "job": job, "spots": spots, "si": -1, "act": "", "props": _props(body, acts, bb.end.z * SCALE),
+			"ctx": "", "ctx_t": 0.0, "bad": 0, "bad_t": -99.0, "why": "", "gs": -1, "air": 0.0,
 			"prev": "", "block": 0.0, "said_t": -99.0, "need": false, "task": -1, "until": 0.0, "guest": guest, "mac": -1, "asked": 0, "top": top})
 		if guest:
 			a.visible = false
@@ -239,9 +274,12 @@ func build() -> void:
 		else:
 			var si := randi() % spots.size()
 			c[i].si = si
+			while str(spots[si][4]) != str((AREAS.get(job, [[job]]) as Array)[0][0]):
+				si = randi() % spots.size()
+			c[i].si = si
 			a.position = spots[si][0]
 			_start_work(i, randf_range(3.0, 25.0))
-			_relayer(i, fl.area_of(a.position) in ["super", "wc"])
+			_relayer(i, fl.area_of(a.position) in Floors.SU_IN)
 
 
 func nm(k: int) -> String:
@@ -268,42 +306,49 @@ func _label(t: String, px: int, col: Color) -> Label3D:
 
 
 ## 손에 드는 것: 대걸레, 걸레, 서류판, 상자, 국자, 수건
-func _props(body: Node3D, acts: Array) -> Dictionary:
+## front: 배가 나온 만큼 (물건이 몸에 파묻히지 않게 그 앞에 든다)
+func _props(body: Node3D, acts: Array, front: float) -> Dictionary:
 	var out := {}
+	var z := -maxf(0.2, front)
 	for a in acts:
-		if out.has(a) or a == "type":
+		if out.has(a) or a in ["type", "look"]:
 			continue
 		var p := Node3D.new()
 		p.visible = false
 		body.add_child(p)
 		match str(a):
 			"mop":
-				p.position = Vector3(0.2, 0.34, -0.3)
-				Mk.cyl(p, 0.011, 0.42, Vector3(0, -0.21, 0), Mk.mat(Color("#c9a86a"), 0.6), Vector3.ZERO, -1.0, 10)
-				Mk.box(p, Vector3(0.3, 0.035, 0.1), Vector3(0, -0.42, 0), Mk.fabric(Color("#5aa6d6")))
-				Mk.box(p, Vector3(0.05, 0.03, 0.04), Vector3(0, -0.395, 0), Mk.mat(Color("#2f6f9a"), 0.6))
-				p.rotation.x = deg_to_rad(32.0)
+				# 자루는 배 앞에서 비스듬히, 걸레 판은 바닥에 납작하게 (바닥 위 2 mm)
+				p.position = Vector3(0.15, 0.0, z + 0.03)
+				var lean := deg_to_rad(26.0)
+				var top := Vector3(0, 0.62, 0.0)
+				var foot := Vector3(0, 0.045, -tan(lean) * 0.575)
+				var mid := (top + foot) / 2.0
+				Mk.cyl(p, 0.011, top.distance_to(foot), mid, Mk.mat(Color("#c9a86a"), 0.6), Vector3(rad_to_deg(lean), 0, 0), -1.0, 10)
+				Mk.box(p, Vector3(0.28, 0.026, 0.1), Vector3(0, 0.015, foot.z), Mk.fabric(Color("#5aa6d6")))
+				Mk.box(p, Vector3(0.06, 0.02, 0.05), Vector3(0, 0.038, foot.z), Mk.mat(Color("#2f6f9a"), 0.6))
 			"wipe":
-				p.position = Vector3(0.05, 0.36, -0.33)
-				Mk.box(p, Vector3(0.11, 0.03, 0.08), Vector3.ZERO, Mk.fabric(Color("#f2c94c")))
+				p.position = Vector3(0.05, 0.36, z - 0.05)
+				Mk.box(p, Vector3(0.11, 0.08, 0.03), Vector3.ZERO, Mk.fabric(Color("#f2c94c")))
 			"check":
-				p.position = Vector3(0.0, 0.33, -0.3)
+				p.position = Vector3(0.0, 0.33, z - 0.11)
 				p.rotation.x = deg_to_rad(-55.0)
 				Mk.box(p, Vector3(0.16, 0.22, 0.012), Vector3.ZERO, Mk.mat(Color("#8a6136"), 0.7))
-				Mk.box(p, Vector3(0.14, 0.17, 0.002), Vector3(0, -0.015, 0.007), Mk.mat(Color("#fbfaf4"), 0.9))
-				Mk.box(p, Vector3(0.06, 0.02, 0.02), Vector3(0, 0.1, 0.008), Mk.mat(Color("#b8bcc2"), 0.3, 0.8))
+				Mk.box(p, Vector3(0.14, 0.17, 0.002), Vector3(0, -0.015, 0.0075), Mk.mat(Color("#fbfaf4"), 0.9))
+				Mk.box(p, Vector3(0.06, 0.02, 0.02), Vector3(0, 0.1, 0.011), Mk.mat(Color("#b8bcc2"), 0.3, 0.8))
 			"stock":
-				p.position = Vector3(0, 0.32, -0.31)
+				p.position = Vector3(0, 0.32, z - 0.1)
 				Mk.box(p, Vector3(0.22, 0.15, 0.16), Vector3.ZERO, Mk.mat(Color("#c79a5b"), 0.9))
-				Mk.box(p, Vector3(0.222, 0.02, 0.05), Vector3(0, 0.066, 0), Mk.mat(Color("#d9b97f"), 0.9))
+				Mk.box(p, Vector3(0.223, 0.02, 0.05), Vector3(0, 0.0665, 0), Mk.mat(Color("#d9b97f"), 0.9))
 			"stir":
-				p.position = Vector3(0.14, 0.42, -0.34)
-				Mk.cyl(p, 0.008, 0.3, Vector3(0, 0, -0.06), Mk.mat(Color("#c4c8cc"), 0.3, 0.8), Vector3(70, 0, 0), -1.0, 8)
-				Mk.sph(p, 0.035, Vector3(0, -0.06, -0.2), Mk.mat(Color("#c4c8cc"), 0.3, 0.8), Vector3(1, 0.5, 1), 12)
+				p.position = Vector3(0.14, 0.46, z - 0.04)
+				Mk.cyl(p, 0.008, 0.2, Vector3(0, 0, -0.06), Mk.mat(Color("#c4c8cc"), 0.3, 0.8), Vector3(70, 0, 0), -1.0, 8)
+				Mk.sph(p, 0.03, Vector3(0, -0.035, -0.16), Mk.mat(Color("#c4c8cc"), 0.3, 0.8), Vector3(1, 0.5, 1), 12)
 			"fold":
-				p.position = Vector3(0, 0.33, -0.31)
+				p.position = Vector3(0, 0.33, z - 0.11)
 				Mk.box(p, Vector3(0.26, 0.02, 0.18), Vector3.ZERO, Mk.fabric(Color("#f3f1ea")))
-				Mk.box(p, Vector3(0.24, 0.02, 0.16), Vector3(0, 0.02, 0), Mk.fabric(Color("#a8c8e8")))
+				Mk.box(p, Vector3(0.24, 0.02, 0.16), Vector3(0, 0.0205, 0), Mk.fabric(Color("#a8c8e8")))
+		p.set_meta("at", p.position)
 		out[a] = p
 	return out
 
@@ -311,19 +356,29 @@ func _props(body: Node3D, acts: Array) -> Dictionary:
 ## "@물건" 자리를 실제 위치로 바꾼다
 func _spots(job: String) -> Array:
 	var out: Array = []
-	for s in SPOTS.get(job, []):
-		var e: Array = s
-		if e[0] is String:
-			var id := str(e[0]).substr(1)
-			if not _uses.has(id):
-				continue
-			var u: Vector3 = _uses[id]
-			var d := Vector3(e[1].x - u.x, 0, e[1].z - u.z)
-			d = d.normalized() if d.length() > 0.01 else Vector3.BACK
-			out.append([Vector3(u.x, 0, u.z) + d * 0.62, u, e[2], e[3] if e.size() > 3 else 1])
-		else:
-			out.append([e[0], e[1], e[2], e[3] if e.size() > 3 else 1])
+	for ar: Array in AREAS.get(job, [[job, 1]]):
+		for s in SPOTS.get(ar[0], []):
+			var e: Array = s
+			var w: int = e[3] if e.size() > 3 else 1
+			if e[0] is String:
+				var id := str(e[0]).substr(1)
+				if not _uses.has(id):
+					continue
+				var u: Vector3 = _uses[id]
+				var d := Vector3(e[1].x - u.x, 0, e[1].z - u.z)
+				d = d.normalized() if d.length() > 0.01 else Vector3.BACK
+				out.append([Vector3(u.x, 0, u.z) + d * 0.62, u, e[2], w, ar[0], int(ar[1]), id])
+			else:
+				out.append([e[0], e[1], e[2], w, ar[0], int(ar[1]), ""])
 	return out
+
+
+## 지금 맡고 있는 곳 (일하는 자리의 이름)
+func tag_of(k: int) -> String:
+	var C: Dictionary = c[k]
+	if str(C.job) in ["desk", "guest"]:
+		return str(C.job)
+	return str(C.spots[C.si][4]) if int(C.si) >= 0 else str(AREAS.get(C.job, [[C.job]])[0][0])
 
 
 func _scan_uses() -> void:
@@ -388,7 +443,7 @@ func place_of(k: int) -> String:
 	if not n.visible:
 		return "계단" if str(C.st) == "gate" else ""
 	if str(C.st) in ["desk", "work"] and str(C.job) != "guest":
-		return PLACE[C.job]
+		return PLACE[tag_of(k)]
 	var p := n.global_position
 	var f := Restroom.floor_at(p)
 	if f >= 0:
@@ -412,6 +467,10 @@ func doing_of(k: int) -> String:
 			return "걷는 중"
 		"aside", "wait":
 			return "비켜 서 있음"
+		"evac":
+			return "대피하는 중"
+		"muster":
+			return "대피해 있음"
 	return ""
 
 
@@ -439,7 +498,10 @@ func _seat_back(i: int) -> Vector3:
 # --- 부르기 -------------------------------------------------------------------------------
 
 ## i번이 to로 걸어온다. 상황실의 곰(0) · 토끼(1)는 바쁘면 다른 사람이 온다. 간 사람 번호, 아무도 못 가면 -1.
-func send(to: Vector3, i := 0, task := -1) -> int:
+## why: "bell"이면 비상벨을 듣고 온 것 (무슨 일인지 묻고, 대답에 맞게 돕는다)
+func send(to: Vector3, i := 0, task := -1, why := "") -> int:
+	if drill_t >= 0.0:
+		return -1
 	var k := -1
 	if i <= 1:
 		if at_desk(i):
@@ -456,6 +518,7 @@ func send(to: Vector3, i := 0, task := -1) -> int:
 	if k < 0:
 		return -1
 	_call(k, to, task)
+	c[k].why = why
 	return k
 
 
@@ -471,6 +534,8 @@ func _call(k: int, to: Vector3, task := -1) -> void:
 	_props_off(k)
 	var me := main.get("player") != null and (main.player as Node3D).global_position.distance_to(to) < 3.0 and task < 0
 	C.me = me
+	C.why = ""
+	C.ctx = ""
 	C.follow = 0
 	C.ok = false
 	C.task = task
@@ -701,7 +766,7 @@ func _step_y(p: Vector3) -> float:
 
 ## 포장마차 안쪽 (수레와 벽 사이)은 격자에 없는 좁은 곳이라 정해 둔 길로 드나든다
 func _in_cart(p: Vector3) -> bool:
-	return p.z > 9.25 and p.x > -2.6 and p.x < 3.0
+	return p.z > 9.13 and p.x > -2.6 and p.x < 3.0
 
 
 ## 지금 바로 필요한 격자 (다 만들 때까지 기다린다)
@@ -826,7 +891,7 @@ func _start_work(k: int, sec := -1.0) -> void:
 	C.st = "work"
 	C.act = sp[2]
 	var d: Array = DUR.get(str(sp[2]), [8.0, 12.0])
-	C.wait = sec if sec > 0.0 else randf_range(d[0], d[1]) * (0.6 if str(C.job) == "street" else 1.0)
+	C.wait = sec if sec > 0.0 else randf_range(d[0], d[1]) * (0.6 if str(sp[4]) == "street" else 1.0)
 	var n: Node3D = C.n
 	var look: Vector3 = sp[1]
 	var v := Vector2(look.x - n.position.x, look.z - n.position.z)
@@ -841,6 +906,7 @@ func _start_work(k: int, sec := -1.0) -> void:
 func _props_off(k: int) -> void:
 	for p in (c[k].props as Dictionary).values():
 		(p as Node3D).visible = false
+		(p as Node3D).position = (p as Node3D).get_meta("at")
 	var body: Node3D = c[k].body
 	body.position = Vector3.ZERO
 	body.rotation = Vector3.ZERO
@@ -854,18 +920,27 @@ func _next_spot(k: int) -> void:
 		return
 	var sp: Array = C.spots
 	var me: Vector3 = (main.player as Node3D).global_position
-	var cand: Array = []
+	# 먼저 맡은 곳 가운데 하나를, 그다음 그곳의 자리를 고른다. 한곳에 한동안 있다가 옮긴다.
+	var by := {}
 	for i in sp.size():
 		if i == int(C.si) and sp.size() > 1:
 			continue
 		var p: Vector3 = sp[i][0]
 		if Vector2(p.x - me.x, p.z - me.z).length() < 1.2 or _taken(p, k):
 			continue
+		if not by.has(sp[i][4]):
+			by[sp[i][4]] = []
 		for j in int(sp[i][3]):
-			cand.append(i)
-	if cand.is_empty():
+			(by[sp[i][4]] as Array).append(i)
+	if by.is_empty():
 		C.wait = 5.0
 		return
+	var here_tag := str(sp[C.si][4]) if int(C.si) >= 0 else ""
+	var tags: Array = []
+	for t: String in by:
+		for j in int(sp[by[t][0]][5]) * (4 if t == here_tag else 1):
+			tags.append(t)
+	var cand: Array = by[tags[randi() % tags.size()]]
 	_walk_to(k, cand[randi() % cand.size()])
 
 
@@ -913,12 +988,28 @@ func _process(dt: float) -> void:
 		_asked_grids = true
 		for r in CLIP:
 			_want(r)
+		if not main.testing or g_test:
+			_g2_want = 2 + randi() % 2
+			for j in _g2_want:
+				guest2_come(true)
 	_grid_work(400)
 	var me: Vector3 = (main.player as Node3D).global_position
 	for k in c.size():
 		_tick(k, dt, me)
 	_doors(dt)
 	_guest_roll(dt)
+	_drill_tick(me)
+	var hue := 0
+	for l in get_tree().get_nodes_in_group("rainbow"):
+		(l as Label3D).modulate = rainbow(_t, hue)
+		hue += 1
+	if _bar_k >= 0 and _bar != null and _bar.visible:
+		_bar_watch(me)
+
+
+## 무지개 색으로 천천히 바뀌는 글자 (운영진 이름표)
+static func rainbow(t: float, i: int) -> Color:
+	return Color.from_hsv(fposmod(t * 0.16 + i * 0.13, 1.0), 0.62, 1.0)
 
 
 func _tick(k: int, dt: float, me: Vector3) -> void:
@@ -962,8 +1053,12 @@ func _tick(k: int, dt: float, me: Vector3) -> void:
 			if float(C.wait) <= 0.0:
 				_next_spot(k)
 			return
+		"muster":
+			_float(k, dt, me, w)
+			n.rotation.y = lerp_angle(n.rotation.y, PI if n.position.z > me.z else 0.0, w * 0.2)
+			return
 		"wait":
-			body.position.y = lerpf(body.position.y, 0.0, w)
+			_float(k, dt, me, w)
 			body.rotation.z = lerpf(body.rotation.z, 0.0, w)
 			var d0 := Vector2(me.x - n.position.x, me.z - n.position.z)
 			if d0.length() < 3.0 and d0.length() > 0.05:
@@ -979,12 +1074,16 @@ func _tick(k: int, dt: float, me: Vector3) -> void:
 			_play_anim(k, dt, me)
 			return
 		"stay":
-			body.position.y = lerpf(body.position.y, 0.0, w)
+			_float(k, dt, me, w)
 			body.rotation.z = lerpf(body.rotation.z, 0.0, w)
-			body.rotation.x = lerpf(body.rotation.x, 0.0, w)
 			var d := Vector2(me.x - n.position.x, me.z - n.position.z)
 			var following := float(C.until) > _t
-			if (bool(C.me) or following) and region_of(me) == region_of(n.position):
+			var stall: bool = str(C.why) == "bell" and not Restroom.spot(me).is_empty() and int(Restroom.spot(me)[1]) >= 0
+			if stall:
+				# 칸 안에 있으면 문밖에서 기다린다
+				if d.length() > 0.05:
+					n.rotation.y = lerp_angle(n.rotation.y, atan2(-d.x, -d.y), w)
+			elif (bool(C.me) or following) and region_of(me) == region_of(n.position):
 				if d.length() > 0.05:
 					n.rotation.y = lerp_angle(n.rotation.y, atan2(-d.x, -d.y), w)
 				# 멀어지면 따라간다 (따라오라고 했으면 계속, 아니면 몇 번까지만)
@@ -1002,6 +1101,8 @@ func _tick(k: int, dt: float, me: Vector3) -> void:
 			if following:
 				return
 			C.wait = float(C.wait) - dt * fast
+			if _bar_k == k and _bar != null and _bar.visible:
+				C.wait = maxf(float(C.wait), 8.0)  # 이야기하는 동안에는 가지 않는다
 			if float(C.wait) <= 0.0:
 				if not bool(C.ok) and int(C.task) < 0:
 					say(k, "cr_bye" if str(C.job) == "desk" else "c_back")
@@ -1021,8 +1122,10 @@ func _tick(k: int, dt: float, me: Vector3) -> void:
 			_next(k)
 		else:
 			return
-	n.position.y = move_toward(n.position.y, _step_y(n.position), dt * 1.6)
-	body.rotation.x = lerpf(body.rotation.x, 0.0, w)
+	var up := _want_y(k, me)
+	n.position.y = move_toward(n.position.y, up, dt * 1.6)
+	var flies := n.position.y > _step_y(n.position) + 0.12
+	body.rotation.x = lerpf(body.rotation.x, -0.22 if flies else 0.0, w)
 	body.rotation.y = lerpf(body.rotation.y, 0.0, w)
 	var path: Array = C.path
 	# 불러 준 사람이 움직이면 길을 다시 찾는다
@@ -1060,7 +1163,7 @@ func _tick(k: int, dt: float, me: Vector3) -> void:
 		return
 	# 돌아가기로 한 동안 (block < 0)은 멈추지 않는다
 	C.block = maxf(0.0, float(C.block) - dt) if float(C.block) >= 0.0 else minf(0.0, float(C.block) + dt)
-	var step := SPEED * dt * fast * (0.85 if bool(C.guest) else 1.0)
+	var step := SPEED * dt * fast * (1.45 if st == "evac" else (0.85 if bool(C.guest) else 1.0)) * (1.5 if flies else 1.0)
 	if dd.length() <= step:
 		n.position.x = to.x
 		n.position.z = to.z
@@ -1072,11 +1175,39 @@ func _tick(k: int, dt: float, me: Vector3) -> void:
 	n.rotation.y = lerp_angle(n.rotation.y, float(C.yaw), 1.0 - exp(-9.0 * dt))
 	# 통통 튀며 좌우로 흔들린다 (같이 놀기 캐릭터와 같은 걸음)
 	C.ph = float(C.ph) + dt * 11.0 * fast
-	body.position.y = absf(sin(float(C.ph))) * 0.06
-	body.rotation.z = sin(float(C.ph)) * 0.09
-	var su: bool = fl.area_of(n.position) in ["super", "wc"]
+	if flies:
+		body.position.y = lerpf(body.position.y, sin(_t * 2.6 + float(C.ph) * 0.02) * 0.04, w)
+		body.rotation.z = lerpf(body.rotation.z, sin(_t * 1.9 + k) * 0.05, w)
+	else:
+		body.position.y = absf(sin(float(C.ph))) * 0.06
+		body.rotation.z = sin(float(C.ph)) * 0.09
+	var su: bool = fl.area_of(n.position) in Floors.SU_IN
 	if su != bool(C.su):
 		_relayer(k, su)
+
+
+## 서 있는 높이: 내가 날고 있으면 같은 곳에 있는 (일하지 않는) 운영진도 내 높이까지 떠오른다
+func _want_y(k: int, me: Vector3) -> float:
+	var C: Dictionary = c[k]
+	var p := (C.n as Node3D).position
+	var base := _step_y(p)
+	if not bool(main.get("flying")) or bool(C.guest) or not (str(C.st) in ["stay", "go", "wait", "aside", "back", "walk", "evac", "muster"]):
+		return base
+	if region_of(me) != region_of(p) or Vector2(p.x - me.x, p.z - me.z).length() > 9.0:
+		return base
+	return clampf(me.y + 0.12 * sin(_t * 0.8 + k), base, maxf(base, float(main._fly_top(p)) - 0.1))
+
+
+## 서 있는 동안의 높이와 몸짓 (떠 있으면 둥실둥실)
+func _float(k: int, dt: float, me: Vector3, w: float) -> void:
+	var C: Dictionary = c[k]
+	var n: Node3D = C.n
+	var body: Node3D = C.body
+	n.position.y = move_toward(n.position.y, _want_y(k, me), dt * 1.6)
+	var flies := n.position.y > _step_y(n.position) + 0.12
+	body.position.y = lerpf(body.position.y, sin(_t * 2.2 + k) * 0.045 if flies else 0.0, w)
+	body.rotation.x = lerpf(body.rotation.x, -0.08 if flies else 0.0, w)
+	body.rotation.z = lerpf(body.rotation.z, sin(_t * 1.5 + k) * 0.06 if flies else 0.0, w)
 
 
 func _seat_busy(k: int) -> bool:
@@ -1104,12 +1235,14 @@ func _work_anim(k: int, dt: float) -> void:
 			body.rotation.z = sin(t * 4.0) * 0.07
 			body.rotation.x = -0.08
 			if p != null:
-				p.position = Vector3(0.05 + sin(t * 5.0) * 0.1, 0.38 + cos(t * 5.0) * 0.05, -0.33)
+				p.position = (p.get_meta("at") as Vector3) + Vector3(sin(t * 5.0) * 0.1, 0.02 + cos(t * 5.0) * 0.05, 0)
 		"mop":
-			body.rotation.y = sin(t * 2.4) * 0.14
-			body.rotation.x = -0.06
+			# 몸은 기울이지 않고 걸레만 좌우로 민다 (기울이면 걸레가 바닥에 파고든다)
+			body.rotation.y = sin(t * 2.4) * 0.1
+			body.rotation.x = 0.0
+			body.rotation.z = 0.0
 			if p != null:
-				p.rotation.z = sin(t * 2.4) * 0.32
+				p.position = (p.get_meta("at") as Vector3) + Vector3(sin(t * 2.4) * 0.1, 0, cos(t * 4.8) * 0.015)
 		"stock":
 			body.position.y = absf(sin(t * 2.0)) * 0.07
 			body.rotation.x = -0.1 - absf(sin(t * 2.0)) * 0.08
@@ -1124,7 +1257,7 @@ func _work_anim(k: int, dt: float) -> void:
 		"fold":
 			body.rotation.x = -0.1 - absf(sin(t * 1.8)) * 0.14
 			if p != null:
-				p.position.y = 0.33 + absf(sin(t * 1.8)) * 0.04
+				p.position.y = (p.get_meta("at") as Vector3).y + absf(sin(t * 1.8)) * 0.04
 
 
 func _arrived(k: int) -> void:
@@ -1142,8 +1275,19 @@ func _arrived(k: int) -> void:
 				return
 			C.st = "stay"
 			C.wait = STAY
-			if float(C.until) <= _t:
+			if str(C.why) == "bell":
+				C.wait = 60.0
+				C.ctx = "bell"
+				C.ctx_t = _t + 90.0
+				_reply(k, _bubble(k, Chat.line("bell_here"), 7.0))
+				_bar_hint(k)
+			elif float(C.until) <= _t:
+				C.ctx = "ask"
+				C.ctx_t = _t + 40.0
 				say(k, "cr_here")
+				_bar_hint(k)
+		"evac":
+			_mustered(k)
 		"back":
 			if str(C.job) == "desk":
 				if _seat_busy(k):
@@ -1161,7 +1305,7 @@ func _arrived(k: int) -> void:
 		"gwalk", "gmove":
 			# 그새 내가 그 기계를 하고 있으면 다른 기계로
 			var me: Vector3 = (main.player as Node3D).global_position
-			if _guest_spot_ok(k) and Vector2(me.x - _mac_spot(C.mac).x, me.z - _mac_spot(C.mac).z).length() > 0.8:
+			if _guest_spot_ok(k) and Vector2(me.x - _g_at(k).x, me.z - _g_at(k).z).length() > 0.8:
 				_guest_play(k)
 			else:
 				_guest_move_on(k)
@@ -1192,6 +1336,9 @@ func _gate(k: int, dt: float, me: Vector3) -> void:
 				n.position = s0.lerp(s1, u)
 				(C.body as Node3D).position.y = absf(sin(u * 14.0)) * 0.05
 			if float(C.gt) > (1.3 if P.size() > 7 else minf(0.55, pass_t)):
+				if bool(C.guest) and str(C.get("st_was", "")) == "out":
+					_guest_gone(k)  # 2층 손님은 계단으로 내려가며 돌아간다
+					return
 				n.visible = false
 				(C.col as CollisionObject3D).collision_layer = 0
 				n.position = P[3]
@@ -1209,7 +1356,7 @@ func _gate(k: int, dt: float, me: Vector3) -> void:
 				(C.legs as Array).pop_front()
 				C.st = C.get("st_was", "go")
 				C.gp = -1
-				_relayer(k, fl.area_of(n.position) in ["super", "wc"])
+				_relayer(k, fl.area_of(n.position) in Floors.SU_IN)
 				_next(k)
 
 
@@ -1238,7 +1385,7 @@ func _doors(_dt: float) -> void:
 		var clear := true
 		for C in c:
 			var n: Node3D = C.n
-			if not n.visible or not (str(C.st) in ["go", "back", "walk", "aside", "gwalk", "gmove", "out"]):
+			if not n.visible or not (str(C.st) in ["go", "back", "walk", "aside", "gwalk", "gmove", "out", "evac"]):
 				continue
 			var dist := Vector2(n.position.x - mid.x, n.position.z - mid.z).length()
 			close = close or dist < 0.9
@@ -1385,48 +1532,53 @@ func say(k: int, key: String, j := -1) -> String:
 	return t
 
 
-func _bubble(k: int, t: String, sec := 4.5) -> void:
+func _bubble(k: int, t: String, sec := 4.5) -> String:
 	var bub: Label3D = c[k].bub
 	bub.text = t
 	bub.visible = true
 	bub.set_meta("left", sec)
+	return t
 
 
 func prompt(k: int) -> String:
 	if bool(c[k].guest):
 		return "%s · 말 걸기" % nm(k)
 	match str(c[k].st):
-		"stay":
-			return "%s · 이제 괜찮아요" % nm(k)
-		"go", "back", "gate":
+		"go", "back", "gate", "evac":
 			return nm(k)
 	return "%s · 말 걸기" % nm(k)
 
 
-## E로 말 걸기
+## E로 말 걸기: 한마디 하고 이야기 칸을 연다
 func talk(k: int) -> String:
 	var C: Dictionary = c[k]
+	var t := ""
 	if bool(C.guest):
-		if str(C.st) == "play":
-			return say(k, "g_play")
-		_bubble(k, "안녕하세요!", 2.5)
-		return "안녕하세요!"
-	match str(C.st):
-		"desk":
-			return say(k, "cr_work")
-		"work", "wait":
-			return say(k, _job_key(k))
-		"stay":
-			C.ok = true
-			C.until = 0.0
-			C.wait = minf(float(C.wait), 3.0)
-			return say(k, "cr_ok")
-	_bubble(k, "잠깐만요, 가는 중이에요.", 2.5)
-	return "잠깐만요, 가는 중이에요."
+		if str(C.st) == "play" and int(C.mac) >= 0:
+			t = say(k, "g_play")
+		elif str(C.st) == "play":
+			t = _bubble(k, Chat.pick("gl%d" % k, G_LOOK.get(str(C.spots[C.gs][6]), ["안녕하세요!"])), 3.5)
+		else:
+			t = _bubble(k, "안녕하세요!", 2.5)
+	else:
+		match str(C.st):
+			"desk":
+				t = say(k, "cr_work")
+			"work", "wait":
+				t = say(k, _job_key(k))
+			"stay":
+				t = say(k, "c_yes")
+			"muster", "evac":
+				t = _bubble(k, Chat.pick("drill", DRILL_SAY if str(C.st) == "evac" else DRILL_IN), 3.0)
+			_:
+				t = _bubble(k, "잠깐만요, 가는 중이에요.", 2.5)
+	open_bar(k)
+	_bar_line(nm(k), t)
+	return t
 
 
 func _job_key(k: int) -> String:
-	var j := str(c[k].job)
+	var j := tag_of(k)
 	if j == "desk":
 		return "cr_work"
 	return "c_job_wc" if j.begins_with("wc") else "c_job_" + j
@@ -1444,17 +1596,17 @@ func _rx(p: String) -> RegEx:
 func pick_in(text: String) -> int:
 	var s: String = Words.read(text)[0]
 	var raw := " " + text.to_lower() + " "
-	for k in CALL_ORDER:
+	for k in CALL.size():
 		if _rx(CALL[k]).search(s) != null or _rx(CALL[k]).search(raw) != null:
 			return k
-	for g in 3:
+	for g in GN:
 		if _rx(G_CALL[g]).search(s) != null or _rx(G_CALL[g]).search(raw) != null:
 			return G0 + g
 	if "손님" in s or "guest" in raw:
 		var me: Vector3 = (main.player as Node3D).global_position
 		var best := -1
 		var bd := 1e9
-		for g in 3:
+		for g in GN:
 			var n: Node3D = c[G0 + g].n
 			if n.visible and n.position.distance_to(me) < bd:
 				bd = n.position.distance_to(me)
@@ -1499,7 +1651,7 @@ func _nearest(me: Vector3, r: float, gain := 0.0) -> int:
 		if not n.visible or str(c[k].st) == "gone":
 			continue
 		var v := Vector3(n.position.x - me.x, 0, n.position.z - me.z)
-		if v.length() > r or absf(n.position.y - me.y) > 1.6:
+		if v.length() > r or absf(n.position.y - me.y) > 5.0:
 			continue
 		var score := v.length() - (0.8 * fwd.dot(v.normalized()) if v.length() > 0.01 else 0.0)
 		if bool(c[k].guest) and str(c[k].st) == "play":
@@ -1511,14 +1663,28 @@ func _nearest(me: Vector3, r: float, gain := 0.0) -> int:
 
 
 ## 채팅에 적은 말을 운영진 · 손님이 알아듣는다. 대답한 말 (아무도 대답하지 않으면 "").
-func hear(text: String) -> String:
+## force: 이야기 칸에서 이야기하고 있는 사람. 곁에 있으면 무슨 말이든 대답한다.
+func hear(text: String, force := -1) -> String:
 	text = text.strip_edges()
 	if text == "" or c.is_empty():
 		return ""
 	var me: Vector3 = (main.player as Node3D).global_position
+	var ch := Chat.kind(text)
+	var s: String = Words.read(text)[0]
+	if _rx("대피훈련|훈련시작|훈련끝|훈련그만").search(s) != null:
+		return _drill_word(s)
 	var what := intent(text)
+	# "비와?" "우와"처럼 오라는 말이 아닌 것
+	if what == "come" and not (ch in ["", "help", "yes", "ready"]) and _rx("이리와|일로와|이리오|와줘|와봐|와주|오세요").search(s) == null or ch in ["weather", "wow", "paper", "hurt", "stuck"] and what == "come":
+		what = ""
+	if what == "back" and ch in ["no", "mistake"] and not ("돌아" in s or "가봐" in s or "가도" in s):
+		what = ""
+	if ch in Chat.BAD:
+		what = ""
 	var k := pick_in(text)
 	var named := k >= 0
+	if force >= 0 and (k < 0 or not (what in ["come", "follow"])):
+		k = force
 	if k < 0:
 		k = _nearest(me, 4.5, 9.0 if "손님" in text else (2.0 if what == "move" else 0.0))
 	if k < 0:
@@ -1527,94 +1693,195 @@ func hear(text: String) -> String:
 		return ""
 	var C: Dictionary = c[k]
 	var n: Node3D = C.n
-	var far := n.position.distance_to(me) > 6.0 or not n.visible
+	var d := n.position.distance_to(me)
+	var far := d > 6.0 or not n.visible
+	var close := not far and (k == force or d < 3.2 or str(C.st) == "stay")
+	if _t - float(C.bad_t) > 90.0:
+		C.bad = 0
+	if str(C.st) == "stay":
+		C.wait = maxf(float(C.wait), STAY)
 	if bool(C.guest):
-		if not n.visible or far:
+		return _guest_hear(k, what, ch, named, far, text)
+	if ch in Chat.BAD:
+		if far and not named:
 			return ""
-		var gt := ""
-		match what:
-			"move":
-				gt = _guest_asked(k)
-			"hi":
-				gt = "안녕하세요!"
-				_bubble(k, gt)
-			"thx":
-				gt = "네, 별말씀을요."
-				_bubble(k, gt)
-			_:
-				if named or what != "":
-					if str(C.st) == "play":
-						gt = say(k, "g_play")
-					else:
-						gt = "네?"
-						_bubble(k, gt)
-		if gt != "":
-			_reply(k, gt)
-		return gt
+		C.bad = int(C.bad) + 1
+		C.bad_t = _t
+		return _reply(k, _bubble(k, Chat.refuse(ch, k, int(C.bad)), 5.0))
 	var t := ""
 	match what:
 		"move":
 			if far:
 				return ""
 			if str(C.st) in ["desk", "wait_seat"]:
-				t = "저는 자리에 앉아 있을게요."
-				_bubble(k, t)
+				t = _bubble(k, "저는 자리에 앉아 있을게요.")
 			elif aside(k):
 				t = say(k, "c_aside")
 			else:
-				t = "어디로 비켜 드릴까요? 자리가 좁네요."
-				_bubble(k, t)
+				t = _bubble(k, "어디로 비켜 드릴까요? 자리가 좁네요.")
 		"come", "follow":
 			if not far and str(C.st) in ["stay"] and what == "come":
 				t = say(k, "c_yes")
+			elif drill_t >= 0.0:
+				t = _bubble(k, "지금은 대피 훈련 중이에요. 같이 골목으로 나가요!")
 			elif str(C.st) == "gate":
-				t = "지금 계단이에요. 금방 갈게요."
-				_bubble(k, t)
+				t = _bubble(k, "지금 계단이에요. 금방 갈게요.")
 				get_tree().create_timer(3.0).timeout.connect(func() -> void:
 					if str(c[k].st) != "gate":
 						_call(k, (main.player as Node3D).global_position))
+			elif what == "follow":
+				follow_me(k)
+				t = say(k, "c_follow")
 			else:
-				if what == "follow":
-					follow_me(k)
-					t = say(k, "c_follow")
-				else:
-					_call(k, me)
-					t = say(k, "c_come")
+				_call(k, me)
+				t = say(k, "c_come")
 		"back":
 			if str(C.st) in ["stay", "go"] or float(C.until) > _t:
 				C.ok = true
 				t = say(k, "c_back")
 				go_back(k)
 			elif not far:
-				t = "네, 열심히 할게요!"
-				_bubble(k, t)
-		"hi", "good":
+				t = _bubble(k, "네, 열심히 할게요!")
+		"doing":
 			if far and not named:
 				return ""
-			t = say(k, "c_hi")
-		"thx":
-			t = say(k, "c_thx")
-		"sorry":
-			t = say(k, "c_sorry")
-		"doing":
 			if str(C.st) in ["desk", "work"]:
 				t = say(k, _job_key(k))
 			else:
-				t = "지금 %s." % _doing_sentence(k)
-				_bubble(k, t)
-		"who":
-			t = "저는 %s. %s에서 일해요." % [main._josa(nm(k), "이에요", "예요"), PLACE[C.job]]
-			_bubble(k, t)
+				t = _bubble(k, "지금 %s." % _doing_sentence(k))
 		_:
-			if not named:
-				return ""
-			t = say(k, "c_yes")
-	if t != "":
-		_reply(k, t)
-	return t
+			if close or named and not far:
+				t = _small_talk(k, ch, text, named)
+			elif named:
+				t = say(k, "c_yes")
+	return _reply(k, t) if t != "" else ""
+
+
+## 나누는 이야기. 조금 전에 물어본 것이 있으면 (ctx) 그 대답으로 알아듣는다.
+func _small_talk(k: int, ch: String, text: String, named: bool) -> String:
+	var C: Dictionary = c[k]
+	var ctx := str(C.ctx) if _t < float(C.ctx_t) else ""
+	C.ctx = ""
+	var me: Vector3 = (main.player as Node3D).global_position
+	var wf := Restroom.floor_at(me)
+	match ch:
+		"no", "mistake":
+			if ctx == "bell":
+				_bells_off(wf)
+				_leave_soon(k)
+				return _bubble(k, Chat.line("no_bell"))
+			if ctx in ["ask", "more"] and str(C.st) == "stay":
+				_leave_soon(k)
+				return _bubble(k, Chat.line("no_ask" if ctx == "ask" else "no_more"))
+			return _bubble(k, Chat.line("no_meal" if ctx == "meal" and ch == "no" else ch))
+		"yes":
+			_ctx(k, ctx if ctx in ["ask", "bell"] else "")
+			return _bubble(k, Chat.line("yes_" + ctx if Chat.has("yes_" + ctx) else "yes"))
+		"help", "hurt", "stuck":
+			_ctx(k, "more")
+			C.wait = maxf(float(C.wait), 60.0)
+			if ctx == "bell":
+				_bells_off(wf)
+			return _bubble(k, Chat.line("yes_bell" if ctx == "bell" and ch == "help" else ch), 6.0)
+		"paper":
+			if wf < 0:
+				return _bubble(k, Chat.line("paper_far"), 5.0)
+			fl.wc.refill(wf * 2)
+			fl.wc.refill(wf * 2 + 1)
+			if ctx == "bell":
+				_bells_off(wf)
+			_ctx(k, "more")
+			return _bubble(k, Chat.line("paper"))
+		"light":
+			return _bubble(k, Chat.line("light_do" if _lamp_word(Words.read(text)[0], me) else "light"), 5.0)
+		"hi":
+			return say(k, "c_hi")
+		"thx":
+			return say(k, "c_thx")
+		"sorry":
+			return say(k, "c_sorry")
+		"name":
+			return _bubble(k, "저는 %s. %s에서 일해요." % [main._josa(nm(k), "이에요", "예요"), HOME[C.job]])
+		"time":
+			var now := Time.get_time_dict_from_system()
+			return _bubble(k, "지금 %d시 %d분이에요." % [now.hour, now.minute])
+		"date":
+			var dt := Time.get_datetime_dict_from_system()
+			return _bubble(k, "오늘은 %d월 %d일 %s요일이에요." % [dt.month, dt.day, Floors.WEEK[dt.weekday]])
+		"weather":
+			return _bubble(k, "지금 골목 날씨는 %s." % main._josa(Wx.title(fl.weather), "이에요", "예요"))
+		"meal":
+			_ctx(k, "meal")
+		"ready":
+			_ctx(k, "ask")
+		"", "hmm":
+			if ch == "":
+				if named and text.length() < 8:
+					return say(k, "c_yes")
+				return _bubble(k, Chat.line("huh" if Chat.jamo(text) else ("q" if Chat.asks(text) else "aha")), 5.0)
+	return _bubble(k, Chat.line(ch if Chat.has(ch) else "aha"), 5.0)
+
+
+func _ctx(k: int, what: String) -> void:
+	c[k].ctx = what
+	c[k].ctx_t = _t + 60.0
+
+
+func _leave_soon(k: int) -> void:
+	c[k].ok = true
+	c[k].wait = minf(float(c[k].wait), 5.0)
+	if _bar_k == k:
+		close_bar()
+
+
+func _bells_off(f: int) -> void:
+	if f < 0:
+		return
+	for i in [f * 2, f * 2 + 1]:
+		fl.wc.bell_off(i)
+
+
+## "불 켜 줘 · 꺼 줘": 지금 있는 곳의 전등
+func _lamp_word(s: String, me: Vector3) -> bool:
+	var off := _rx("꺼|끄|소등").search(s) != null
+	var id := str(main.lamp_here(me))
+	if id == "":
+		return false
+	main.lamp_set(id, not off)
+	return true
+
+
+func _guest_hear(k: int, what: String, ch: String, named: bool, far: bool, text: String) -> String:
+	var C: Dictionary = c[k]
+	if far or not (C.n as Node3D).visible:
+		return ""
+	if ch in Chat.BAD:
+		C.bad = int(C.bad) + 1
+		C.bad_t = _t
+		return _reply(k, _bubble(k, "그런 말 하면 상황실에 이를 거예요." if ch != "care" else Chat.line("care"), 5.0))
+	if what == "move":
+		var t := _guest_asked(k)
+		return _reply(k, t) if t != "" else ""
+	if what == "doing" or ch == "what":
+		if str(C.st) == "play" and int(C.mac) >= 0:
+			return _reply(k, say(k, "g_play"))
+		return _reply(k, _bubble(k, "구경하고 있어요. 볼 게 많네요."))
+	if ch == "thx":
+		return _reply(k, _bubble(k, "네, 별말씀을요."))
+	if ch in ["name", "staff", "off", "age", "home", "secret", "busy"]:
+		return _reply(k, _bubble(k, "저는 그냥 놀러 온 손님이에요."))
+	if ch == "hi":
+		return _reply(k, _bubble(k, "안녕하세요!"))
+	if ch != "" and Chat.has(ch) and not (ch in ["paper", "light", "help", "ac", "guest", "fly", "robot", "mic", "meal"]):
+		return _reply(k, _bubble(k, Chat.line(ch), 5.0))
+	if named or what != "" or _bar_k == k or ch != "":
+		return _reply(k, _bubble(k, "그런 건 운영진에게 물어보세요." if Chat.asks(text) or ch in ["help", "paper", "light", "ac"] else "아, 그렇구나."))
+	return ""
 
 
 func _doing_sentence(k: int) -> String:
+	if _bar_k == k and _bar != null and _bar.visible and str(c[k].st) in ["stay", "wait", "aside"]:
+		return "이야기 나누고 있어요"
 	match str(c[k].st):
 		"go":
 			return "가는 중이에요"
@@ -1622,16 +1889,24 @@ func _doing_sentence(k: int) -> String:
 			return "옆에 있어요"
 		"aside", "wait":
 			return "잠깐 비켜 서 있어요"
+		"evac", "muster":
+			return "대피 훈련을 하고 있어요"
 	return "걷는 중이에요"
 
 
 ## 대답을 채팅 기록에 (혼자일 때는 화면 아래 알림으로)
-func _reply(k: int, t: String) -> void:
+func _reply(k: int, t: String) -> String:
+	if t == "":
+		return t
+	if _bar != null and _bar.visible and _bar_k >= 0:
+		_bar_line(nm(k), t)
+		return t
 	var tg: Variant = main.get("together")
 	if tg != null and (tg as Together).in_room():
 		(tg as Together)._log_line(nm(k), t, false)
 	else:
 		main.hud.toast_msg("%s: %s" % [nm(k), t], 3.5)
+	return t
 
 
 ## 상황실 화면 · 무전에서 보는 명단: [[번호, 이름, 있는 곳, 하는 일]]
@@ -1648,56 +1923,151 @@ func typing() -> bool:
 	return _bar != null and _bar.visible and _bar_edit != null and _bar_edit.focused()
 
 
-func open_bar() -> void:
+## k: 이야기하는 사람 (E로 말을 걸면). -1이면 가까운 사람에게 한마디만 하는 칸.
+func open_bar(k := -1) -> void:
 	if _bar == null:
-		_bar = PanelContainer.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.08, 0.08, 0.1, 0.88)
-		sb.set_corner_radius_all(6)
-		sb.content_margin_left = 12
-		sb.content_margin_right = 12
-		sb.content_margin_top = 8
-		sb.content_margin_bottom = 8
-		_bar.add_theme_stylebox_override("panel", sb)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		_bar.add_child(row)
-		var l := Label.new()
-		l.text = "말하기"
-		l.add_theme_font_override("font", Mk.ui_b)
-		l.add_theme_font_size_override("font_size", 22)
-		l.add_theme_color_override("font_color", Color("#f2efe6"))
-		row.add_child(l)
-		_bar_edit = HanEdit.new(Save.mobile())
-		_bar_edit.max_length = 60
-		_bar_edit.placeholder_text = "가까운 운영진에게 말하기" if Save.mobile() else "가까운 운영진에게 말하기 · Enter 보내기 · Esc 닫기"
-		_bar_edit.custom_minimum_size = Vector2(560, 52)
-		_bar_edit.style(Mk.ui, 22, Color("#1b242c"), Color("#8b897f"))
-		_bar_edit.text_submitted.connect(_bar_send)
-		row.add_child(_bar_edit)
-		_bar.anchor_left = 0.5
-		_bar.anchor_right = 0.5
-		_bar.anchor_top = 1.0
-		_bar.anchor_bottom = 1.0
-		_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_bar.offset_bottom = -150
-		if Save.mobile():
-			# 휴대폰은 자판이 아래를 덮으니 위쪽에
-			_bar.anchor_top = 0.0
-			_bar.anchor_bottom = 0.0
-			_bar.grow_vertical = Control.GROW_DIRECTION_END
-			_bar.offset_bottom = 0
-			_bar.offset_top = 96
-		main.hud.add_child(_bar)
+		_make_bar()
+	if k != _bar_k or k < 0:
+		for ch in _bar_log.get_children():
+			ch.queue_free()
+	_bar_k = k
+	_bar_text = ""
+	_bar_title.text = nm(k) if k >= 0 else ""
+	_bar_head.visible = k >= 0
+	_bar_log.visible = k >= 0
+	_bar_opts.visible = k >= 0
+	_bar_foot.visible = not Save.mobile()
+	_bar_foot.text = "↑↓ 고르기 · Enter 보내기 · Esc 닫기" if k >= 0 else "Enter 보내기 · Esc 닫기"
+	_bar_edit.placeholder_text = "하고 싶은 말" if k >= 0 else "가까운 사람에게 말하기"
+	if k >= 0:
+		_bar_choices()
 	_bar.visible = true
-	_bar_edit.focus()
+	_bar.reset_size()
+	if not Save.mobile() or k < 0:
+		_bar_edit.focus()
+
+
+func _make_bar() -> void:
+	_bar = TalkUI.card()
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	col.custom_minimum_size = Vector2(TalkUI.W, 0)
+	_bar.add_child(col)
+	_bar_head = HBoxContainer.new()
+	col.add_child(_bar_head)
+	_bar_title = TalkUI.text("", 22, TalkUI.INK, true)
+	_bar_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bar_head.add_child(_bar_title)
+	if Save.mobile():
+		var x := TalkUI.button("닫기")
+		x.pressed.connect(close_bar)
+		_bar_head.add_child(x)
+	_bar_log = VBoxContainer.new()
+	_bar_log.add_theme_constant_override("separation", 6)
+	col.add_child(_bar_log)
+	_bar_opts = HFlowContainer.new()
+	_bar_opts.add_theme_constant_override("h_separation", 7)
+	_bar_opts.add_theme_constant_override("v_separation", 7)
+	col.add_child(_bar_opts)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	_bar_edit = HanEdit.new(Save.mobile())
+	_bar_edit.max_length = 60
+	_bar_edit.custom_minimum_size = Vector2(0, 50)
+	_bar_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bar_edit.bg = Color.WHITE
+	_bar_edit.edge = TalkUI.LINE
+	_bar_edit.edge_on = TalkUI.INK
+	_bar_edit.style(Mk.ui, 21, TalkUI.INK, TalkUI.MUTED)
+	_bar_edit.text_submitted.connect(_bar_send)
+	row.add_child(_bar_edit)
+	if Save.mobile():
+		var go := TalkUI.button("보내기", true, 20)
+		go.pressed.connect(_bar_send)
+		row.add_child(go)
+	_bar_foot = TalkUI.text("", 16, TalkUI.MUTED)
+	_bar_foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	col.add_child(_bar_foot)
+	_bar.anchor_left = 0.5
+	_bar.anchor_right = 0.5
+	_bar.anchor_top = 1.0
+	_bar.anchor_bottom = 1.0
+	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_bar.offset_bottom = -110
+	if Save.mobile():
+		# 휴대폰은 자판이 아래를 덮으니 위쪽에
+		_bar.anchor_top = 0.0
+		_bar.anchor_bottom = 0.0
+		_bar.grow_vertical = Control.GROW_DIRECTION_END
+		_bar.offset_bottom = 0
+		_bar.offset_top = 96
+	main.hud.add_child(_bar)
+
+
+## 바로 할 수 있는 말들
+func _bar_choices() -> void:
+	for ch in _bar_opts.get_children():
+		ch.queue_free()
+	_bar_sel = -1
+	_bar_list = ["안녕하세요", "따라와 주세요", "비켜 주세요", "도와주세요", "이제 괜찮아요"]
+	if bool(c[_bar_k].guest):
+		_bar_list = ["안녕하세요", "비켜 주세요", "뭐 하고 계세요?", "안녕히 가세요"]
+	elif str(c[_bar_k].ctx) == "bell":
+		_bar_list = ["괜찮아요, 잘못 눌렀어요", "도와주세요", "휴지가 없어요", "몸이 안 좋아요"]
+	for i in _bar_list.size():
+		var b := TalkUI.button(_bar_list[i])
+		b.pressed.connect(_bar_pick.bind(i))
+		_bar_opts.add_child(b)
+
+
+func _bar_pick(i: int) -> void:
+	_bar_say(str(_bar_list[i]))
+
+
+func _bar_mark() -> void:
+	var bs := _bar_opts.get_children().filter(func(b: Node) -> bool: return not b.is_queued_for_deletion())
+	for i in bs.size():
+		TalkUI.paint(bs[i], false, i == _bar_sel)
+
+
+## 이야기한 말 (마지막 다섯 줄)
+func _bar_line(who: String, t: String) -> void:
+	if _bar_log == null or t == "":
+		return
+	_bar_log.add_child(TalkUI.bubble(t, who == "나"))
+	while _bar_log.get_child_count() > 5:
+		var o := _bar_log.get_child(0)
+		_bar_log.remove_child(o)
+		o.queue_free()
+	_bar.reset_size.call_deferred()
+
+
+## 온 사람에게 말을 걸 수 있다고 알려 준다
+func _bar_hint(k: int) -> void:
+	if _bar == null or not _bar.visible:
+		main.hud.toast_msg("%s: %s\n%s" % [nm(k), (c[k].bub as Label3D).text, "다가가서 말을 걸어 보세요" if Save.mobile() else "다가가서 E를 누르면 이야기할 수 있어요"], 5.0)
+
+
+## 이야기하던 사람이 멀어지거나 사라지면 칸을 닫는다
+func _bar_watch(me: Vector3) -> void:
+	if not Save.mobile():
+		# 말이 늘면 위로 자란다 (아래의 조작법 줄을 덮지 않게)
+		var h := _bar.get_combined_minimum_size().y
+		if absf(_bar.offset_top + 110.0 + h) > 0.5:
+			_bar.offset_top = -110.0 - h
+			_bar.offset_bottom = -110.0
+	var n: Node3D = c[_bar_k].n
+	if not n.visible or Vector2(n.position.x - me.x, n.position.z - me.z).length() > 7.0 or main.mode != "walk" or main.hud.menu_open():
+		close_bar()
 
 
 func close_bar() -> void:
 	if _bar == null:
 		return
 	_bar.visible = false
+	_bar_k = -1
 	_bar_edit.unfocus()
 
 
@@ -1705,6 +2075,15 @@ func _bar_send(_s := "") -> void:
 	_bar_edit.finish()
 	var s := _bar_edit.text.strip_edges().left(60)
 	_bar_edit.text = ""
+	if _bar_k >= 0:
+		if s == "" and _bar_sel >= 0:
+			s = str(_bar_list[_bar_sel])
+		if s == "":
+			close_bar()
+			return
+		_bar_say(s)
+		_bar_edit.focus()
+		return
 	close_bar()
 	if s == "":
 		return
@@ -1712,9 +2091,30 @@ func _bar_send(_s := "") -> void:
 	get_tree().create_timer(0.6).timeout.connect(hear.bind(s))
 
 
+func _bar_say(s: String) -> void:
+	var k := _bar_k
+	if k < 0:
+		return
+	_bar_sel = -1
+	_bar_mark()
+	_bar_line("나", s)
+	get_tree().create_timer(0.5).timeout.connect(func() -> void:
+		hear(s, k)
+		if _bar_k == k and _bar.visible:
+			_bar_choices())
+
+
 func _input(e: InputEvent) -> void:
-	if _bar != null and _bar.visible and e is InputEventKey and e.pressed and (e as InputEventKey).physical_keycode == KEY_ESCAPE:
+	if _bar == null or not _bar.visible or not (e is InputEventKey) or not e.pressed:
+		return
+	var kc := (e as InputEventKey).physical_keycode
+	if kc == KEY_ESCAPE:
 		close_bar()
+		get_viewport().set_input_as_handled()
+	elif _bar_k >= 0 and kc in [KEY_UP, KEY_DOWN]:
+		_bar_sel = posmod(_bar_sel + (1 if kc == KEY_DOWN else -1), _bar_list.size()) if _bar_sel >= 0 else (0 if kc == KEY_DOWN else _bar_list.size() - 1)
+		_bar_mark()
+		Sfx.play("tick", -8.0)
 		get_viewport().set_input_as_handled()
 
 
@@ -1749,23 +2149,113 @@ func set_ban(g: int, on: bool) -> void:
 
 
 func _guest_roll(dt: float) -> void:
+	if main.testing and not g_test or main.mode == "intro" or drill_t >= 0.0:
+		return
+	# 2층: 늘 두세 명. 한 사람이 돌아가면 조금 뒤에 다음 사람이 올라온다.
+	_g2_t -= dt
+	if _g2_t <= 0.0:
+		_g2_t = randf_range(12.0, 30.0)
+		if _uses.is_empty():
+			return
+		var n2 := 0
+		for g in range(G1N, GN):
+			if not (str(c[G0 + g].st) in ["gone", "out"]):
+				n2 += 1
+		if n2 < _g2_want:
+			guest2_come()
+		elif n2 == _g2_want and randf() < 0.1:
+			_g2_want = 2 if _g2_want == 3 else 3
 	_g_t += dt
 	if _g_t < 60.0:
 		return
 	_g_t = 0.0
-	if main.testing or main.mode == "intro":
-		return
-	for g in 3:
+	for g in G1N:
 		if str(c[G0 + g].st) != "gone":
 			return
 	if randf() < G_CHANCE:
-		guest_come(-1)
+		# 한 명에서 세 명까지, 조금씩 사이를 두고
+		var n1 := 1 + randi() % G1N
+		for j in n1:
+			get_tree().create_timer(0.2 + j * randf_range(2.5, 5.0)).timeout.connect(func() -> void:
+				if drill_t < 0.0:
+					guest_come(-1))
 
 
-## 손님이 온다 (g: 0 코알라, 1 다람쥐, 2 고슴도치, -1 아무나). 온 손님 번호, 못 오면 -1.
+var g_test := false
+
+
+## 2층 손님이 계단으로 올라온다 (now: 이미 와서 놀고 있는 것으로)
+func guest2_come(now := false) -> int:
+	var free: Array = []
+	for g in range(G1N, GN):
+		if not banned(g) and str(c[G0 + g].st) == "gone":
+			free.append(G0 + g)
+	if free.is_empty():
+		return -1
+	var k: int = free[randi() % free.size()]
+	var C: Dictionary = c[k]
+	if not _g2_pick(k):
+		return -1
+	var n: Node3D = C.n
+	C.asked = 0
+	C.task = -1
+	n.visible = true
+	(C.col as CollisionObject3D).collision_layer = 64
+	(C.use as CollisionObject3D).collision_layer = 16
+	_relayer(k, false)
+	if now:
+		n.position = _g_at(k)
+		_guest_play(k)
+	else:
+		n.position = PORT[3][3]
+		C.st = "gwalk"
+		_route(k, _g_at(k))
+	return k
+
+
+## 2층에서 갈 곳을 고른다: 뽑기 기계 (mac)나 구경할 곳 (gs)
+func _g2_pick(k: int) -> bool:
+	var C: Dictionary = c[k]
+	var me: Vector3 = (main.player as Node3D).global_position
+	var cand: Array = []
+	for i in (C.spots as Array).size():
+		var p: Vector3 = C.spots[i][0]
+		if i != int(C.gs) and not _taken(p, k) and Vector2(p.x - me.x, p.z - me.z).length() > 1.3 and not _g_used(k, i, -1):
+			cand.append([-1, i])
+	var ms: Array = main.get("machines")
+	for i in ms.size():
+		if fl.area_of((ms[i] as Node3D).global_position) != "f2" or (ms[i] as Machine).off or int(C.mac) == i or main.mode == "machine" and main.machine == ms[i] or _g_used(k, -1, i):
+			continue
+		var p2 := _mac_spot(i)
+		if Vector2(p2.x - me.x, p2.z - me.z).length() > 1.3:
+			for j in 3:
+				cand.append([i, -1])
+	if cand.is_empty():
+		return false
+	var e: Array = cand[randi() % cand.size()]
+	C.mac = e[0]
+	C.gs = e[1]
+	return true
+
+
+func _g_used(k: int, gs: int, mac: int) -> bool:
+	for g in range(G1N, GN):
+		var C: Dictionary = c[G0 + g]
+		if G0 + g != k and str(C.st) != "gone" and (gs >= 0 and int(C.gs) == gs or mac >= 0 and int(C.mac) == mac):
+			return true
+	return false
+
+
+## 손님이 놀 자리
+func _g_at(k: int) -> Vector3:
+	var C: Dictionary = c[k]
+	return C.spots[C.gs][0] if int(C.gs) >= 0 else _mac_spot(C.mac)
+
+
+## 1층에 손님이 온다 (g: 0 코알라, 1 다람쥐, 2 고슴도치, -1 아무나). 온 손님 번호, 못 오면 -1.
 func guest_come(g := -1) -> int:
 	var free: Array = []
-	for i in 3:
+	for i in G1N:
 		if not banned(i) and str(c[G0 + i].st) == "gone":
 			free.append(i)
 	if free.is_empty():
@@ -1811,7 +2301,7 @@ func _free_machine(except: int) -> int:
 	var me: Vector3 = (main.player as Node3D).global_position
 	var cand: Array = []
 	for i in _machines():
-		if i == except:
+		if i == except or (main.machines[i] as Machine).off:
 			continue
 		if main.mode == "machine" and main.machine == main.machines[i]:
 			continue
@@ -1819,7 +2309,7 @@ func _free_machine(except: int) -> int:
 		if Vector2(p.x - me.x, p.z - me.z).length() < 1.3:
 			continue
 		var used := false
-		for g in 3:
+		for g in GN:
 			var C: Dictionary = c[G0 + g]
 			if str(C.st) != "gone" and int(C.mac) == i:
 				used = true
@@ -1830,24 +2320,34 @@ func _free_machine(except: int) -> int:
 
 ## 이 기계 앞에서 손님이 뽑기를 하고 있는지
 func guest_at(i: int) -> int:
-	for g in 3:
+	for g in GN:
 		var C: Dictionary = c[G0 + g]
 		if int(C.mac) == i and (str(C.st) == "play" or str(C.st) in ["wait", "aside"] and str(C.prev) == "play"):
 			return G0 + g
 	return -1
 
 
+## 하던 기계가 중지되면 다른 기계로 간다
+func machine_stopped(i: int) -> void:
+	for g in GN:
+		var C: Dictionary = c[G0 + g]
+		if int(C.mac) == i and str(C.st) in ["play", "gwalk", "gmove", "wait", "aside"]:
+			_guest_move_on(G0 + g)
+
+
 ## 지금 와 있는 손님: [[번호, 이름, 기계 번호, 하는 일]]
 func guests_now() -> Array:
 	var out: Array = []
-	for g in 3:
+	for g in GN:
 		var C: Dictionary = c[G0 + g]
 		if str(C.st) == "gone":
 			continue
 		var no := 0
 		if int(C.mac) >= 0:
 			no = int((main.machines[C.mac] as Machine).th.no)
-		var what: String = {"gwalk": "들어오는 중", "gmove": "자리 옮기는 중", "play": "뽑기 하는 중", "out": "나가는 중"}.get(str(C.st), "서 있음")
+		var what: String = {"gwalk": "들어오는 중", "gmove": "자리 옮기는 중", "play": "뽑기 하는 중", "out": "나가는 중", "evac": "대피하는 중", "muster": "대피해 있음"}.get(str(C.st), "서 있음")
+		if str(C.st) == "play" and int(C.gs) >= 0:
+			what = {"punch": "펀치 기계 앞", "rhythm": "리듬 게임 앞", "booth": "사진 부스 앞", "prize": "상품 진열장 앞", "figures": "피규어 장 앞", "cap:1": "캡슐 뽑기 앞", "vend": "자판기 앞", "ltdshelf": "한정 인형 진열장 앞"}.get(str(C.spots[C.gs][6]), "2층 구경 중")
 		out.append([G0 + g, nm(G0 + g), no, what])
 	return out
 
@@ -1856,14 +2356,23 @@ func _guest_play(k: int) -> void:
 	var C: Dictionary = c[k]
 	C.st = "play"
 	C.prev = ""
-	C.wait = randf_range(150.0, 300.0)
+	C.said_t = _t
+	if int(C.gs) >= 0:
+		# 2층에서 구경하는 자리
+		C.wait = randf_range(25.0, 70.0)
+		var look: Vector3 = C.spots[C.gs][1]
+		var at: Vector3 = C.spots[C.gs][0]
+		C.yaw = atan2(at.x - look.x, at.z - look.z)
+		return
+	C.wait = randf_range(150.0, 300.0) if k < G0 + G1N else randf_range(50.0, 130.0)
 	var m: Node3D = main.machines[C.mac]
 	C.yaw = m.global_rotation.y
-	C.said_t = _t
 
 
 func _guest_spot_ok(k: int) -> bool:
 	var C: Dictionary = c[k]
+	if int(C.gs) >= 0:
+		return true
 	return int(C.mac) >= 0 and not (main.mode == "machine" and main.machine == main.machines[C.mac])
 
 
@@ -1879,9 +2388,17 @@ func _play_anim(k: int, dt: float, me: Vector3) -> void:
 	body.rotation.z = sin(t * 1.3) * 0.04
 	if n.position.distance_to(me) < 4.0 and _t - float(C.said_t) > 45.0:
 		C.said_t = _t
-		say(k, "g_play")
+		if int(C.gs) >= 0:
+			_bubble(k, Chat.pick("gl%d" % k, G_LOOK.get(str(C.spots[C.gs][6]), ["여기 좋다."])), 3.5)
+		else:
+			say(k, "g_play")
 	C.wait = float(C.wait) - dt * fast
 	if float(C.wait) <= 0.0:
+		# 2층 손님은 다른 자리로 옮겨 다니다가 가끔 돌아간다
+		if k >= G0 + G1N and randf() < 0.82 and _g2_pick(k):
+			C.st = "gmove"
+			_route(k, _g_at(k))
+			return
 		if n.position.distance_to(me) < 6.0:
 			say(k, "g_bye")
 		_guest_leave(k)
@@ -1915,6 +2432,13 @@ func _guest_asked(k: int) -> String:
 ## 비켜 준 손님은 다른 기계로 가거나 (없으면) 나간다
 func _guest_move_on(k: int) -> void:
 	var C: Dictionary = c[k]
+	if k >= G0 + G1N:
+		if _g2_pick(k):
+			C.st = "gmove"
+			_route(k, _g_at(k))
+		else:
+			_guest_leave(k)
+		return
 	var j := _free_machine(int(C.mac))
 	if j < 0 or randf() < 0.35:
 		_guest_leave(k)
@@ -1929,7 +2453,14 @@ func _guest_leave(k: int) -> void:
 	C.st = "out"
 	C.prev = "out"
 	C.mac = -1
+	C.gs = -1
 	var n: Node3D = C.n
+	if region_of(n.position) == "f2":
+		# 계단으로 내려간다 (내려가는 길에 사라진다: _gate)
+		C.goal = PORT[2][3]
+		C.legs = [2]
+		_next(k)
+		return
 	_route(k, Vector3(16.5 if n.position.x > 0 else -15.0, 0, 6.6))
 
 
@@ -1938,17 +2469,18 @@ func _guest_gone(k: int) -> void:
 	C.st = "gone"
 	C.prev = ""
 	C.mac = -1
+	C.gs = -1
 	var n: Node3D = C.n
 	n.visible = false
 	(C.col as CollisionObject3D).collision_layer = 0
 	(C.use as CollisionObject3D).collision_layer = 0
 
 
-## 상황실에서 사람을 보낸다: 매장 고양이, 순찰 호랑이, 상황실 곰 · 토끼 순서로 갈 수 있는 사람이.
+## 상황실에서 사람을 보낸다: 그 층을 맡은 사람, 다른 층, 상황실 곰 · 토끼 순서로 갈 수 있는 사람이.
 func guest_send_staff(k: int) -> int:
 	if k < G0 or str(c[k].st) == "gone" or str(c[k].st) == "out":
 		return -1
-	for s in [3, 15, 0, 1, 4]:
+	for s in ([4, 3, 0, 1] if region_of((c[k].n as Node3D).position) == "f2" else [3, 0, 1, 4]):
 		if _free(s) and not (str(c[s].st) in ["go", "stay"]):
 			var gp: Vector3 = (c[k].n as Node3D).position
 			var side := (c[k].n as Node3D).global_basis.x * 0.75
@@ -1986,9 +2518,9 @@ func guest_warn() -> void:
 		_pa.volume_db = Comms.sfx_db() - 2.0
 		_pa.play()
 	main.hud.toast_msg("[방송] 뽑기 기계 앞의 손님께서는 기다리는 분께 양보해 주세요.", 4.0)
-	for g in 3:
+	for g in GN:
 		var k := G0 + g
-		if str(c[k].st) != "play":
+		if str(c[k].st) != "play" or int(c[k].mac) < 0:
 			continue
 		get_tree().create_timer(3.5 + g * 0.6).timeout.connect(func() -> void:
 			if str(c[k].st) != "play":
@@ -2006,3 +2538,112 @@ func guest_out(k: int) -> void:
 		return
 	say(k, "g_out")
 	_guest_leave(k)
+
+
+# --- 대피 훈련 (1.19.0) ---------------------------------------------------------------------
+
+## 상황실의 '대피 훈련' 방송, 운영 컴퓨터 · 태블릿의 단추, "대피 훈련 시작"이라는 말로 시작한다.
+## 모든 문이 열리고 운영진과 손님이 골목으로 나와 줄을 선다. 끝내면 제자리로 돌아간다.
+func drill_start() -> void:
+	if drill_t >= 0.0 or fl.eps.alarm_btn:
+		return
+	drill_t = _t
+	_drill_in = false
+	_drill_me = region_of((main.player as Node3D).global_position) == "st"
+	_drill_end = 0.0
+	fl.fire_doors(true)
+	main.hud.toast_msg("대피 훈련을 시작해요. 골목으로 나가 보세요", 5.0)
+	for k in c.size():
+		get_tree().create_timer(randf_range(0.6, 3.2)).timeout.connect(_evacuate.bind(k))
+
+
+func _evacuate(k: int) -> void:
+	var C: Dictionary = c[k]
+	if drill_t < 0.0 or str(C.st) in ["gone", "evac", "muster"]:
+		return
+	if str(C.st) in ["gate", "wait_seat"] or bool(C.guest) and str(C.st) == "out":
+		# 계단을 지나고 나서 다시
+		if str(C.st) != "out":
+			get_tree().create_timer(1.0).timeout.connect(_evacuate.bind(k))
+		return
+	if str(C.st) == "desk":
+		_stand(k)
+	_props_off(k)
+	C.me = false
+	C.until = 0.0
+	C.task = -1
+	C.why = ""
+	C.ctx = ""
+	C.prev = ""
+	C.st = "evac"
+	if randf() < 0.5:
+		_bubble(k, Chat.pick("drill_go", DRILL_SAY), 3.5)
+	_route(k, MUSTER + Vector3((k % 8) * 0.95, 0, floori(k / 8.0) * 0.9))
+
+
+func _mustered(k: int) -> void:
+	c[k].st = "muster"
+	if randf() < 0.6:
+		_bubble(k, Chat.pick("drill_in", DRILL_IN), 3.0)
+
+
+func _drill_tick(me: Vector3) -> void:
+	if drill_t < 0.0:
+		return
+	var sec := _t - drill_t
+	if not _drill_me and region_of(me) == "st":
+		_drill_me = true
+		Sfx.play("coin", -4.0, 1.2)
+		main.hud.toast_msg("대피 완료! 골목까지 %d초 걸렸어요" % roundi(sec), 5.0)
+	if not _drill_in and sec > 5.0:
+		var n := 0
+		for C in c:
+			if str(C.st) in ["evac", "gate", "go", "walk", "back"]:
+				return
+			if str(C.st) == "muster":
+				n += 1
+		_drill_in = true
+		_drill_end = _t + 45.0
+		main.hud.toast_msg("모두 골목으로 대피했어요 (%d명, %d초). 훈련은 곧 끝나요" % [n, roundi(sec)], 5.0)
+		fl.ctrl._log_add("대피 훈련 · 모두 대피 %d명 %d초" % [n, roundi(sec)])
+	if _drill_in and _t > _drill_end or sec > 240.0:
+		drill_stop()
+
+
+func drill_stop() -> void:
+	if drill_t < 0.0:
+		return
+	drill_t = -1.0
+	if not fl.eps.alarm_btn:
+		fl.fire_doors(false)
+	main.hud.toast_msg("대피 훈련이 끝났어요. 모두 제자리로 돌아가요", 4.5)
+	for k in c.size():
+		var C: Dictionary = c[k]
+		if not (str(C.st) in ["muster", "evac"]):
+			continue
+		get_tree().create_timer(randf_range(0.3, 4.0)).timeout.connect(func() -> void:
+			if drill_t >= 0.0 or not (str(c[k].st) in ["muster", "evac"]):
+				return
+			if not bool(c[k].guest):
+				go_back(k)
+			elif k < G0 + G1N and int(c[k].mac) >= 0 and not (main.machines[c[k].mac] as Machine).off:
+				c[k].st = "gmove"
+				_route(k, _mac_spot(c[k].mac))
+			elif k >= G0 + G1N and _g2_pick(k):
+				c[k].st = "gmove"
+				_route(k, _g_at(k))
+			else:
+				_guest_leave(k))
+
+
+## "대피 훈련 시작 · 끝"이라고 말하거나 적었을 때
+func _drill_word(s: String) -> String:
+	if _rx("끝|그만|종료|중지|멈춰|취소").search(s) != null:
+		if drill_t < 0.0:
+			return ""
+		main.comms.drill(false)
+		return "네, 훈련을 끝낼게요."
+	if drill_t >= 0.0:
+		return ""
+	main.comms.drill(true)
+	return "네, 대피 훈련을 시작할게요."

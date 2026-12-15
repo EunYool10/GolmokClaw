@@ -21,6 +21,20 @@ static var ui_b: Font
 ## Debug (autotest --ovl): every merged part's world box, so overlaps can be listed.
 static var recording := OS.is_debug_build() and OS.get_cmdline_user_args().has("--ovl")
 static var rec: Array = []
+## 겹친 면 찾기 (tools): 만든 곳을 부품마다 적어 두고, 합치지 않는다
+static var tracing := OS.is_debug_build() and OS.get_cmdline_user_args().has("--trace")
+
+
+static func _src() -> String:
+	var out: Array = []
+	for bt in Engine.capture_script_backtraces(false):
+		for k in bt.get_frame_count():
+			var f := bt.get_frame_file(k).get_file()
+			if f != "mk.gd":
+				out.append("%s:%d" % [f, bt.get_frame_line(k)])
+				if out.size() >= 3:
+					return "<".join(out)
+	return "<".join(out)
 
 
 static func load_fonts() -> void:
@@ -148,13 +162,19 @@ static func part(parent: Node3D, mesh: Mesh, pos: Vector3, m: Material, rot := V
 	mi.rotation_degrees = rot
 	mi.scale = scl
 	parent.add_child(mi)
+	if tracing:
+		mi.set_meta("src", _src())
 	return mi
 
 
 ## Boxes get chamfered edges (so their outline catches the light); very thin parts and
 ## UV-textured ones stay plain.
 static func box(parent: Node3D, size: Vector3, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
-	var bv := bevel_of(minf(size.x, minf(size.y, size.z)))
+	var thin := minf(size.x, minf(size.y, size.z))
+	var bv := bevel_of(thin)
+	# 벽 조각 (8–20 cm 두께의 넓은 판)은 모서리를 깎지 않는다: 문 위아래로 이어 붙인 자리에 줄이 보였다 (1.19.0)
+	if thin >= 0.08 and thin <= 0.2 and size.y >= 0.5 and size.x * size.y * size.z / thin >= 0.55 and maxf(size.x, size.z) > 0.0 and minf(size.x, size.z) == thin:
+		bv = 0.0
 	var sm := m as StandardMaterial3D
 	var mi: MeshInstance3D
 	if bv > 0.0 and (sm == null or sm.albedo_texture == null or sm.uv1_triplanar):
@@ -570,6 +590,10 @@ static func merge(root: Node3D) -> MeshInstance3D:
 	var mats := {}
 	var kids: Array = []
 	_collect(root, Transform3D.IDENTITY, kids)
+	if tracing:
+		var none := MeshInstance3D.new()
+		root.add_child(none)
+		return none
 	for k in kids:
 		var mi: MeshInstance3D = k[0]
 		var xf: Transform3D = k[1]

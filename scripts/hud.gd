@@ -59,6 +59,7 @@ var viewer: PlushViewer
 var paper: Paper
 var gear: Gear
 var pads: Pads
+var tablet: Tablet  # 운영진 태블릿 (1.19.0)
 var photos: Photos
 var sheet: MenuSheet  # 먹을거리 고르는 화면 (1.14.4)
 var treat_all := false  # 먹을거리 메뉴: 켜면 방 사람 모두에게 하나씩 (한턱 쏘기)
@@ -79,7 +80,7 @@ const TITLES := {"voice": "마이크 · 스피커", "start": "시작하기", "to
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
 	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "간식 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
 	"su_snack": "골목 슈퍼 · 과자 진열대", "su_fridge": "골목 슈퍼 · 음료 냉장고", "su_case": "골목 슈퍼 · 삼각김밥 칸",
-	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기", "tel": "내선 전화", "wxctl": "날씨 제어기", "hvac": "냉난방 · 환기", "ops": "운영 컴퓨터"}
+	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기", "tel": "내선 전화", "wxctl": "날씨 제어기", "hvac": "냉난방 · 환기", "ops": "운영 컴퓨터", "tablet": "운영진 태블릿"}
 const FOOD_PAGES := ["cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]
 var _blink := 0.0
 var _keys_sig := ""
@@ -546,6 +547,9 @@ func _build_menu() -> void:
 	pads = Pads.new()
 	pads.hud = self
 	menu.add_child(pads)
+	tablet = Tablet.new()
+	tablet.hud = self
+	menu.add_child(tablet)
 	sheet = MenuSheet.new()
 	sheet.hud = self
 	menu.add_child(sheet)
@@ -685,6 +689,8 @@ func hide_menu() -> void:
 	menu.visible = false
 	gear.close()
 	pads.close()
+	if tablet.visible:
+		tablet.close()
 	sheet.close()
 	_stop_mic_test()
 	if title_sub != null:
@@ -726,6 +732,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			var cm: Comms = get_parent().comms
 			if cm != null and cm.has_radio:
 				_row(_pair("무전기", "들고 있어요" if mob else "B"), "radio")
+			if get_parent().may_tablet() and get_parent().mode == "walk":
+				_row(_pair("운영진 태블릿", "열기" if mob else "G"), "tablet")
 			_section("내 것")
 			_row(_pair("사진첩", "%d장" % album_count()), "album")
 			_row("선물", "gift")
@@ -739,7 +747,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				_row("게임 끝내기", "quit")
 		"records":
 			var acc2 := str(Save.data.account)
-			first = _row(_pair("계정", ("로그인 안 함" if acc2 == "" else (acc2.get_slice("@", 0) + (" · 관리자" if Save.is_admin() else "")))), "account")
+			first = _row(_pair("계정", ("로그인 안 함" if acc2 == "" else (acc2.get_slice("@", 0) + (" · 운영진" if Save.is_admin() else "")))), "account")
 			_row("기록 옮기기", "transfer")
 			_row("기록 지우기", "reset", true)
 			_row("돌아가기", "back")
@@ -774,6 +782,9 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				pv.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 				pv.add_theme_constant_override("outline_size", 6)
 				list.add_child(pv)
+				if tc == Together.TAG_COLORS.size() - 1:
+					var ptw := pv.create_tween().set_loops()
+					ptw.tween_method(func(h: float) -> void: pv.add_theme_color_override("font_color", Color.from_hsv(h, 0.62, 1.0)), 0.0, 1.0, 6.0)
 				_note("같이 놀기에서 운영자 이름 앞에 붙는 태그예요.")
 			_row("조작 방법", "help")
 			_row("처음 설정으로 되돌리기", "settings_reset")
@@ -1060,7 +1071,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_row("돌아가기", "back")
 		"coin_gift":
 			var admin := Save.is_admin()
-			_note("관리자는 코인이 없어도 얼마든지 만들 수 있어요." if admin else "내 코인 %d개. 고른 만큼 내 코인에서 빠지고, 코드를 넣은 사람이 받아요." % int(Save.data.coins))
+			_note("운영진은 코인이 없어도 얼마든지 만들 수 있어요." if admin else "내 코인 %d개. 고른 만큼 내 코인에서 빠지고, 코드를 넣은 사람이 받아요." % int(Save.data.coins))
 			if page_note != "":
 				_note(page_note)
 			var amounts := [5, 10, 20, 50]
@@ -1183,8 +1194,13 @@ func show_menu(p: String, context := "", keep := "") -> void:
 	var pad := p in ["tel", "wxctl", "hvac", "ops"]
 	# 먹을거리 고르기는 사진이 든 종이 메뉴 (1.14.4)
 	var food := p == "vend" or p in FOOD_PAGES
-	menu_frame.visible = not dev and not food and not pad
-	keys_bar.modulate.a = 0.0 if pad else 1.0  # 기기 아래에 적힌 조작법과 겹치지 않게
+	var tb := p == "tablet"
+	menu_frame.visible = not dev and not food and not pad and not tb
+	if tb:
+		tablet.open(p)
+	elif tablet.visible:
+		tablet.close()
+	keys_bar.modulate.a = 0.0 if pad or tb else 1.0  # 기기 아래에 적힌 조작법과 겹치지 않게
 	if pad:
 		pads.open(p)
 	else:
@@ -1687,6 +1703,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if login_waiting:
 				login_choice.emit("cancel")
+			elif login_cancel != "":
+				login_choice.emit(login_cancel)
 			elif login_ctx == "menu":
 				login_choice.emit("close")
 		return
@@ -1697,7 +1715,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
-		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio", "tel", "wxctl", "hvac", "ops"] or page in FOOD_PAGES:
+		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio", "tel", "wxctl", "hvac", "ops", "tablet"] or page in FOOD_PAGES:
 			act.emit("resume")
 		else:
 			show_menu(back_page())
@@ -1751,7 +1769,8 @@ func _section(t: String) -> void:
 
 # --- 로그인 -------------------------------------------------------------------------------------
 
-## What the player chose on the login card: google, reopen, cancel, guest, start, logout, close.
+## What the player chose on the login card: google, reopen, cancel, guest, start, logout, close,
+## agree_go, agree_no, leave, leave_ok, back, terms, privacy.
 signal login_choice(kind: String)
 
 const INK := Color("#2b2723")
@@ -1763,6 +1782,11 @@ var login_box: VBoxContainer
 ## "title" (the game starts after a choice) or "menu" (opened from the menu's 계정 row).
 var login_ctx := "title"
 var login_waiting := false
+## Esc로 나갈 때의 선택 ("" 이면 로그인 카드의 기본)
+var login_cancel := ""
+var consent_all: Button
+var consent_go: Button
+var consent_no: Button
 
 
 func _build_login() -> void:
@@ -1797,21 +1821,24 @@ func _build_login() -> void:
 
 
 ## The login card. ctx "title": the game starts after a choice; "menu": opened from the menu.
-func show_login(ctx := "menu", err := "") -> void:
+func show_login(ctx := "menu", err := "", note := "") -> void:
 	login_ctx = ctx
 	login_waiting = false
 	_login_clear()
 	var acc := str(Save.data.account)
 	_login_head("어서 오세요" if ctx == "title" else "계정")
+	if note != "":
+		_login_err(note, INK)
 	var first: Control
 	if acc == "":
 		_login_text("Google 계정으로 로그인하거나, 게스트로 바로 시작할 수 있어요. 로그인은 이 기기에만 기억돼요." if ctx == "title" else "Google 계정으로 로그인할 수 있어요. 로그인은 이 기기에만 기억돼요.")
 		_login_err(err)
 		first = _login_btn("Google 계정으로 로그인", "google", true)
 		_login_btn("게스트로 시작" if ctx == "title" else "닫기", "guest" if ctx == "title" else "close", false)
+		_login_links([["이용약관", "terms"], ["개인정보 처리방침", "privacy"]])
 	else:
 		var who := Label.new()
-		who.text = acc + ("  · 관리자" if Save.is_admin() else "")
+		who.text = acc + ("  · 운영진" if Save.is_admin() else "")
 		_style(who, Mk.ui_b, 28, INK)
 		login_box.add_child(who)
 		var cl: Variant = get_parent().get("cloud") if get_parent() != null else null
@@ -1822,6 +1849,166 @@ func show_login(ctx := "menu", err := "") -> void:
 		_login_err(err)
 		first = _login_btn("이 계정으로 시작" if ctx == "title" else "닫기", "start" if ctx == "title" else "close", true)
 		_login_btn("로그아웃", "logout", false)
+		_login_links([["이용약관", "terms"], ["개인정보 처리방침", "privacy"], ["기록 지우고 탈퇴", "leave"]])
+	_login_show(first)
+
+
+## 1.19.0: 로그인하기 전에 받는 동의. 미리 체크된 것은 없고, 세 가지를 하나씩 또는 한 번에 고른다.
+func show_consent(ctx := "menu") -> void:
+	login_ctx = ctx
+	login_waiting = false
+	_login_clear()
+	var old := str(Save.data.account) != ""
+	_login_head("로그인 전에 확인해 주세요" if not old else "약관과 개인정보 안내가 생겼어요")
+	if old:
+		_login_text("%s 계정으로 계속하려면 아래 내용에 동의해 주세요. 동의하지 않으면 로그아웃돼요." % str(Save.data.account))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 5)
+	for r in [["쓰는 목적", "로그인, 기기끼리 기록 맞추기, 운영진 확인"], ["받는 정보", "Google 계정의 이메일 주소 · 이름 · 프로필 사진 주소 · 계정 번호, 로그인 유지 정보, 게임 기록"],
+			["두는 기간", "탈퇴하거나 지워 달라고 할 때까지"], ["저장하는 곳", "게임 기록은 서울, 로그인 정보는 미국에 있는 Google 서버"],
+			["안 해도 돼요", "동의하지 않으면 게스트로 똑같이 놀 수 있어요. 기기끼리 기록만 맞춰지지 않아요"]]:
+		for i in 2:
+			var l := Label.new()
+			l.text = _keep_words(str(r[i]))
+			_style(l, Mk.ui_b if i == 0 or str(r[0]) in ["받는 정보", "두는 기간"] else Mk.ui, 20, Color(INK, 0.6) if i == 0 else INK)
+			l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+			l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			if i == 1:
+				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				l.custom_minimum_size = Vector2(440, 0)
+				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.add_child(l)
+	login_box.add_child(grid)
+	var rule := ColorRect.new()
+	rule.color = Color(INK, 0.18)
+	rule.custom_minimum_size = Vector2(0, 1)
+	login_box.add_child(rule)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	login_box.add_child(col)
+	var boxes: Array[Button] = []
+	var all := _check_row(col, "모두 동의해요", "", true)
+	boxes.append(_check_row(col, "(필수) 만 14세 이상이에요", ""))
+	boxes.append(_check_row(col, "(필수) 이용약관에 동의해요", "terms"))
+	boxes.append(_check_row(col, "(필수) 개인정보를 위와 같이 모으고 쓰는 데 동의해요", "privacy"))
+	var go := _login_btn("동의하고 계속하기" if old else "동의하고 Google 계정으로 로그인", "agree_go", true)
+	go.disabled = true
+	var no := _login_btn("동의하지 않고 로그아웃" if old else "로그인하지 않기", "agree_no", false)
+	if old:
+		_login_links([["온라인에 저장된 기록 지우고 탈퇴", "leave"]])
+	var sync := func() -> void:
+		var ok := boxes.all(func(b: Button) -> bool: return b.button_pressed)
+		all.set_pressed_no_signal(ok)
+		all.queue_redraw()
+		go.disabled = not ok
+		go.focus_mode = Control.FOCUS_ALL if ok else Control.FOCUS_NONE
+	for b in boxes:
+		b.toggled.connect(func(_on: bool) -> void: sync.call())
+	all.toggled.connect(func(on: bool) -> void:
+		for b in boxes:
+			b.set_pressed_no_signal(on)
+			b.queue_redraw()
+		sync.call())
+	go.focus_mode = Control.FOCUS_NONE
+	_login_show(all)
+	login_cancel = "agree_no" if not old else ""
+	consent_all = all
+	consent_go = go
+	consent_no = no
+
+
+## 동의 한 줄: 네모 칸과 글, 오른쪽에 내용 보기
+func _check_row(par: Control, text: String, page_kind: String, strong := false) -> Button:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	par.add_child(row)
+	var b := Button.new()
+	b.toggle_mode = true
+	b.text = text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(0, 45)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style(b, Mk.ui_b if strong else Mk.ui, 23 if strong else 22, INK)
+	for st in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(st, INK)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(INK, 0.06 if st.begins_with("hover") else 0.0)
+		sb.draw_center = st != "focus"
+		sb.set_corner_radius_all(3)
+		if st == "focus":
+			sb.border_color = Color(INK, 0.55)
+			sb.set_border_width_all(2)
+		sb.content_margin_left = 46.0
+		sb.content_margin_right = 8.0
+		b.add_theme_stylebox_override(st, sb)
+	b.draw.connect(func() -> void:
+		var r := Rect2(9, b.size.y / 2.0 - 13.0, 26, 26)
+		if b.button_pressed:
+			b.draw_rect(r, INK)
+			b.draw_polyline(PackedVector2Array([r.position + Vector2(6, 13.5), r.position + Vector2(11, 18.5), r.position + Vector2(20.5, 7.5)]), PAPER, 3.2, true)
+		else:
+			b.draw_rect(r, Color.WHITE)
+			b.draw_rect(r, Color(INK, 0.6), false, 2.0))
+	b.toggled.connect(func(_on: bool) -> void:
+		b.queue_redraw()
+		Sfx.play("click", -6.0))
+	row.add_child(b)
+	if page_kind != "":
+		row.add_child(_link_btn("내용 보기", page_kind))
+	return b
+
+
+func _link_btn(text: String, kind: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 44)
+	_style(b, Mk.ui, 20, Color(INK, 0.72))
+	for st in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(st, INK)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.content_margin_left = 4.0
+		sb.content_margin_right = 4.0
+		if st == "focus":
+			sb.border_color = Color(INK, 0.55)
+			sb.set_border_width_all(2)
+		b.add_theme_stylebox_override(st, sb)
+	b.draw.connect(func() -> void:
+		var y := b.size.y / 2.0 + 13.0
+		b.draw_line(Vector2(5, y), Vector2(b.size.x - 5, y), Color(INK, 0.4), 1.0))
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		login_choice.emit(kind))
+	return b
+
+
+func _login_links(list: Array) -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 22)
+	for it in list:
+		row.add_child(_link_btn(str(it[0]), str(it[1])))
+	login_box.add_child(row)
+
+
+## 탈퇴: 무엇이 지워지는지 알리고 한 번 더 묻는다.
+func show_leave(working := false, err := "") -> void:
+	_login_clear()
+	login_cancel = "" if working else "back"
+	_login_head("기록 지우고 탈퇴")
+	if working:
+		_login_text("온라인에 저장된 기록을 지우는 중이에요…")
+		login.visible = true
+		return
+	_login_text("온라인에 저장된 게임 기록을 지우고 로그아웃해요. 지운 기록은 되돌릴 수 없어요.")
+	_login_text("이 기기의 기록은 그대로 남아요. 그것도 지우려면 메뉴의 ‘계정 · 기록 › 기록 지우기’를 눌러 주세요. 다른 기기에도 로그인해 두었다면 거기서도 로그아웃해 주세요.")
+	_login_err(err)
+	var first := _login_btn("돌아가기", "back", true)
+	_login_btn("지우고 탈퇴", "leave_ok", false)
 	_login_show(first)
 
 
@@ -1845,6 +2032,7 @@ func hide_login() -> void:
 
 
 func _login_clear() -> void:
+	login_cancel = ""
 	for c in login_box.get_children():
 		login_box.remove_child(c)
 		c.queue_free()
@@ -1874,14 +2062,14 @@ func _login_text(t: String) -> void:
 	login_box.add_child(l)
 
 
-func _login_err(t: String) -> void:
+func _login_err(t: String, col := STAMP) -> void:
 	if t == "":
 		return
 	var l := Label.new()
 	l.text = _keep_words(t)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(568, 0)
-	_style(l, Mk.ui_b, 22, STAMP)
+	_style(l, Mk.ui_b, 22, col)
 	login_box.add_child(l)
 
 
@@ -1912,7 +2100,14 @@ func _login_btn(text: String, kind: String, primary: bool) -> Button:
 	b.add_theme_stylebox_override("pressed", hover)
 	b.add_theme_stylebox_override("hover_pressed", hover)
 	b.add_theme_stylebox_override("focus", focus)
-	b.mouse_entered.connect(b.grab_focus)
+	var off := base.duplicate() as StyleBoxFlat
+	off.bg_color = Color(INK, 0.05)
+	off.border_color = Color(INK, 0.12)
+	b.add_theme_stylebox_override("disabled", off)
+	b.add_theme_color_override("font_disabled_color", Color(INK, 0.4))
+	b.mouse_entered.connect(func() -> void:
+		if not b.disabled:
+			b.grab_focus())
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
 		login_choice.emit(kind))

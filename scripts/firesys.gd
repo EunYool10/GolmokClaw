@@ -229,7 +229,7 @@ func _cabinet(i: int, pos: Vector3, rot: float) -> void:
 	add_child(n)
 	var red := Mk.mat(Color("#c8323d"), 0.4, 0.2)
 	var white := Color("#fbfaf6")
-	Mk.box(n, Vector3(0.66, 1.1, 0.02), Vector3(0, 0.95, 0.08), Mk.mat(Color("#5a1d20"), 0.6))
+	Mk.box(n, Vector3(0.66, 1.1, 0.03), Vector3(0, 0.95, 0.073), Mk.mat(Color("#5a1d20"), 0.6))
 	for sx in [-0.34, 0.34]:
 		Mk.box(n, Vector3(0.02, 1.14, 0.17), Vector3(sx, 0.95, 0.005), red)
 	Mk.box(n, Vector3(0.7, 0.02, 0.17), Vector3(0, 0.39, 0.005), red)

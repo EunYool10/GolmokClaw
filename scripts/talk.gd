@@ -320,24 +320,30 @@ func _bell(how: String) -> void:
 	menu = "main"
 	var wc: Restroom = t.fl.wc
 	var f := clampi(int(t.me) - 5, 0, 3)
+	var at: Array = t.get("bell_at") if t.get("bell_at") != null else [-1, -1]
 	var job := Callable()
+	# 전화로 물어본 그 칸의 벨만 끈다
+	var off := func() -> void:
+		if int(at[0]) >= 0:
+			wc.bell_off(int(at[0]), int(at[1]))
+		else:
+			wc.bell_off(f * 2)
+			wc.bell_off(f * 2 + 1)
 	match how:
 		"ok":
 			job = func() -> String:
-				for g in 2:
-					if int(wc.rooms[f * 2 + g].bell) >= 0:
-						wc.bell_off(f * 2 + g)
+				off.call()
 				return "비상벨 끔"
 		"help":
-			if t.has_method("come"):
+			if t.has_method("bell_come"):
+				t.bell_come(at if int(at[0]) >= 0 else [f * 2 + 1, 0], fem)
+			elif t.has_method("come"):
 				t.come(Restroom.xf(f) * Vector3(0.7, 0, 0.0))
 		"paper":
 			job = func() -> String:
 				wc.refill(f * 2)
 				wc.refill(f * 2 + 1)
-				for g in 2:
-					if int(wc.rooms[f * 2 + g].bell) >= 0:
-						wc.bell_off(f * 2 + g)
+				off.call()
 				return "%s 화장실 비품을 채웠어요" % Restroom.FLOORS[f]
 	t.answer("bell_%s_%s" % [how, "f" if fem else "m"], str(BELL[how][0]), false, job)
 
@@ -619,7 +625,12 @@ func understand(text: String) -> void:
 		return
 	if _reply_to(s):
 		return
-	if _has(s, "바보|멍청|닥쳐|시발|씨발|병신|새끼|미친|ㅅㅂ|ㅂㅅ|존나|죽어") or s in ["꺼져", "꺼져라", "시끄러", "시끄러워"]:
+	# 하면 안 되는 말: 전화에서는 모두 점잖게 거절한다
+	var bad := Chat.bad(text)
+	if bad in ["adult", "violent"]:
+		t.answer("", Chat.line(bad))
+		return
+	if bad == "rude" or _has(s, "바보|멍청|닥쳐|시발|씨발|병신|새끼|미친|ㅅㅂ|ㅂㅅ|존나|죽어") or s in ["꺼져", "꺼져라", "시끄러", "시끄러워"]:
 		_chat("rude")
 		return
 	if _has(s, "다쳤|아파|아프|피가나|구급|넘어졌"):
@@ -690,6 +701,8 @@ func understand(text: String) -> void:
 		_chat("why")
 	elif _has(s, "진짜|정말|레알|참말"):
 		_chat("really")
+	elif Chat.has(Chat.kind(text)) and not (Chat.kind(text) in ["ac", "light", "paper"]):
+		t.answer("", Chat.line(Chat.kind(text)))
 	elif s.length() < 4 or _jamo(s):
 		_chat("huh" if _rng.randf() < 0.5 else "huh_b")
 	elif q:

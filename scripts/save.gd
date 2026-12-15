@@ -28,8 +28,10 @@ const REGIONS := [["서울", 37.5665, 126.978], ["부산", 35.1796, 129.0756], [
 	["포항", 36.019, 129.3435], ["경주", 35.8562, 129.2247], ["안동", 36.5684, 128.7294], ["창원", 35.228, 128.6811],
 	["진주", 35.18, 128.1076], ["제주", 33.4996, 126.5312], ["서귀포", 33.2541, 126.56]]
 const CODE_HEAD := "GOLMOK-"
-## Only a salted hash of the admin's e-mail is kept in the game.
-const ADMIN_HASH := "1594ab5b0574128363869f57dadb72c8f64e5a2b56b9232949aad3e69bd66f34"
+## Only salted hashes of the staff's e-mails are kept in the game (1.19.0: 다섯 사람).
+const ADMIN_HASHES := ["1594ab5b0574128363869f57dadb72c8f64e5a2b56b9232949aad3e69bd66f34", "defc5b9d4b98c0a600812193018eff1c788c5d9eaeb8d9f3e362acb282585706",
+	"2ac9741796ad539f1748326eac2e279131c7c4a2442d6232c53962e666ff6207", "12b5137ea5a14f2e143f70884fae4dcab31082c3bc61b4f9a1de08cdda662792",
+	"73e1955833434785d0712103f43c847cb794f6d7b4e5f8595f12013cf3b7c635"]
 const GIFT_HEAD := "GOLMOKGIFT-"
 const CAPSULE_PRICE := 2
 const CARD_GIFT := 15
@@ -135,11 +137,19 @@ func defaults() -> Dictionary:
 	return {
 		"v": 3, "coins": MAX_COINS, "coin_t": now(), "owned": {}, "plays": 0, "wins": 0,
 		"miss": miss, "done": [], "sens": 1, "bgm": 6, "sfx": 8,
-		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "region": "", "sens10": 5, "hour_t": 0.0,
+		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "m_off": 0, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "staff_got": {}, "food": {}, "food_mile": [], "todo": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 5, "voice_vol": 7, "tag_font": 0, "tag_col": 0, "voice_listen": true,
+		"gifts_in": [], "staff_got": {}, "food": {}, "food_mile": [], "todo": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "agree": {}, "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 5, "voice_vol": 7, "tag_font": 0, "tag_col": 0, "rb_tag": false, "pa_voice": 0, "voice_listen": true,
 	}
+
+
+## 1.19.0: 운영진 이름표는 무지개색으로 시작한다 (한 번만; 설정에서 다른 색으로 바꿀 수 있다)
+func rainbow_once() -> void:
+	if is_admin() and not bool(data.get("rb_tag", false)):
+		data.rb_tag = true
+		data.tag_col = Together.TAG_COLORS.size() - 1
+		save()
 
 
 func _num(v: Variant, def: float) -> float:
@@ -178,6 +188,8 @@ func _read(d: Dictionary) -> void:
 	data.voice_vol = clampi(int(_num(d.get("voice_vol"), 7)), 0, 10)
 	data.tag_font = clampi(int(_num(d.get("tag_font"), 0)), 0, Together.TAG_FONTS.size() - 1)
 	data.tag_col = clampi(int(_num(d.get("tag_col"), 0)), 0, Together.TAG_COLORS.size() - 1)
+	data.rb_tag = d.get("rb_tag", false) == true
+	data.pa_voice = clampi(int(_num(d.get("pa_voice"), 0)), 0, 40)
 	data.coin_t = _num(d.get("coin_t"), now())
 	data.plays = maxi(0, int(_num(d.get("plays"), 0)))
 	data.wins = maxi(0, int(_num(d.get("wins"), 0)))
@@ -238,6 +250,9 @@ func _read(d: Dictionary) -> void:
 	data.uid = uid if uid.length() <= 128 and RegEx.create_from_string("^[A-Za-z0-9]*$").search(uid) != null else ""
 	var rt := str(d.get("rt", ""))
 	data.rt = rt if rt.length() <= 4096 and data.uid != "" else ""
+	var ag: Variant = d.get("agree", {})
+	if ag is Dictionary and str((ag as Dictionary).get("v", "")).length() in range(1, 21):
+		data.agree = {"v": str(ag.v), "t": _num(ag.get("t"), 0.0)}
 	data.t = _num(d.get("t"), 0.0)
 	data.q_user = bool(d.get("q_user", false))
 	data.q_auto = bool(d.get("q_auto", false))
@@ -601,12 +616,13 @@ func parse_code(code: String) -> Dictionary:
 ## Replaces the record with one read by parse_code, keeping this device's settings.
 func apply_record(rec: Dictionary) -> void:
 	var keep := _keep_settings()
-	var me := [data.get("account", ""), data.get("login_asked", false), data.get("uid", ""), data.get("rt", "")]
+	var me := [data.get("account", ""), data.get("login_asked", false), data.get("uid", ""), data.get("rt", ""), data.get("agree", {})]
 	data = rec.duplicate(true)
 	data.account = me[0]
 	data.login_asked = me[1]
 	data.uid = me[2]
 	data.rt = me[3]
+	data.agree = me[4]  # 동의는 이 기기에서 한 것만 (다른 기기의 동의로 대신하지 않는다)
 	for k in keep:
 		if keep[k] != null:
 			data[k] = keep[k]
@@ -937,7 +953,7 @@ static func valid_email(e: String) -> bool:
 
 
 func is_admin() -> bool:
-	return str(data.account) != "" and ("golmok-admin:" + str(data.account)).sha256_text() == ADMIN_HASH
+	return str(data.account) != "" and ("golmok-admin:" + str(data.account)).sha256_text() in ADMIN_HASHES
 
 
 ## Signs in on this device. Returns "" or why not.
@@ -954,7 +970,22 @@ func login(email: String) -> String:
 	return ""
 
 
+## 이용약관과 개인정보 안내의 판. 내용이 바뀌면 날짜를 올린다: 로그인한 사람에게 다시 묻는다.
+const POLICY := "2026-12-16"
+
+
+## 지금 판의 약관 · 개인정보 안내에 동의했는지 (1.19.0). 동의하기 전에는 기록을 온라인에 보내지 않는다.
+func agreed() -> bool:
+	return str((data.agree as Dictionary).get("v", "")) == POLICY
+
+
+func agree() -> void:
+	data.agree = {"v": POLICY, "t": floorf(Time.get_unix_time_from_system())}
+	save()
+
+
 func logout() -> void:
+	data.agree = {}
 	data.account = ""
 	data.uid = ""
 	data.rt = ""

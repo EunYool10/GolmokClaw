@@ -13,6 +13,7 @@ const LCD_INK := Color("#1c2615")
 var hud: Node
 var kind := ""
 var sel := 0
+var _voices := false  # 방송 목소리 고르는 칸이 열려 있는지
 var _roster := false  # 1.18: 무전 카드의 사람 부르기
 var _rsel := 0
 var _hits: Array = []
@@ -112,6 +113,11 @@ func _press(id: String) -> void:
 		_send_words()
 	elif id == "start":
 		hud.act.emit("pa_stop" if not cm.pa_now.is_empty() else "pa_say:%d" % sel)
+	elif id == "voices" or id == "vclose":
+		_voices = not _voices
+		Sfx.play("click")
+	elif id.begins_with("voice:"):
+		cm.set_pa_voice(int(id.substr(6)))
 	elif id == "mic":
 		hud.act.emit("rd_mic" if kind == "radio" else "pa_mic")
 	elif id == "close":
@@ -143,6 +149,9 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _move(d: int) -> void:
+	if _voices and kind == "pa":
+		_comms().set_pa_voice(posmod(_comms().pa_voice() + d, _comms().pa_voices().size()))
+		return
 	if _roster and kind == "radio":
 		_rsel = posmod(_rsel + d, Crew.NAMES.size())
 		Sfx.play("tick", -8.0)
@@ -191,6 +200,8 @@ func _input(e: InputEvent) -> void:
 		_press(("out:%d" % sel if asking else "send") if kind == "radio" else "start")
 	elif key >= KEY_1 and key <= KEY_6 and not e.is_echo():
 		_press(("call:%d" if kind == "radio" else "msg:%d") % (key - KEY_1))
+	elif key == KEY_V and kind == "pa" and not e.is_echo():
+		_press("voices")
 	elif key == KEY_M and not e.is_echo():
 		_press("mic")
 	elif key == KEY_B and kind == "radio" and not e.is_echo():
@@ -499,7 +510,7 @@ func _draw_roster(w: float, h: float) -> void:
 		var col := floori(i / 9.0)
 		var ry := y0 + 80.0 + (i % 9) * 46.0
 		var rx := -w / 2.0 + 22 + col * 202.0
-		var rr := Rect2(rx, ry - 21, 194, 42)
+		var rr := Rect2(rx, ry - 21, 194 if rows.size() > 9 else w - 44, 42)
 		var id := "pick:%d" % i
 		if i == _rsel:
 			_rr(rr, Color("#ffe25c"), 5)
@@ -507,7 +518,7 @@ func _draw_roster(w: float, h: float) -> void:
 			_rr(rr, Color(0, 0, 0, 0.06), 5)
 		_tx(Vector2(rx + 10, ry - 6), str(r[1]).trim_prefix("운영진 "), Mk.font_b, 22, INK)
 		_tx(Vector2(rx + 10, ry + 12), str(r[2]), Mk.font_b, 14, Color("#7d776a"))
-		_tx(Vector2(rx + 186, ry), str(r[3]), Mk.font_b, 14, Color("#3f7a4d") if "와 있" in str(r[3]) else Color("#8d8678"), 2)
+		_tx(Vector2(rr.end.x - 8, ry), str(r[3]), Mk.font_b, 14, Color("#3f7a4d") if "와 있" in str(r[3]) else Color("#8d8678"), 2)
 		_hit(id, rr)
 	var ny := h / 2.0 - 70.0
 	draw_dashed_line(Vector2(-w / 2.0 + 26, ny - 14), Vector2(w / 2.0 - 26, ny - 14), Color(INK, 0.5), 1.5, 6.0)
@@ -686,10 +697,35 @@ func _draw_pa() -> void:
 	_hit("mic", Rect2(mp - Vector2(46, 96), Vector2(92, 190)))
 	_groove(Vector2(206, 752), Vector2(1394, 752))
 	# 1.17.0: a line to write an announcement of your own
-	var er := Rect2(212, 762, 680, 46)
+	var er := Rect2(212, 762, 520, 46)
 	_place_edit(er, live, "방송할 말을 직접 적기")
-	_key("type", Rect2(904, 762, 150, 46), "글로 방송", Color("#b8322e"), Color("#ffffff"), 20)
-	_tx(Vector2(1394, 785), "안내 · 구역을 고르고 시작" if Save.mobile() else "←→ 구역  ↑↓ 안내  Enter 시작  M 마이크  T 적기", Mk.font_b, 15, Color("#45443f"), 2)
+	_key("type", Rect2(742, 762, 130, 46), "방송하기", Color("#b8322e"), Color("#ffffff"), 20)
+	_key("voices", Rect2(880, 762, 176, 46), "목소리 고르기", Color("#f1c24a") if _voices else Color("#3c3f42"), INK if _voices else Color("#f1f2f0"), 19)
+	_tx(Vector2(1394, 785), "안내 · 구역을 고르고 시작" if Save.mobile() else "←→ 구역  ↑↓ 안내  Enter 시작  M 마이크  T 적기  V 목소리", Mk.font_b, 14, Color("#45443f"), 2)
+	if _voices:
+		_draw_voices(cm)
+
+
+## 1.19.0: 방송 목소리 고르기. 누르면 그 목소리로 한마디 들려준다.
+func _draw_voices(cm: Comms) -> void:
+	var box := Rect2(664, 300, 414, 446)
+	_rr(box, Color("#2a2c2e"), 8, 0, Color.BLACK, 14)
+	_hit("vbox", box)
+	_tx(box.position + Vector2(20, 28), "방송 목소리", Mk.font_b, 22, Color("#f1f2f0"))
+	_key("vclose", Rect2(box.end.x - 88, box.position.y + 10, 74, 34), "닫기", Color("#4a4d50"), Color("#f1f2f0"), 17)
+	var vs := cm.pa_voices()
+	var n := vs.size()
+	var rh := minf(44.0, 360.0 / n)
+	for i in n:
+		var r := Rect2(box.position.x + 14, box.position.y + 56 + i * rh, box.size.x - 28, rh - 5)
+		var id := "voice:%d" % i
+		var on := cm.pa_voice() == i
+		_rr(r, Color("#f1c24a") if on else (Color("#4a4d50") if _hover == id else Color("#383b3e")), 5)
+		_tx(Vector2(r.position.x + 14, r.get_center().y), str(vs[i][0]), Mk.font_b, 18, INK if on else Color("#e6e7e5"))
+		_tx(Vector2(r.end.x - 14, r.get_center().y), "쓰는 중" if on else "들어 보기", Mk.font_b, 14, INK if on else Color("#a9acae"), 2)
+		_hit(id, r)
+	if n <= 1:
+		_tx(box.position + Vector2(20, 130), "이 기기에는 다른 한국어 목소리가 없어요.", Mk.font_b, 16, Color("#c9cbc9"))
 
 
 func _key(id: String, r: Rect2, t: String, c: Color, tc: Color, px: int) -> void:

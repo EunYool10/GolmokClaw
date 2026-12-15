@@ -123,7 +123,7 @@ func _capsule_corner() -> void:
 	Mk.box(self, Vector3(0.1, 0.06, 0.4), bx + Vector3(0.1, 0.06, 0), bw)
 	for sz in [-1.0, 1.0]:
 		Mk.box(self, Vector3(0.1, 0.31, 0.06), bx + Vector3(0.1, 0.245, sz * 0.17), bw)
-	Mk.box(self, Vector3(0.004, 0.31, 0.28), bx + Vector3(0.048, 0.245, 0), Mk.mat(Color("#c9cdd1"), 0.7))
+	Mk.box(self, Vector3(0.004, 0.31, 0.28), bx + Vector3(0.052, 0.245, 0), Mk.mat(Color("#c9cdd1"), 0.7))
 	var crng := RandomNumberGenerator.new()
 	crng.seed = 77
 	var pastel := ["#f6c3d1", "#a9d8f5", "#bfe8d6", "#fff1a8", "#d9c8f2", "#ffd0a8"]

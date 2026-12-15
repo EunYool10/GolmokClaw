@@ -82,6 +82,12 @@ var _rockers: Array = []
 var _ticker_vp: SubViewport
 var _ticker_l: Label
 var _clock_l: Label3D
+## 큰 화면의 비상벨 알림 (1.19.0)
+var _bell_vp: SubViewport
+var _bell_cv: Control
+var _bell_mi: MeshInstance3D
+var _bell_sg := ""
+var _fire_sign := false
 var _blink: Array = []
 var _doors: Dictionary = {}
 var _bars: Array = []
@@ -343,7 +349,7 @@ func _aim(i: int) -> void:
 	var pz: Label = f.pz
 	if rp:
 		return
-	if ins and i == sel:
+	if (ins or tab_on) and i == sel:
 		if float(f.range) <= 0.0:
 			pz.text = "고정 카메라  ×%d" % int(f.zoom)
 		else:
@@ -375,11 +381,29 @@ func select(i: int) -> void:
 	_redraw_panels()
 
 
+var tab_on := false
+var _tab_was := false
+
+
+func on_tablet(on: bool) -> void:
+	if on == tab_on:
+		return
+	tab_on = on
+	if on:
+		_tab_was = active
+		_feed_look()
+		active = true
+	elif not _tab_was:
+		active = false
+	_size(sel)
+	_aim(sel)
+
+
 func _size(i: int) -> void:
 	var f: Dictionary = feeds[i]
 	var vp: SubViewport = f.vp
 	var ov: Control = f.ov
-	if ins and i == sel:
+	if (ins or tab_on) and i == sel:
 		vp.size = BIG
 		ov.scale = Vector2.ONE * (float(BIG.x) / SMALL.x)
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -553,9 +577,9 @@ func set_power(lights_ok: bool, cams_ok: bool) -> void:
 
 ## A fire alarm somewhere in the building: the scrolling sign says where, in red.
 func set_alarm(on: bool, msg := "") -> void:
-	_ticker_l.text = msg if on else TICKER % CAMS.size()
-	_ticker_l.add_theme_color_override("font_color", Color("#ff3b30") if on else Color("#ff9a2a"))
-	_ticker_l.position.x = 40.0
+	_fire_sign = on
+	_ticker_set(msg if on else TICKER % CAMS.size(), Color("#ff3b30") if on else Color("#ff9a2a"))
+	_bell_sg = "-"
 	if on:
 		_log_add("경보 · " + msg.get_slice("   ", 0))
 	if on and active:
@@ -686,10 +710,10 @@ func _process(dt: float) -> void:
 	_srv_tick(dt)
 	_wx_tick(dt)
 	_frame += 1
-	if not ins or _frame % 2 == 0:
+	if (not ins or _frame % 2 == 0) and not (tab_on and not _tab_was):
 		var k := _next % feeds.size()
 		_next += 1
-		if not (ins and k == sel):
+		if not ((ins or tab_on) and k == sel):
 			(feeds[k].vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 	if ins and not rp:
 		var h := Input.get_axis("m_left", "m_right")
@@ -697,6 +721,7 @@ func _process(dt: float) -> void:
 		if absf(h) > 0.15 or absf(v) > 0.15:
 			var z := float(feeds[sel].zoom)
 			_turn(-h * 40.0 * dt / z, v * 28.0 * dt / z)
+	_bell_tick()
 	_ticker_l.position.x -= dt * 110.0
 	if _ticker_l.position.x < -_ticker_l.size.x:
 		_ticker_l.position.x = 1024.0
@@ -1560,10 +1585,10 @@ func _room() -> void:
 	var flm := Mk.tex_mat(Mk.tiles(Color("#3d434b"), Color("#383d45"), Color("#2c3036")), 0.95, Vector3(8, 7, 1))
 	Mk.box(self, Vector3(8.0, 0.02, 7.0), P(Vector3(0, -0.01, 0)), flm)
 	# 1.17.0: the way to the 화장실 in the left wall (z 2.27..3.13)
-	Mk.box(self, Vector3(0.1, 3.2, 5.87), P(Vector3(-4.05, 1.6, -0.665)), wall)
+	Mk.box(self, Vector3(0.1, 3.2, 5.77), P(Vector3(-4.05, 1.6, -0.615)), wall)
 	Mk.box(self, Vector3(0.1, 3.2, 0.47), P(Vector3(-4.05, 1.6, 3.365)), wall)
 	Mk.box(self, Vector3(0.1, 1.07, 0.86), P(Vector3(-4.05, 2.665, 2.7)), wall)
-	Mk.box(self, Vector3(0.1, 3.2, 7.2), P(Vector3(4.05, 1.6, 0)), wall)
+	Mk.box(self, Vector3(0.1, 3.2, 7.1), P(Vector3(4.05, 1.6, 0.05)), wall)
 	Mk.box(self, Vector3(8.2, 3.2, 0.1), P(Vector3(0, 1.6, -3.55)), back)
 	Mk.box(self, Vector3(6.0, 2.3, 0.02), P(Vector3(0, 1.55, -3.49)), Mk.mat(Color("#1d2024"), 0.8))
 	# front wall with the stair door (x -3.45..-2.55)
@@ -1575,7 +1600,7 @@ func _room() -> void:
 	for x in [-3.485, -2.515]:
 		Mk.box(self, Vector3(0.07, 2.17, 0.02), P(Vector3(x, 1.085, 3.49)), trim)
 	Mk.box(self, Vector3(1.04, 0.07, 0.02), P(Vector3(-3.0, 2.135, 3.49)), trim)
-	for p in [[Vector3(0.02, 0.1, 5.75), Vector3(-3.99, 0.05, -0.625)], [Vector3(0.02, 0.1, 0.35), Vector3(-3.99, 0.05, 3.325)], [Vector3(0.02, 0.1, 7.0), Vector3(3.99, 0.05, 0)], [Vector3(0.53, 0.1, 0.02), Vector3(-3.735, 0.05, 3.49)], [Vector3(6.43, 0.1, 0.02), Vector3(0.735, 0.05, 3.49)]]:
+	for p in [[Vector3(0.02, 0.1, 5.75), Vector3(-3.99, 0.05, -0.625)], [Vector3(0.02, 0.1, 0.35), Vector3(-3.99, 0.05, 3.325)], [Vector3(0.02, 0.1, 7.0), Vector3(3.99, 0.05, 0)], [Vector3(0.47, 0.1, 0.02), Vector3(-3.765, 0.05, 3.49)], [Vector3(6.43, 0.1, 0.02), Vector3(0.735, 0.05, 3.49)]]:
 		Mk.box(self, p[0], P(p[1]), base)
 	# ceiling: slab, a dropped grid with downlights, and a lower band over the wall with a green cove
 	Mk.box(self, Vector3(8.2, 0.06, 7.2), P(Vector3(0, 3.23, 0)), Mk.mat(Color("#1b1e24"), 0.9))
@@ -1686,6 +1711,7 @@ func _wall() -> void:
 			slot += 1
 	Mk.box(segs[1], Vector3(W * 2.0 - 0.003, H * 2.0 - 0.003, 0.05), Vector3(0, 0.95 + H * 2.0, -0.025), bez)
 	_screen(segs[1], Vector2(W * 2.0 - 0.014, H * 2.0 - 0.014), Vector3(0, 0.95 + H * 2.0, 0.0015), sel_mat)
+	_bell_sign(segs[1], Vector2(W * 2.0 - 0.014, H * 2.0 - 0.014), Vector3(0, 0.95 + H * 2.0, 0.0045))
 	# the scrolling sign
 	_ticker_vp = SubViewport.new()
 	_ticker_vp.size = Vector2i(1024, 68)
@@ -1711,6 +1737,94 @@ func _wall() -> void:
 	_clock_l = Mk.label(segs[2], "00:00:00", Vector3(0.88, 2.56, 0.002), 90, Color("#ff5a3a"), Mk.dot_b, 0.0012)
 	_clock_l.shaded = false
 	fl._block(Vector3(5.6, 2.7, 0.75), P(Vector3(0, 1.35, -3.12)))
+
+
+## 1.19.0: 화장실 비상벨이 울리면 가운데 큰 화면에 어느 화장실 몇 번 칸인지 빨갛게 깜빡이며 뜬다. 위아래로는 카메라
+## 화면이 그대로 보인다.
+func _bell_sign(par: Node3D, size: Vector2, at: Vector3) -> void:
+	_bell_vp = SubViewport.new()
+	_bell_vp.size = Vector2i(1280, 716)
+	_bell_vp.disable_3d = true
+	_bell_vp.transparent_bg = true
+	_bell_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_bell_vp)
+	_bell_cv = Control.new()
+	_bell_cv.size = Vector2(1280, 716)
+	_bell_vp.add_child(_bell_cv)
+	_bell_cv.draw.connect(_draw_bell)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = _bell_vp.get_texture()
+	var q := QuadMesh.new()
+	q.size = size
+	_bell_mi = MeshInstance3D.new()
+	_bell_mi.mesh = q
+	_bell_mi.material_override = m
+	_bell_mi.position = at
+	_bell_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_bell_mi.visible = false
+	par.add_child(_bell_mi)
+
+
+func _draw_bell() -> void:
+	var on := fl.wc.bell_on()
+	var rows: Array = fl.wc.ringing()
+	var n := mini(rows.size(), 4)
+	var h := 250.0 + n * 92.0
+	var y := (716.0 - h) / 2.0
+	var bg := Color("#d4161a") if on else Color("#5a0a0c")
+	_bell_cv.draw_rect(Rect2(0, 0, 1280, 716), bg, false, 44.0)
+	_bell_cv.draw_rect(Rect2(0, y, 1280, h), bg)
+	_bell_cv.draw_rect(Rect2(0, y, 1280, 6), Color.WHITE)
+	_bell_cv.draw_rect(Rect2(0, y + h - 6, 1280, 6), Color.WHITE)
+	_bell_t2(y + 98, "비상벨 울림", 74, Color.WHITE)
+	for k in n:
+		var t := "%s %s" % rows[k]
+		if k == 3 and rows.size() > 4:
+			t += " 밖에 %d곳" % (rows.size() - 4)
+		_bell_t2(y + 188 + k * 92, t, 66, Color("#ffe45c"))
+	_bell_t2(y + h - 40, "출동 바랍니다", 60, Color.WHITE)
+
+
+func _bell_t2(y: float, t: String, px: int, c: Color) -> void:
+	while px > 20 and Mk.font_b.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 1180.0:
+		px -= 2
+	var w := Mk.font_b.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	_bell_cv.draw_string(Mk.font_b, Vector2((1280.0 - w) / 2.0, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+
+
+## 울리는 곳이 바뀌거나 깜빡일 때만 다시 그린다. 전광판에도 같은 말이 흐른다 (화재 경보가 먼저).
+func _bell_tick() -> void:
+	if fl.wc == null or _bell_mi == null:
+		return
+	var rows: Array = fl.wc.ringing()
+	var sg := "" if rows.is_empty() else str(rows) + str(fl.wc.bell_on())
+	if sg == _bell_sg:
+		return
+	var was := _bell_sg != ""
+	_bell_sg = sg
+	_bell_mi.visible = sg != ""
+	if sg != "":
+		_bell_cv.queue_redraw()
+		_bell_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if _fire_sign:
+		return
+	if sg != "":
+		var w: Array = []
+		for r: Array in rows:
+			w.append("%s %s" % r)
+		var msg := "비상벨 울림 · %s · 출동 바랍니다" % ", ".join(w)
+		if _ticker_l.text != msg:
+			_ticker_set(msg, Color("#ff3b30"))
+	elif was:
+		_ticker_set(TICKER % CAMS.size(), Color("#ff9a2a"))
+
+
+func _ticker_set(t: String, c: Color) -> void:
+	_ticker_l.text = t
+	_ticker_l.add_theme_color_override("font_color", c)
+	_ticker_l.position.x = 40.0
 
 
 ## 1.14.2: a wing of 2 × 3 screens at each end of the wall, turned further in: the eight cameras that
@@ -2069,7 +2183,7 @@ func _machines() -> void:
 	Mk.soft(pn, Vector3(0.42, 0.2, 0.36), Vector3(0, 0.1, 0), pw, 0.015)
 	Mk.soft(pn, Vector3(0.42, 0.05, 0.36), Vector3(0, 0.226, 0), Mk.mat(Color("#cfd1d0"), 0.45), 0.012)
 	Mk.box(pn, Vector3(0.3, 0.03, 0.004), Vector3(0, 0.13, 0.181), dk)
-	Mk.box(pn, Vector3(0.21, 0.004, 0.2), Vector3(0, 0.12, 0.08), Mk.mat(Color("#fbfaf6"), 0.9))
+	Mk.box(pn, Vector3(0.21, 0.004, 0.2), Vector3(0, 0.12, 0.088), Mk.mat(Color("#fbfaf6"), 0.9))
 	Mk.box(pn, Vector3(0.34, 0.004, 0.002), Vector3(0, 0.04, 0.181), Mk.mat(Color("#b8bbbd"), 0.5))
 	Mk.box(pn, Vector3(0.1, 0.03, 0.06), Vector3(0.14, 0.23, 0.17), dk, Vector3(-20, 0, 0))
 	Mk.box(pn, Vector3(0.05, 0.022, 0.002), Vector3(0.13, 0.236, 0.2), Mk.glow(Color("#7fd0ff"), 0.9), Vector3(-20, 0, 0))
@@ -2211,10 +2325,12 @@ static func stairwell(fl: Node3D, at: Vector3, rot: float, up: bool, w := 1.0, X
 		# the rail, 6 cm off the wall
 		var zr: float = z + side * 0.115
 		var rl: Array = line.call(0.88)
-		Mk.tube(n, [Vector3(0.12, rl[0].y, zr), Vector3(rl[1].x - 0.02, rl[1].y, zr), Vector3(rl[1].x + 0.06, rl[1].y + sg * 0.03, zr), Vector3(rl[2].x - 0.06, rl[2].y - sg * 0.03, zr), Vector3(rl[2].x + 0.02, rl[2].y, zr), Vector3(x2 - 0.1, rl[3].y, zr)], 0.019, rail)
+		# (1.19.0: behind 1층's door, which opens in against this wall, the rail starts past the open leaf)
+		var r0 := 0.67 if X0 > 0.6 and z < 0.0 else 0.12
+		Mk.tube(n, [Vector3(r0, rl[0].y, zr), Vector3(rl[1].x - 0.02, rl[1].y, zr), Vector3(rl[1].x + 0.06, rl[1].y + sg * 0.03, zr), Vector3(rl[2].x - 0.06, rl[2].y - sg * 0.03, zr), Vector3(rl[2].x + 0.02, rl[2].y, zr), Vector3(x2 - 0.1, rl[3].y, zr)], 0.019, rail)
 		for k in 6:
 			var t := (k + 0.5) / 6.0
-			var bx := lerpf(0.25, x2 - 0.2, t)
+			var bx := maxf(lerpf(0.25, x2 - 0.2, t), r0 + 0.05)
 			var by := 0.88 + (0.0 if bx < X0 else (top if bx > x1 else sg * RISE * N * (bx - X0) / (x1 - X0)))
 			Mk.cyl(n, 0.006, 0.06, Vector3(bx, by - 0.03, zr - side * 0.028), Mk.chrome(), Vector3(62.0 * side, 0, 0), -1.0, 8)
 			Mk.cyl(n, 0.02, 0.005, Vector3(bx, by - 0.045, zi + side * 0.0025), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
@@ -2244,8 +2360,8 @@ static func stairwell(fl: Node3D, at: Vector3, rot: float, up: bool, w := 1.0, X
 	Mk.box(n, Vector3(0.004, 0.12, 0.36), ex + Vector3(-0.032, 1.55, 0), Mk.mat(Color("#f4f1e6"), 0.6))
 	(fl as Floors)._text(n, str(names[0]), ex + Vector3(-0.0345, 1.55, 0), 60, Color("#2b2723"), Mk.font_b, 0.0009, -90.0)
 	# the floor's number, painted large on the wall of each landing
-	for e: Array in [[names[1], Vector3(0.25 if X0 < 0.6 else X0 - 0.2, 1.62, -hw + 0.0065)], [names[2], Vector3(x1 + 0.5, top + 1.62, -hw + 0.0065)]]:
-		(fl as Floors)._text(n, str(e[0]) + "층", e[1], 120, Color("#55685d"), Mk.font_sign, 0.0014)
+	for e: Array in [[names[1], Vector3(0.25, 1.62, -hw + 0.0065) if X0 < 0.6 else Vector3(X0 - 0.3, 1.62, hw - 0.0065), 0.0 if X0 < 0.6 else 180.0], [names[2], Vector3(x1 + 0.5, top + 1.62, -hw + 0.0065), 0.0]]:
+		(fl as Floors)._text(n, str(e[0]) + "층", e[1], 120, Color("#55685d"), Mk.font_sign, 0.0014, float(e[2]))
 	for lp: Vector3 in [Vector3(0.5, h0 - 0.25, 0), Vector3(x1 + 0.2, top + h0 - 0.3, 0)]:
 		var l := OmniLight3D.new()
 		l.position = lp
