@@ -1,17 +1,17 @@
 {
-  "version": "1.18.0",
+  "version": "1.19.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "운영진 열일곱 명이 층마다 일하며 돌아다녀요. 말을 걸거나 무전기에서 골라 부를 수 있고, 무전 · 방송 · 전화의 한글 입력도 고쳤어요.",
+  "notes": "메뉴에서 로그인하면 게임으로 돌아오지 않던 문제를 고쳤어요. 운영진과 하는 이야기가 자연스러워졌고, 비상벨이 칸마다 따로 울려요. 로그인 전에 약관과 개인정보 안내를 확인해요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.18.0/GolmokClaw-1.18.0-windows.zip",
-      "sha256": "3681b0bbdffdf2a9b262a3c1c9f96b6e94778e483f4a220a079e92a857e34624",
-      "size": 69909016
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.19.0/GolmokClaw-1.19.0-windows.zip",
+      "sha256": "b0347f7f69d00a68d88f3b21e319b2a8bbed8da25d51e2b8c2957188832e4878",
+      "size": 70024377
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.18.0/GolmokClaw-1.18.0.apk",
-      "sha256": "7058ee669074c9645796ba3a8d31e68bcff25ddfcc0cfc2d40b504e7d912ff6b",
-      "size": 59596899
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.19.0/GolmokClaw-1.19.0.apk",
+      "sha256": "e538f77fd6f06b3987bc0172a28b4fe0dafef5a514a57d5a2461c2c0ff0846b1",
+      "size": 59716486
     }
   }
 }
