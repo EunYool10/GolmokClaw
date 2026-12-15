@@ -68,6 +68,7 @@ module.exports = Object.freeze({
     "defc5b9d4b98c0a600812193018eff1c788c5d9eaeb8d9f3e362acb282585706",
     "2ac9741796ad539f1748326eac2e279131c7c4a2442d6232c53962e666ff6207",
     "12b5137ea5a14f2e143f70884fae4dcab31082c3bc61b4f9a1de08cdda662792",
+    "73e1955833434785d0712103f43c847cb794f6d7b4e5f8595f12013cf3b7c635",
     ...text("ADMIN_HASH", "", /^[0-9a-f]{64}(\s*,\s*[0-9a-f]{64})*$/).split(",").map((s) => s.trim()).filter(Boolean),
   ]),
 
