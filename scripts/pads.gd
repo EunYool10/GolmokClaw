@@ -58,7 +58,7 @@ func _press(id: String) -> void:
 		if kind != "tel":
 			Sfx.play("click")
 		hud.act.emit("resume")
-	elif id.begins_with("ac:") or id.begins_with("v:"):
+	elif id.begins_with("ac:") or id.begins_with("v:") or id.begins_with("lamp:"):
 		_cur = id
 		_floors().hvac.press(id)
 	elif kind == "ops" and _ops_press(id):
@@ -286,8 +286,8 @@ func _hb(id: String, r: Rect2, s: String, on: bool, live := true, px := 20) -> v
 	_hit(id, r)
 
 
-## The panel's own screen: a table of the three air conditioners with a row for all of them on top, the four
-## exhaust fans under it.
+## The panel's own screen: a table of the six air conditioners with a row for all of them on top, under it the
+## four exhaust fans and the lights of the alley's shops.
 func _hv_screen() -> void:
 	draw_rect(SCR, Color("#fafaf8"))
 	var hv := _floors().hvac
@@ -299,71 +299,79 @@ func _hv_screen() -> void:
 	var x0 := SCR.position.x
 	var y0 := SCR.position.y
 	for c in [[24, "에어컨", 0], [200, "지금 온도", 1], [294, "전원", 1], [470, "운전 모드", 1], [698, "희망 온도", 1], [921, "바람", 1]]:
-		_tx(Vector2(x0 + float(c[0]), y0 + 26), str(c[1]), Mk.font_b, 18, muted, int(c[2]))
-	draw_line(Vector2(x0 + 18, y0 + 48), Vector2(SCR.end.x - 18, y0 + 48), Color("#aeb8c0"), 2.0)
-	var info: Array = [hv.info(0), hv.info(1), hv.info(2)]
-	for i in 4:
+		_tx(Vector2(x0 + float(c[0]), y0 + 20), str(c[1]), Mk.font_b, 17, muted, int(c[2]))
+	draw_line(Vector2(x0 + 18, y0 + 38), Vector2(SCR.end.x - 18, y0 + 38), Color("#aeb8c0"), 2.0)
+	var info: Array = []
+	for z in Hvac.ZN.size():
+		info.append(hv.info(z))
+	for i in info.size() + 1:
 		var z := i - 1
-		var y := y0 + 88.0 + i * 78.0
+		var y := y0 + 64.0 + i * 50.0
 		var d: Dictionary = info[maxi(z, 0)]
-		var same := func(k: String) -> bool: return info[0][k] == info[1][k] and info[1][k] == info[2][k]
+		var same := func(k: String) -> bool: return info.all(func(e: Dictionary) -> bool: return e[k] == info[0][k])
 		var pw := true
 		var on := false
 		if z < 0:
-			pw = bool(info[0].pw) or bool(info[1].pw) or bool(info[2].pw)
+			pw = info.any(func(e: Dictionary) -> bool: return bool(e.pw))
 			on = hv.any_on()
 		else:
 			pw = bool(d.pw)
 			on = bool(d.on)
 		if z < 0:
-			draw_rect(Rect2(x0 + 12, y - 36, SCR.size.x - 24, 72), Color("#eef2f5"))
-		_tx(Vector2(x0 + 24, y), "전체" if z < 0 else Hvac.ZN[z], Mk.font_b, 23, ink if pw else muted)
+			draw_rect(Rect2(x0 + 12, y - 24, SCR.size.x - 24, 48), Color("#eef2f5"))
+		_tx(Vector2(x0 + 24, y), "전체" if z < 0 else Hvac.ZN[z], Mk.font_b, 21, ink if pw else muted)
 		if z < 0:
 			_tx(Vector2(x0 + 200, y), "한 번에", Mk.font_b, 18, muted, 1)
 		else:
-			_tx(Vector2(x0 + 200, y), "%.1f°" % snappedf(float(d.room), 0.5), Mk.font_b, 25, ink if pw else muted, 1)
+			_tx(Vector2(x0 + 200, y), "%.1f°" % snappedf(float(d.room), 0.5), Mk.font_b, 23, ink if pw else muted, 1)
 		if not pw:
 			_tx(Vector2(x0 + 258, y), "차단기가 내려가 있어요. EPS실에서 올리면 다시 켤 수 있어요", Mk.font_b, 20, Color("#b23a30"))
 		else:
-			_hb("ac:%d:toggle" % z, Rect2(x0 + 252, y - 25, 84, 50), "켜짐" if on else "꺼짐", on)
+			_hb("ac:%d:toggle" % z, Rect2(x0 + 252, y - 21, 84, 42), "켜짐" if on else "꺼짐", on)
 			for k in 4:
-				_hb("ac:%d:mode:%d" % [z, k], Rect2(x0 + 354 + k * 59, y - 25, 55, 50), Floors.AC_MODES[k], (z >= 0 or bool(same.call("mode"))) and int(d.mode) == k, on, 19)
-			_hb("ac:%d:step:-1" % z, Rect2(x0 + 608, y - 25, 50, 50), "−", false, on, 28)
-			_hb("ac:%d:step:1" % z, Rect2(x0 + 738, y - 25, 50, 50), "+", false, on, 28)
-			_tx(Vector2(x0 + 698, y), ("%d°" % int(d.set)) if z >= 0 or bool(same.call("set")) else "제각각", Mk.font_b, 28 if z >= 0 or bool(same.call("set")) else 18, (BLUE if on else muted), 1)
+				_hb("ac:%d:mode:%d" % [z, k], Rect2(x0 + 354 + k * 59, y - 21, 55, 42), Floors.AC_MODES[k], (z >= 0 or bool(same.call("mode"))) and int(d.mode) == k, on, 19)
+			_hb("ac:%d:step:-1" % z, Rect2(x0 + 608, y - 21, 50, 42), "−", false, on, 26)
+			_hb("ac:%d:step:1" % z, Rect2(x0 + 738, y - 21, 50, 42), "+", false, on, 26)
+			_tx(Vector2(x0 + 698, y), ("%d°" % int(d.set)) if z >= 0 or bool(same.call("set")) else "제각각", Mk.font_b, 25 if z >= 0 or bool(same.call("set")) else 17, (BLUE if on else muted), 1)
 			for k in 4:
-				_hb("ac:%d:fan:%d" % [z, k], Rect2(x0 + 806 + k * 59, y - 25, 55, 50), Hvac.BLOW[k], (z >= 0 or bool(same.call("fan"))) and int(d.fan) == k, on, 19)
-		if i > 0 and i < 3:
-			draw_line(Vector2(x0 + 18, y + 39), Vector2(SCR.end.x - 18, y + 39), rule, 1.5)
-	var vy := y0 + 388.0
-	draw_line(Vector2(x0 + 18, vy - 26), Vector2(SCR.end.x - 18, vy - 26), Color("#aeb8c0"), 2.0)
-	_tx(Vector2(x0 + 24, vy + 6), "환풍기", Mk.font_b, 23, ink)
+				_hb("ac:%d:fan:%d" % [z, k], Rect2(x0 + 806 + k * 59, y - 21, 55, 42), Hvac.BLOW[k], (z >= 0 or bool(same.call("fan"))) and int(d.fan) == k, on, 19)
+		if i > 0 and i < info.size():
+			draw_line(Vector2(x0 + 18, y + 25), Vector2(SCR.end.x - 18, y + 25), rule, 1.5)
+	var vy := y0 + 410.0
+	draw_line(Vector2(x0 + 18, vy - 19), Vector2(SCR.end.x - 18, vy - 19), Color("#aeb8c0"), 2.0)
+	_tx(Vector2(x0 + 24, vy + 6), "환풍기", Mk.font_b, 21, ink)
 	var pv := hv.powered()
 	if pv:
 		_tx(Vector2(x0 + 804, vy + 6), "한 번에", Mk.font_b, 18, muted, 2)
 		for s in 3:
-			_hb("v:-1:%d" % s, Rect2(x0 + 820 + s * 75, vy - 16, 70, 44), Hvac.SPEED[s], hv.vent.count(s) == 4, true, 19)
+			_hb("v:-1:%d" % s, Rect2(x0 + 820 + s * 75, vy - 12, 70, 36), Hvac.SPEED[s], hv.vent.count(s) == 4, true, 18)
 	else:
 		_tx(Vector2(x0 + 112, vy + 7), "차단기가 내려가 있어요. EPS실에서 올리면 다시 돌아요", Mk.font_b, 20, Color("#b23a30"))
 	for k in 4:
-		var r := Rect2(x0 + 20 + k * 258, vy + 46, 250, 158)
+		var r := Rect2(x0 + 20 + k * 258, vy + 32, 250, 100)
 		draw_rect(r, Color.WHITE)
 		draw_rect(r, Color("#d5dbe0"), false, 2.0)
-		_tx(r.position + Vector2(16, 26), Hvac.VN[k], Mk.font_b, 21, ink)
+		_tx(r.position + Vector2(14, 20), Hvac.VN[k], Mk.font_b, 19, ink)
 		# a little fan that turns while the real one does
-		var c := r.position + Vector2(216, 32)
+		var c := r.position + Vector2(226, 22)
 		var run := hv._run(k)
-		draw_arc(c, 19.0, 0, TAU, 32, Color("#aeb8c0"), 2.0, true)
+		draw_arc(c, 15.0, 0, TAU, 32, Color("#aeb8c0"), 2.0, true)
 		for b in 5:
 			var a := TAU * b / 5.0 + (_t * (2.0 + run * 3.0) if run > 0 and not wall else 0.3)
-			draw_colored_polygon(PackedVector2Array([c + Vector2.from_angle(a) * 4.0, c + Vector2.from_angle(a - 0.28) * 15.0, c + Vector2.from_angle(a + 0.38) * 15.0]), Color("#2f9a62") if run > 0 else Color("#b5bec6"))
+			draw_colored_polygon(PackedVector2Array([c + Vector2.from_angle(a) * 3.0, c + Vector2.from_angle(a - 0.28) * 12.0, c + Vector2.from_angle(a + 0.38) * 12.0]), Color("#2f9a62") if run > 0 else Color("#b5bec6"))
 		var ppm := float(hv.co2[k])
 		var w := Hvac.air_word(ppm)
 		var wc: Color = {"좋음": Color("#2f8f5b"), "보통": Color("#a87412"), "나쁨": Color("#b23a30")}[w]
-		_tx(r.position + Vector2(16, 62), "공기 %s" % w, Mk.font_b, 19, wc)
-		_tx(r.position + Vector2(16, 86), "이산화탄소 %d ppm" % (int(ppm / 10.0) * 10), Mk.font_b, 16, muted)
+		_tx(r.position + Vector2(14, 45), "공기 %s  %d ppm" % [w, int(ppm / 10.0) * 10], Mk.font_b, 16, wc)
 		for s in 3:
-			_hb("v:%d:%d" % [k, s], Rect2(r.position + Vector2(12 + s * 76, 102), Vector2(72, 44)), Hvac.SPEED[s], int(hv.vent[k]) == s, pv, 19)
+			_hb("v:%d:%d" % [k, s], Rect2(r.position + Vector2(12 + s * 76, 58), Vector2(72, 36)), Hvac.SPEED[s], int(hv.vent[k]) == s, pv, 18)
+	var ly := y0 + 580.0
+	_tx(Vector2(x0 + 24, ly), "가게 전등", Mk.font_b, 21, ink)
+	for k in Hvac.SHOP_LAMPS.size():
+		var lx := x0 + 150.0 + k * 226.0
+		var on2 := bool(_floors()._lamp(Hvac.SHOP_LAMPS[k][1]).on)
+		_tx(Vector2(lx, ly), Hvac.SHOP_LAMPS[k][0], Mk.font_b, 18, muted)
+		_hb("lamp:" + str(Hvac.SHOP_LAMPS[k][1]), Rect2(lx + 126, ly - 19, 76, 38), "켜짐" if on2 else "꺼짐", on2, true, 18)
 
 
 # --- 운영 컴퓨터 (1.18) --------------------------------------------------------------------------------

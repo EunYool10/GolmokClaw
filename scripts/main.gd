@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.19.0"
+const VERSION := "1.20.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -40,24 +40,29 @@ const VIEWS := {
 	"figures": [Vector3(41.75, 1.25, -7.0), Vector3(41.75, 1.05, -8.17)],
 	"ac2": [Vector3(42.25, 1.53, 1.05), Vector3(42.6, 1.53, 1.05)],
 	"ac3": [Vector3(76.25, 1.53, 3.15), Vector3(76.25, 1.53, 3.5)],
+	# 1.20.0: 골목 슈퍼, 골목 세탁소, 분식 포장마차
+	"ac4": [Vector3(5.53, 1.5, 3.86), Vector3(5.18, 1.5, 3.86)],
+	"ac5": [Vector3(-7.73, 1.5, 4.12), Vector3(-8.08, 1.5, 4.12)],
+	"ac6": [Vector3(-0.8, 1.42, 7.31), Vector3(-0.8, 1.42, 7.66)],
 	"cctv": [Vector3(80.0, 1.24, 0.12), Vector3(80.0, 1.16, -0.85)],
 	# the other four desks in 상황실 (chair eye → their monitors)
 	"seat_a": [Vector3(78.215, 1.24, 0.249), Vector3(78.383, 1.12, -0.706)],
 	"seat_b": [Vector3(81.785, 1.24, 0.249), Vector3(81.617, 1.12, -0.706)],
-	"seat_c": [Vector3(79.087, 1.24, 2.467), Vector3(79.172, 1.12, 1.501)],
-	"seat_d": [Vector3(80.913, 1.24, 2.467), Vector3(80.828, 1.12, 1.501)],
-	"bms": [Vector3(80.92, 1.28, 2.62), Vector3(80.828, 1.13, 1.501)],
+	"seat_c": [Vector3(80.687, 1.24, 2.467), Vector3(80.772, 1.12, 1.501)],
+	"seat_d": [Vector3(82.513, 1.24, 2.467), Vector3(82.428, 1.12, 1.501)],
+	"bms": [Vector3(82.52, 1.28, 2.62), Vector3(82.428, 1.13, 1.501)],
 	# EPS실 lighting and power panel, at its top row of breakers
 	"eps_panel": [Vector3(-35.5, 1.62, 1.22), Vector3(-34.9, 1.62, 1.22)],
 }
 ## Field of view for the close looks that need more than the default 50°.
-const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "ac3": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "seat_d": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
+const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "ac3": 32.0, "ac4": 32.0, "ac5": 32.0, "ac6": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "seat_d": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
 ## Machines in a row share the back wall, so 3번 and 4번 look from their left side (where the gap is).
 const MSIDE := {3: Vector3(-1.12, 1.62, 0.14), 4: Vector3(-1.12, 1.62, 0.14)}
 const MPOS := {1: [Vector3(0, 0, -0.52), 0.0], 2: [Vector3(-1.15, 0, -0.55), 0.0], 3: [Vector3(2.15, 0, -0.52), 0.0], 4: [Vector3(3.85, 0, -0.52), 0.0], 5: [Vector3(41.6, 0, 1.85), 180.0]}
+const AC_IDS := ["ac", "ac2", "ac3", "ac4", "ac5", "ac6"]
 const PROMPTS := {
 	"machine": [["E"], "뽑기 하기"],
 	"shelf": [["E"], "선반 가까이 보기"],
@@ -74,6 +79,12 @@ const PROMPTS := {
 	"sw_f3": [["E"], "상황실 불 켜고 끄기"],
 	"ac2": [["E"], "에어컨 조작기"],
 	"ac3": [["E"], "에어컨 조작기"],
+	"ac4": [["E"], "에어컨 조작기"],
+	"ac5": [["E"], "에어컨 조작기"],
+	"ac6": [["E"], "냉온풍기 조작기"],
+	"sw_super": [["E"], "슈퍼 불 켜고 끄기"],
+	"sw_laundry": [["E"], "세탁소 불 켜고 끄기"],
+	"sw_cart": [["E"], "포장마차 불 켜고 끄기"],
 	"cctv": [["E"], "관제 콘솔 앉기"],
 	"f3_up": [["E"], "3층 상황실로 올라가기"],
 	"f3_down": [["E"], "2층으로 내려가기"],
@@ -1439,7 +1450,7 @@ func _physics_process(dt: float) -> void:
 	player.velocity.x = move_toward(player.velocity.x, target.x, 9.0 * dt)
 	player.velocity.z = move_toward(player.velocity.z, target.z, 9.0 * dt)
 	player.velocity.y = 0.0
-	if flying or player.global_position.y > 0.001:
+	if flying or player.global_position.y > 0.001 or Annex.ground(player.global_position) > 0.0:
 		_fly_step(dt)
 	else:
 		player.move_and_slide()
@@ -1514,6 +1525,8 @@ func set_flying(on: bool) -> void:
 
 ## How high the feet may go where p is: under the ceilings indoors, below the roofs outside.
 func _fly_top(p: Vector3) -> float:
+	if p.x > 60.0 and Restroom.floor_at(p) < 0:
+		return Annex.top(p)
 	return {"street": 4.4, "super": 0.42, "laundry": 0.6, "shop": 0.95, "corridor": 0.7, "f2": 0.85, "f3": 0.7}.get(floors.area_of(p), 0.6)
 
 
@@ -1552,8 +1565,12 @@ func _fly_step(dt: float) -> void:
 	if p.y >= top:
 		p.y = move_toward(p.y, top, 3.0 * dt) if p.y > top + 0.05 else top
 		_fly_v = minf(_fly_v, 0.0)
-	if p.y <= 0.0:
-		p.y = 0.0
+	# 1.20.0: 상황실의 계단과 3.5층은 바닥이 높다. 걸을 때는 계단을 그대로 밟고 오르내린다
+	var low := Annex.ground(p)
+	if not flying and was.y <= Annex.ground(was) + 0.03:
+		p.y = low
+	if p.y <= low:
+		p.y = low
 		if flying and _fly_v < -0.5:
 			flying = false
 			Sfx.play("click", -6.0, 0.9)
@@ -1725,7 +1742,7 @@ func _keys() -> Array:
 				return floors.eps.keys(pad_mode)
 			if inspect == "bms":
 				return floors.ctrl.bms_keys(pad_mode)
-			if inspect in ["ac", "ac2", "ac3"]:
+			if inspect in AC_IDS:
 				return [[["A"] if pad_mode else ["E"], "전원", "ac_power"], [["↑", "↓"], "온도", ""], [["←", "→"], "운전 모드", ""], [["Y"] if pad_mode else ["C"], "바람", "ac_fan"], [["LB"] if pad_mode else ["Space"], "스윙", "ac_swing"], [["RB"] if pad_mode else ["F"], "예약", "ac_timer"], bk]
 			if inspect == "room":
 				return [[["←", "↑", "↓", "→"], "자리 고르기", ""], [["A"] if pad_mode else ["E"], "인형 놓기", "detail"], bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
@@ -1769,7 +1786,7 @@ func _touch_buttons() -> Array:
 				return floors.eps.touch_buttons()
 			if inspect == "bms":
 				return floors.ctrl.bms_touch()
-			if inspect in ["ac", "ac2", "ac3"]:
+			if inspect in AC_IDS:
 				return [["ac_power", "전원"], ["ac_up", "온도 +"], ["ac_down", "온도 -"], ["ac_mode", "모드"], ["ac_fan", "바람"], ["ac_swing", "스윙"], ["ac_timer", "예약"], ["back", "돌아가기"]]
 			if inspect == "room":
 				return [["detail", "놓기"], ["back", "돌아가기"]]
@@ -1829,7 +1846,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		"inspect":
 			if arcade.input(e):
 				return
-			if inspect in ["ac", "ac2", "ac3"] and _ac_key(e):
+			if inspect in AC_IDS and _ac_key(e):
 				return
 			if inspect == "cctv" and floors.ctrl.input(e):
 				return
@@ -2049,11 +2066,11 @@ func _use(id: String) -> void:
 		"ac2":
 			floors.ac_zone_set(1)
 			_enter_inspect("ac2")
-		"ac3":
-			floors.ac_zone_set(2)
-			_enter_inspect("ac3")
-		"sw_f2", "sw_play", "sw_dev":
-			var gid: String = {"sw_f2": "f2", "sw_play": "play", "sw_dev": "dev"}[kind]
+		"ac3", "ac4", "ac5", "ac6":
+			floors.ac_zone_set(AC_IDS.find(kind))
+			_enter_inspect(kind)
+		"sw_f2", "sw_play", "sw_dev", "sw_super", "sw_laundry", "sw_cart":
+			var gid: String = kind.substr(3)
 			if floors.lamp_toggle(gid) and floors.lamp_cut(gid):
 				hud.toast_msg("스위치를 켰지만 차단기가 내려가 있어요", 1.6)
 		"sw_f3":

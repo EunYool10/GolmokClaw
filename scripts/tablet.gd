@@ -14,14 +14,16 @@ const Y0 := 178.0
 const X1 := 1310.0
 ## 지도: [이름, 길 지도의 층들, 보이는 범위 (x, z)]
 const MAPS := [["1층 · 골목", ["f1", "st"], Rect2(-8.7, -5.3, 17.6, 15.4)], ["2층", ["f2"], Rect2(32.0, -8.2, 11.4, 11.0)],
-	["3층", ["f3"], Rect2(70.6, -3.9, 13.8, 9.0)], ["지하", ["b1"], Rect2(-46.2, -7.6, 11.8, 9.8)]]
+	["3층", ["f3"], Rect2(70.6, -3.9, 22.8, 9.0)], ["지하", ["b1"], Rect2(-46.2, -7.6, 11.8, 9.8)],
+	["3.5층", ["f35"], Rect2(86.9, -3.9, 6.5, 7.8)]]
 const MAP_R := Rect2(458, 222, 560, 494)
 ## 바로 가는 곳: [이름, 지도, 서는 곳, 바라보는 방향]
 const GO := [["매장", 0, Vector3(1.0, 0, 2.6), 0.0], ["직원 통로", 0, Vector3(-1.4, 0, -1.62), 1.57], ["내 방", 0, Vector3(1.5, 0, -2.0), 0.0],
 	["화장실", 0, Vector3(-6.35, 0, -0.62), 1.57], ["골목", 0, Vector3(1.9, 0, 6.2), PI], ["골목 슈퍼", 0, Vector3(6.9, 0, 3.6), 0.0],
 	["세탁소", 0, Vector3(-6.2, 0, 3.3), 0.0], ["포장마차", 0, Vector3(0.4, 0, 7.2), PI],
 	["홀", 1, Vector3(41.3, 0, 0.2), 1.57], ["쉼터", 1, Vector3(39.4, 0, 0.5), 0.0], ["놀이방", 1, Vector3(40.0, 0, -4.6), 0.0], ["화장실", 1, Vector3(36.6, 0, -1.4), 1.57],
-	["상황실", 2, Vector3(77.0, 0, 2.7), -0.5], ["화장실", 2, Vector3(75.2, 0, 2.7), 1.57],
+	["상황실", 2, Vector3(77.0, 0, 2.7), -0.5], ["홀", 2, Vector3(85.6, 0, 1.2), 0.0], ["서버실", 2, Vector3(89.15, 0, 1.9), 0.3],
+	["3.5층", 4, Vector3(90.2, 2.3, 2.2), 0.6], ["화장실", 2, Vector3(75.2, 0, 2.7), 1.57],
 	["창고", 3, Vector3(-38.9, 0, -0.4), 1.57], ["EPS실", 3, Vector3(-36.1, 0, 0.6), 0.0], ["화장실", 3, Vector3(-38.6, 0, -3.0), 0.0]]
 const DOOR_NAME := {"staff": "직원 통로 문", "room": "내 방 문", "up": "2층으로 가는 문", "locker_door": "사물함 방 문", "eps": "EPS실 문", "dev": "창고 안쪽 문"}
 static var _maps := {}
@@ -313,7 +315,7 @@ func floor_of(p: Vector3) -> int:
 	var cr := _crew()
 	if cr == null:
 		return 0
-	return int({"f1": 0, "st": 0, "f2": 1, "f3": 2, "b1": 3}.get(cr.region_of(p), 0))
+	return int({"f1": 0, "st": 0, "f2": 1, "f3": 2, "b1": 3, "f35": 4}.get(cr.region_of(p), 0))
 
 
 ## 개발자 방은 찾은 사람에게만 지도에 나온다
@@ -388,7 +390,7 @@ func _from_map(v: Vector2) -> Vector3:
 	var R: Rect2 = MAPS[_map_i][2]
 	var k := _map_k()
 	var o := MAP_R.position + (MAP_R.size - R.size * k) / 2.0
-	return Vector3((v.x - o.x) / k + R.position.x, 0, (v.y - o.y) / k + R.position.y)
+	return Vector3((v.x - o.x) / k + R.position.x, Annex.LOFT if _map_i == 4 else 0.0, (v.y - o.y) / k + R.position.y)
 
 
 func _map_tap() -> void:
@@ -425,7 +427,7 @@ func people() -> Array:
 
 func _map_tab() -> void:
 	for i in MAPS.size():
-		_hb("fl:%d" % i, Rect2(X0 + i * 98, Y0 - 6, 92, 36), MAPS[i][0], i == _map_i, true, 16)
+		_hb("fl:%d" % i, Rect2(X0 + i * 84, Y0 - 6, 79, 36), MAPS[i][0], i == _map_i, true, 15)
 	var me: Vector3 = (main().player as Node3D).global_position
 	var mine := floor_of(me)
 	var here_t := "내 위치  %s" % MAPS[mine][0]
@@ -615,23 +617,23 @@ func _air_tab() -> void:
 	_tx(Vector2(X0, Y0 + 14), "에어컨", Mk.font_b, 21, INK2)
 	_hb("ac:-1:on", Rect2(X1 - 216, Y0 - 4, 104, 36), "모두 켜기", false, true, 16)
 	_hb("ac:-1:off", Rect2(X1 - 104, Y0 - 4, 104, 36), "모두 끄기", false, true, 16)
-	for z in 3:
+	for z in Hvac.ZN.size():
 		var d: Dictionary = hv.info(z)
 		var on := bool(d.on)
-		var y := Y0 + 78.0 + z * 156.0
-		_tx(Vector2(X0, y), Hvac.ZN[z], Mk.font_b, 22, INK2)
-		_tx(Vector2(X0 + 150, y + 1), "지금 %.1f° · 습도 %d%%" % [snappedf(float(d.room), 0.5), roundi(float(d.hum))], Mk.font_b, 16, MUTED)
+		var y := Y0 + 66.0 + z * 80.0
+		_tx(Vector2(X0, y - 10), Hvac.ZN[z], Mk.font_b, 19, INK2)
+		_tx(Vector2(X0, y + 15), "%.1f° · %d%%" % [snappedf(float(d.room), 0.5), roundi(float(d.hum))], Mk.font_b, 15, MUTED)
 		if not bool(d.pw):
-			_tx(Vector2(X0, y + 46), "차단기가 내려가 있어요. 문 · 전기에서 올리면 다시 켤 수 있어요", Mk.font_b, 17, RED)
+			_tx(Vector2(X0 + 132, y), "차단기가 내려가 있어요. 문 · 전기에서 올리면 다시 켤 수 있어요", Mk.font_b, 17, RED)
 		else:
-			_hb("ac:%d:toggle" % z, Rect2(X1 - 96, y - 19, 96, 38), "켜짐" if on else "꺼짐", on, true, 17)
-			_hb("ac:%d:step:-1" % z, Rect2(X0, y + 34, 48, 46), "−", false, on, 26)
-			_tx(Vector2(X0 + 89, y + 57), "%d°" % int(d.set), Mk.font_b, 28, BLUE if on else MUTED, 1)
-			_hb("ac:%d:step:1" % z, Rect2(X0 + 130, y + 34, 48, 46), "+", false, on, 26)
+			_hb("ac:%d:toggle" % z, Rect2(X0 + 128, y - 22, 70, 44), "켜짐" if on else "꺼짐", on, true, 16)
+			_hb("ac:%d:step:-1" % z, Rect2(X0 + 210, y - 22, 42, 44), "−", false, on, 24)
+			_tx(Vector2(X0 + 280, y), "%d°" % int(d.set), Mk.font_b, 24, BLUE if on else MUTED, 1)
+			_hb("ac:%d:step:1" % z, Rect2(X0 + 308, y - 22, 42, 44), "+", false, on, 24)
 			for k in 4:
-				_hb("ac:%d:mode:%d" % [z, k], Rect2(X0 + 214 + k * 78, y + 34, 73, 46), Floors.AC_MODES[k], int(d.mode) == k, on, 17)
-				_hb("ac:%d:fan:%d" % [z, k], Rect2(X1 - 4 * 76 + k * 76, y + 34, 71, 46), Hvac.BLOW[k], int(d.fan) == k, on, 17)
-		draw_line(Vector2(X0, y + 112), Vector2(X1, y + 112), LINE, 1.5)
+				_hb("ac:%d:mode:%d" % [z, k], Rect2(X0 + 364 + k * 62, y - 22, 58, 44), Floors.AC_MODES[k], int(d.mode) == k, on, 16)
+				_hb("ac:%d:fan:%d" % [z, k], Rect2(X1 - 4 * 58 + k * 58, y - 22, 54, 44), Hvac.BLOW[k], int(d.fan) == k, on, 16)
+		draw_line(Vector2(X0, y + 38), Vector2(X1, y + 38), LINE, 1.5)
 
 
 # --- 문 · 전기 -------------------------------------------------------------------------------------------
@@ -720,14 +722,14 @@ func _cam_tab() -> void:
 	_hb("cam:next", Rect2(X0 + 116, y + 78, 110, 40), "다음", false, true, 16)
 	var x := big.end.x + 18.0
 	for i in ControlRoom.CAMS.size():
-		var r := Rect2(x, Y0 - 4 + i * 28.8, X1 - x, 27)
+		var r := Rect2(x, Y0 - 4 + i * 26.0, X1 - x, 25)
 		var id := "cam:sel:%d" % i
 		if i == c.sel:
 			draw_rect(r, Color("#e3eefb"))
 			draw_rect(Rect2(r.position, Vector2(4, r.size.y)), BLUE)
 		elif _hover == id:
 			draw_rect(r, Color("#eef1f3"))
-		_tx(r.position + Vector2(14, 14), str(ControlRoom.CAMS[i][0]), Mk.font_b, 16, INK2 if i == c.sel else MUTED)
+		_tx(r.position + Vector2(14, 13), str(ControlRoom.CAMS[i][0]), Mk.font_b, 16, INK2 if i == c.sel else MUTED)
 		_hit(id, r)
 
 

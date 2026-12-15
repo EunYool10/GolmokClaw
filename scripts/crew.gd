@@ -26,7 +26,8 @@ const PLACE := {"desk": "3층 상황실", "shop": "1층 매장", "hall2": "2층 
 	"store": "지하 창고", "street": "골목", "play": "2층 놀이방"}
 ## 맡은 곳에서 일하는 자리: [서는 곳, 바라보는 곳, 하는 일, (더 자주 고르는 정도)] 또는 ["@물건", 그쪽에서 다가갈 곳, 하는 일]
 const SPOTS := {
-	"desk": [[Vector3(83.0, 0, -0.45), Vector3(83.6, 0.9, -0.5), "check"], [Vector3(82.95, 0, 0.6), Vector3(83.7, 1.2, 0.6), "check"],
+	"desk": [[Vector3(89.2, 0, -1.0), Vector3(89.6, 1.2, -1.0), "check"], [Vector3(91.0, 0, 0.4), Vector3(91.6, 1.2, 0.4), "check"],
+		[Vector3(86.4, 0, -2.7), Vector3(86.4, 1.6, -3.4), "check"], [Vector3(90.6, 2.3, -2.75), Vector3(90.6, 3.7, -3.4), "check"],
 		[Vector3(77.4, 0, -0.5), Vector3(76.9, 1.0, -0.6), "check"], [Vector3(76.62, 0, 1.4), Vector3(76.0, 1.5, 1.4), "check"]],
 	"shop": [[Vector3(0, 0, 0.8), Vector3(0, 1.0, -0.52), "wipe"], [Vector3(-1.15, 0, 0.8), Vector3(-1.15, 1.0, -0.55), "wipe"],
 		[Vector3(2.15, 0, 0.8), Vector3(2.15, 1.0, -0.52), "wipe"], [Vector3(3.85, 0, 0.8), Vector3(3.85, 1.0, -0.52), "wipe"],
@@ -86,12 +87,14 @@ const PORT := [
 	["b1", Vector3(-38.1, 0, -1.35), "f1", Vector3(-2.3, -0.9, -3.1), "", "", 1.6],
 	["f1", Vector3(1.9, 0, 4.36), "st", Vector3(1.9, 0, 5.25), "", "", 0.4],
 	["st", Vector3(1.9, 0, 4.64), "f1", Vector3(1.9, 0, 3.75), "", "", 0.4],
+	["f3", Vector3(85.3, 0, 2.93), "f35", Vector3(89.15, 2.3, 2.93), "", "", 0.0, Vector3(88.6, 2.3, 2.93), 2.7],
+	["f35", Vector3(89.15, 2.3, 2.93), "f3", Vector3(85.05, 0, 2.93), "", "", 0.0, Vector3(85.4, 0, 2.93), 2.5],
 ]
 ## 격자를 만들 때 넘지 않는 범위 (x, z). 골목(st)에는 슈퍼 · 세탁소 안도 들어간다.
 const CLIP := {"f1": Rect2(-12, -7, 24, 11.6), "st": Rect2(-16, -1.6, 34, 17.1), "f2": Rect2(26, -8, 28, 16),
-	"f3": Rect2(66, -6, 20, 14), "b1": Rect2(-46, -9, 16, 15)}
+	"f3": Rect2(66, -6, 28, 14), "f35": Rect2(88.7, -3.5, 4.3, 7.0), "b1": Rect2(-46, -9, 16, 15)}
 ## 층마다 누구나 지나다니는 자리. 여기서 걸어서 닿지 않는 칸은 길로 치지 않는다.
-const HUB := {"f1": Vector3(1.0, 0, 2.6), "st": Vector3(1.0, 0, 6.5), "f2": Vector3(40.0, 0, 0.3), "f3": Vector3(77.0, 0, 2.9),
+const HUB := {"f1": Vector3(1.0, 0, 2.6), "st": Vector3(1.0, 0, 6.5), "f2": Vector3(40.0, 0, 0.3), "f3": Vector3(77.0, 0, 2.9), "f35": Vector3(90.2, 2.3, 2.2),
 	"b1": Vector3(-39.0, 0, -0.6)}
 ## 골목 양끝 (보이지 않는 벽). 손님은 이 바깥에서 걸어 들어오고 나간다.
 const ENDS := Vector2(-7.0, 7.8)
@@ -426,7 +429,7 @@ func region_of(p: Vector3) -> String:
 		return ["f1", "f2", "f3", "b1"][f]
 	match fl.area_of(p):
 		"f3":
-			return "f3"
+			return "f35" if Annex.is_up(p) else "f3"
 		"f2":
 			return "f2"
 		"b1", "dev":
@@ -442,9 +445,11 @@ func place_of(k: int) -> String:
 	var n: Node3D = C.n
 	if not n.visible:
 		return "계단" if str(C.st) == "gate" else ""
+	var p := n.global_position
+	if Annex.is_up(p):
+		return "3.5층"
 	if str(C.st) in ["desk", "work"] and str(C.job) != "guest":
 		return PLACE[tag_of(k)]
-	var p := n.global_position
 	var f := Restroom.floor_at(p)
 	if f >= 0:
 		return Restroom.FLOORS[f] + " 화장실"
@@ -666,7 +671,7 @@ func _want(r: String) -> void:
 				box = ab if first else box.merge(ab)
 				first = false
 	var rect := clip
-	if not first:
+	if r != "f35" and not first:
 		rect = clip.intersection(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
 	var w := maxi(1, ceili(rect.size.x / CELL))
 	var h := maxi(1, ceili(rect.size.y / CELL))
@@ -683,7 +688,7 @@ func _want(r: String) -> void:
 	q.shape = sh
 	q.collision_mask = 8
 	q.exclude = skip
-	_build[r] = [{"g": g, "o": rect.position, "w": w, "h": h}, 0, q]
+	_build[r] = [{"g": g, "o": rect.position, "w": w, "h": h, "y": Annex.LOFT if r == "f35" else 0.0}, 0, q]
 
 
 func _grid_work(budget: int) -> void:
@@ -703,8 +708,10 @@ func _grid_work(budget: int) -> void:
 	while i < end:
 		var x := i % w
 		var y := i / w
-		q.transform = Transform3D(Basis(), Vector3(o.x + (x + 0.5) * CELL, 0.82, o.y + (y + 0.5) * CELL))
-		if not ss.intersect_shape(q, 1).is_empty():
+		var at := Vector3(o.x + (x + 0.5) * CELL, float(G.y), o.y + (y + 0.5) * CELL)
+		q.transform = Transform3D(Basis(), at + Vector3(0, 0.82, 0))
+		# 상황실 계단은 격자가 아니라 정해 둔 길(PORT)로 오르내린다
+		if r == "f3" and Annex.ground(at) > 0.0 or not ss.intersect_shape(q, 1).is_empty():
 			g.set_point_solid(Vector2i(x, y))
 		i += 1
 	B[1] = i
@@ -757,6 +764,8 @@ func _fit_spots(r: String, G: Dictionary) -> void:
 
 ## 높은 수레 · 계산대 뒤에서는 발판 위에 선다
 func _step_y(p: Vector3) -> float:
+	if p.x > 84.0:
+		return Annex.ground(p)
 	if _in_cart(p) and p.x < 1.7:
 		return 0.55
 	if p.z > 3.4 and p.z < 4.4 and p.x > 8.1 and p.x < 8.8:
@@ -785,7 +794,7 @@ func _cell(G: Dictionary, p: Vector3) -> Vector2i:
 
 func _world(G: Dictionary, q: Vector2i) -> Vector3:
 	var o: Vector2 = G.o
-	return Vector3(o.x + (q.x + 0.5) * CELL, 0, o.y + (q.y + 0.5) * CELL)
+	return Vector3(o.x + (q.x + 0.5) * CELL, float(G.y), o.y + (q.y + 0.5) * CELL)
 
 
 func _solid(G: Dictionary, p: Vector3) -> bool:
@@ -996,6 +1005,7 @@ func _process(dt: float) -> void:
 	var me: Vector3 = (main.player as Node3D).global_position
 	for k in c.size():
 		_tick(k, dt, me)
+	_bump(dt, me)
 	_doors(dt)
 	_guest_roll(dt)
 	_drill_tick(me)
@@ -1005,6 +1015,40 @@ func _process(dt: float) -> void:
 		hue += 1
 	if _bar_k >= 0 and _bar != null and _bar.visible:
 		_bar_watch(me)
+
+
+## 길이 막혀 나아가지 못하고 있으면 앞을 막은 사람이 알아서 비켜 준다. 비켜 설 자리가 없으면 잠깐 지나가게 둔다.
+var _bt := 0.0
+var _bat := Vector3.ZERO
+
+
+func _bump(dt: float, me: Vector3) -> void:
+	var v := Input.get_vector("left", "right", "fwd", "back")
+	if main.hud.touch != null and main.hud.touch.move != Vector2.ZERO:
+		v = main.hud.touch.move
+	if str(main.get("mode")) != "walk" or v.length() < 0.5 or me.distance_to(_bat) > 0.15:
+		_bt = 0.0
+		_bat = me
+		return
+	_bt += dt
+	if _bt < 0.6:
+		return
+	_bt = 0.0
+	var go := Basis(Vector3.UP, float(main.yaw)) * Vector3(v.x, 0, v.y)
+	for k in c.size():
+		var n: Node3D = c[k].n
+		var d := n.position - me
+		if not n.visible or absf(d.y) > 1.0 or Vector2(d.x, d.z).length() > 0.85 or d.dot(go) < 0.0 or str(c[k].st) in ["aside", "desk", "gate", "gone"]:
+			continue
+		if aside(k):
+			say(k, "c_aside")
+		else:
+			var C: Dictionary = c[k]
+			(C.col as CollisionObject3D).collision_layer = 0
+			get_tree().create_timer(2.5).timeout.connect(func() -> void:
+				if not (str(C.st) in ["desk", "gate", "gone"]):
+					(C.col as CollisionObject3D).collision_layer = 64)
+		return
 
 
 ## 무지개 색으로 천천히 바뀌는 글자 (운영진 이름표)
@@ -1332,9 +1376,15 @@ func _gate(k: int, dt: float, me: Vector3) -> void:
 				var s1: Vector3 = P[7]
 				C.yaw = atan2(s0.x - s1.x, s0.z - s1.z)
 				n.rotation.y = lerp_angle(n.rotation.y, float(C.yaw), 1.0 - exp(-9.0 * dt))
-				var u := clampf(float(C.gt) / 1.3, 0.0, 1.0)
+				var u := clampf(float(C.gt) / (float(P[8]) if P.size() > 8 else 1.3), 0.0, 1.0)
 				n.position = s0.lerp(s1, u)
-				(C.body as Node3D).position.y = absf(sin(u * 14.0)) * 0.05
+				(C.body as Node3D).position.y = absf(sin(u * (30.0 if P.size() > 8 else 14.0))) * 0.05
+				if P.size() > 8:
+					if u >= 1.0:
+						n.position = P[3]
+						C.gp = 2
+						C.gt = 9.0
+					return
 			if float(C.gt) > (1.3 if P.size() > 7 else minf(0.55, pass_t)):
 				if bool(C.guest) and str(C.get("st_was", "")) == "out":
 					_guest_gone(k)  # 2층 손님은 계단으로 내려가며 돌아간다
@@ -1470,10 +1520,10 @@ func aside(k: int) -> bool:
 	for r in [1.1, 1.5, 0.8]:
 		for a in 16:
 			var d := Vector3(cos(TAU * a / 16.0), 0, sin(TAU * a / 16.0))
-			var p := Vector3(n.position.x, 0, n.position.z) + d * float(r)
+			var p := Vector3(n.position.x, _step_y(n.position), n.position.z) + d * float(r)
 			if _solid(G, p) or not _clear(G, n.position, p):
 				continue
-			var v := p - Vector3(me.x, 0, me.z)
+			var v := p - Vector3(me.x, p.y, me.z)
 			var score := v.length() - 2.0 * maxf(0.0, fwd.dot(v.normalized()))
 			if score > bs:
 				bs = score

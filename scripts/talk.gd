@@ -254,7 +254,7 @@ func options() -> Array:
 				o.append(["네, 올려 주세요", false, _out_yes])
 				o.append(["아니요, 제가 가서 볼게요", false, _refuse])
 			else:
-				o.append(["네, 지금 올려 드릴게요" if t.me == 0 or t.me == 4 else "EPS실에 올려 달라고 할게요", false, _out_yes])
+				o.append(["네, 지금 올려 드릴게요" if t.me in [0, 4, 9, 10] else "EPS실에 올려 달라고 할게요", false, _out_yes])
 				o.append(["조금만 기다려 주세요", false, _refuse])
 			o.append(["잠깐 일부러 껐어요", false, _out_meant])
 		_:
@@ -393,7 +393,7 @@ func _ac_job(z: int, what: String, v: int) -> String:
 		h.ac_do(z, "off")
 		return _ac_note(z)
 	if not bool(h.info(z).pw):
-		_eps().raise([0, Floors.AC_BREAKER[z]])
+		_eps().raise([0, maxi(0, Floors.AC_BREAKER[z])])
 	h.ac_do(z, "on")
 	var d: Dictionary = h.info(z)
 	match what:
@@ -812,8 +812,14 @@ func _things(s: String) -> bool:
 		_power()
 		return true
 	if z == -2:
-		z = [2, 0, 1, 3, 3][clampi(t.me, 0, 4)]
-	if air:
+		z = [2, 0, 1, 3, 3][clampi(Tel.role(t.me), 0, 4)]
+	# 1.20.0: 골목 가게 세 곳의 에어컨
+	var shop := 3 if _has(s, "슈퍼|편의점|마트") else (4 if _has(s, "세탁|빨래") else (5 if _has(s, "분식|포장마차") else -1))
+	if cond and not air and shop > 0:
+		menu = "ac"
+		zone = shop
+		_ac_words(s)
+	elif air:
 		menu = "vent"
 		var sp := 1 if _has(s, "약하|약으로|줄여") else (2 if _has(s, "세게|강|최대|냄새|먼지|답답|올려") else 1)
 		if _has(s, "꺼|끄|멈|중지") and not _has(s, "꺼져|꺼졌"):
@@ -907,9 +913,9 @@ func _ac_all(s: String) -> void:
 
 
 func _all_job(what: String, v: int) -> String:
-	for z in 3:
+	for z in Hvac.ZN.size():
 		_ac_job(z, what, v)
 	if what == "off":
-		return "에어컨 세 곳 모두 끔"
+		return "에어컨 여섯 곳 모두 끔"
 	var d: Dictionary = _hv().info(0)
-	return "에어컨 세 곳 모두 · %s %d°" % [Floors.AC_MODES[int(d.mode)], int(d.set)]
+	return "에어컨 여섯 곳 모두 · %s %d°" % [Floors.AC_MODES[int(d.mode)], int(d.set)]

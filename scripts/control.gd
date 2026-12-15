@@ -38,6 +38,8 @@ const CAMS := [
 	["세탁소 앞", "housing", Vector3(-8.0, 2.98, 4.86), Vector3(0, 0, 1), Vector3(-2.2, 0.6, 7.8), 60.0],
 	["골목 포장마차", "bullet", Vector3(-2.4, 2.6, 9.6), Vector3(0, 0, -1), Vector3(1.0, 0.9, 7.2), 60.0],
 	["골목 슈퍼 안", "dome", Vector3(5.45, 2.19, 0.62), Vector3(0, -1, 0), Vector3(7.3, 0.8, 3.9), 170.0],
+	["3층 서버실", "dome", Vector3(91.0, 2.17, 3.1), Vector3(0, -1, 0), Vector3(91.0, 0.9, -2.0), 170.0],
+	["3.5층", "dome", Vector3(92.6, 4.59, 2.6), Vector3(0, -1, 0), Vector3(89.6, 2.9, -0.8), 170.0],
 ]
 ## The remote panel at the fifth desk: rows 0-10 are the breakers of EPS실, then the fire alarm and the
 ## alarm valve test, then (1.11.0) open every door / shut every door.
@@ -135,6 +137,9 @@ var _pa := 0.4
 ## carry it)
 var _pa_until: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var radio_slot: Node3D
+## 1.20.0: 넓힌 홀 · 서버실 · 3.5층과 그 화면들
+var annex: Annex
+var map_mat: Material
 
 
 static func P(v: Vector3) -> Vector3:
@@ -161,12 +166,16 @@ func build() -> void:
 	_wings()
 	_consoles()
 	_desks()
+	annex = Annex.new()
+	annex.cr = self
+	annex.fl = fl
+	add_child(annex)
+	annex.build()
 	_server_tv()
 	_weather_tv()
 	_weather_ctl()
 	_hvac_ctl()
 	_credits_tv()
-	_rack()
 	_machines()
 	_stair_doors()
 	_pole_box()
@@ -445,6 +454,8 @@ func set_active(on: bool) -> void:
 	_ticker_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if on:
 		_tick_second()
+		if annex != null:
+			annex.wake()
 
 
 func on_mode(m: String, what: String) -> void:
@@ -570,6 +581,7 @@ func set_power(lights_ok: bool, cams_ok: bool) -> void:
 		(f.mat as ShaderMaterial).set_shader_parameter("lit", lit)
 		(f.ov as Control).visible = cams_ok
 	sel_mat.set_shader_parameter("lit", lit)
+	annex.big.set_shader_parameter("lit", lit)
 	for m in _panel_mats:
 		if m is BaseMaterial3D:
 			(m as BaseMaterial3D).albedo_color = Color.WHITE if cams_ok else Color.BLACK
@@ -709,6 +721,7 @@ func _process(dt: float) -> void:
 				_follow_cam()
 	_srv_tick(dt)
 	_wx_tick(dt)
+	annex.tick(dt)
 	_frame += 1
 	if (not ins or _frame % 2 == 0) and not (tab_on and not _tab_was):
 		var k := _next % feeds.size()
@@ -903,7 +916,7 @@ func _draw_panel(cv: Control, kind: String) -> void:
 				cv.draw_polyline(pts, Color("#4aa3ff"), 1.5)
 			var kw: float = float(_kw[-1]) if _kw.size() > 0 else 5.2
 			var rows := [["사용 전력", "%.1f kW" % kw], ["상황실 온도", "%.1f°C" % _temp], ["습도", "%d%%" % int(_hum)],
-				["UPS 4대", "정상"], ["냉방", "24°C"], ["서버 랙", "4대 정상"]]
+				["UPS 4대", "정상"], ["냉방", "24°C"], ["서버 랙", "17대 정상"]]
 			for i in rows.size():
 				var x0 := 8.0 + int(i / 3) * 156.0
 				var y := 118.0 + (i % 3) * 21.0
@@ -1588,7 +1601,6 @@ func _room() -> void:
 	Mk.box(self, Vector3(0.1, 3.2, 5.77), P(Vector3(-4.05, 1.6, -0.615)), wall)
 	Mk.box(self, Vector3(0.1, 3.2, 0.47), P(Vector3(-4.05, 1.6, 3.365)), wall)
 	Mk.box(self, Vector3(0.1, 1.07, 0.86), P(Vector3(-4.05, 2.665, 2.7)), wall)
-	Mk.box(self, Vector3(0.1, 3.2, 7.1), P(Vector3(4.05, 1.6, 0.05)), wall)
 	Mk.box(self, Vector3(8.2, 3.2, 0.1), P(Vector3(0, 1.6, -3.55)), back)
 	Mk.box(self, Vector3(6.0, 2.3, 0.02), P(Vector3(0, 1.55, -3.49)), Mk.mat(Color("#1d2024"), 0.8))
 	# front wall with the stair door (x -3.45..-2.55)
@@ -1600,10 +1612,10 @@ func _room() -> void:
 	for x in [-3.485, -2.515]:
 		Mk.box(self, Vector3(0.07, 2.17, 0.02), P(Vector3(x, 1.085, 3.49)), trim)
 	Mk.box(self, Vector3(1.04, 0.07, 0.02), P(Vector3(-3.0, 2.135, 3.49)), trim)
-	for p in [[Vector3(0.02, 0.1, 5.75), Vector3(-3.99, 0.05, -0.625)], [Vector3(0.02, 0.1, 0.35), Vector3(-3.99, 0.05, 3.325)], [Vector3(0.02, 0.1, 7.0), Vector3(3.99, 0.05, 0)], [Vector3(0.47, 0.1, 0.02), Vector3(-3.765, 0.05, 3.49)], [Vector3(6.43, 0.1, 0.02), Vector3(0.735, 0.05, 3.49)]]:
+	for p in [[Vector3(0.02, 0.1, 5.75), Vector3(-3.99, 0.05, -0.625)], [Vector3(0.02, 0.1, 0.35), Vector3(-3.99, 0.05, 3.325)], [Vector3(0.02, 0.1, 2.5), Vector3(3.99, 0.05, -2.2)], [Vector3(0.47, 0.1, 0.02), Vector3(-3.765, 0.05, 3.49)], [Vector3(6.43, 0.1, 0.02), Vector3(0.735, 0.05, 3.49)]]:
 		Mk.box(self, p[0], P(p[1]), base)
 	# ceiling: slab, a dropped grid with downlights, and a lower band over the wall with a green cove
-	Mk.box(self, Vector3(8.2, 0.06, 7.2), P(Vector3(0, 3.23, 0)), Mk.mat(Color("#1b1e24"), 0.9))
+	Mk.box(self, Vector3(8.08, 0.06, 7.2), P(Vector3(-0.05, 3.23, 0)), Mk.mat(Color("#1b1e24"), 0.9))
 	var ct := Mk.tex_mat(Mk.tiles(Color("#efeee9"), Color("#ebeae4"), Color("#c3c4c0")), 0.85, Vector3(13, 10, 1))
 	Mk.box(self, Vector3(8.0, 0.02, 6.12), P(Vector3(0, 3.0, 0.44)), ct)
 	Mk.box(self, Vector3(8.0, 0.02, 0.75), P(Vector3(0, 2.86, -3.125)), white)
@@ -1653,26 +1665,30 @@ func _room() -> void:
 	var ink := Color("#1d2a6b")
 	fl._text(self, "근무 일지", P(Vector3(-3.972, 1.84, 1.4)), 72, ink, Mk.font_hand, 0.0011, 90.0)
 	fl._text(self, "주간  1조   ·   야간  2조\n카메라 %d대 녹화 확인\n매월 첫째 주 정기 점검\n이상 있으면 바로 무전" % CAMS.size(), P(Vector3(-3.972, 1.48, 1.4)), 52, ink, Mk.font_hand, 0.0011, 90.0)
-	_map_board(frame)
+	_map_board(frame, Vector3(4.112, 1.72, -2.45), 90.0)
 	_rockers = fl._plate(P(Vector3(-3.75, 1.25, 3.5)), "switch1", 0.0)
 	fl._usable("sw_f3", Vector3(0.1, 0.14, 0.06), P(Vector3(-3.75, 1.25, 3.47)))
 	fl._extinguisher(P(Vector3(-3.8, 0, 3.32)), P(Vector3(-3.8, 1.75, 3.444)), 180.0)
 	fl._block(Vector3(0.3, 1.0, 0.3), P(Vector3(-3.8, 0.5, 3.32)))
-	for b in [[Vector3(0.2, 3.2, 6.0), Vector3(-4.05, 1.6, -0.7)], [Vector3(0.2, 3.2, 0.6), Vector3(-4.05, 1.6, 3.4)], [Vector3(0.2, 3.2, 7.4), Vector3(4.05, 1.6, 0)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, -3.55)], [Vector3(8.3, 3.2, 0.2), Vector3(0.05, 1.6, 3.55)]]:
+	for b in [[Vector3(0.2, 3.2, 6.0), Vector3(-4.05, 1.6, -0.7)], [Vector3(0.2, 3.2, 0.6), Vector3(-4.05, 1.6, 3.4)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, -3.55)], [Vector3(8.3, 3.2, 0.2), Vector3(0.05, 1.6, 3.55)]]:
 		fl._block(b[0], P(b[1]))
 
 
 ## 오른쪽 벽의 관할 구역 안내도 (1.12.1): 얇은 알루미늄 테 안에 인쇄한 지도 한 장
 ## (Forms.area_map: 골목 · 이웃 · 카메라 위치와 보는 쪽 · 소화전 · 카메라 설치 현황 표 · 범례).
-func _map_board(frame: Material) -> void:
-	var c := P(Vector3(3.99, 1.72, -0.33))
+func _map_board(frame: Material, at: Vector3, rot: float) -> void:
+	var n := Node3D.new()
+	n.position = P(at)
+	n.rotation_degrees.y = rot
+	add_child(n)
 	var w := 1.3
 	var h := 0.9
-	Mk.box(self, Vector3(0.012, h, w), c, Mk.mat(Color("#fbfaf5"), 0.85))
-	_screen(self, Vector2(w - 0.012, h - 0.012), c + Vector3(-0.0065, 0, 0), Forms.area_map(self), Vector3(0, -90, 0))
+	map_mat = Forms.area_map(self)
+	Mk.box(n, Vector3(w, h, 0.012), Vector3.ZERO, Mk.mat(Color("#fbfaf5"), 0.85))
+	_screen(n, Vector2(w - 0.012, h - 0.012), Vector3(0, 0, 0.0065), map_mat)
 	for s in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.03, 0.026, w + 0.052), c + Vector3(-0.005, s * (h * 0.5 + 0.013), 0), frame)
-		Mk.box(self, Vector3(0.03, h, 0.026), c + Vector3(-0.005, 0, s * (w * 0.5 + 0.013)), frame)
+		Mk.box(n, Vector3(w + 0.052, 0.026, 0.03), Vector3(0, s * (h * 0.5 + 0.013), 0.005), frame)
+		Mk.box(n, Vector3(0.026, h, 0.03), Vector3(s * (w * 0.5 + 0.013), 0, 0.005), frame)
 
 
 ## The video wall: three panels of 2 × 3 screens, the side ones turned in, the middle top four
@@ -1867,14 +1883,14 @@ func _wings() -> void:
 
 func _consoles() -> void:
 	for c in [[Vector3(-1.66, 0, -0.46), -10.0, [3, 4, 5], false], [Vector3(0, 0, -0.6), 0.0, [0, -1, 1], true],
-			[Vector3(1.66, 0, -0.46), 10.0, [7, 8, 9], false], [Vector3(-0.85, 0, 1.75), -5.0, [10, 2, 6], false],
-			[Vector3(0.85, 0, 1.75), 5.0, [-5, -6, -7], false, true]]:
+			[Vector3(1.66, 0, -0.46), 10.0, [7, 8, 9], false], [Vector3(0.75, 0, 1.75), -5.0, [10, 2, 6], false],
+			[Vector3(2.45, 0, 1.75), 5.0, [-5, -6, -7], false, true]]:
 		_console(c[0], c[1], c[2], c[3], c.size() > 4)
 	fl._usable("cctv", Vector3(1.0, 0.5, 0.4), P(Vector3(0, 1.12, -0.86)))
 
 
-## 1.18: five more desks, ten in all: one at each end of the back row, a pair in the left corner facing
-## that monitor wing, and the 실장 desk behind the main console with the 운영 컴퓨터 (fans, guests, staff).
+## 1.18: more desks: one at the near end of the back row, a pair in the left corner facing that monitor wing.
+## 1.20.0: two in the hall facing its display wall, and the 실장 desk with the 운영 컴퓨터 up on 3.5층.
 ## desk_spots: [chair seat, facing yaw, where you stand up] in world space, also where the staff sit.
 var desk_spots: Array = []
 
@@ -1885,9 +1901,9 @@ func _desks() -> void:
 	var uu := Vector3(-0.643, 0, 0.766)
 	var c1 := m + nn * 0.45 + uu * 0.55
 	var c2 := m + nn * 0.45 - uu * 0.35
-	for d in [[Vector3(-2.4, 0, 1.75), -10.0, 1.1, [11, 12], null], [Vector3(2.4, 0, 1.75), 10.0, 1.1, [13, 14], null],
+	for d in [[Vector3(-0.8, 0, 1.75), -10.0, 1.1, [11, 12], null], [Vector3(5.65, 0, -0.95), 0.0, 1.2, [13, 14], null],
 			[c1, 50.0, 0.84, [15], Vector3(-2.78, 0, -0.72)], [c2, 50.0, 0.84, [16], c2 + nn * 1.02],
-			[Vector3(0, 0, -1.8), 180.0, 1.2, [17, 18], Vector3(0.75, 0, -2.45)]]:
+			[Vector3(9.5, Annex.LOFT, 0.35), 90.0, 1.2, [17, 18], null], [Vector3(7.15, 0, -0.95), 0.0, 1.2, [19, 20], null]]:
 		var q := Basis(Vector3.UP, deg_to_rad(d[1]))
 		var at: Vector3 = d[0]
 		var up: Vector3 = at + q * Vector3(0, 0, 1.05) if d[4] == null else d[4]
@@ -2045,20 +2061,43 @@ func _chair(par: Node3D, pos: Vector3) -> void:
 		Mk.soft(c, Vector3(0.06, 0.03, 0.24), Vector3(sx, 0.665, 0.02), blk, 0.012)
 
 
-## The recorder rack in the corner: patch panel, switch, three recorders, a console drawer and a UPS.
-func _rack() -> void:
-	# four racks side by side on the right wall: recorders and network, two of servers, one of storage
-	_rack_at(2.6, "녹화기 · 네트워크", [[1.82, 0.044, "patch"], [1.765, 0.044, "switch"], [1.64, 0.088, "nvr"], [1.53, 0.088, "nvr"], [1.42, 0.088, "nvr"], [1.2, 0.04, "drawer"], [0.34, 0.26, "ups"]])
-	_rack_at(1.98, "서버 1", [[1.82, 0.044, "patch"], [1.765, 0.044, "switch"], [1.7, 0.044, "srv1"], [1.65, 0.044, "srv1"], [1.56, 0.088, "srv2"], [1.46, 0.088, "srv2"], [1.36, 0.088, "srv2"], [1.2, 0.044, "kvm"], [1.06, 0.088, "srv2"], [0.96, 0.088, "srv2"], [0.86, 0.088, "srv2"], [0.34, 0.26, "ups"]])
-	_rack_at(1.36, "서버 2", [[1.82, 0.044, "switch"], [1.75, 0.044, "srv1"], [1.7, 0.044, "srv1"], [1.65, 0.044, "srv1"], [1.56, 0.088, "srv2"], [1.46, 0.088, "srv2"], [1.36, 0.088, "srv2"], [1.26, 0.088, "srv2"], [1.06, 0.088, "srv2"], [0.96, 0.088, "srv2"], [0.34, 0.26, "ups"]])
-	_rack_at(0.74, "저장 장치", [[1.82, 0.044, "switch"], [1.72, 0.088, "disk"], [1.62, 0.088, "disk"], [1.52, 0.088, "disk"], [1.42, 0.088, "disk"], [1.3, 0.044, "srv1"], [1.25, 0.044, "srv1"], [1.06, 0.088, "disk"], [0.96, 0.088, "disk"], [0.86, 0.088, "disk"], [0.34, 0.26, "ups"]])
+## What stands in the four kinds of rack: recorders and network, two of servers, one of storage.
+const RACKS := [
+	[[1.82, 0.044, "patch"], [1.765, 0.044, "switch"], [1.64, 0.088, "nvr"], [1.53, 0.088, "nvr"], [1.42, 0.088, "nvr"], [1.2, 0.04, "drawer"], [0.34, 0.26, "ups"]],
+	[[1.82, 0.044, "patch"], [1.765, 0.044, "switch"], [1.7, 0.044, "srv1"], [1.65, 0.044, "srv1"], [1.56, 0.088, "srv2"], [1.46, 0.088, "srv2"], [1.36, 0.088, "srv2"], [1.2, 0.044, "kvm"], [1.06, 0.088, "srv2"], [0.96, 0.088, "srv2"], [0.86, 0.088, "srv2"], [0.34, 0.26, "ups"]],
+	[[1.82, 0.044, "switch"], [1.75, 0.044, "srv1"], [1.7, 0.044, "srv1"], [1.65, 0.044, "srv1"], [1.56, 0.088, "srv2"], [1.46, 0.088, "srv2"], [1.36, 0.088, "srv2"], [1.26, 0.088, "srv2"], [1.06, 0.088, "srv2"], [0.96, 0.088, "srv2"], [0.34, 0.26, "ups"]],
+	[[1.82, 0.044, "switch"], [1.72, 0.088, "disk"], [1.62, 0.088, "disk"], [1.52, 0.088, "disk"], [1.42, 0.088, "disk"], [1.3, 0.044, "srv1"], [1.25, 0.044, "srv1"], [1.06, 0.088, "disk"], [0.96, 0.088, "disk"], [0.86, 0.088, "disk"], [0.34, 0.26, "ups"]],
+]
+var _pool := {}
+var _pool_n := 0
 
 
-func _rack_at(z: float, label: String, units: Array, x := 3.55, rot := -90.0) -> void:
+## A rack on its own against a wall.
+func _rack_at(z: float, label: String, units: Array, x: float, rot: float) -> void:
 	var n := Node3D.new()
 	n.position = P(Vector3(x, 0, z))
 	n.rotation_degrees.y = rot
 	add_child(n)
+	_rack_build(n, units)
+	Mk.merge(n)
+	Mk.label(n, label, Vector3(-0.1, 1.88, 0.413), 40, Color("#2b2723"), Mk.font_b, 0.0008)
+	fl._block(Vector3(0.82, 2.0, 0.62), P(Vector3(x, 1.0, z)))
+
+
+## The blinking lights share a few materials, so a whole rack can be one mesh.
+func _bl(c: Color) -> StandardMaterial3D:
+	if not _pool.has(c):
+		var l: Array = []
+		for k in 5:
+			var m: StandardMaterial3D = Mk.glow(c, 2.5).duplicate()
+			l.append(m)
+			_blink.append(m)
+		_pool[c] = l
+	_pool_n += 1
+	return _pool[c][(_pool_n * 7) % 5]
+
+
+func _rack_build(n: Node3D, units: Array) -> void:
 	var blk := Mk.mat(Color("#16171a"), 0.5, 0.4)
 	var silver := Mk.mat(Color("#a7abb0"), 0.35, 0.6)
 	var dk := Mk.mat(Color("#232529"), 0.5, 0.3)
@@ -2083,18 +2122,14 @@ func _rack_at(z: float, label: String, units: Array, x := 3.55, rot := -90.0) ->
 					var py := y + (0.009 if k < 12 else -0.009)
 					Mk.box(n, Vector3(0.02, 0.012, 0.004), Vector3(px, py, fz), hole)
 					if kind == "switch":
-						var g: StandardMaterial3D = Mk.glow(Color("#3ddc84"), 2.6).duplicate()
-						_blink.append(g)
-						Mk.box(n, Vector3(0.004, 0.003, 0.002), Vector3(px + 0.007, py + 0.006, fz + 0.002), g)
+						Mk.box(n, Vector3(0.004, 0.003, 0.002), Vector3(px + 0.007, py + 0.006, fz + 0.002), _bl(Color("#3ddc84")))
 					elif k % 3 != 2:
 						Mk.tube(n, [Vector3(px, py, fz + 0.004), Vector3(px, py - 0.01, fz + 0.04), Vector3(px + 0.01, y - 0.05, fz + 0.06)], 0.0025, Mk.mat([Color("#2f6fd6"), Color("#e0b84a"), Color("#d6331d")][int(k / 4.0) % 3], 0.6))
 			"nvr":
 				for k in 4:
 					Mk.box(n, Vector3(0.075, 0.05, 0.003), Vector3(-0.08 + k * 0.085, y, fz), Mk.mat(Color("#7d8187"), 0.4, 0.5))
 				Mk.sph(n, 0.004, Vector3(-0.2, y + 0.015, fz), Mk.glow(Color("#3ddc84"), 2.6), Vector3.ONE, 6)
-				var hdd: StandardMaterial3D = Mk.glow(Color("#4aa3ff"), 2.6).duplicate()
-				_blink.append(hdd)
-				Mk.sph(n, 0.004, Vector3(-0.2, y - 0.008, fz), hdd, Vector3.ONE, 6)
+				Mk.sph(n, 0.004, Vector3(-0.2, y - 0.008, fz), _bl(Color("#4aa3ff")), Vector3.ONE, 6)
 				Mk.box(n, Vector3(0.08, 0.004, 0.002), Vector3(-0.13, y + 0.025, fz), Mk.mat(Color("#2a2c30"), 0.5))
 			"srv1", "srv2":
 				# a server: drive bays with a light each, a vent strip, the power light and pull handles
@@ -2106,9 +2141,8 @@ func _rack_at(z: float, label: String, units: Array, x := 3.55, rot := -90.0) ->
 					var bxp := -0.17 + cix * (0.3 / (bays / rows - 1))
 					var byp := y + (0.0 if rows == 1 else (0.019 if r == 0 else -0.019))
 					Mk.box(n, Vector3(0.034, 0.03, 0.003), Vector3(bxp, byp, fz), Mk.mat(Color("#2c2e33"), 0.5))
-					var lg: StandardMaterial3D = Mk.glow(Color("#3ddc84") if k % 5 != 3 else Color("#4aa3ff"), 2.4).duplicate()
-					if k % 3 == 0:
-						_blink.append(lg)
+					var lc := Color("#3ddc84") if k % 5 != 3 else Color("#4aa3ff")
+					var lg := _bl(lc) if k % 3 == 0 else Mk.glow(lc, 2.4)
 					Mk.box(n, Vector3(0.005, 0.003, 0.002), Vector3(bxp + 0.011, byp - 0.01, fz + 0.002), lg)
 				Mk.box(n, Vector3(0.012, h - 0.016, 0.006), Vector3(-0.212, y, fz + 0.002), Mk.chrome())
 				Mk.box(n, Vector3(0.012, h - 0.016, 0.006), Vector3(0.212, y, fz + 0.002), Mk.chrome())
@@ -2119,9 +2153,8 @@ func _rack_at(z: float, label: String, units: Array, x := 3.55, rot := -90.0) ->
 					var dxp := -0.185 + k * 0.0336
 					Mk.box(n, Vector3(0.028, h - 0.02, 0.003), Vector3(dxp, y, fz), Mk.mat(Color("#34373d"), 0.5))
 					Mk.box(n, Vector3(0.016, 0.003, 0.002), Vector3(dxp, y - h / 2.0 + 0.018, fz + 0.002), Mk.mat(Color("#8d9196"), 0.4, 0.5))
-					var dg: StandardMaterial3D = Mk.glow(Color("#4aa3ff") if k % 4 else Color("#3ddc84"), 2.4).duplicate()
-					if k % 2 == 0:
-						_blink.append(dg)
+					var dc := Color("#4aa3ff") if k % 4 else Color("#3ddc84")
+					var dg := _bl(dc) if k % 2 == 0 else Mk.glow(dc, 2.4)
 					Mk.box(n, Vector3(0.004, 0.004, 0.002), Vector3(dxp, y + h / 2.0 - 0.016, fz + 0.002), dg)
 			"kvm":
 				Mk.box(n, Vector3(0.3, 0.012, 0.01), Vector3(0, y - 0.01, fz + 0.004), silver)
@@ -2157,12 +2190,11 @@ func _rack_at(z: float, label: String, units: Array, x := 3.55, rot := -90.0) ->
 	Mk.box(n, Vector3(0.56, 1.92, 0.01), Vector3(0, 1.0, 0.405), Mk.glass(Color(0.12, 0.14, 0.16, 0.35)))
 	Mk.box(n, Vector3(0.02, 0.2, 0.02), Vector3(0.24, 1.1, 0.42), Mk.chrome())
 	Mk.box(n, Vector3(0.24, 0.07, 0.002), Vector3(-0.1, 1.88, 0.411), Mk.mat(Color("#f4f1e6"), 0.6))
-	Mk.label(n, label, Vector3(-0.1, 1.88, 0.413), 40, Color("#2b2723"), Mk.font_b, 0.0008)
-	fl._block(Vector3(0.82, 2.0, 0.62), P(Vector3(x, 1.0, z)))
+
 
 ## 1.14.2: the rest of the new equipment. Left wall: the 비상 방송 rack, a low cabinet with the printer
-## and the radio charger, the water purifier near the door; the stand air conditioner on the right
-## wall between the monitor wing and the map (1.14.3: out of the corner behind the racks).
+## and the radio charger; the stand air conditioner at the end of the right wall by the monitor wing, the
+## water purifier and the alley's map on that wall's other side (1.20.0).
 func _machines() -> void:
 	_rack_at(-0.6, "비상 방송", [[1.8, 0.088, "amp"], [1.69, 0.088, "amp"], [1.58, 0.044, "zone"], [1.51, 0.044, "zone"], [1.4, 0.088, "player"], [1.2, 0.04, "drawer"], [0.34, 0.26, "ups"]], -3.55, 90.0)
 	# the low cabinet
@@ -2205,10 +2237,9 @@ func _machines() -> void:
 	fl._block(Vector3(0.56, 1.0, 0.9), P(Vector3(-3.74, 0.5, 0.2)))
 	fl._usable("radio", Vector3(0.36, 0.42, 0.44), P(Vector3(-3.6, 1.0, 0.44)))
 	fl._usable("pa", Vector3(0.06, 0.7, 0.56), P(Vector3(-3.12, 1.5, -0.6)))
-	# the water purifier, under the alley's map (it stood by the door until the 화장실 came)
-	fl.purifier(self, P(Vector3(3.79, 0, -0.5)), -90.0)
-	fl._block(Vector3(0.4, 1.2, 0.32), P(Vector3(3.79, 0.6, -0.5)))
-	fl._usable("water", Vector3(0.12, 0.6, 0.3), P(Vector3(3.57, 0.85, -0.5)))
+	fl.purifier(self, P(Vector3(4.31, 0, -1.36)), 90.0)
+	fl._block(Vector3(0.4, 1.2, 0.32), P(Vector3(4.31, 0.6, -1.36)))
+	fl._usable("water", Vector3(0.12, 0.6, 0.3), P(Vector3(4.53, 0.85, -1.36)))
 	# the stand air conditioner: a slim white tower, louvres over the outlet, the set temperature, the intake
 	var an := Node3D.new()
 	an.position = P(Vector3(3.84, 0, -1.27))

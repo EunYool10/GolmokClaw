@@ -1,9 +1,11 @@
 class_name Hvac
 extends Node3D
-## 1.16.0: 냉난방 · 환기. 상황실에 천장 에어컨이 생겨서 에어컨은 세 곳(1층, 2층, 3층 상황실), 환풍기는 네 곳(그 셋과 지하
+## 1.16.0: 냉난방 · 환기. 상황실에 천장 에어컨이 생겨서 에어컨은 세 곳(1층, 2층, 3층 상황실)과 1.20.0의 골목 가게 세 곳, 환풍기는 네 곳(그 셋과 지하
 ## 창고 · EPS실)이다. 상황실 벽의 제어기(Pads "hvac")와 전화로 부탁한 일이 모두 여기를 거친다.
 
-const ZN := ["1층 매장", "2층", "3층 상황실"]
+const ZN := ["1층 매장", "2층", "3층 상황실", "골목 슈퍼", "골목 세탁소", "분식 포장마차"]
+## 상황실에서 켜고 끌 수 있는 가게 전등 (1.20.0): [이름, 불 이름]
+const SHOP_LAMPS := [["골목 슈퍼", "super"], ["골목 세탁소", "laundry"], ["분식 포장마차", "cart"], ["골목 가로등", "street"]]
 const VN := ["1층 매장", "2층", "3층 상황실", "지하 · EPS실"]
 const SPEED := ["끔", "약", "강"]
 const BLOW := ["약", "중", "강", "자동"]
@@ -43,7 +45,10 @@ func build() -> void:
 	var o3 := ControlRoom.O3
 	fl.ac_new_zone()
 	fl._ac_unit(o3 + Vector3(2.0, 0, -1.0), 0.26)
+	fl._ac_unit(o3 + Vector3(5.9, 0, 0.5), 1.86)
+	fl._ac_unit(o3 + Vector3(11.0, 0, 1.6), 1.86)
 	fl._ac_controller(o3 + Vector3(-3.75, 1.53, 3.5), 180.0, "ac3")
+	fl.shop_air()
 	fl.ac_zone_set(0)
 	# 1.17.0: the ones from 1.16 hang on the walls now, high up; the flush ones are in 상황실 and in the restrooms
 	_wall_fan(0, Vector3(4.85, 2.42, 2.95), 0.5, Vector3(0, 0, -90), Vector3.LEFT, 3.0)
@@ -340,18 +345,18 @@ func info(z: int) -> Dictionary:
 	var was := fl.ac_zone
 	fl.ac_zone_set(z)
 	var d := {"on": fl.ac_on, "mode": fl.ac_mode, "set": fl.ac_set, "fan": fl.ac_fan, "room": fl.ac_room, "hum": fl.ac_hum,
-		"pw": fl.eps == null or fl.eps.powered(Floors.AC_BREAKER[z])}
+		"pw": fl.ac_powered(z)}
 	fl.ac_zone_set(was)
 	return d
 
 
-## what: on · off · toggle · mode · set · step · fan. z -1: all three. false: no power there (with -1, anywhere).
+## what: on · off · toggle · mode · set · step · fan. z -1: all of them. false: no power there (with -1, anywhere).
 func ac_do(z: int, what: String, v := 0) -> bool:
 	if z < 0:
 		var any := false
 		if what == "toggle":
 			what = "off" if any_on() else "on"
-		for i in 3:
+		for i in ZN.size():
 			any = ac_do(i, what, v) or any
 		return any
 	if not bool(info(z).pw):
@@ -386,7 +391,7 @@ func ac_do(z: int, what: String, v := 0) -> bool:
 
 
 func any_on() -> bool:
-	for z in 3:
+	for z in ZN.size():
 		if bool(info(z).on):
 			return true
 	return false
@@ -402,6 +407,10 @@ func press(id: String) -> void:
 		ok = ac_do(int(p[1]), p[2], int(p[3]) if p.size() > 3 else 0)
 	elif p[0] == "v":
 		ok = vent_do(int(p[1]), int(p[2]))
+	elif p[0] == "lamp":
+		fl.lamp_toggle(p[1])
+		changed.emit()
+		return
 	if ok:
 		Sfx.play("tick", -3.0, 1.5)
 	else:
@@ -435,7 +444,7 @@ func _process(dt: float) -> void:
 		if _ac_t <= 0.0:
 			_ac_t = 0.25
 			var was := fl.ac_zone
-			for z in 3:
+			for z in ZN.size():
 				fl.ac_zone_set(z)
 				fl._ac_tick()
 			fl.ac_zone_set(was)
@@ -448,7 +457,9 @@ func _process(dt: float) -> void:
 		var run := _run(k)
 		co2[k] = clampf(move_toward(float(co2[k]), PPM[run] + PEOPLE[k], 6.0 if run == 2 else 3.0) + randf_range(-1.5, 1.5), 430.0, 1500.0)
 		sig += "%d%d" % [int(float(co2[k]) / 10.0), run]
-	for z in 3:
+	for l in SHOP_LAMPS:
+		sig += "1" if bool(fl._lamp(l[1]).on) else "0"
+	for z in ZN.size():
 		var d := info(z)
 		sig += str([d.on, d.mode, d.set, d.fan, snappedf(float(d.room), 0.5), d.pw])
 	if sig != _sig:

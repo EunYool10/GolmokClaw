@@ -1,0 +1,749 @@
+class_name Annex
+extends Node3D
+## 1.20.0: 넓힌 상황실. 예전 방(x -4..4)의 오른쪽 벽을 트고 천장이 높은 홀(x 4.1..8.7)을 붙였다. 홀 뒤쪽은 유리 벽
+## 서버실(x 8.75..13), 그 위가 3.5층이고 앞 벽을 따라 올라가는 계단으로 이어진다. 홀 벽에는 돌아가며 나오는 큰 화면과
+## 세로 화면 넷, 트인 벽 위에는 글자가 흐르는 긴 전광판, 날씨 화면 옆에는 학교 시설 신고 현황이 있다.
+## 좌표는 모두 상황실 기준(ControlRoom.P).
+
+const EDGE := 8.7
+const LOFT := 2.3
+const TOP := 4.6
+const S0 := 5.42
+const RUN := 3.12
+const Z0 := 2.36
+const BACK := -3.5
+const BOARD_URL := "https://schoolfix.onrender.com/api/board"
+const WORD := {"pending": ["접수", Color("#a87412")], "reviewing": ["검토 중", Color("#a87412")], "assigned": ["담당 배정", Color("#2f6fd0")],
+	"scheduled": ["예정", Color("#2f6fd0")], "in_progress": ["처리 중", Color("#2f6fd0")], "completed": ["완료", Color("#2f8f5b")]}
+
+var cr: ControlRoom
+var fl: Floors
+## 돌아가며 나오는 큰 화면 (set_power가 같이 끈다)
+var big: ShaderMaterial
+var _big_i := 0
+var _big_t := 0.0
+var _tiles: Array = []  # [SubViewport, Control]
+var _q := 0
+var _qt := 0.0
+var _http: HTTPRequest
+var _sch: Dictionary = {}
+var _sch_t := 0.0
+var _sch_vp: SubViewport
+var _sch_cv: Control
+var _sch_fail := 0
+
+
+static func P(v: Vector3) -> Vector3:
+	return ControlRoom.P(v)
+
+
+# --- 높이 -------------------------------------------------------------------------------------------
+
+## 발 디디는 높이. 계단은 비탈로 치고, 3.5층은 이미 올라가 있을 때만 바닥이다 (밑은 서버실).
+static func ground(p: Vector3) -> float:
+	var x := p.x - ControlRoom.O3.x
+	if x < S0:
+		return 0.0
+	if x < EDGE:
+		return clampf((x - S0) / RUN, 0.0, 1.0) * LOFT if p.z > Z0 and p.z < 3.6 else 0.0
+	return LOFT if p.y > 1.5 else 0.0
+
+
+static func is_up(p: Vector3) -> bool:
+	return p.x - ControlRoom.O3.x >= EDGE and p.y > 1.5
+
+
+## 날 때 발이 올라갈 수 있는 높이
+static func top(p: Vector3) -> float:
+	var x := p.x - ControlRoom.O3.x
+	if x >= EDGE:
+		return LOFT + 0.55 if p.y > 1.5 else 0.2
+	return 2.4 if x > 4.1 else 0.7
+
+
+# --- 짓기 -------------------------------------------------------------------------------------------
+
+func build() -> void:
+	_shell()
+	_stairs()
+	_loft()
+	_servers()
+	_screens()
+	_school()
+
+
+func _om(at: Vector3, rng: float, e: float, c := Color(1.0, 0.96, 0.9)) -> void:
+	var om := OmniLight3D.new()
+	om.position = P(at)
+	om.omni_range = rng
+	om.light_energy = e
+	om.light_color = c
+	add_child(om)
+	cr._lamps.append(om)
+
+
+func _shell() -> void:
+	var s := Node3D.new()
+	s.position = ControlRoom.O3
+	add_child(s)
+	var wall := Mk.mat(Color("#d9d5cc"), 0.85)
+	var back := Mk.mat(Color("#b9ad97"), 0.8)
+	var dark := Mk.mat(Color("#1d2024"), 0.8)
+	var base := Mk.mat(Color("#3a3d42"), 0.6)
+	var trim := Mk.mat(Color("#2b2e33"), 0.55, 0.3)
+	var white := Mk.mat(Color("#f0efea"), 0.7)
+	Mk.box(s, Vector3(9.1, 0.02, 7.0), Vector3(8.55, -0.01, 0), Mk.tex_mat(Mk.tiles(Color("#3d434b"), Color("#383d45"), Color("#2c3036")), 0.95, Vector3(9.1, 7, 1)))
+	# the wall that stays behind the right monitor wing, its end, and the beam where the rest of it was
+	Mk.box(s, Vector3(0.1, 3.0, 2.6), Vector3(4.05, 1.5, -2.25), wall)
+	Mk.box(s, Vector3(0.14, 3.0, 0.05), Vector3(4.05, 1.5, -0.925), trim)
+	Mk.box(s, Vector3(0.14, 3.0, 0.05), Vector3(4.05, 1.5, 3.475), trim)
+	Mk.box(s, Vector3(0.1, 1.72, 7.1), Vector3(4.05, 3.86, 0), dark)
+	Mk.box(s, Vector3(0.14, 0.06, 4.4), Vector3(4.05, 3.0, 1.275), trim)
+	Mk.box(s, Vector3(9.0, 4.72, 0.1), Vector3(8.6, 2.36, 3.55), wall)
+	Mk.box(s, Vector3(9.0, 4.72, 0.1), Vector3(8.6, 2.36, -3.55), back)
+	Mk.box(s, Vector3(0.1, 4.72, 7.0), Vector3(13.05, 2.36, 0), wall)
+	Mk.box(s, Vector3(4.5, 3.9, 0.02), Vector3(6.42, 2.35, -3.49), dark)
+	for b in [[Vector3(0.02, 0.1, 2.55), Vector3(4.11, 0.05, -2.2)], [Vector3(1.4, 0.1, 0.02), Vector3(4.8, 0.05, 3.49)], [Vector3(4.6, 0.1, 0.02), Vector3(6.4, 0.05, -3.478)]]:
+		Mk.box(s, b[0], b[1], base)
+	# the high ceiling: tiles, three long lamps on wires, a slot of light along the display wall
+	Mk.box(s, Vector3(9.0, 0.06, 7.2), Vector3(8.6, 4.76, 0), Mk.mat(Color("#1b1e24"), 0.9))
+	Mk.box(s, Vector3(8.9, 0.02, 7.0), Vector3(8.55, TOP, 0), Mk.tex_mat(Mk.tiles(Color("#efeee9"), Color("#ebeae4"), Color("#c3c4c0")), 0.85, Vector3(14.6, 11.4, 1)))
+	var wire := Mk.mat(Color("#8d9196"), 0.35, 0.6)
+	for x in [4.95, 6.85, 8.05]:
+		Mk.box(s, Vector3(0.1, 0.06, 4.6), Vector3(x, 4.22, 0.0), trim)
+		Mk.box(s, Vector3(0.076, 0.006, 4.54), Vector3(x, 4.188, 0.0), cr._lamp_mat)
+		for z in [-1.9, 1.9]:
+			Mk.cyl(s, 0.003, 0.36, Vector3(x, 4.42, z), wire, Vector3.ZERO, -1.0, 6)
+	Mk.box(s, Vector3(4.4, 0.05, 0.1), Vector3(6.42, 4.5, -3.42), white)
+	Mk.box(s, Vector3(4.3, 0.006, 0.05), Vector3(6.42, 4.472, -3.42), cr._lamp_mat)
+	Mk.merge(s)
+	_om(Vector3(5.6, 3.7, -1.5), 5.6, 0.85)
+	_om(Vector3(5.6, 3.7, 1.7), 5.6, 0.8)
+	_om(Vector3(7.7, 3.6, 0.2), 4.6, 0.55)
+	var brass := Mk.mat(Color("#c9a24a"), 0.3, 0.8)
+	for p in [Vector3(6.0, 4.575, -1.7), Vector3(6.0, 4.575, 2.3), Vector3(10.9, 4.575, -2.4), Vector3(10.9, 4.575, 2.6), Vector3(11.0, 2.17, -1.5), Vector3(11.0, 2.17, 2.4)]:
+		fl._sprinkler(P(p), brass)
+	Mk.probe(self, P(Vector3(6.4, 2.3, 0)), Vector3(4.7, 4.6, 7.0))
+	Mk.probe(self, P(Vector3(10.9, 3.4, 0)), Vector3(4.3, 2.3, 7.0))
+	for b in [[Vector3(0.2, 3.2, 2.65), Vector3(4.05, 1.6, -2.27)], [Vector3(0.12, 1.7, 7.0), Vector3(4.05, 3.87, 0)], [Vector3(9.2, 4.8, 0.2), Vector3(8.6, 2.4, 3.55)],
+			[Vector3(9.2, 4.8, 0.2), Vector3(8.6, 2.4, -3.55)], [Vector3(0.2, 4.8, 7.2), Vector3(13.05, 2.4, 0)]]:
+		fl._block(b[0], P(b[1]))
+	# the long sign over the opening: the same words as the one on the video wall
+	var tm := StandardMaterial3D.new()
+	tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tm.albedo_texture = cr._ticker_vp.get_texture()
+	cr._panel_mats.append(tm)
+	Mk.box(self, Vector3(0.03, 0.46, 6.1), P(Vector3(4.115, 3.5, 0)), Mk.mat(Color("#0b0c0e"), 0.5, 0.2))
+	cr._screen(self, Vector2(6.0, 0.4), P(Vector3(4.1315, 3.5, 0)), tm, Vector3(0, 90, 0))
+	Loft.text(self, "골목 뽑기방 통합 관제", P(Vector3(4.104, 4.1, 0)), 3.6, 0.34, Color("#e8ecef"), Mk.font_b, 90.0)
+
+
+# --- 계단 -------------------------------------------------------------------------------------------
+
+func _stairs() -> void:
+	var s := Node3D.new()
+	s.position = ControlRoom.O3
+	add_child(s)
+	var steel := Mk.mat(Color("#2b2e33"), 0.5, 0.4)
+	var oak := Mk.mat(Color("#a9825a"), 0.55)
+	var nose := Mk.mat(Color("#e0b84a"), 0.6)
+	var alu := Mk.mat(Color("#b3b8bd"), 0.3, 0.7)
+	var zc := 2.93
+	var n := 12
+	var rise := LOFT / n
+	var run := RUN / n
+	for k in n:
+		var x := S0 + 0.12 + (k + 0.5) * run
+		Mk.box(s, Vector3(run + 0.02, 0.045, 1.02), Vector3(x, (k + 1) * rise - 0.0225, zc), oak)
+		Mk.box(s, Vector3(0.025, 0.006, 1.0), Vector3(x - run * 0.5 + 0.012, (k + 1) * rise + 0.002, zc), nose)
+	# the two sloping beams under the ends of the treads
+	var ang := atan2(LOFT, RUN)
+	for z in [zc - 0.53, zc + 0.53]:
+		Mk.box(s, Vector3(sqrt(LOFT * LOFT + RUN * RUN) - 0.06, 0.24, 0.035), Vector3(S0 + 0.12 + RUN / 2.0, LOFT / 2.0 - 0.04, z), steel, Vector3(0, 0, rad_to_deg(ang)))
+	# the rail on the open side: a post on every other tread, three bars, the hand rail; another on the wall
+	var up := Vector3(RUN, LOFT, 0) / RUN
+	for k in range(0, n, 2):
+		var x := S0 + 0.12 + (k + 0.5) * run
+		Mk.cyl(s, 0.012, 0.98, Vector3(x, (k + 1) * rise + 0.47, zc - 0.5), alu, Vector3.ZERO, -1.0, 10)
+	var a := Vector3(S0 + 0.12 + run * 0.5, rise, zc - 0.5)
+	for h in [0.3, 0.52, 0.74]:
+		Mk.tube(s, [a + Vector3(0, h, 0), a + up * (run * (n - 2)) + Vector3(0, h, 0)], 0.006, alu)
+	Mk.tube(s, [a + Vector3(-0.1, 0.9, 0), a + Vector3(0, 0.95, 0), a + up * (run * (n - 2)) + Vector3(0, 0.95, 0), Vector3(EDGE, LOFT + 1.02, zc - 0.5)], 0.021, steel)
+	var w := a + Vector3(0, 0, 0.98)
+	Mk.tube(s, [w + Vector3(-0.1, 0.9, 0.03), w + Vector3(0, 0.95, 0), w + up * (run * (n - 2)) + Vector3(0, 0.95, 0)], 0.018, steel)
+	for k in [1, 5, 9]:
+		var q: Vector3 = w + up * (run * k) + Vector3(0, 0.95, 0)
+		Mk.tube(s, [q, q + Vector3(0, -0.06, 0.02), q + Vector3(0, -0.06, 0.09)], 0.006, alu)
+	# two filing cabinets in the high end under the steps
+	var grey := Mk.mat(Color("#c3c7cc"), 0.55, 0.15)
+	for k in 2:
+		var cx := 7.92 + k * 0.5
+		Mk.box(s, Vector3(0.48, 1.02, 0.6), Vector3(cx, 0.51, 3.1), grey)
+		for d in 3:
+			Mk.box(s, Vector3(0.45, 0.3, 0.008), Vector3(cx, 0.19 + d * 0.325, 2.797), Mk.mat(Color("#b3b8bd"), 0.5, 0.2))
+			Mk.box(s, Vector3(0.13, 0.014, 0.014), Vector3(cx, 0.26 + d * 0.325, 2.788), alu)
+	Mk.merge(s)
+	Mk.box(self, Vector3(0.36, 0.16, 0.006), P(Vector3(6.06, 2.04, 3.497)), Mk.mat(Color("#2a2d33"), 0.5))
+	fl._text(self, "3.5층 ↗", P(Vector3(6.06, 2.04, 3.492)), 84, Color("#eef2f6"), Mk.font_b, 0.001, 180.0)
+	for k in 4:
+		fl._block(Vector3(0.82, 1.35 + k * 0.6, 0.06), P(Vector3(5.86 + k * 0.8, (1.35 + k * 0.6) / 2.0, 2.4)))
+
+
+# --- 3.5층 ------------------------------------------------------------------------------------------
+
+func _loft() -> void:
+	var s := Node3D.new()
+	s.position = ControlRoom.O3
+	add_child(s)
+	var steel := Mk.mat(Color("#2b2e33"), 0.5, 0.4)
+	var alu := Mk.mat(Color("#b3b8bd"), 0.3, 0.7)
+	var oak := Mk.tex_mat(Mk.tiles(Color("#a88560"), Color("#9c7a56"), Color("#7d6044")), 0.6, Vector3(6, 14, 1))
+	var y := LOFT
+	Mk.box(s, Vector3(4.26, 0.1, 7.0), Vector3(10.87, y - 0.056, 0), Mk.mat(Color("#e6e4de"), 0.8))
+	Mk.box(s, Vector3(4.26, 0.006, 7.0), Vector3(10.87, y - 0.003, 0), oak)
+	Mk.box(s, Vector3(0.06, 0.24, 7.0), Vector3(EDGE, y - 0.122, 0), steel)
+	# glass rail along the edge
+	for k in 6:
+		Mk.box(s, Vector3(0.04, 1.0, 0.04), Vector3(EDGE + 0.04, y + 0.5, -3.46 + k * 1.16), alu)
+	for k in 5:
+		Mk.box(s, Vector3(0.012, 0.82, 1.08), Vector3(EDGE + 0.04, y + 0.5, -2.88 + k * 1.16), Mk.glass(Color(0.75, 0.84, 0.9, 0.14)))
+	Mk.box(s, Vector3(0.06, 0.035, 5.86), Vector3(EDGE + 0.04, y + 1.02, -0.56), steel)
+	Mk.box(s, Vector3(0.02, 0.09, 5.86), Vector3(EDGE + 0.07, y + 0.045, -0.56), steel)
+	# skirting
+	for b in [[Vector3(0.02, 0.1, 6.96), Vector3(12.99, y + 0.05, 0)], [Vector3(4.2, 0.1, 0.02), Vector3(10.88, y + 0.05, 3.49)], [Vector3(4.2, 0.1, 0.02), Vector3(10.88, y + 0.05, -3.49)]]:
+		Mk.box(s, b[0], b[1], Mk.mat(Color("#3a3d42"), 0.6))
+	# downlights
+	var rim := Mk.mat(Color("#f4f4f2"), 0.4)
+	for x in [9.7, 11.0, 12.3]:
+		for z in [-2.4, -0.4, 1.6]:
+			if x == 11.0 and z == 1.6:
+				continue
+			Mk.cyl(s, 0.085, 0.01, Vector3(x, TOP - 0.013, z), rim, Vector3.ZERO, -1.0, 24)
+			Mk.cyl(s, 0.066, 0.004, Vector3(x, TOP - 0.019, z), cr._lamp_mat, Vector3.ZERO, -1.0, 24)
+	# the meeting table; its top is a lit map under glass
+	var tc := Vector3(11.55, y, -1.25)
+	Mk.soft(s, Vector3(1.06, 0.05, 1.9), tc + Vector3(0, 0.735, 0), Mk.mat(Color("#34373d"), 0.5), 0.02)
+	for z in [-0.62, 0.62]:
+		Mk.box(s, Vector3(0.08, 0.7, 0.08), tc + Vector3(0, 0.36, z), steel)
+		Mk.box(s, Vector3(0.7, 0.03, 0.1), tc + Vector3(0, 0.016, z), steel)
+	# along the front wall: a low cabinet with the coffee machine and cups
+	var cab := Vector3(11.95, y, 3.26)
+	Mk.box(s, Vector3(1.7, 0.76, 0.42), cab + Vector3(0, 0.38, 0), Mk.mat(Color("#c3c7cc"), 0.6, 0.1))
+	Mk.box(s, Vector3(1.74, 0.03, 0.46), cab + Vector3(0, 0.775, 0), Mk.mat(Color("#a9825a"), 0.5))
+	for k in 4:
+		Mk.box(s, Vector3(0.41, 0.66, 0.006), cab + Vector3(-0.635 + k * 0.423, 0.39, -0.213), Mk.mat(Color("#b3b8bd"), 0.5, 0.15))
+		Mk.box(s, Vector3(0.012, 0.12, 0.014), cab + Vector3(-0.635 + k * 0.423 + (0.17 if k % 2 == 0 else -0.17), 0.52, -0.222), alu)
+	var blk := Mk.mat(Color("#16171a"), 0.35, 0.3)
+	var cm := cab + Vector3(0.45, 0.79, 0.02)
+	Mk.soft(s, Vector3(0.28, 0.34, 0.3), cm + Vector3(0, 0.17, 0.02), blk, 0.02)
+	Mk.box(s, Vector3(0.2, 0.15, 0.1), cm + Vector3(0, 0.13, -0.14), Mk.mat(Color("#26282c"), 0.4, 0.3))
+	Mk.box(s, Vector3(0.18, 0.01, 0.12), cm + Vector3(0, 0.02, -0.17), alu)
+	Mk.cyl(s, 0.012, 0.03, cm + Vector3(0, 0.185, -0.17), alu, Vector3.ZERO, -1.0, 12)
+	Mk.cyl(s, 0.034, 0.075, cm + Vector3(0, 0.064, -0.17), Mk.mat(Color("#f4f2ec"), 0.4), Vector3.ZERO, 0.04, 20)
+	Mk.box(s, Vector3(0.08, 0.02, 0.003), cm + Vector3(0, 0.29, -0.132), Mk.glow(Color("#7fd0ff"), 0.9))
+	for k in 3:
+		Mk.cyl(s, 0.036, 0.08, cab + Vector3(0.02 + k * 0.095, 0.83, -0.04), Mk.mat([Color("#c8523d"), Color("#3f6f9a"), Color("#e6dcc4")][k], 0.4), Vector3.ZERO, 0.04, 20)
+	for k in 5:
+		Mk.box(s, Vector3(0.05, 0.27 - (k % 2) * 0.03, 0.2), cab + Vector3(-0.76 + k * 0.056, 0.925 - (k % 2) * 0.015, 0.02), Mk.mat([Color("#3f6f9a"), Color("#3f6f9a"), Color("#8a3a3a"), Color("#4b7a55"), Color("#4b7a55")][k], 0.6))
+	# the white board with the week's checks, on the back wall
+	var wb := Vector3(10.6, y + 1.42, -3.482)
+	Mk.box(s, Vector3(1.7, 1.0, 0.02), wb, Mk.mat(Color("#f7f7f4"), 0.25))
+	for g in [[Vector3(1.74, 0.025, 0.03), Vector3(0, 0.505, 0.004)], [Vector3(1.74, 0.025, 0.03), Vector3(0, -0.505, 0.004)], [Vector3(0.025, 1.03, 0.03), Vector3(0.86, 0, 0.004)], [Vector3(0.025, 1.03, 0.03), Vector3(-0.86, 0, 0.004)], [Vector3(0.7, 0.02, 0.07), Vector3(0, -0.515, 0.04)]]:
+		Mk.box(s, g[0], wb + g[1], alu)
+	Mk.merge(s)
+	var ink := Color("#1d2a6b")
+	fl._text(self, "이번 주 점검", P(wb + Vector3(-0.42, 0.36, 0.013)), 84, Color("#c8323d"), Mk.font_hand, 0.0012)
+	fl._text(self, "월  소화전 · 비상벨\n화  카메라 렌즈 닦기\n수  서버실 온도\n목  에어컨 필터\n금  대피 훈련 안내문", P(wb + Vector3(-0.38, -0.08, 0.013)), 58, ink, Mk.font_hand, 0.0012)
+	fl._text(self, "상황실 001\n3.5층 010\n서버실 011", P(wb + Vector3(0.5, 0.1, 0.013)), 60, ink, Mk.font_hand, 0.0012)
+	cr._screen(self, Vector2(1.66, 0.92), P(tc + Vector3(0, 0.7625, 0)), cr.map_mat, Vector3(-90, -90, 0))
+	# four chairs round it that you can sit on
+	for c in [[Vector3(10.72, y, -1.75), -90.0, Vector3(10.2, y, -1.75)], [Vector3(10.72, y, -0.75), -90.0, Vector3(10.2, y, -0.8)], [Vector3(11.55, y, -2.62), 180.0, Vector3(10.85, y, -2.75)], [Vector3(11.55, y, 0.12), 0.0, Vector3(11.55, y, 0.8)]]:
+		var n := Node3D.new()
+		n.position = P(c[0])
+		n.rotation_degrees.y = c[1]
+		add_child(n)
+		cr._chair(n, Vector3.ZERO)
+		Mk.merge(n)
+		fl._block(Vector3(0.46, 1.0, 0.46), P(c[0] + Vector3(0, 0.5, 0)))
+		Floors.SEATS.append([P(c[0] + Vector3(0, 0.51, 0)), deg_to_rad(c[1]), P(c[2])])
+	fl._block(Vector3(1.1, 0.9, 1.94), P(tc + Vector3(0, 0.45, 0)))
+	fl._block(Vector3(1.78, 1.1, 0.5), P(cab + Vector3(0, 0.55, 0)))
+	fl._block(Vector3(0.1, 1.05, 5.9), P(Vector3(EDGE + 0.04, y + 0.53, -0.57)))
+	fl._plant(P(Vector3(9.2, y, -3.1)))
+	fl._block(Vector3(0.4, 1.2, 0.4), P(Vector3(9.2, y + 0.6, -3.1)))
+	_om(Vector3(10.9, 4.2, -1.3), 4.2, 0.6)
+	_om(Vector3(10.6, 4.2, 1.7), 4.2, 0.5)
+
+
+# --- 서버실 -----------------------------------------------------------------------------------------
+
+## 랙 네 가지를 한 번씩만 만들고, 같은 것끼리 한꺼번에 그린다 (MultiMesh).
+func _servers() -> void:
+	var s := Node3D.new()
+	s.position = ControlRoom.O3
+	add_child(s)
+	var wall := Mk.mat(Color("#d9d5cc"), 0.85)
+	var alu := Mk.mat(Color("#8d9196"), 0.35, 0.6)
+	var dark := Mk.mat(Color("#25282d"), 0.6, 0.2)
+	var gx := 8.78
+	Mk.box(s, Vector3(4.2, 0.012, 7.0), Vector3(10.9, 0.006, 0), Mk.tex_mat(Mk.tiles(Color("#c9cdd0"), Color("#c3c7ca"), Color("#9ea3a7")), 0.5, Vector3(7, 11.5, 1)))
+	Mk.box(s, Vector3(0.08, 2.1, 1.25), Vector3(gx, 1.05, 2.875), wall)
+	# the glass front: four panes, a frosted band, the doorway with its leaf slid open
+	var gl := Mk.glass(Color(0.72, 0.82, 0.9, 0.13))
+	for k in 4:
+		Mk.box(s, Vector3(0.012, 1.98, 1.17), Vector3(gx, 1.05, -2.894 + k * 1.2125), gl)
+	for k in 5:
+		Mk.box(s, Vector3(0.05, 2.1, 0.045), Vector3(gx, 1.05, -3.478 + k * 1.2125), alu)
+	for y in [0.03, 2.08]:
+		Mk.box(s, Vector3(0.06, 0.06, 4.85), Vector3(gx, y, -1.075), alu)
+	Mk.box(s, Vector3(0.002, 0.2, 4.8), Vector3(gx - 0.008, 1.22, -1.075), Mk.glass(Color(0.95, 0.97, 1.0, 0.55)))
+	Mk.box(s, Vector3(0.05, 2.1, 0.05), Vector3(gx, 1.05, 2.26), alu)
+	Mk.box(s, Vector3(0.06, 0.06, 0.9), Vector3(gx, 2.08, 1.82), alu)
+	var dz := 0.9
+	Mk.box(s, Vector3(0.012, 1.94, 0.82), Vector3(gx + 0.06, 1.03, dz), gl)
+	for z in [dz - 0.43, dz + 0.43]:
+		Mk.box(s, Vector3(0.03, 2.0, 0.04), Vector3(gx + 0.06, 1.03, z), alu)
+	for y in [0.05, 2.01]:
+		Mk.box(s, Vector3(0.03, 0.05, 0.88), Vector3(gx + 0.06, y, dz), alu)
+	Mk.cyl(s, 0.011, 0.5, Vector3(gx + 0.1, 1.05, dz + 0.36), Mk.chrome(), Vector3.ZERO, -1.0, 12)
+	# a cable tray over each row with its cables, blue-white strip lamps in the aisles
+	for x in [10.0, 12.05]:
+		Mk.box(s, Vector3(0.34, 0.008, 6.4), Vector3(x, 2.07, -0.2), alu)
+		for q in [-0.17, 0.17]:
+			Mk.box(s, Vector3(0.006, 0.05, 6.4), Vector3(x + q, 2.09, -0.2), alu)
+		for k in 5:
+			Mk.cyl(s, 0.011, 6.3, Vector3(x - 0.1 + k * 0.05, 2.088, -0.2), Mk.mat([Color("#2f6fd6"), Color("#e0b84a"), Color("#2a2b2e"), Color("#2f6fd6"), Color("#d6331d")][k], 0.6), Vector3(90, 0, 0), -1.0, 8)
+	for x in [9.15, 11.0]:
+		Mk.box(s, Vector3(0.12, 0.02, 5.2), Vector3(x, 2.185, -0.4), alu)
+		Mk.box(s, Vector3(0.09, 0.006, 5.1), Vector3(x, 2.173, -0.4), cr._lamp_mat)
+	Mk.merge(s)
+	Mk.box(self, Vector3(0.006, 0.13, 0.5), P(Vector3(EDGE - 0.034, LOFT - 0.12, 1.8)), Mk.mat(Color("#f4f1e6"), 0.6))
+	fl._text(self, "서버실", P(Vector3(EDGE - 0.04, LOFT - 0.12, 1.8)), 84, Color("#2b2723"), Mk.font_b, 0.001, -90.0)
+	fl._text(self, "서버실   ·   음료를 들고 들어가지 마세요", P(Vector3(gx - 0.012, 1.22, -1.07)), 74, Color("#39424c"), Mk.font_b, 0.0012, -90.0)
+	fl._block(Vector3(0.1, 2.12, 4.85), P(Vector3(gx, 1.06, -1.075)))
+	fl._block(Vector3(0.1, 2.12, 1.25), P(Vector3(gx, 1.06, 2.875)))
+	_om(Vector3(9.9, 1.9, 1.6), 3.4, 0.55, Color(0.86, 0.93, 1.0))
+	_om(Vector3(11.0, 1.9, -1.2), 4.4, 0.75, Color(0.86, 0.93, 1.0))
+	# [x, z, kind, label]
+	var rows: Array = []
+	var front := [[0, "녹화기 · 네트워크"], [1, "서버 1"], [2, "서버 2"], [3, "저장 장치 1"], [1, "서버 3"], [2, "서버 4"], [3, "저장 장치 2"]]
+	for k in front.size():
+		rows.append([10.0, -3.14 + k * 0.62, front[k][0], front[k][1]])
+	var rear := [[0, "예비 녹화기"], [2, "서버 5"], [1, "서버 6"], [2, "서버 7"], [1, "서버 8"], [3, "백업 1"], [3, "백업 2"], [2, "같이 놀기"], [1, "날씨 · 방송"], [0, "예비 전원"]]
+	for k in rear.size():
+		rows.append([12.05, -3.14 + k * 0.62, rear[k][0], rear[k][1]])
+	var q := Basis(Vector3.UP, deg_to_rad(-90.0))
+	for kind in 4:
+		var tmp := Node3D.new()
+		cr._rack_build(tmp, ControlRoom.RACKS[kind])
+		var mesh: Mesh = Mk.merge(tmp).mesh
+		tmp.free()
+		if mesh == null or mesh.get_surface_count() == 0:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		var here := rows.filter(func(r: Array) -> bool: return int(r[2]) == kind)
+		mm.instance_count = here.size()
+		for k in here.size():
+			mm.set_instance_transform(k, Transform3D(q, P(Vector3(here[k][0], 0.012, here[k][1]))))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		add_child(mi)
+	for r in rows:
+		var l := Mk.label(self, r[3], P(Vector3(float(r[0]) - 0.413, 1.892, float(r[1]) - 0.1)), 40, Color("#2b2723"), Mk.font_b, 0.0008)
+		l.rotation_degrees.y = -90.0
+		l.visibility_range_end = 7.0
+	fl._block(Vector3(0.84, 2.05, 4.36), P(Vector3(10.0, 1.02, -1.28)))
+	fl._block(Vector3(0.84, 2.05, 6.22), P(Vector3(12.05, 1.02, -0.35)))
+
+
+# --- 화면들 -----------------------------------------------------------------------------------------
+
+func _tile(size: Vector2i, draw: Callable) -> StandardMaterial3D:
+	var vp := SubViewport.new()
+	vp.size = size
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(vp)
+	var cv := Control.new()
+	cv.size = Vector2(size)
+	vp.add_child(cv)
+	cv.draw.connect(draw.bind(cv))
+	_tiles.append([vp, cv])
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = vp.get_texture()
+	cr._panel_mats.append(m)
+	return m
+
+
+func _screens() -> void:
+	var bez := Mk.mat(Color("#0b0c0e"), 0.5, 0.2)
+	var lamp := Mk.glow(Color("#4aa3ff"), 2.0)
+	# the big one that goes round all the cameras
+	var c := Vector3(6.42, 3.43, -3.47)
+	Mk.box(self, Vector3(3.26, 1.86, 0.06), P(c + Vector3(0, 0, 0.01)), bez)
+	big = cr._feed_mat((cr.feeds[0].vp as SubViewport).get_texture(), 41.0)
+	cr._screen(self, Vector2(3.2, 1.8), P(c + Vector3(0, 0, 0.0415)), big)
+	# four upright ones under it: 화장실, 운영진, 냉난방 · 공기, 전기 · 문
+	var kinds: Array = [_draw_wc, _draw_crew, _draw_air, _draw_power]
+	var names := ["화장실", "운영진", "냉난방 · 공기", "전기 · 문"]
+	for k in 4:
+		var at := Vector3(4.83 + k * 1.06, 1.62, -3.47)
+		Mk.box(self, Vector3(0.79, 1.36, 0.05), P(at + Vector3(0, 0, 0.005)), bez)
+		cr._screen(self, Vector2(0.75, 1.32), P(at + Vector3(0, 0, 0.0315)), _tile(Vector2i(500, 880), kinds[k]))
+		Mk.sph(self, 0.004, P(at + Vector3(0.36, -0.67, 0.031)), lamp, Vector3.ONE, 6)
+		Mk.box(self, Vector3(0.4, 0.07, 0.004), P(at + Vector3(0, -0.76, 0.0)), Mk.mat(Color("#2a2d33"), 0.5))
+		Mk.label(self, names[k], P(at + Vector3(0, -0.76, 0.0035)), 44, Color("#eef2f6"), Mk.font_b, 0.0007)
+	# 3.5층: the building in section, on the right wall
+	var d := Vector3(12.99, LOFT + 1.4, -1.0)
+	Mk.box(self, Vector3(0.05, 1.5, 2.62), P(d + Vector3(-0.02, 0, 0)), bez)
+	cr._screen(self, Vector2(2.56, 1.44), P(d + Vector3(-0.0465, 0, 0)), _tile(Vector2i(1280, 720), _draw_section), Vector3(0, -90, 0))
+
+
+func _crew() -> Crew:
+	return fl.get_parent().get("crew") as Crew
+
+
+func _t(cv: Control, at: Vector2, s: String, px: int, c: Color, al := 0, bold := true) -> void:
+	var f: Font = Mk.font_b if bold or Mk.font_r == null else Mk.font_r
+	var w := 0.0 if al == 0 else f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	cv.draw_string(f, at - Vector2(w if al == 2 else w / 2.0, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+
+
+const INK := Color("#16202a")
+const MUTED := Color("#55606b")
+const LINE := Color("#e3e7eb")
+const BLUE := Color("#2f6fd0")
+const GREEN := Color("#2f8f5b")
+const AMBER := Color("#c07a10")
+const RED := Color("#c8323d")
+
+
+func _sheet(cv: Control, title: String) -> void:
+	cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color("#fbfbf9"))
+	_t(cv, Vector2(26, 54), title, 32, INK)
+	_t(cv, Vector2(474, 53), ControlRoom._now().substr(11, 5), 24, MUTED, 2)
+	cv.draw_line(Vector2(26, 76), Vector2(474, 76), INK, 3.0)
+
+
+func _draw_wc(cv: Control) -> void:
+	_sheet(cv, "화장실 현황")
+	if fl.wc == null or fl.wc.rooms.is_empty():
+		return
+	for i in 8:
+		var y := 80.0 + i * 99.0
+		var R: Dictionary = fl.wc.rooms[i]
+		var ring: bool = (R.bells as Array).has(true)
+		if ring:
+			cv.draw_rect(Rect2(14, y + 4, 472, 92), Color("#f6d3d3") if fl.wc.bell_on() else Color("#fbeaea"))
+		_t(cv, Vector2(26, y + 40), "%s %s" % [Restroom.FLOORS[i / 2], Restroom.KIND[i % 2]], 26, INK)
+		if ring:
+			_t(cv, Vector2(474, y + 40), "비상벨", 26, RED, 2)
+		else:
+			var v := int(fl.wc.vacant(i))
+			_t(cv, Vector2(474, y + 40), ("빈칸 %d" % v) if v > 0 else "모두 사용 중", 24, GREEN if v > 0 else AMBER, 2)
+		for q in 3:
+			var val := int(R[["paper", "soap", "towel"][q]])
+			var x := 26.0 + q * 152.0
+			var c := GREEN if val >= 50 else (AMBER if val >= 20 else RED)
+			_t(cv, Vector2(x, y + 78), ["휴지", "비누", "타월"][q], 19, MUTED, 0, false)
+			_t(cv, Vector2(x + 46, y + 78), "%d%%" % val, 21, c)
+		cv.draw_line(Vector2(26, y + 98), Vector2(474, y + 98), LINE, 2.0)
+
+
+func _draw_crew(cv: Control) -> void:
+	_sheet(cv, "운영진")
+	var w := _crew()
+	if w == null or w.c.is_empty():
+		return
+	for k in Crew.G0:
+		var y := 80.0 + k * 78.0
+		_t(cv, Vector2(26, y + 34), str(Crew.NAMES[k]).get_slice(" ", 1), 26, INK)
+		_t(cv, Vector2(474, y + 34), w.place_of(k), 22, BLUE, 2)
+		_t(cv, Vector2(26, y + 64), w.doing_of(k), 18, MUTED, 0, false)
+		cv.draw_line(Vector2(26, y + 77), Vector2(474, y + 77), LINE, 2.0)
+	var n := 0
+	for k in range(Crew.G0, w.c.size()):
+		if (w.c[k].n as Node3D).visible:
+			n += 1
+	_t(cv, Vector2(26, 840), "지금 건물 안 손님", 24, INK)
+	_t(cv, Vector2(474, 840), "%d명" % n, 28, BLUE, 2)
+
+
+func _draw_air(cv: Control) -> void:
+	_sheet(cv, "냉난방 · 공기")
+	if fl.hvac == null:
+		return
+	for z in Hvac.ZN.size():
+		var y := 80.0 + z * 82.0
+		var d: Dictionary = fl.hvac.info(z)
+		_t(cv, Vector2(26, y + 36), Hvac.ZN[z], 24, INK)
+		_t(cv, Vector2(474, y + 38), "%.1f°" % snappedf(float(d.room), 0.5), 30, INK, 2)
+		var on := bool(d.on)
+		_t(cv, Vector2(26, y + 66), ("%s %d°  ·  바람 %s" % [Floors.AC_MODES[int(d.mode)], int(d.set), Hvac.BLOW[int(d.fan)]]) if on else ("꺼짐" if bool(d.pw) else "차단기 내려감"), 19, BLUE if on else (MUTED if bool(d.pw) else RED), 0, false)
+		_t(cv, Vector2(474, y + 66), "습도 %d%%" % roundi(float(d.hum)), 18, MUTED, 2, false)
+		cv.draw_line(Vector2(26, y + 81), Vector2(474, y + 81), LINE, 2.0)
+	_t(cv, Vector2(26, 612), "공기", 24, INK)
+	_t(cv, Vector2(474, 612), "이산화탄소 ppm", 18, MUTED, 2, false)
+	for k in 4:
+		var y := 628.0 + k * 58.0
+		var ppm := float(fl.hvac.co2[k])
+		var wd := Hvac.air_word(ppm)
+		var c: Color = {"좋음": GREEN, "보통": AMBER, "나쁨": RED}[wd]
+		_t(cv, Vector2(26, y + 30), Hvac.VN[k], 20, INK, 0, false)
+		cv.draw_rect(Rect2(190, y + 16, 150, 14), LINE)
+		cv.draw_rect(Rect2(190, y + 16, 150.0 * clampf((ppm - 400.0) / 1000.0, 0.02, 1.0), 14), c)
+		_t(cv, Vector2(474, y + 31), "%s %d" % [wd, roundi(ppm)], 20, c, 2)
+
+
+func _draw_power(cv: Control) -> void:
+	_sheet(cv, "전기 · 문")
+	if fl.eps == null or fl.eps.on.is_empty():
+		return
+	for k in EpsRoom.CIRCUITS.size():
+		var y := 82.0 + k * 42.0
+		var up := bool(fl.eps.on[k])
+		cv.draw_rect(Rect2(28, y + 12, 16, 22), LINE)
+		cv.draw_rect(Rect2(28, y + (12 if up else 23), 16, 11), GREEN if up else RED)
+		_t(cv, Vector2(58, y + 31), EpsRoom.CIRCUITS[k], 20, INK, 0, false)
+		_t(cv, Vector2(474, y + 31), "올라감" if up else "내려감", 19, GREEN if up else RED, 2)
+	var y1 := 92.0 + EpsRoom.CIRCUITS.size() * 42.0
+	cv.draw_line(Vector2(26, y1), Vector2(474, y1), INK, 2.0)
+	var i := 0
+	for id in ControlRoom.DOOR_NAMES:
+		var y := y1 + 4.0 + i * 42.0
+		var open := fl.is_open(id)
+		_t(cv, Vector2(26, y + 30), str(ControlRoom.DOOR_NAMES[id]), 20, INK, 0, false)
+		_t(cv, Vector2(474, y + 30), "열림" if open else "닫힘", 19, AMBER if open else GREEN, 2)
+		i += 1
+	var ring := bool(fl.eps.alarm_btn)
+	cv.draw_rect(Rect2(26, 812, 448, 48), RED if ring else Color("#e6f1ea"))
+	_t(cv, Vector2(250, 845), "화재 경보 울림" if ring else "화재 경보 없음", 24, Color.WHITE if ring else GREEN, 1)
+
+
+## 건물을 옆에서 자른 그림: 층마다 불이 켜졌는지, 누가 있는지, 몇 도인지.
+func _draw_section(cv: Control) -> void:
+	cv.draw_rect(Rect2(0, 0, 1280, 720), Color("#101a24"))
+	var pale := Color("#dfe8f0")
+	var dim := Color("#7f93a6")
+	_t(cv, Vector2(40, 58), "건물 한눈에 보기", 34, pale)
+	var w := _crew()
+	var main := fl.get_parent()
+	var by := {"f1": [], "f2": [], "f3": [], "f35": [], "b1": [], "st": []}
+	if w != null and not w.c.is_empty():
+		for k in w.c.size():
+			var n: Node3D = w.c[k].n
+			if n.visible:
+				by[w.region_of(n.position)].append([str(Crew.NAMES[k]).get_slice(" ", 1) if k < Crew.G0 else "손님", Color("#5ec98a") if k < Crew.G0 else Color("#e0b84a")])
+		if main.get("player") != null:
+			by[w.region_of((main.player as Node3D).global_position)].append(["나", Color("#ff8a5c")])
+	var rows := [["f35", "3.5층", "f3", 470.0, 2], ["f3", "3층", "f3", 250.0, 2], ["f2", "2층", "f2", 250.0, 1], ["f1", "1층", "ceil", 250.0, 0], ["b1", "지하", "b1", 250.0, -1]]
+	for i in rows.size():
+		var r: Array = rows[i]
+		var y := 92.0 + i * 118.0
+		var x: float = r[3]
+		var lit: bool = main.has_method("lamp_on") and bool(main.call("lamp_on", r[2]))
+		cv.draw_rect(Rect2(x, y, 800.0 - x, 112), Color("#2b3844") if lit else Color("#18222c"))
+		cv.draw_rect(Rect2(x, y, 800.0 - x, 112), Color("#51677b"), false, 3.0)
+		_t(cv, Vector2(x + 16, y + 34), r[1], 24, pale)
+		if int(r[4]) >= 0 and fl.hvac != null:
+			_t(cv, Vector2(784, y + 32), "%.0f°" % float(fl.hvac.info(int(r[4])).room), 22, dim, 2)
+		_people(cv, by[r[0]], x + 24, y + 78, 776.0)
+	# 1층 옆 골목
+	var gy := 92.0 + 3 * 118.0 + 112.0
+	cv.draw_line(Vector2(40, gy), Vector2(250, gy), Color("#51677b"), 3.0)
+	_t(cv, Vector2(44, gy - 84), "골목", 24, pale)
+	_people(cv, by.st, 48.0, gy - 34, 246.0)
+	# 오른쪽: 시각, 날씨, 최근 기록
+	_t(cv, Vector2(840, 108), ControlRoom._now().substr(11, 5), 76, pale)
+	_t(cv, Vector2(1240, 78), ControlRoom._now().substr(0, 10).replace("-", "."), 22, dim, 2)
+	_t(cv, Vector2(1240, 110), "골목 %s  %d°" % [Wx.title(fl.weather), roundi(fl.temp)], 24, pale, 2)
+	cv.draw_line(Vector2(840, 142), Vector2(1240, 142), Color("#51677b"), 2.0)
+	_t(cv, Vector2(840, 182), "최근 기록", 24, pale)
+	for i in cr._log.size():
+		var y := 226.0 + i * 56.0
+		_t(cv, Vector2(840, y), str(cr._log[i][0]), 21, dim, 0, false)
+		var s := str(cr._log[i][1])
+		while s.length() > 4 and Mk.font_b.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x > 318.0:
+			s = s.left(-1)
+		_t(cv, Vector2(922, y), s, 21, pale if i == 0 else Color("#b4c3d0"))
+		cv.draw_line(Vector2(840, y + 18), Vector2(1240, y + 18), Color("#223140"), 2.0)
+
+
+## 사람마다 점 하나와 이름. 자리가 모자라면 남은 수만 적는다.
+func _people(cv: Control, list: Array, x0: float, y: float, x1: float) -> void:
+	var x := x0
+	for i in list.size():
+		var s := str(list[i][0])
+		var tw := Mk.font_b.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 30.0
+		if x + tw > x1 - (50.0 if i < list.size() - 1 else 0.0):
+			_t(cv, Vector2(x, y + 7), "+%d" % (list.size() - i), 20, Color("#b4c3d0"))
+			return
+		cv.draw_circle(Vector2(x + 7, y), 7.0, list[i][1])
+		_t(cv, Vector2(x + 19, y + 7), s, 20, Color("#dfe8f0"))
+		x += tw
+
+
+# --- 학교 시설 신고 현황 --------------------------------------------------------------------------------
+
+## 날씨 화면 옆에 따로 단 화면. 1분마다 새로 받고, 못 받으면 마지막에 받은 것을 그대로 둔다.
+func _school() -> void:
+	var at := Vector3(5.02, 1.72, 3.47)
+	var n := Node3D.new()
+	n.position = P(at)
+	n.rotation_degrees.y = 180.0
+	add_child(n)
+	Mk.box(n, Vector3(1.4, 0.805, 0.035), Vector3.ZERO, Mk.mat(Color("#141518"), 0.4, 0.2))
+	Mk.box(n, Vector3(0.4, 0.3, 0.012), Vector3(0, 0, -0.022), Mk.mat(Color("#2a2c30"), 0.5, 0.4))
+	_sch_vp = SubViewport.new()
+	_sch_vp.size = Vector2i(960, 540)
+	_sch_vp.disable_3d = true
+	_sch_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_sch_vp)
+	_sch_cv = Control.new()
+	_sch_cv.size = Vector2(960, 540)
+	_sch_vp.add_child(_sch_cv)
+	_sch_cv.draw.connect(_draw_school)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = _sch_vp.get_texture()
+	cr._panel_mats.append(m)
+	cr._screen(n, Vector2(1.35, 0.76), Vector3(0, 0.004, 0.0181), m)
+	Mk.sph(n, 0.004, Vector3(0.66, -0.388, 0.018), Mk.glow(Color("#4aa3ff"), 2.0), Vector3.ONE, 6)
+	Mk.box(self, Vector3(0.42, 0.075, 0.004), P(Vector3(4.95, 1.2, 3.498)), Mk.mat(Color("#2a2d33"), 0.5))
+	Mk.label(self, "학교 시설 신고", P(Vector3(4.95, 1.2, 3.4955)), 46, Color("#eef2f6"), Mk.font_b, 0.0007).rotation_degrees.y = 180.0
+	_http = HTTPRequest.new()
+	_http.timeout = 60.0
+	add_child(_http)
+	_http.request_completed.connect(_sch_done)
+
+
+func _sch_draw() -> void:
+	_sch_cv.queue_redraw()
+	_sch_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _sch_done(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+	var j: Variant = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS and code == 200 else null
+	if j is Dictionary and (j as Dictionary).get("data") is Dictionary:
+		_sch = j.data
+		_sch_fail = 0
+	else:
+		_sch_fail += 1
+		_sch_t = minf(_sch_t, 20.0)
+	_sch_draw()
+
+
+static func _day(iso: String) -> String:
+	if iso.length() < 19:
+		return ""
+	var d := Time.get_datetime_dict_from_unix_time(int(Time.get_unix_time_from_datetime_string(iso.left(19))) + 9 * 3600)
+	return "%d월 %d일" % [d.month, d.day]
+
+
+static func _n(v: Variant) -> int:
+	return int(v) if v is float or v is int else 0
+
+
+## 학생이 적은 제목과 자세한 자리는 싣지 않고, 학교 · 장소 종류 · 분류 · 날짜 · 상태만 보여 준다.
+func _draw_school() -> void:
+	var cv := _sch_cv
+	cv.draw_rect(Rect2(0, 0, 960, 540), Color.WHITE)
+	_t(cv, Vector2(48, 54), "학교 시설 신고 현황", 27, INK)
+	if _sch.is_empty():
+		_t(cv, Vector2(480, 262), "신고 현황을 불러오는 중이에요" if _sch_fail < 2 else "신고 현황을 아직 받지 못했어요", 38, INK, 1)
+		_t(cv, Vector2(480, 308), "처음에는 1분쯤 걸릴 수 있어요" if _sch_fail < 2 else "인터넷에 연결되면 다시 받아 와요", 22, MUTED, 1, false)
+		return
+	var up := str(_sch.get("updatedAt", ""))
+	if up.length() >= 19:
+		var d := Time.get_datetime_dict_from_unix_time(int(Time.get_unix_time_from_datetime_string(up.left(19))) + 9 * 3600)
+		_t(cv, Vector2(912, 53), "%02d:%02d 기준" % [d.hour, d.minute], 20, MUTED, 2, false)
+	cv.draw_line(Vector2(48, 78), Vector2(912, 78), LINE, 2.0)
+	var avg: Variant = _sch.get("avgDays")
+	var mon := _n(str(_sch.get("month", "")).get_slice("-", 1).to_int())
+	var heads := ["%d월 접수" % mon if mon > 0 else "이번 달 접수", "%d월 완료" % mon if mon > 0 else "이번 달 완료", "처리할 신고", "평균 처리 기간"]
+	var vals := ["%d건" % _n(_sch.get("received")), "%d건" % _n(_sch.get("fixed")), "%d건" % _n(_sch.get("open")), ("%.1f일" % float(avg)) if avg is float or avg is int else "-"]
+	for k in 4:
+		var x := 48.0 + k * 220.0
+		if k > 0:
+			cv.draw_line(Vector2(x - 20, 100), Vector2(x - 20, 178), LINE, 2.0)
+		_t(cv, Vector2(x, 118), heads[k], 20, MUTED, 0, false)
+		_t(cv, Vector2(x, 172), vals[k], 46, BLUE if k == 2 else INK)
+	cv.draw_line(Vector2(48, 200), Vector2(912, 200), LINE, 2.0)
+	var work: Array = _sch.get("working") if _sch.get("working") is Array else []
+	_t(cv, Vector2(48, 234), "진행 중인 신고", 21, INK)
+	if work.is_empty():
+		_t(cv, Vector2(48, 286), "지금은 처리할 신고가 없어요", 22, MUTED, 0, false)
+	for i in mini(work.size(), 5):
+		if not (work[i] is Dictionary):
+			continue
+		var r: Dictionary = work[i]
+		var y := 246.0 + i * 57.0
+		cv.draw_line(Vector2(48, y), Vector2(590, y), LINE, 1.0)
+		_t(cv, Vector2(48, y + 25), str(r.get("schoolName", "")), 21, INK)
+		_t(cv, Vector2(48, y + 48), "%s  ·  %s  ·  %s" % [r.get("locationType", "기타"), r.get("category", "기타"), _day(str(r.get("createdAt", "")))], 16, MUTED, 0, false)
+		var st: Array = WORD.get(str(r.get("status", "")), ["확인 중", MUTED])
+		_t(cv, Vector2(590, y + 37), st[0], 21, st[1], 2)
+	cv.draw_line(Vector2(620, 218), Vector2(620, 520), LINE, 2.0)
+	_t(cv, Vector2(650, 234), "학교별 처리할 신고", 21, INK)
+	var sch: Array = (_sch.get("schools") if _sch.get("schools") is Array else []).filter(func(e: Variant) -> bool: return e is Dictionary and _n(e.get("open")) > 0)
+	sch.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _n(a.get("open")) > _n(b.get("open")))
+	var done: Array = _sch.get("recentFixed") if _sch.get("recentFixed") is Array else []
+	var rows := 5 if done.is_empty() else 3
+	for i in mini(sch.size(), rows):
+		var y := 246.0 + i * 46.0
+		cv.draw_line(Vector2(650, y), Vector2(912, y), LINE, 1.0)
+		_t(cv, Vector2(650, y + 31), str(sch[i].get("name", "")).left(11), 19, INK, 0, false)
+		_t(cv, Vector2(912, y + 32), "%d건" % _n(sch[i].get("open")), 22, BLUE, 2)
+	if sch.size() > rows:
+		_t(cv, Vector2(912, 234), "외 %d곳" % (sch.size() - rows), 16, MUTED, 2, false)
+	if not done.is_empty():
+		_t(cv, Vector2(650, 416), "최근에 고친 곳", 21, INK)
+		for i in mini(done.size(), 2):
+			if done[i] is Dictionary:
+				var y := 428.0 + i * 46.0
+				cv.draw_line(Vector2(650, y), Vector2(912, y), LINE, 1.0)
+				_t(cv, Vector2(650, y + 31), str(done[i].get("schoolName", "")).left(9), 19, INK, 0, false)
+				_t(cv, Vector2(912, y + 31), _day(str(done[i].get("completedAt", ""))), 17, GREEN, 2)
+
+
+# --- 매 순간 (3층에 있는 동안만) -------------------------------------------------------------------------
+
+func wake() -> void:
+	_qt = 0.0
+	_q = 0
+	for t in _tiles:
+		(t[1] as Control).queue_redraw()
+		(t[0] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func tick(dt: float) -> void:
+	_qt -= dt
+	if _qt <= 0.0 and not _tiles.is_empty():
+		_qt = 0.4
+		_q = (_q + 1) % _tiles.size()
+		(_tiles[_q][1] as Control).queue_redraw()
+		(_tiles[_q][0] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+	_big_t -= dt
+	if _big_t <= 0.0:
+		_big_t = 7.0
+		_big_i = (_big_i + 1) % cr.feeds.size()
+		big.set_shader_parameter("feed", (cr.feeds[_big_i].vp as SubViewport).get_texture())
+	_sch_t -= dt
+	if _sch_t <= 0.0:
+		_sch_t = 60.0
+		if _http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED and not _quiet():
+			if _http.request(BOARD_URL) != OK:
+				_sch_fail += 1
+				_sch_draw()
+
+
+## 시험 실행에서는 밖으로 물어보지 않는다 (--board를 주면 물어본다).
+func _quiet() -> bool:
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if str(a) == "--board":
+			return false
+	return bool(fl.get_parent().get("testing"))

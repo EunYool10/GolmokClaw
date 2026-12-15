@@ -153,7 +153,7 @@ const AC_AIR := [Color(0.62, 0.86, 1.0), Color(1.0, 0.72, 0.48), Color(0.95, 0.9
 const AC_TIMERS := [0, 30, 60, 120, 240]
 const AC_CFG := "user://ac.cfg"
 ## Which breaker in EPS실 feeds each zone's unit (1층, 2층, 3층).
-const AC_BREAKER := [3, 5, 10]
+const AC_BREAKER := [3, 5, 10, -1, -1, -1]
 var ac_swing := true
 var ac_timer := 0
 var ac_off_at := 0.0
@@ -3533,8 +3533,14 @@ func _chev(n: Node3D, c: Vector2, ang: float, m: Material) -> void:
 	Mk.box(h, Vector3(0.0055, 0.0011, 0.0006), Vector3(-0.0018, -0.0018, 0), m, Vector3(0, 0, 45))
 
 
+## 골목 가게들은 건물 분전반과 따로 전기를 쓴다 (AC_BREAKER -1).
+func ac_powered(z: int) -> bool:
+	var b: int = AC_BREAKER[clampi(z, 0, AC_BREAKER.size() - 1)]
+	return eps == null or b < 0 or eps.powered(b)
+
+
 func ac_press(what: String) -> void:
-	if not _ac_cutting and eps != null and not eps.powered(AC_BREAKER[clampi(ac_zone, 0, AC_BREAKER.size() - 1)]):
+	if not _ac_cutting and not ac_powered(ac_zone):
 		Sfx.play("click")
 		eps.note.emit("에어컨 차단기가 내려가 있어서 켜지지 않아요")
 		return
@@ -3626,6 +3632,15 @@ func _ac_load() -> void:
 
 ## Air coming off the four louvres while it runs, tinted by the mode, and its soft hum.
 func _ac_airflow(ac: Vector3) -> void:
+	var outs: Array = []
+	for i in 4:
+		var a := i * PI / 2.0
+		outs.append([ac + Vector3(sin(a), 0, cos(a)) * 0.34 + Vector3(0, 2.675, 0), a, 0.22])
+	_ac_jets(outs, ac + Vector3(0, 2.7, 0))
+
+
+## outs: [where, which way (yaw), half its width]
+func _ac_jets(outs: Array, snd: Vector3) -> void:
 	var g := Gradient.new()
 	g.set_color(0, Color(1, 1, 1, 1))
 	g.set_color(1, Color(1, 1, 1, 0))
@@ -3649,17 +3664,16 @@ func _ac_airflow(ac: Vector3) -> void:
 	fade.set_color(0, Color(1, 1, 1, 0))
 	fade.set_color(1, Color(1, 1, 1, 0))
 	fade.add_point(0.25, Color(1, 1, 1, 0.22))
-	for i in 4:
-		var a := i * PI / 2.0
+	for o in outs:
 		var p := CPUParticles3D.new()
-		p.position = ac + Vector3(sin(a), 0, cos(a)) * 0.34 + Vector3(0, 2.675, 0)
-		p.rotation.y = a
+		p.position = o[0]
+		p.rotation.y = o[1]
 		p.mesh = q
 		p.amount = 10
 		p.lifetime = 1.6
 		p.emitting = false
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		p.emission_box_extents = Vector3(0.22, 0.004, 0.01)
+		p.emission_box_extents = Vector3(o[2], 0.004, 0.01)
 		p.direction = Vector3(0, -0.7, 1)
 		p.spread = 10.0
 		p.gravity = Vector3.ZERO
@@ -3671,7 +3685,7 @@ func _ac_airflow(ac: Vector3) -> void:
 	if _ac_snd != null:
 		return
 	_ac_snd = AudioStreamPlayer3D.new()
-	_ac_snd.position = ac + Vector3(0, 2.7, 0)
+	_ac_snd.position = snd
 	_ac_snd.bus = "Sfx"
 	_ac_snd.unit_size = 2.5
 	_ac_snd.max_distance = 14.0
@@ -5077,8 +5091,9 @@ func _super_inside() -> void:
 	Mk.box(n, Vector3(w, 0.02, d), Vector3(cx, 0.07, cz), Mk.tex_mat(ft, 0.5, Vector3(w * 1.6, d * 1.6, 1)))
 	Mk.box(n, Vector3(w, 0.02, d), Vector3(cx, 2.2, cz), Mk.mat(Color("#f0efea"), 0.8))
 	# (1.14.4: the one by the till hangs behind the header, over the clerk, clear of it)
+	var lit := lamp_glow("super", Color("#f6fbff"), 2.2)
 	for lp in [Vector2(5.95, 1.45), Vector2(7.95, 1.45), Vector2(5.95, 3.6), Vector2(8.2, 3.7)]:
-		Mk.box(n, Vector3(0.3, 0.025, 1.3), Vector3(lp.x, 2.18, lp.y), Mk.glow(Color("#f6fbff"), 2.2))
+		Mk.box(n, Vector3(0.3, 0.025, 1.3), Vector3(lp.x, 2.18, lp.y), lit)
 		Mk.box(n, Vector3(0.34, 0.02, 1.34), Vector3(lp.x, 2.188, lp.y), alu)
 	for wl in [[Vector3(0.02, 2.12, d), Vector3(x0, 1.13, cz)], [Vector3(x1 - 6.41, 2.12, 0.02), Vector3((x1 + 6.41) / 2.0, 1.13, z0)], [Vector3(5.61 - x0, 2.12, 0.02), Vector3((x0 + 5.61) / 2.0, 1.13, z0)], [Vector3(0.8, 0.11, 0.02), Vector3(6.01, 2.135, z0)]]:
 		Mk.box(n, wl[0], wl[1], cream)
@@ -5567,14 +5582,7 @@ func _super_inside() -> void:
 	Mk.box(n, Vector3(1.3, 0.025, 0.3), Vector3(6.3, 2.18, -0.5), lamp_glow("super", Color("#f6fbff"), 2.2))
 	Mk.box(n, Vector3(1.34, 0.02, 0.34), Vector3(6.3, 2.188, -0.5), alu)
 	vent_square(n, Vector3(6.3, 2.19, -1.1), 0.32)
-	var ac := Vector3(7.9, 2.17, -0.6)
-	Mk.box(n, Vector3(0.7, 0.03, 0.7), ac, whp)
-	Mk.box(n, Vector3(0.42, 0.006, 0.42), ac + Vector3(0, -0.017, 0), Mk.tex_mat(Mk.dots(Color("#eeeeea"), Color("#a9acb0")), 0.6, Vector3(14, 14, 1)))
-	for i in 4:
-		var t := i * PI / 2.0
-		Mk.box(n, Vector3(0.44, 0.006, 0.05), ac + Vector3(sin(t) * 0.27, -0.017, cos(t) * 0.27), Mk.mat(Color("#2b2d31"), 0.6), Vector3(0, rad_to_deg(t), 0))
-		Mk.box(n, Vector3(0.44, 0.004, 0.045), ac + Vector3(sin(t) * 0.27, -0.024, cos(t) * 0.27), whp, Vector3(0, rad_to_deg(t), 0))
-	Mk.sph(n, 0.005, ac + Vector3(0.29, -0.018, 0.31), Mk.glow(Color("#7fd8ff"), 1.6), Vector3.ONE, 6)
+	# (the two air conditioners and their controller: shop_air)
 	Goods.bake_into(n)
 	Mk.merge(n)
 	_su_lights = [_light(Vector3(6.2, 1.95, 1.6), 3.4, 0.95, Color(1.0, 0.98, 0.95)), _light(Vector3(7.5, 1.95, 3.6), 3.4, 0.95, Color(1.0, 0.98, 0.95)), _light(Vector3(6.95, 1.95, -0.5), 2.8, 0.9, Color(1.0, 0.98, 0.95))]
@@ -6333,6 +6341,61 @@ func _ac_unit(ac: Vector3, dy: float) -> void:
 	_ac_airflow(a)
 	for k in 3:
 		Mk.sph(self, 0.005, a + Vector3(0.33 - k * 0.018, 2.69, 0.36), ac_led if k == 0 else Mk.mat(Color("#3a3d40"), 0.4), Vector3.ONE, 6)
+
+
+## A slim wall unit: the body, the seam of its front, the outlet with its flap. Its back is at `at`, its front
+## towards local +z.
+func _ac_wall(at: Vector3, rot: float, w: float) -> void:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation_degrees.y = rot
+	add_child(n)
+	var white := Mk.mat(Color("#f4f4f1"), 0.35)
+	Mk.soft(n, Vector3(w, 0.26, 0.18), Vector3(0, 0, 0.092), white, 0.03)
+	Mk.box(n, Vector3(w - 0.03, 0.003, 0.004), Vector3(0, -0.045, 0.181), Mk.mat(Color("#c9ccce"), 0.5))
+	Mk.box(n, Vector3(w - 0.08, 0.02, 0.07), Vector3(0, -0.122, 0.12), Mk.mat(Color("#26282c"), 0.6))
+	ac_vanes.append(Mk.box(n, Vector3(w - 0.09, 0.005, 0.06), Vector3(0, -0.137, 0.13), white))
+	for k in 12:
+		Mk.box(n, Vector3(w - 0.1, 0.002, 0.006), Vector3(0, 0.1305, 0.03 + k * 0.011), Mk.mat(Color("#b9bcbe"), 0.6))
+	if ac_led == null:
+		ac_led = Mk.glow(Color("#7fd8ff"), 1.6).duplicate() as StandardMaterial3D
+	Mk.sph(n, 0.005, Vector3(w / 2.0 - 0.06, -0.075, 0.18), ac_led, Vector3.ONE, 6)
+	var q := Basis(Vector3.UP, deg_to_rad(rot))
+	_ac_jets([[at + q * Vector3(0, -0.15, 0.15), deg_to_rad(rot), w * 0.4]], at)
+
+
+## 1.20.0: 골목 슈퍼 · 골목 세탁소 · 분식 포장마차에도 에어컨과 조작기, 전등 스위치가 있다. 상황실의 냉난방 제어기에서도 같이
+## 다룬다 (구역 3 · 4 · 5).
+func shop_air() -> void:
+	var from := get_child_count()
+	ac_new_zone()
+	_ac_unit(Vector3(7.9, 0, -0.6), -0.535)
+	_ac_unit(Vector3(6.95, 0, 2.5), -0.535)
+	_ac_controller(Vector3(5.172, 1.5, 3.86), 90.0, "ac4")
+	lamp_rocker("super", _plate(Vector3(5.171, 1.26, 3.86), "switch1", -90.0, "super")[0])
+	_usable("sw_super", Vector3(0.06, 0.14, 0.1), Vector3(5.2, 1.26, 3.86))
+	ac_new_zone()
+	_ac_wall(Vector3(-6.0, 2.215, 1.411), 0.0, 0.84)
+	_ac_controller(Vector3(-8.089, 1.5, 4.12), 90.0, "ac5")
+	lamp_rocker("laundry", _plate(Vector3(-8.089, 1.26, 4.12), "switch1", -90.0, "laundry")[0])
+	_usable("sw_laundry", Vector3(0.06, 0.14, 0.1), Vector3(-8.06, 1.26, 4.12))
+	for i in range(from, get_child_count()):
+		_set_layer(get_child(i), SU_LAYER)
+	# 포장마차: 뒤쪽 가로대에 매단 작은 냉온풍기, 앞 기둥에 단 조작기와 스위치
+	from = get_child_count()
+	ac_new_zone()
+	var pipe := Mk.mat(Color("#9aa0a6"), 0.4, 0.6)
+	_ac_wall(Vector3(-0.42, 1.98, 8.95), 180.0, 0.62)
+	for x in [-0.62, -0.22]:
+		Mk.box(self, Vector3(0.02, 0.2, 0.012), Vector3(x, 2.18, 8.965), pipe)
+	Mk.box(self, Vector3(0.17, 0.38, 0.014), Vector3(-0.8, 1.345, 7.684), Mk.mat(Color("#d9dbd8"), 0.5, 0.2))
+	for y in [1.2, 1.49]:
+		Mk.box(self, Vector3(0.05, 0.02, 0.05), Vector3(-0.8, y, 7.71), pipe)
+	_ac_controller(Vector3(-0.8, 1.42, 7.677), 180.0, "ac6")
+	lamp_rocker("cart", _plate(Vector3(-0.8, 1.24, 7.677), "switch1", 0.0, "cart")[0])
+	_usable("sw_cart", Vector3(0.1, 0.14, 0.06), Vector3(-0.8, 1.24, 7.65))
+	for i in range(from, get_child_count()):
+		_layer_all(get_child(i))
 
 
 ## Light groups behind wall switches: lights hide, glowing materials go dark, rockers tip.

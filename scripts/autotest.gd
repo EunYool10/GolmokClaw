@@ -143,6 +143,9 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1162()
 	if args.has("v117"):
 		await v117()
+	if args.has("v120"):
+		await v120(str(args.get("only", "")))
+		return
 	if args.has("v119"):
 		await v119(str(args.get("only", "")))
 	if args.has("v118"):
@@ -5294,3 +5297,125 @@ func _door_shots() -> void:
 			for sd in [1.0, -1.0]:
 				await _cam_shot(mid + nm * sd * 1.25 + Vector3(0, 0.35, 0), mid, "%s_%s_%s" % [e[0], st, "f" if sd > 0.0 else "b"], 78.0)
 		pv.rotation_degrees.y = float(e[3])
+
+
+## 1.20.0 (--v120 [--only=look|walk])
+func v120(only := "") -> void:
+	main._start_walk()
+	await _wait(1.5)
+	main.hud.hide_menu()
+	if only != "walk":
+		await _look120(OS.get_cmdline_user_args().has("--short"))
+	if only != "look":
+		await _walk120()
+	main.get_tree().quit()
+
+
+func _look120(short: bool) -> void:
+	var fl: Floors = main.floors
+	for q: Array in [["in", Vector3(77.0, 1.6, 3.0), Vector3(82.5, 1.1, -0.8), 78.0], ["hall", Vector3(84.3, 1.6, 2.2), Vector3(87.2, 2.2, -3.4), 82.0],
+			["stairs", Vector3(84.5, 1.6, -2.6), Vector3(88.0, 1.8, 3.2), 82.0], ["school", Vector3(84.7, 1.6, 1.7), Vector3(84.72, 1.65, 3.5), 60.0],
+			["glass", Vector3(86.2, 1.6, 1.6), Vector3(89.5, 1.2, -1.4), 78.0], ["server", Vector3(91.0, 1.6, 3.1), Vector3(91.0, 1.1, -2.5), 80.0],
+			["loft", Vector3(89.1, 3.9, 3.1), Vector3(91.6, 3.1, -2.4), 84.0], ["over", Vector3(92.4, 4.1, -2.9), Vector3(86.5, 2.0, 1.2), 84.0],
+			["ups", Vector3(86.4, 1.5, -2.0), Vector3(86.4, 1.6, -3.5), 80.0], ["desks", Vector3(84.6, 2.2, -0.2), Vector3(78.0, 0.8, 1.6), 78.0], ["side", Vector3(85.9, 1.6, 0.6), Vector3(84.1, 2.0, -2.4), 76.0],
+			["super", Vector3(6.7, 1.6, 3.0), Vector3(5.2, 1.45, 3.9), 60.0], ["super2", Vector3(7.6, 1.55, 4.2), Vector3(6.9, 2.0, 2.0), 80.0],
+			["laundry", Vector3(-5.6, 1.6, 4.2), Vector3(-6.4, 1.8, 1.4), 78.0], ["lactl", Vector3(-6.9, 1.6, 3.7), Vector3(-8.1, 1.4, 4.1), 55.0], ["cart", Vector3(-0.5, 1.6, 6.3), Vector3(0.1, 1.5, 8.5), 62.0]]:
+		if short and not (q[0] in OS.get_environment("SHOTS").split(",")):
+			continue
+		main.player.global_position = Vector3(q[1].x, 0, q[1].z)
+		await _frames(50 if q[1].x > 60.0 else 20)
+		await _cam_shot(q[1], q[2], q[0], q[3], 0, 0.6)
+	if short:
+		return
+	main.player.global_position = Vector3(77.5, 0, 2.5)
+	await _frames(10)
+	for pg in ["hvac", "tablet"]:
+		main.call("_pause", pg)
+		await _frames(12)
+		if pg == "tablet":
+			main.hud.tablet.tab = 5
+			main.hud.tablet.queue_redraw()
+			await _frames(6)
+			await _shot("tab_air")
+			main.hud.tablet.tab = 0
+			main.hud.tablet._map_i = 2
+			main.hud.tablet.queue_redraw()
+			await _frames(90)
+			await _shot("tab_map")
+		else:
+			await _shot("hvac")
+		main.hud.act.emit("resume")
+		await _frames(10)
+
+
+func _frames(n2: int) -> void:
+	for i in n2:
+		await main.get_tree().process_frame
+
+
+func _walk120() -> void:
+	var fl: Floors = main.floors
+	var cr: Crew = main.crew
+	# 계단을 걸어 올라갔다가 내려온다
+	var pl: CharacterBody3D = main.player
+	pl.global_position = Vector3(84.4, 0, 2.93)
+	main.yaw = -PI / 2.0
+	main.pitch = 0.0
+	Input.action_press("fwd", 1.0)
+	var t0 := Time.get_ticks_msec()
+	while pl.global_position.x < 89.6 and Time.get_ticks_msec() - t0 < 12000:
+		await main.get_tree().physics_frame
+	Input.action_release("fwd")
+	await _frames(20)
+	_check(absf(pl.global_position.y - 2.3) < 0.01 and Annex.is_up(pl.global_position), "계단을 걸어 3.5층으로: " + str(pl.global_position))
+	_check(main.tel.near() == 9, "3.5층 전화: %d" % main.tel.near())
+	# 부르면 3.5층까지 온다
+	var who: int = cr.send(pl.global_position, 3)
+	t0 = Time.get_ticks_msec()
+	cr.fast = 6.0
+	while who >= 0 and Time.get_ticks_msec() - t0 < 45000:
+		await main.get_tree().process_frame
+		if Annex.is_up((cr.c[who].n as Node3D).position) and str(cr.c[who].st) == "stay":
+			break
+	_check(who >= 0 and Annex.is_up((cr.c[who].n as Node3D).position), "운영진이 3.5층까지 올라온다: %s %s" % [who, (cr.c[maxi(who, 0)].n as Node3D).position])
+	cr.fast = 1.0
+	await _frames(20)
+	await _cam_shot(Vector3(92.2, 4.0, 1.4), (cr.c[maxi(who, 0)].n as Node3D).position + Vector3(0, 0.6, 0), "crew_up", 70.0)
+	pl.global_position = Vector3(89.6, 2.3, 2.93)
+	await _frames(5)
+	main.yaw = PI / 2.0
+	Input.action_press("fwd", 1.0)
+	t0 = Time.get_ticks_msec()
+	while pl.global_position.x > 84.2 and Time.get_ticks_msec() - t0 < 12000:
+		await main.get_tree().physics_frame
+	Input.action_release("fwd")
+	_check(pl.global_position.y < 0.01 and pl.global_position.x < 84.4, "걸어서 내려오기: " + str(pl.global_position))
+	cr.go_back(who)
+	cr.fast = 6.0
+	t0 = Time.get_ticks_msec()
+	while Annex.is_up((cr.c[who].n as Node3D).position) and Time.get_ticks_msec() - t0 < 30000:
+		await main.get_tree().process_frame
+	_check(not Annex.is_up((cr.c[who].n as Node3D).position), "운영진이 내려간다: " + str((cr.c[who].n as Node3D).position))
+	cr.fast = 1.0
+	# 서버실 · 길 지도
+	pl.global_position = Vector3(89.15, 0, 1.9)
+	await _frames(5)
+	_check(main.tel.near() == 10, "서버실 전화: %d" % main.tel.near())
+	for p: Array in [["f3", Vector3(89.2, 0, -1.0)], ["f3", Vector3(91.0, 0, 0.4)], ["f3", Vector3(86.4, 0, -2.7)], ["f35", Vector3(90.6, 2.3, -2.75)], ["f3", Vector3(85.3, 0, 2.93)], ["f35", Vector3(89.15, 2.3, 2.93)]]:
+		_check(not cr._solid(cr._grid(p[0]), p[1]), "걸어서 닿는 자리 %s %s" % p)
+	# 골목 가게의 에어컨과 전등
+	fl.hvac.press("ac:3:toggle")
+	fl.hvac.press("lamp:super")
+	_check(bool(fl.hvac.info(3).on) and not main.lamp_on("super"), "상황실 제어기로 슈퍼 에어컨 켜기 · 불 끄기")
+	fl.hvac.press("ac:3:toggle")
+	fl.hvac.press("lamp:super")
+	fl.hvac.press("ac:-1:off")
+	_check(not fl.hvac.any_on(), "여섯 곳 모두 끄기")
+	if OS.get_cmdline_user_args().has("--board"):
+		pl.global_position = Vector3(84.7, 0, 1.5)
+		t0 = Time.get_ticks_msec()
+		while fl.ctrl.annex._sch.is_empty() and Time.get_ticks_msec() - t0 < 65000:
+			await main.get_tree().process_frame
+		_check(not fl.ctrl.annex._sch.is_empty(), "학교 시설 신고 현황을 받았다")
+		await _frames(20)
+		await _cam_shot(Vector3(84.72, 1.7, 2.3), Vector3(84.72, 1.7, 3.5), "board", 50.0)

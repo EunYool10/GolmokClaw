@@ -6,8 +6,11 @@ extends Node3D
 ## talk to each other with the microphone; only the two of them hear it.
 
 const EXT := [["001", "3층 상황실"], ["002", "1층 매장"], ["003", "2층"], ["004", "지하 창고"], ["005", "EPS실"],
-	["006", "1층 화장실"], ["007", "2층 화장실"], ["008", "3층 화장실"], ["009", "지하 화장실"]]
+	["006", "1층 화장실"], ["007", "2층 화장실"], ["008", "3층 화장실"], ["009", "지하 화장실"],
+	["010", "3.5층"], ["011", "서버실"]]
 ## 1.17.0: 화장실 전화는 지나가던 사람이 받을 수도 있지만, 보통은 아무도 받지 않는다
+## 1.20.0: 3.5층과 서버실 전화. 아무도 안 받으면 상황실 자리로 넘어간다
+const UP := 9
 const NOANS := "지금은 받는 사람이 없어요. 잠시 후 다시 걸어 주세요."
 ## What you can say without a microphone
 const LINES := ["거기 이상 없나요?", "네, 이상 없어요", "지금 뭐 하고 있어요?", "밖에 날씨 어때요?", "여기로 와 주세요", "수고하세요"]
@@ -89,6 +92,8 @@ func build() -> void:
 	_phone(4, Floors.OB + Vector3(4.56, 1.42, -0.45), 180.0)
 	for f in 4:
 		_phone(5 + f, Restroom.xf(f) * Vector3(1.276, 1.42, 0.5), float(Restroom.AT[f][1]) + 90.0)
+	_phone(UP, ControlRoom.P(Vector3(10.3, Annex.LOFT + 1.42, 3.5)), 0.0)
+	_phone(UP + 1, ControlRoom.P(Vector3(9.35, 1.42, 3.5)), 0.0)
 	fl.wc.bell_rang.connect(func(i: int, k: int) -> void:
 		_bell_q.append([i, k])
 		if _bell_f < 0:
@@ -220,6 +225,11 @@ func _hum(nm: String) -> void:
 
 
 # --- using a phone --------------------------------------------------------------------------------
+
+## Which room a phone speaks for: the two new ones belong to 상황실.
+static func role(k: int) -> int:
+	return 0 if k >= UP else k
+
 
 func _net() -> bool:
 	var tg: Together = main.together
@@ -368,11 +378,11 @@ func _call() -> void:
 	st = "out"
 	_hum("back")
 	_ring(e, true)
-	if _net():
-		_send({"op": "ring", "a": me, "b": e})
+	if _net() and e < UP:
+		_send({"op": "ring", "a": role(me), "b": e})
 		_pick_at = WAIT_FRIEND
 	else:
-		_pick_at = _rng.randf_range(3.3, 6.2) if e < 5 else 9.0
+		_pick_at = _rng.randf_range(3.3, 6.2) if e < 5 else (6.2 if e >= UP and role(me) != 0 else 9.0)
 
 
 func _connect() -> void:
@@ -550,7 +560,10 @@ func near() -> int:
 	if z == 4:
 		# EPS실 is at the end of the storage room
 		return 4 if (main.player as Node3D).global_position.x - Floors.OB.x > 3.1 else 3
-	return int({1: 1, 2: 2, 3: 0}.get(z, -1))
+	if z == 3:
+		var p := (main.player as Node3D).global_position
+		return UP if Annex.is_up(p) else (UP + 1 if p.x - ControlRoom.O3.x > 8.78 else 0)
+	return int({1: 1, 2: 2}.get(z, -1))
 
 
 func _process(dt: float) -> void:
@@ -582,6 +595,10 @@ func _process(dt: float) -> void:
 		_go -= dt
 		if _go <= 0.0:
 			_call()
+	if st == "out" and _t >= _pick_at and other >= UP and role(me) != 0:
+		_ring(other, false)
+		other = 0
+		log.append([2, "상황실 자리로 넘어갔어요"])
 	if st == "out" and _t >= _pick_at:
 		if _net():
 			_send({"op": "stop"})
@@ -688,7 +705,7 @@ func _out_call(dt: float) -> bool:
 	out_calls += 1
 	_out_t = 90.0
 	var from: int = Talk.OUT_FROM[clampi(int(d[0]), 0, Talk.OUT_FROM.size() - 1)]
-	if from == k:
+	if from == role(k):
 		from = 4 if k != 4 else 0
 	incoming(k, from, 0, {"clip": "tel_out_%d" % from, "words": Talk.OUT[from], "menu": "out"})
 	return true
@@ -726,7 +743,7 @@ func _duty(dt: float) -> void:
 	if not incs.is_empty() or fl.fire.ringing or _out_call(dt):
 		return
 	var k := near()
-	var busy := k == 0 or k == 4
+	var busy := k >= 0 and role(k) in [0, 4]
 	if k != _was_k:
 		_was_k = k
 		if busy:
@@ -737,7 +754,7 @@ func _duty(dt: float) -> void:
 	_call_t = _rng.randf_range(50.0, 90.0) if busy else _rng.randf_range(200.0, 320.0)
 	if k < 0:
 		return
-	var i := talk.next_call(k)
+	var i := talk.next_call(role(k))
 	if i >= 0:
 		var c: Array = Talk.CALLS[i]
 		var fem: Variant = _desk() if int(c[1]) == 0 else false
