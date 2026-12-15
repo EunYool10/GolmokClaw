@@ -1,17 +1,17 @@
 {
-  "version": "1.19.0",
+  "version": "1.20.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "메뉴에서 로그인하면 게임으로 돌아오지 않던 문제를 고쳤어요. 운영진과 하는 이야기가 자연스러워졌고, 비상벨이 칸마다 따로 울려요. 로그인 전에 약관과 개인정보 안내를 확인해요.",
+  "notes": "3층 상황실이 넓어지고 3.5층과 서버실이 생겼어요. 골목 가게의 에어컨과 전등도 조절할 수 있어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.19.0/GolmokClaw-1.19.0-windows.zip",
-      "sha256": "b0347f7f69d00a68d88f3b21e319b2a8bbed8da25d51e2b8c2957188832e4878",
-      "size": 70024377
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.20.0/GolmokClaw-1.20.0-windows.zip",
+      "sha256": "a98f4f602ee4ef8136c6a36f2232bd28a44c11c397517cd00093ecc98df6f98a",
+      "size": 70066983
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.19.0/GolmokClaw-1.19.0.apk",
-      "sha256": "e538f77fd6f06b3987bc0172a28b4fe0dafef5a514a57d5a2461c2c0ff0846b1",
-      "size": 59716486
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.20.0/GolmokClaw-1.20.0.apk",
+      "sha256": "d98128a5d881b2f45d3d9d521d41817ddd56751008ec28ab8bf3cb6c52c02ace",
+      "size": 59761760
     }
   }
 }
