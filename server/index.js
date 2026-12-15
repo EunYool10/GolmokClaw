@@ -167,7 +167,7 @@ function enter(peer, room) {
   const ps = [...room.players.values()].filter((p) => p !== peer).map(info);
   const lk = {};
   for (const [k, id] of room.locks) lk[k] = id;
-  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed, ch: CFG.CHAT, vo: CFG.VOICE, ea: true, tl: true, wx: room.wx });
+  send(peer, { t: "joined", c: room.code, id: peer.id, col: peer.col, adm: peer.adm, ps, lk, ld: room.leader, rc: room.closed, ch: CFG.CHAT, vo: CFG.VOICE, ea: true, tl: true, tx: true, wx: room.wx });
   cast(room, { t: "pj", ...info(peer) }, peer);
 }
 
@@ -328,15 +328,25 @@ function relay(peer, room, m) {
       cast(room, { t: "win", id: peer.id, k: m.k, n: cleanName(m.n, 16, "인형") }, peer);
       return;
     case "pa":
-      // 비상 방송 (1.5.0): 구역 0~6, 정해 둔 방송 0~9
+      // 비상 방송 (1.5.0): 구역 0~6, 정해 둔 방송 0~9. 1.7.0: i가 -1이면 직접 쓴 글 s (채팅처럼 걸러서)
       if (!calm(peer)) return;
-      if (!Number.isInteger(m.z) || m.z < 0 || m.z > 6 || !Number.isInteger(m.i) || m.i < 0 || m.i > 9) return;
+      if (!Number.isInteger(m.z) || m.z < 0 || m.z > 6 || !Number.isInteger(m.i) || m.i < -1 || m.i > 9) return;
+      if (m.i === -1) {
+        const s = cleanChat(m.s);
+        if (!s) return;
+        return cast(room, { t: "pa", id: peer.id, z: m.z, i: -1, s }, peer);
+      }
       cast(room, { t: "pa", id: peer.id, z: m.z, i: m.i }, peer);
       return;
     case "rd":
-      // 무전 (1.5.0): 짧은 말 0~9, 있는 구역 0~6
+      // 무전 (1.5.0): 짧은 말 0~9, 있는 구역 0~6. 1.7.0: i가 -1이면 직접 쓴 글 s (채팅처럼 걸러서)
       if (!calm(peer)) return;
-      if (!Number.isInteger(m.i) || m.i < 0 || m.i > 9 || !Number.isInteger(m.z) || m.z < 0 || m.z > 6) return;
+      if (!Number.isInteger(m.i) || m.i < -1 || m.i > 9 || !Number.isInteger(m.z) || m.z < 0 || m.z > 6) return;
+      if (m.i === -1) {
+        const s = cleanChat(m.s);
+        if (!s) return;
+        return cast(room, { t: "rd", id: peer.id, i: -1, z: m.z, s }, peer);
+      }
       cast(room, { t: "rd", id: peer.id, i: m.i, z: m.z }, peer);
       return;
     case "tel":
@@ -366,8 +376,9 @@ function tel(peer, room, m) {
   const out = { t: "tel", id: peer.id, op: m.op };
   switch (m.op) {
     case "ring":
-      out.a = int(m.a, 0, 4, -1);
-      out.b = int(m.b, 0, 4, -1);
+      // 1.7.0: 화장실 전화 006~009까지 (0~8)
+      out.a = int(m.a, 0, 8, -1);
+      out.b = int(m.b, 0, 8, -1);
       if (out.a < 0 || out.b < 0 || out.a === out.b) return;
       return cast(room, out, peer);
     case "stop":

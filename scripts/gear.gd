@@ -21,6 +21,10 @@ var _down_t := 0.0
 var _needle := 0.0
 var _t := 0.0
 var _boxes := {}
+## 1.17.0: 글을 적는 칸 (내선 전화 메모, 무전 카드, 방송 장비가 같이 쓴다)
+var _edit: LineEdit
+var _sending := false
+var _edit_at: Array = []  # where it was last put: [position, size, scale]
 
 
 func _ready() -> void:
@@ -44,6 +48,9 @@ func close() -> void:
 	visible = false
 	kind = ""
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
+	if _edit != null:
+		_edit.visible = false
+		_edit.release_focus()
 
 
 func _comms() -> Comms:
@@ -74,16 +81,24 @@ func _press(id: String) -> void:
 	_down = id
 	_down_t = 0.14
 	var cm := _comms()
+	var asking: bool = kind == "radio" and cm.rd_ask == "out"
 	if id.begins_with("call:"):
 		sel = int(id.substr(5))
-		hud.act.emit("rd_say:%d" % sel)
+		if asking and sel < Comms.OUT_LINES.size():
+			hud.act.emit("rd_out:%d" % sel)
+		else:
+			hud.act.emit("rd_say:%d" % sel)
 	elif id.begins_with("msg:"):
 		sel = int(id.substr(4))
 		Sfx.play("click")
 	elif id.begins_with("zone:"):
 		hud.act.emit("pa_set:" + id.substr(5))
 	elif id == "send":
-		hud.act.emit("rd_say:%d" % sel)
+		hud.act.emit(("rd_out:%d" % clampi(sel, 0, Comms.OUT_LINES.size() - 1)) if asking else ("rd_say:%d" % sel))
+	elif id.begins_with("out:"):
+		hud.act.emit("rd_out:" + id.substr(4))
+	elif id == "type":
+		_send_words()
 	elif id == "start":
 		hud.act.emit("pa_stop" if not cm.pa_now.is_empty() else "pa_say:%d" % sel)
 	elif id == "mic":
@@ -118,6 +133,8 @@ func _gui_input(e: InputEvent) -> void:
 
 func _move(d: int) -> void:
 	var n := Comms.RD_LINES.size() if kind == "radio" else Comms.PA_LINES.size()
+	if kind == "radio" and _comms().rd_ask == "out":
+		n = Comms.OUT_LINES.size()
 	sel = posmod(sel + d, n)
 	Sfx.play("tick", -8.0)
 
@@ -127,7 +144,18 @@ func _input(e: InputEvent) -> void:
 		return
 	var used := true
 	var key := (e as InputEventKey).physical_keycode if e is InputEventKey else KEY_NONE
-	if e.is_action_pressed("ui_up", true):
+	var asking: bool = kind == "radio" and _comms().rd_ask == "out"
+	if _edit != null and _edit.visible and _edit.has_focus():
+		# while a line is being written every key belongs to it, but Esc puts the pen down first
+		if key == KEY_ESCAPE or e.is_action_pressed("menu") and not (e is InputEventKey):
+			_edit.release_focus()
+		else:
+			used = false
+	elif key == KEY_T and _edit != null and _edit.visible and not e.is_echo():
+		_edit.grab_focus()
+	elif asking and key >= KEY_1 and key <= KEY_4 and not e.is_echo():
+		_press("out:%d" % (key - KEY_1))
+	elif e.is_action_pressed("ui_up", true):
 		_move(-1)
 	elif e.is_action_pressed("ui_down", true):
 		_move(1)
@@ -136,7 +164,7 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("ui_right", true) and kind == "pa":
 		hud.act.emit("pa_zone+")
 	elif e.is_action_pressed("ui_accept") and not e.is_echo():
-		_press("send" if kind == "radio" else "start")
+		_press(("out:%d" % sel if asking else "send") if kind == "radio" else "start")
 	elif key >= KEY_1 and key <= KEY_6 and not e.is_echo():
 		_press(("call:%d" if kind == "radio" else "msg:%d") % (key - KEY_1))
 	elif key == KEY_M and not e.is_echo():
@@ -147,6 +175,79 @@ func _input(e: InputEvent) -> void:
 		used = false
 	if used:
 		get_viewport().set_input_as_handled()
+
+
+# --- 글 적는 칸 -------------------------------------------------------------------------------
+
+## A real text field laid over the drawing (the drawing must not be turned there).
+func _place_edit(r: Rect2, wait: bool, hint := "직접 적어서 말하기") -> void:
+	if _edit == null:
+		_edit = LineEdit.new()
+		_edit.max_length = 60
+		_edit.context_menu_enabled = false
+		_edit.caret_blink = false  # every blink would redraw it too, see below
+		# Enter sends the words, and you go on writing the next ones
+		_edit.keep_editing_on_text_submit = true
+		_edit.add_theme_font_override("font", Mk.font_b)
+		_edit.add_theme_font_size_override("font_size", 22)
+		_edit.add_theme_color_override("font_color", Color("#1f5f9c"))
+		_edit.add_theme_color_override("font_placeholder_color", Color("#9b9585"))
+		_edit.add_theme_color_override("caret_color", Color("#1f5f9c"))
+		for st in ["normal", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("#fffdf6")
+			sb.set_corner_radius_all(6)
+			sb.set_border_width_all(2)
+			sb.border_color = Color("#2b5a80") if st == "focus" else Color("#b9b29d")
+			sb.content_margin_left = 12
+			sb.content_margin_right = 10
+			_edit.add_theme_stylebox_override(st, sb)
+		add_child(_edit)
+		_edit.text_submitted.connect(func(_s: String) -> void: _send_words())
+		_edit.focus_entered.connect(func() -> void: DisplayServer.window_set_ime_active(true))
+	if _edit.placeholder_text != hint:
+		_edit.placeholder_text = hint
+	# the page is drawn again every frame, but the field is only touched when something about it changes: touching it
+	# makes it lay out its text and take hold of the keyboard again, which breaks off a 한글 syllable being put together
+	var s := _xf.get_scale().x
+	var at := [_xf * r.position, r.size, s]
+	if at != _edit_at:
+		_edit_at = at
+		_edit.scale = Vector2(s, s)
+		_edit.position = at[0]
+		_edit.size = r.size
+	if not _edit.visible:
+		_edit.visible = true
+	var a := 0.6 if wait else 1.0
+	if _edit.modulate.a != a:
+		_edit.modulate.a = a
+
+
+func _send_words() -> void:
+	if _edit == null or _sending:
+		return
+	# the last syllable arrives a moment after Enter (or is still being put together when you press the button)
+	_sending = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_sending = false
+	if _edit.has_ime_text():
+		_edit.apply_ime()
+	if _submit(_edit.text):
+		_edit.text = ""
+	if Save.mobile():
+		_edit.release_focus()
+	elif _edit.is_visible_in_tree():
+		_edit.grab_focus()
+
+
+## Where the written words go: true when they were taken.
+func _submit(text: String) -> bool:
+	if kind == "radio":
+		return _comms().rd_type(text)
+	if kind == "pa":
+		return _comms().pa_type(text)
+	return false
 
 
 # --- drawing helpers --------------------------------------------------------------------------
@@ -314,36 +415,48 @@ func _draw_radio() -> void:
 			_tx(c, str(["마이크", "보내기", "닫기"][k - 6]), Mk.font_b, 20, Color("#f1f2f0"), 1)
 		_hit(id, Rect2(r.position - Vector2(3, 4), r.size + Vector2(7, 11)))
 	_tx(Vector2(646, 842), "골목 뽑기방 3층 상황실", Mk.font_b, 17, Color("#8d9194"), 1)
-	# the card of calls on its cord
-	_frame(Vector2(1085, 470), 0.028)
+	# the card of calls on its cord (1.17.0: straight, with a line to write on)
+	_frame(Vector2(1085, 470), 0.0)
 	var w := 440.0
-	var h := 620.0
+	var h := 690.0
+	var asking: bool = cm.rd_ask == "out"
 	draw_polyline(_cord(Vector2(0, -h / 2.0 + 24), Vector2(120, -620)), Color("#1f3f6b"), 7.0, true)
 	draw_polyline(_cord(Vector2(0, -h / 2.0 + 24), Vector2(60, -620)), Color("#2b5690"), 7.0, true)
 	_rr(Rect2(-w / 2.0 - 10, -h / 2.0 - 10, w + 20, h + 20), Color(0.93, 0.95, 0.96, 0.5), 16, 1, Color(1, 1, 1, 0.6), 18)
 	_rr(Rect2(-w / 2.0, -h / 2.0, w, h), Color("#f4efdf"), 8)
 	_rr(Rect2(-24, -h / 2.0 + 12, 48, 14), Color("#3a3c3e"), 7)
-	_tx(Vector2(-w / 2.0 + 30, -h / 2.0 + 66), "무전 카드", Mk.font_pen, 36, INK)
-	_tx(Vector2(w / 2.0 - 30, -h / 2.0 + 70), "짧게, 또박또박", Mk.font_b, 18, Color("#7d776a"), 2)
+	_tx(Vector2(-w / 2.0 + 30, -h / 2.0 + 66), "상황실이 물어요" if asking else "무전 카드", Mk.font_pen, 36, Color("#9a3b2c") if asking else INK)
+	_tx(Vector2(w / 2.0 - 30, -h / 2.0 + 70), "어디 가세요?" if asking else "짧게, 또박또박", Mk.font_b, 18, Color("#7d776a"), 2)
 	draw_line(Vector2(-w / 2.0 + 26, -h / 2.0 + 98), Vector2(w / 2.0 - 26, -h / 2.0 + 98), INK, 2.0)
-	for i in Comms.RD_LINES.size():
+	var n := Comms.OUT_LINES.size() if asking else Comms.RD_LINES.size()
+	var cur := clampi(sel, 0, n - 1)
+	for i in n:
 		var ry := -h / 2.0 + 138.0 + i * 56.0
-		var id := "call:%d" % i
-		if i == sel:
+		var id := ("out:%d" % i) if asking else ("call:%d" % i)
+		if i == cur:
 			draw_colored_polygon(PackedVector2Array([Vector2(-w / 2.0 + 74, ry - 17), Vector2(w / 2.0 - 40, ry - 20), Vector2(w / 2.0 - 34, ry + 16), Vector2(-w / 2.0 + 70, ry + 19)]), Color("#ffe25c"))
 		elif _hover == id:
 			draw_rect(Rect2(-w / 2.0 + 20, ry - 25, w - 40, 50), Color(0, 0, 0, 0.05))
 		draw_arc(Vector2(-w / 2.0 + 46, ry), 17.0, 0, TAU, 32, INK, 2.2, true)
 		_tx(Vector2(-w / 2.0 + 46, ry), str(i + 1), Mk.font_b, 21, INK, 1)
-		_tx(Vector2(-w / 2.0 + 84, ry), str(Comms.RD_LINES[i]), Mk.font_b, 25, INK)
+		_tx(Vector2(-w / 2.0 + 84, ry), str(Comms.OUT_LINES[i][0] if asking else Comms.RD_LINES[i]), Mk.font_b, 25, INK)
 		_hit(id, Rect2(-w / 2.0 + 18, ry - 28, w - 36, 56))
-	var ny := h / 2.0 - 138.0
+	# a line to write on, and its send key
+	var er := Rect2(-w / 2.0 + 22, 108, w - 44 - 96, 48)
+	_place_edit(er, false, "어디 가는지 적기" if asking else "직접 적어서 무전하기")
+	var sr := Rect2(er.end.x + 8, er.position.y, 88, 48)
+	_rr(sr, Color("#33688f") if _hover == "type" else Color("#2b5a80"), 6)
+	_tx(sr.get_center(), "보내기", Mk.font_b, 20, Color.WHITE, 1)
+	_hit("type", sr)
+	var ny := h / 2.0 - 128.0
 	draw_dashed_line(Vector2(-w / 2.0 + 26, ny - 20), Vector2(w / 2.0 - 26, ny - 20), Color(INK, 0.5), 1.5, 6.0)
 	var mic_line := "방에서는 마이크로 직접 말할 수도 있어요." if tg.in_room() and tg.voice_ok else "혼자일 때는 상황실이 대답해요."
+	if tg.in_room() and tg.head_count() > 1:
+		mic_line = "상황실을 부르면 상황실도 대답해요."
 	var notes := ["무전기를 든 사람끼리는 어디서든 들려요.", mic_line, "다 쓰면 3층 상황실 충전기에 꽂아 두기"]
 	for k in 3:
 		_tx(Vector2(-w / 2.0 + 28, ny + 2 + k * 27), str(notes[k]), Mk.font_b, 18, Color("#5d584c"))
-	_tx(Vector2(-w / 2.0 + 28, ny + 96), "눌러서 바로 보내기" if Save.mobile() else "숫자 · Enter 보내기    ↑↓ 고르기    B · Esc 내려놓기", Mk.font_b, 16, Color("#9a3b2c"))
+	_tx(Vector2(-w / 2.0 + 28, ny + 96), "눌러서 바로 보내기" if Save.mobile() else "숫자 · Enter 보내기    T 적기    ↑↓ 고르기    B · Esc 내려놓기", Mk.font_b, 16, Color("#9a3b2c"))
 
 
 func _cord(a: Vector2, b: Vector2) -> PackedVector2Array:
@@ -417,12 +530,14 @@ func _draw_pa() -> void:
 		"chime":
 			said = "띵  동  댕  동".substr(0, mini(10, int(cm.pa_time() / Comms.CHIME_GAP) * 3 + 1))
 		"talk":
-			var full := str(Comms.PA_LINES[int(cm.pa_now.i)][1])
+			var full := cm.pa_text()
 			said = full.substr(0, ceili(full.length() * clampf(cm.pa_stage_time() / maxf(0.5, float(cm.pa_now.est)), 0.06, 1.0)))
 		"end":
 			said = "방송이 끝났어요"
 	if cm.pa_mic:
 		said = "지금 말하는 소리가 나가고 있어요"
+	elif st == "" and _edit != null and _edit.visible and _edit.text.strip_edges() != "":
+		said = _edit.text.strip_edges()
 	elif cm.pa_note != "" and st == "":
 		said = cm.pa_note
 	var px := 33
@@ -514,7 +629,11 @@ func _draw_pa() -> void:
 	_tx(mp + Vector2(0, 82), "켜짐" if cm.pa_mic else ("꺼짐" if ready else "같이 놀 때만"), Mk.font_b, 16, Color("#b02a22") if cm.pa_mic else Color("#55544e"), 1)
 	_hit("mic", Rect2(mp - Vector2(46, 96), Vector2(92, 190)))
 	_groove(Vector2(206, 752), Vector2(1394, 752))
-	_tx(Vector2(800, 782), "구역과 안내를 고르고 방송 시작을 누르세요" if Save.mobile() else "←→ 구역      ↑↓ 안내      Enter 방송 시작 · 멈춤      M 마이크      Esc 닫기", Mk.font_b, 18, Color("#45443f"), 1)
+	# 1.17.0: a line to write an announcement of your own
+	var er := Rect2(212, 762, 680, 46)
+	_place_edit(er, live, "방송할 말을 직접 적기")
+	_key("type", Rect2(904, 762, 150, 46), "글로 방송", Color("#b8322e"), Color("#ffffff"), 20)
+	_tx(Vector2(1394, 785), "안내 · 구역을 고르고 시작" if Save.mobile() else "←→ 구역  ↑↓ 안내  Enter 시작  M 마이크  T 적기", Mk.font_b, 15, Color("#45443f"), 2)
 
 
 func _key(id: String, r: Rect2, t: String, c: Color, tc: Color, px: int) -> void:

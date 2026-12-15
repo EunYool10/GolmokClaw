@@ -163,6 +163,51 @@ func _noise() -> float:
 	return _rng.randf_range(-1.0, 1.0)
 
 
+## 1.17.0: 화장실: 물 내리는 소리, 수도, 손 건조기, 미닫이문, 비상벨
+func _restroom() -> void:
+	var a := _buf(4.2)
+	var lo := 0.0
+	var hi := 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		var w := _noise()
+		lo += (w - lo) * 0.09
+		hi += (w - hi) * 0.4
+		var rush := clampf(t * 9.0, 0.0, 1.0) * clampf((2.1 - t) * 1.3, 0.0, 1.0)
+		var fill := clampf((t - 1.2) * 1.2, 0.0, 1.0) * clampf((4.1 - t) * 1.1, 0.0, 1.0)
+		a[i] = rush * (lo * 0.95 + (hi - lo) * 0.2) * (1.0 + 0.35 * sin(TAU * (5.0 - t) * t)) + fill * (hi - lo) * 0.07 + (0.3 * sin(TAU * 70.0 * t) * exp(-t * 30.0))
+	streams["flush"] = _wav(a)
+	a = _buf(3.5)
+	lo = 0.0
+	hi = 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		var w := _noise()
+		lo += (w - lo) * 0.12
+		hi += (w - hi) * 0.55
+		a[i] = ((hi - lo) * 0.2 + lo * 0.12 * (0.7 + 0.3 * sin(TAU * 13.0 * t + 3.0 * sin(TAU * 2.1 * t)))) * clampf(t * 12.0, 0.0, 1.0) * clampf((3.4 - t) * 8.0, 0.0, 1.0)
+	streams["tap"] = _wav(a)
+	a = _buf(3.6)
+	lo = 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		lo += (_noise() - lo) * 0.3
+		var on := clampf(t * 2.2, 0.0, 1.0) * clampf((3.6 - t) * 1.9, 0.0, 1.0)
+		a[i] = on * (lo * 0.5 + 0.06 * _saw(190.0 * on * t) + 0.04 * sin(TAU * 385.0 * t))
+	streams["dryer"] = _wav(a)
+	a = _buf(0.55)
+	_lp = 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = _dark(0.14) * 0.5 * sin(PI * minf(1.0, t / 0.45)) + 0.28 * sin(TAU * 120.0 * t) * exp(-absf(t - 0.43) * 70.0)
+	streams["slide"] = _wav(a)
+	a = _buf(0.9)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = tanh(2.2 * sin(TAU * (960.0 if fmod(t, 0.3) < 0.15 else 770.0) * t)) * 0.2 * clampf((0.9 - t) * 30.0, 0.0, 1.0) * clampf(t * 200.0, 0.0, 1.0)
+	streams["wcbell"] = _wav(a)
+
+
 ## One-pole low-pass noise; k near 0 = darker.
 func _dark(k: float) -> float:
 	_lp += (_noise() - _lp) * k
@@ -363,6 +408,29 @@ func _build() -> void:
 		a[i] = 0.22 * _dark(0.05) + 0.025 * sin(TAU * 60.0 * t)
 	streams["air"] = _wav(a, true)
 
+	# an exhaust fan (Hvac): the motor's hum, the rush of air, the beat of the blades. Three seconds that close on
+	# themselves: every tone fits a whole number of times, the noise is faded into its own beginning
+	a = _buf(3.0)
+	var xf := int(0.25 * RATE)
+	var air := PackedFloat32Array()
+	air.resize(a.size() + xf)
+	_lp = 0.0
+	var mid := 0.0
+	for i in air.size():
+		var w := _noise()
+		_lp += (w - _lp) * 0.32
+		mid += (_lp - mid) * 0.045
+		air[i] = (_lp - mid) * 0.34 + mid * 0.5
+	for i in a.size():
+		var t := float(i) / RATE
+		var w := air[i + xf]
+		if i >= a.size() - xf:
+			var u := float(i - a.size() + xf) / xf
+			w = w * sqrt(1.0 - u) + air[i - a.size() + xf] * sqrt(u)
+		a[i] = w * (1.0 + 0.22 * sin(TAU * 41.0 * t)) * (1.0 + 0.06 * sin(TAU * t * 2.0 / 3.0)) + 0.034 * sin(TAU * 120.0 * t) + 0.022 * sin(TAU * 240.0 * t) + 0.012 * sin(TAU * 205.0 * t)
+	streams["fan"] = _wav(a, true)
+
+	_restroom()
 	# 1.14.2: 비상 방송 chimes (딩동댕동 up before, down after) and the radio's sounds: the talk
 	# permit chirp, the two-note end-of-talk beep, the short hiss when a call comes in, the call tone
 	for k in 2:

@@ -1558,7 +1558,10 @@ func _room() -> void:
 	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
 	var flm := Mk.tex_mat(Mk.tiles(Color("#3d434b"), Color("#383d45"), Color("#2c3036")), 0.95, Vector3(8, 7, 1))
 	Mk.box(self, Vector3(8.0, 0.02, 7.0), P(Vector3(0, -0.01, 0)), flm)
-	Mk.box(self, Vector3(0.1, 3.2, 7.2), P(Vector3(-4.05, 1.6, 0)), wall)
+	# 1.17.0: the way to the 화장실 in the left wall (z 2.27..3.13)
+	Mk.box(self, Vector3(0.1, 3.2, 5.87), P(Vector3(-4.05, 1.6, -0.665)), wall)
+	Mk.box(self, Vector3(0.1, 3.2, 0.47), P(Vector3(-4.05, 1.6, 3.365)), wall)
+	Mk.box(self, Vector3(0.1, 1.07, 0.86), P(Vector3(-4.05, 2.665, 2.7)), wall)
 	Mk.box(self, Vector3(0.1, 3.2, 7.2), P(Vector3(4.05, 1.6, 0)), wall)
 	Mk.box(self, Vector3(8.2, 3.2, 0.1), P(Vector3(0, 1.6, -3.55)), back)
 	Mk.box(self, Vector3(6.0, 2.3, 0.02), P(Vector3(0, 1.55, -3.49)), Mk.mat(Color("#1d2024"), 0.8))
@@ -1571,7 +1574,7 @@ func _room() -> void:
 	for x in [-3.485, -2.515]:
 		Mk.box(self, Vector3(0.07, 2.17, 0.02), P(Vector3(x, 1.085, 3.49)), trim)
 	Mk.box(self, Vector3(1.04, 0.07, 0.02), P(Vector3(-3.0, 2.135, 3.49)), trim)
-	for p in [[Vector3(0.02, 0.1, 7.0), Vector3(-3.99, 0.05, 0)], [Vector3(0.02, 0.1, 7.0), Vector3(3.99, 0.05, 0)], [Vector3(0.53, 0.1, 0.02), Vector3(-3.735, 0.05, 3.49)], [Vector3(6.43, 0.1, 0.02), Vector3(0.735, 0.05, 3.49)]]:
+	for p in [[Vector3(0.02, 0.1, 5.75), Vector3(-3.99, 0.05, -0.625)], [Vector3(0.02, 0.1, 0.35), Vector3(-3.99, 0.05, 3.325)], [Vector3(0.02, 0.1, 7.0), Vector3(3.99, 0.05, 0)], [Vector3(0.53, 0.1, 0.02), Vector3(-3.735, 0.05, 3.49)], [Vector3(6.43, 0.1, 0.02), Vector3(0.735, 0.05, 3.49)]]:
 		Mk.box(self, p[0], P(p[1]), base)
 	# ceiling: slab, a dropped grid with downlights, and a lower band over the wall with a green cove
 	Mk.box(self, Vector3(8.2, 0.06, 7.2), P(Vector3(0, 3.23, 0)), Mk.mat(Color("#1b1e24"), 0.9))
@@ -1629,14 +1632,14 @@ func _room() -> void:
 	fl._usable("sw_f3", Vector3(0.1, 0.14, 0.06), P(Vector3(-3.75, 1.25, 3.47)))
 	fl._extinguisher(P(Vector3(-2.2, 0, 3.32)))
 	fl._block(Vector3(0.3, 1.0, 0.3), P(Vector3(-2.2, 0.5, 3.32)))
-	for b in [[Vector3(0.2, 3.2, 7.4), Vector3(-4.05, 1.6, 0)], [Vector3(0.2, 3.2, 7.4), Vector3(4.05, 1.6, 0)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, -3.55)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, 3.55)]]:
+	for b in [[Vector3(0.2, 3.2, 6.0), Vector3(-4.05, 1.6, -0.7)], [Vector3(0.2, 3.2, 0.6), Vector3(-4.05, 1.6, 3.4)], [Vector3(0.2, 3.2, 7.4), Vector3(4.05, 1.6, 0)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, -3.55)], [Vector3(8.4, 3.2, 0.2), Vector3(0, 1.6, 3.55)]]:
 		fl._block(b[0], P(b[1]))
 
 
 ## 오른쪽 벽의 관할 구역 안내도 (1.12.1): 얇은 알루미늄 테 안에 인쇄한 지도 한 장
 ## (Forms.area_map: 골목 · 이웃 · 카메라 위치와 보는 쪽 · 소화전 · 카메라 설치 현황 표 · 범례).
 func _map_board(frame: Material) -> void:
-	var c := P(Vector3(3.99, 1.5, -0.33))
+	var c := P(Vector3(3.99, 1.72, -0.33))
 	var w := 1.3
 	var h := 0.9
 	Mk.box(self, Vector3(0.012, h, w), c, Mk.mat(Color("#fbfaf5"), 0.85))
@@ -2013,10 +2016,10 @@ func _machines() -> void:
 	fl._block(Vector3(0.56, 1.0, 0.9), P(Vector3(-3.74, 0.5, 0.2)))
 	fl._usable("radio", Vector3(0.36, 0.42, 0.44), P(Vector3(-3.6, 1.0, 0.44)))
 	fl._usable("pa", Vector3(0.06, 0.7, 0.56), P(Vector3(-3.12, 1.5, -0.6)))
-	# the water purifier by the door
-	fl.purifier(self, P(Vector3(-3.79, 0, 2.55)), 90.0)
-	fl._block(Vector3(0.4, 1.2, 0.32), P(Vector3(-3.79, 0.6, 2.55)))
-	fl._usable("water", Vector3(0.12, 0.6, 0.3), P(Vector3(-3.57, 0.85, 2.55)))
+	# the water purifier, under the alley's map (it stood by the door until the 화장실 came)
+	fl.purifier(self, P(Vector3(3.79, 0, -0.5)), -90.0)
+	fl._block(Vector3(0.4, 1.2, 0.32), P(Vector3(3.79, 0.6, -0.5)))
+	fl._usable("water", Vector3(0.12, 0.6, 0.3), P(Vector3(3.57, 0.85, -0.5)))
 	# the stand air conditioner: a slim white tower, louvres over the outlet, the set temperature, the intake
 	var an := Node3D.new()
 	an.position = P(Vector3(3.84, 0, -1.27))
@@ -2073,26 +2076,28 @@ func _stair_doors() -> void:
 	_doors["a"] = [_leaf(o2 + Vector3(2.6, 0, 0.75), 90.0, 0.8, 2.08, steel, "3층 상황실"), 90.0]
 	Mk.box(self, Vector3(0.006, 0.17, 0.56), o2 + Vector3(2.597, 2.4, 0.35), Mk.mat(Color("#fbfaf6"), 0.8))
 	fl._text(self, "3층 상황실 ↑", o2 + Vector3(2.592, 2.4, 0.35), 76, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
-	_stairwell(o2 + Vector3(2.7, 0, 0.35), 0.0, true)
+	stairwell(fl, o2 + Vector3(2.7, 0, 0.35), 0.0, true)
 	fl._usable("f3_up", Vector3(0.1, 2.0, 0.8), o2 + Vector3(2.56, 1.0, 0.35))
 	# 3층: in the front wall, opening into the room
 	_doors["b"] = [_leaf(P(Vector3(-3.4, 0, 3.5)), 0.0, 0.8, 2.08, steel, "2층 ↓"), 0.0]
-	_stairwell(P(Vector3(-3.0, 0, 3.6)), -90.0, false)
+	stairwell(fl, P(Vector3(-3.0, 0, 3.6)), -90.0, false)
 	fl._usable("f3_down", Vector3(0.8, 2.0, 0.1), P(Vector3(-3.0, 1.0, 3.45)))
 
 
 ## 1.15.0: a whole flight behind each of the two doors (there were three steps and a wall): a landing, 15 steps
 ## with yellow nosings, two-tone walls, rails on brackets on both sides, a ceiling that follows the steps and a
 ## second door on the far landing. Local +x runs away from the door, its sill at the origin; 1 m wide.
-func _stairwell(at: Vector3, rot: float, up: bool) -> void:
+static func stairwell(fl: Node3D, at: Vector3, rot: float, up: bool, w := 1.0, X0 := 0.5, names: Array = []) -> void:
 	const N := 15
 	const RISE := 0.19
 	const RUN := 0.25
-	const X0 := 0.5
 	var n := Node3D.new()
 	n.position = at
 	n.rotation_degrees.y = rot
-	add_child(n)
+	fl.add_child(n)
+	if names.is_empty():
+		names = ["3층 상황실", "2", "3"] if up else ["2층 홀", "3", "2"]
+	var hw := w / 2.0
 	var conc := Mk.mat(Color("#8f8e89"), 0.85)
 	var tread := Mk.mat(Color("#a3a19b"), 0.8)
 	var cream := Mk.mat(Color("#dcd8cc"), 0.9)
@@ -2106,19 +2111,19 @@ func _stairwell(at: Vector3, rot: float, up: bool) -> void:
 	var lo := minf(0.0, top)
 	var hi := maxf(0.0, top)
 	# the near landing, the steps, the far landing
-	Mk.box(n, Vector3(X0, 0.1, 1.0), Vector3(X0 / 2.0, -0.05, 0), tread)
+	Mk.box(n, Vector3(X0, 0.1, w), Vector3(X0 / 2.0, -0.05, 0), tread)
 	for i in N - 1:
 		var y := sg * RISE * (i + 1)
 		var x := X0 + RUN * (i + 0.5)
-		Mk.box(n, Vector3(RUN, 0.34, 1.0), Vector3(x, y - 0.17, 0), conc)
-		Mk.box(n, Vector3(RUN - 0.03, 0.004, 0.98), Vector3(x + 0.013 * sg, y + 0.001, 0), tread)
-		Mk.box(n, Vector3(0.035, 0.008, 0.98), Vector3(x - sg * (RUN / 2.0 - 0.018), y + 0.003, 0), nose)
-	Mk.box(n, Vector3(x2 - x1, 0.34, 1.0), Vector3((x1 + x2) / 2.0, top - 0.17, 0), tread)
-	Mk.box(n, Vector3(0.035, 0.008, 0.98), Vector3(x1 + 0.018 if up else X0 - 0.018, (top if up else 0.0) + 0.003, 0), nose)
+		Mk.box(n, Vector3(RUN, 0.34, w), Vector3(x, y - 0.17, 0), conc)
+		Mk.box(n, Vector3(RUN - 0.03, 0.004, w - 0.02), Vector3(x + 0.013 * sg, y + 0.001, 0), tread)
+		Mk.box(n, Vector3(0.035, 0.008, w - 0.02), Vector3(x - sg * (RUN / 2.0 - 0.018), y + 0.003, 0), nose)
+	Mk.box(n, Vector3(x2 - x1, 0.34, w), Vector3((x1 + x2) / 2.0, top - 0.17, 0), tread)
+	Mk.box(n, Vector3(0.035, 0.008, w - 0.02), Vector3(x1 + 0.018 if up else X0 - 0.018, (top if up else 0.0) + 0.003, 0), nose)
 	# walls: cream, with a darker band 1.1 m high that climbs with the steps
 	var line := func(h: float) -> Array:
 		return [Vector2(0, h), Vector2(X0, h), Vector2(x1, top + h), Vector2(x2, top + h)]
-	for z in [-0.55, 0.55]:
+	for z: float in [-hw - 0.05, hw + 0.05]:
 		Mk.box(n, Vector3(x2 + 0.1, hi - lo + 2.8, 0.1), Vector3((x2 + 0.1) / 2.0, (hi + lo + 2.4) / 2.0, z), cream)
 		var side := -signf(z)
 		var zi: float = z + side * 0.0515
@@ -2142,29 +2147,30 @@ func _stairwell(at: Vector3, rot: float, up: bool) -> void:
 	var h0 := 2.5
 	var cl: Array = [Vector2(-0.02, h0), Vector2(X0 + (0.0 if up else 0.5), h0), Vector2(x1 + (-0.3 if up else 0.0), top + h0), Vector2(x2 + 0.1, top + h0)]
 	for k in 3:
-		Mk.part(n, _sheet([Vector3(cl[k].x, cl[k].y, -0.5), Vector3(cl[k + 1].x, cl[k + 1].y, -0.5), Vector3(cl[k + 1].x, cl[k + 1].y, 0.5), Vector3(cl[k].x, cl[k].y, 0.5)], Vector3.DOWN), Vector3.ZERO, Mk.mat(Color("#e4e1d7"), 0.9))
+		Mk.part(n, _sheet([Vector3(cl[k].x, cl[k].y, -hw), Vector3(cl[k + 1].x, cl[k + 1].y, -hw), Vector3(cl[k + 1].x, cl[k + 1].y, hw), Vector3(cl[k].x, cl[k].y, hw)], Vector3.DOWN), Vector3.ZERO, Mk.mat(Color("#e4e1d7"), 0.9))
 	# a lamp over each landing
 	for lp: Vector3 in [Vector3(0.36, h0 - 0.02, 0), Vector3(x1 + 0.45, top + h0 - 0.02, 0)]:
-		Mk.box(n, Vector3(0.14, 0.03, 0.6), lp, Mk.mat(Color("#f4f4f0"), 0.5))
-		Mk.box(n, Vector3(0.1, 0.012, 0.56), lp - Vector3(0, 0.018, 0), Mk.glow(Color("#fff4dc"), 2.2))
+		Mk.box(n, Vector3(0.14, 0.03, w * 0.6), lp, Mk.mat(Color("#f4f4f0"), 0.5))
+		Mk.box(n, Vector3(0.1, 0.012, w * 0.6 - 0.04), lp - Vector3(0, 0.018, 0), Mk.glow(Color("#fff4dc"), 2.2))
 	# the far landing's end wall with the other floor's door
 	var ex := Vector3(x2, top, 0)
-	Mk.box(n, Vector3(0.1, 3.0, 1.2), ex + Vector3(0.05, 1.3, 0), cream)
+	Mk.box(n, Vector3(0.1, 3.0, w + 0.2), ex + Vector3(0.05, 1.3, 0), cream)
 	var steel := Mk.mat(Color("#8e979d"), 0.45, 0.35)
 	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
-	for z in [-0.43, 0.43]:
+	var dw := minf(0.79, w - 0.16)
+	for z: float in [-dw / 2.0 - 0.035, dw / 2.0 + 0.035]:
 		Mk.box(n, Vector3(0.05, 2.1, 0.06), ex + Vector3(-0.025, 1.05, z), trim)
-	Mk.box(n, Vector3(0.05, 0.06, 0.92), ex + Vector3(-0.025, 2.11, 0), trim)
-	Mk.box(n, Vector3(0.03, 2.06, 0.79), ex + Vector3(-0.015, 1.04, 0), steel)
-	Mk.box(n, Vector3(0.006, 0.2, 0.72), ex + Vector3(-0.033, 0.14, 0), Mk.mat(Color("#b8bdc2"), 0.3, 0.8))
-	Mk.box(n, Vector3(0.008, 0.2, 0.045), ex + Vector3(-0.034, 1.0, 0.3), Mk.chrome())
-	Mk.cyl(n, 0.009, 0.05, ex + Vector3(-0.06, 1.04, 0.3), Mk.chrome(), Vector3(0, 0, 90), -1.0, 12)
-	Mk.box(n, Vector3(0.016, 0.016, 0.12), ex + Vector3(-0.085, 1.04, 0.25), Mk.chrome())
+	Mk.box(n, Vector3(0.05, 0.06, dw + 0.13), ex + Vector3(-0.025, 2.11, 0), trim)
+	Mk.box(n, Vector3(0.03, 2.06, dw), ex + Vector3(-0.015, 1.04, 0), steel)
+	Mk.box(n, Vector3(0.006, 0.2, dw - 0.07), ex + Vector3(-0.033, 0.14, 0), Mk.mat(Color("#b8bdc2"), 0.3, 0.8))
+	Mk.box(n, Vector3(0.008, 0.2, 0.045), ex + Vector3(-0.034, 1.0, dw / 2.0 - 0.095), Mk.chrome())
+	Mk.cyl(n, 0.009, 0.05, ex + Vector3(-0.06, 1.04, dw / 2.0 - 0.095), Mk.chrome(), Vector3(0, 0, 90), -1.0, 12)
+	Mk.box(n, Vector3(0.016, 0.016, 0.12), ex + Vector3(-0.085, 1.04, dw / 2.0 - 0.145), Mk.chrome())
 	Mk.box(n, Vector3(0.004, 0.12, 0.36), ex + Vector3(-0.032, 1.55, 0), Mk.mat(Color("#f4f1e6"), 0.6))
-	fl._text(n, "3층 상황실" if up else "2층 홀", ex + Vector3(-0.0345, 1.55, 0), 60, Color("#2b2723"), Mk.font_b, 0.0009, -90.0)
+	(fl as Floors)._text(n, str(names[0]), ex + Vector3(-0.0345, 1.55, 0), 60, Color("#2b2723"), Mk.font_b, 0.0009, -90.0)
 	# the floor's number, painted large on the wall of each landing
-	for e: Array in [["2" if up else "3", Vector3(0.25, 1.62, -0.4935)], ["3" if up else "2", Vector3(x1 + 0.5, top + 1.62, -0.4935)]]:
-		fl._text(n, str(e[0]) + "층", e[1], 120, Color("#55685d"), Mk.font_sign, 0.0014)
+	for e: Array in [[names[1], Vector3(0.25 if X0 < 0.6 else X0 - 0.2, 1.62, -hw + 0.0065)], [names[2], Vector3(x1 + 0.5, top + 1.62, -hw + 0.0065)]]:
+		(fl as Floors)._text(n, str(e[0]) + "층", e[1], 120, Color("#55685d"), Mk.font_sign, 0.0014)
 	for lp: Vector3 in [Vector3(0.5, h0 - 0.25, 0), Vector3(x1 + 0.2, top + h0 - 0.3, 0)]:
 		var l := OmniLight3D.new()
 		l.position = lp

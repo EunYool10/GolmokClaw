@@ -16,9 +16,6 @@ var wall := false
 var fl: Floors
 ## 화살표로 고르고 있는 칸 (hvac), 통화 중에 글을 쓰는 칸
 var _cur := ""
-var _edit: LineEdit
-var _sending := false
-var _edit_at: Array = []  # where it was last put: [position, size, scale]
 
 
 func open(k: String) -> void:
@@ -409,6 +406,9 @@ func _draw_tel() -> void:
 		"busy":
 			big = "통화 중이에요"
 			small = "잠시 뒤에 다시 걸어 주세요"
+		"noans":
+			big = "받는 사람이 없어요"
+			small = "잠시 후 다시 걸어 주세요"
 		"none":
 			big = "없는 번호예요"
 			small = "번호 표를 보고 다시 눌러 주세요"
@@ -473,19 +473,20 @@ func _card(t: Tel, mob: bool) -> void:
 	_tx(Vector2(-w / 2.0 + 34, -h / 2.0 + 66), "내선 번호", Mk.font_b, 36, INK)
 	_tx(Vector2(w / 2.0 - 34, -h / 2.0 + 70), "눌러서 걸기", Mk.font_b, 18, Color("#7d776a"), 2)
 	draw_line(Vector2(-w / 2.0 + 30, -h / 2.0 + 100), Vector2(w / 2.0 - 30, -h / 2.0 + 100), INK, 2.5)
+	var step := minf(70.0, 400.0 / Tel.EXT.size())
 	for i in Tel.EXT.size():
-		var y := -h / 2.0 + 142.0 + i * 70.0
+		var y := -h / 2.0 + 132.0 + i * step
 		var id := "ext:%d" % i
 		var mine := i == t.me
 		if _hover == id and not mine:
-			draw_rect(Rect2(-w / 2.0 + 24, y - 32, w - 48, 64), Color(0, 0, 0, 0.05))
-		_tx(Vector2(-w / 2.0 + 40, y), str(Tel.EXT[i][0]), Mk.font_b, 34, Color("#a9a596") if mine else BLUE)
-		_tx(Vector2(-w / 2.0 + 140, y), str(Tel.EXT[i][1]), Mk.font_b, 28, Color("#a9a596") if mine else INK)
+			draw_rect(Rect2(-w / 2.0 + 24, y - step / 2.0 + 2.0, w - 48, step - 4.0), Color(0, 0, 0, 0.05))
+		_tx(Vector2(-w / 2.0 + 40, y), str(Tel.EXT[i][0]), Mk.font_b, 28, Color("#a9a596") if mine else BLUE)
+		_tx(Vector2(-w / 2.0 + 130, y), str(Tel.EXT[i][1]), Mk.font_b, 25, Color("#a9a596") if mine else INK)
 		if mine:
 			_tx(Vector2(w / 2.0 - 40, y), "여기", Mk.font_b, 20, Color("#a9a596"), 2)
 		else:
-			_hit(id, Rect2(-w / 2.0 + 20, y - 34, w - 40, 68))
-		draw_line(Vector2(-w / 2.0 + 30, y + 35), Vector2(w / 2.0 - 30, y + 35), Color("#d9d3c2"), 1.5)
+			_hit(id, Rect2(-w / 2.0 + 20, y - step / 2.0, w - 40, step))
+		draw_line(Vector2(-w / 2.0 + 30, y + step / 2.0), Vector2(w / 2.0 - 30, y + step / 2.0), Color("#d9d3c2"), 1.5)
 	var ny := h / 2.0 - 92.0
 	_tx(Vector2(-w / 2.0 + 36, ny), "아무도 없으면 근무 중인 사람이 받아요.", Mk.font_b, 19, Color("#5d584c"))
 	_tx(Vector2(-w / 2.0 + 36, ny + 34), "같이 놀 때는 친구가 받을 수도 있어요.", Mk.font_b, 19, Color("#5d584c"))
@@ -563,62 +564,6 @@ func _memo(t: Tel, mob: bool) -> void:
 		_tx(Vector2(x0 - 4, h / 2.0 - 22.0), "고르거나, 하고 싶은 말을 직접 적어 보세요" if mob else ("Enter 말하기      Esc 그만 쓰기" if _edit.has_focus() else "숫자로 고르기      Enter 직접 적기      Esc 끊기"), Mk.font_b, 17, Color("#8b8678"))
 
 
-## The line on the memo where you write: a real text field, laid over the paper.
-func _place_edit(r: Rect2, wait: bool) -> void:
-	if _edit == null:
-		_edit = LineEdit.new()
-		_edit.max_length = 60
-		_edit.context_menu_enabled = false
-		_edit.caret_blink = false  # every blink would redraw it too, see below
-		# Enter sends the words, and you go on writing the next ones
-		_edit.keep_editing_on_text_submit = true
-		_edit.placeholder_text = "직접 적어서 말하기"
-		_edit.add_theme_font_override("font", Mk.font_b)
-		_edit.add_theme_font_size_override("font_size", 22)
-		_edit.add_theme_color_override("font_color", Color("#1f5f9c"))
-		_edit.add_theme_color_override("font_placeholder_color", Color("#9b9585"))
-		_edit.add_theme_color_override("caret_color", Color("#1f5f9c"))
-		for st in ["normal", "focus"]:
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color("#fffdf6")
-			sb.set_corner_radius_all(6)
-			sb.set_border_width_all(2)
-			sb.border_color = Color("#2b5a80") if st == "focus" else Color("#b9b29d")
-			sb.content_margin_left = 12
-			sb.content_margin_right = 10
-			_edit.add_theme_stylebox_override(st, sb)
-		add_child(_edit)
-		_edit.text_submitted.connect(func(_s: String) -> void: _send_words())
-		_edit.focus_entered.connect(func() -> void: DisplayServer.window_set_ime_active(true))
-	# the memo is drawn again every frame, but the field is only touched when something about it changes: touching it
-	# makes it lay out its text and take hold of the keyboard again, which breaks off a 한글 syllable being put together
-	var s := _xf.get_scale().x
-	var at := [_xf * r.position, r.size, s]
-	if at != _edit_at:
-		_edit_at = at
-		_edit.scale = Vector2(s, s)
-		_edit.position = at[0]
-		_edit.size = r.size
-	if not _edit.visible:
-		_edit.visible = true
-	var a := 0.6 if wait else 1.0
-	if _edit.modulate.a != a:
-		_edit.modulate.a = a
-
-
-func _send_words() -> void:
-	if _edit == null or _sending:
-		return
-	# the last syllable arrives a moment after Enter (or is still being put together when you press the button)
-	_sending = true
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_sending = false
-	if _edit.has_ime_text():
-		_edit.apply_ime()
-	if _tel().type_in(_edit.text):
-		_edit.text = ""
-	if Save.mobile():
-		_edit.release_focus()
-	elif _edit.is_visible_in_tree():
-		_edit.grab_focus()
+## 적은 말은 통화하는 곳에 (입력 칸은 Gear에 있다)
+func _submit(text: String) -> bool:
+	return _tel().type_in(text)

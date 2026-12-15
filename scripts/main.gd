@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.16.2"
+const VERSION := "1.17.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -23,13 +23,13 @@ const MVIEWS := {
 const PLAY_VIEWS := ["front", "side", "top", "left", "right"]
 const VIEW_NAMES := {"front": "앞에서 보기", "side": "옆에서 보기", "top": "위에서 보기", "left": "왼쪽 대각선", "right": "오른쪽 대각선"}
 const VIEWS := {
-	"shelf": [Vector3(-2.74, 1.44, 0.1), Vector3(-4.43, 1.37, 0.08)],
+	"shelf": [Vector3(-2.74, 1.44, 0.76), Vector3(-4.43, 1.37, 0.74)],
 	"poster": [Vector3(-0.95, 1.5, 3.2), Vector3(-0.95, 1.5, 4.4)],
-	"eggbook": [Vector3(-3.05, 1.47, 1.8), Vector3(-4.53, 1.4, 1.8)],
+	"eggbook": [Vector3(-3.05, 1.47, 2.17), Vector3(-4.53, 1.4, 2.17)],
 	"board": [Vector3(0.55, 1.56, 3.15), Vector3(0.55, 1.58, 4.43)],
 	"ltdboard": [Vector3(40.8, 1.6, -1.25), Vector3(40.8, 1.62, -2.4)],
 	"ltdshelf": [Vector3(39.25, 1.25, 0.6), Vector3(37.4, 1.22, 0.6)],
-	"keys": [Vector3(-3.72, 1.43, 3.22), Vector3(-4.53, 1.44, 3.22)],
+	"keys": [Vector3(-3.72, 1.43, 3.38), Vector3(-4.53, 1.44, 3.38)],
 	"room": [Vector3(1.5, 1.45, -1.5), Vector3(1.6, 0.85, -3.95)],
 	"ac": [Vector3(1.27, 1.53, 4.1), Vector3(1.27, 1.53, 4.44)],
 	"punch": [Vector3(40.25, 1.6, -3.45), Vector3(42.25, 1.6, -3.45)],
@@ -152,7 +152,7 @@ const GATE_MSG := {
 }
 const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목", "super": "골목 슈퍼", "laundry": "골목 세탁소"}
 ## How loud the street is in each place (rain, wind, thunder)
-const OUT_DB := {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0}
+const OUT_DB := {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0, "wc": -24.0}
 const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
 ## Seoul's weather now (no key needed); only fixed coordinates are sent.
 ## The weather where the player is: a rough place from the network address (not stored), then its weather.
@@ -173,6 +173,8 @@ var spot_omni: Array = []
 
 var machines: Array = []
 var together: Together
+## 1.17.0: 상황실 운영진 두 명
+var crew: Crew
 var comms: Comms
 var tel: Tel
 ## 1.15: the stool you sit on (Floors.SEATS), -1 when standing; _sit_free: the walking keys were let go since
@@ -301,13 +303,13 @@ func _ready() -> void:
 		machines.append(m)
 	machine = machines[0]
 	shelf = Shelf.new()
-	shelf.position = Vector3(-4.52, 0, 0.06)
+	shelf.position = Vector3(-4.52, 0, 0.72)
 	shelf.rotation_degrees.y = 90.0
 	add_child(shelf)
 	shelf.build()
 	shelf.refresh()
 	eggbook = EggBook.new()
-	eggbook.position = Vector3(-4.52, 0, 1.8)
+	eggbook.position = Vector3(-4.52, 0, 2.17)
 	eggbook.rotation_degrees.y = 90.0
 	add_child(eggbook)
 	eggbook.build()
@@ -345,6 +347,10 @@ func _ready() -> void:
 	tel.fl = floors
 	add_child(tel)
 	tel.build()
+	crew = Crew.new()
+	crew.main = self
+	add_child(crew)
+	crew.build()
 	dex = Dex.new()
 	dex.main = self
 	hud.add_child(dex)
@@ -503,8 +509,11 @@ func _build_room() -> void:
 	Mk.box(self, Vector3(6.78, 0.9, 0.02), Vector3(1.61, 0.45, -1.06), low)
 	Mk.box(self, Vector3(2.38, 0.03, 0.03), Vector3(-3.81, 0.915, -1.055), rail)
 	Mk.box(self, Vector3(6.78, 0.03, 0.03), Vector3(1.61, 0.915, -1.055), rail)
-	Mk.box(self, Vector3(0.1, 3.2, 5.67), Vector3(-4.6, 1.6, 1.715), wall)
-	Mk.box(self, Vector3(0.02, 0.9, 5.6), Vector3(-4.54, 0.45, 1.7), low)
+	# 1.17.0: the way to the 화장실 (z -1.03..-0.17)
+	Mk.box(self, Vector3(0.1, 3.2, 0.09), Vector3(-4.6, 1.6, -1.075), wall)
+	Mk.box(self, Vector3(0.1, 3.2, 4.72), Vector3(-4.6, 1.6, 2.19), wall)
+	Mk.box(self, Vector3(0.1, 1.07, 0.86), Vector3(-4.6, 2.665, -0.6), wall)
+	Mk.box(self, Vector3(0.02, 0.9, 4.67), Vector3(-4.54, 0.45, 2.165), low)
 	Mk.box(self, Vector3(0.1, 3.2, 5.67), Vector3(4.9, 1.6, 1.715), wall)
 	Mk.box(self, Vector3(0.02, 0.9, 5.6), Vector3(4.84, 0.45, 1.7), low)
 	Mk.box(self, Vector3(6.4, 3.2, 0.1), Vector3(-1.8, 1.6, 4.5), wall)
@@ -640,7 +649,8 @@ func _build_blockers() -> void:
 	_block(Vector3(2.45, 3, 0.2), Vector3(-3.775, 1.5, -1.16))
 	_block(Vector3(6.85, 3, 0.2), Vector3(1.575, 1.5, -1.16))
 	# 1.14.4: they stop at the shop front; they used to run 1.3 m on into the alley as walls nobody could see
-	_block(Vector3(0.2, 3, 6.65), Vector3(-4.65, 1.5, 1.325))
+	_block(Vector3(0.2, 3, 0.97), Vector3(-4.65, 1.5, -1.515))
+	_block(Vector3(0.2, 3, 4.82), Vector3(-4.65, 1.5, 2.24))
 	_block(Vector3(0.2, 3, 6.65), Vector3(4.95, 1.5, 1.325))
 	_block(Vector3(10, 3, 0.2), Vector3(0, 1.5, 4.5))
 	for i in machines.size():
@@ -649,12 +659,12 @@ func _build_blockers() -> void:
 		_block(Vector3(0.98, 2.1, 1.18), mx * Vector3(0, 1.05, 0.09), ry)
 		_usable("machine:%d" % i, Vector3(0.94, 1.15, 0.2), mx * Vector3(0, 1.35, 0.62), ry)
 		_usable("door:%d" % i, Vector3(0.26, 0.26, 0.12), mx * Vector3(-0.31, 0.51, 0.5), ry)
-	_block(Vector3(0.34, 2.4, 1.62), Vector3(-4.35, 1.2, 0.06))
+	_block(Vector3(0.34, 2.4, 1.62), Vector3(-4.35, 1.2, 0.72))
 	_block(Vector3(0.38, 1.4, 0.54), Vector3(4.6, 0.7, 1.6))
 	_block(Vector3(1.32, 0.5, 0.42), Vector3(-0.9, 0.25, 4.18))
 	_block(Vector3(1.32, 0.5, 0.42), Vector3(3.85, 0.25, 4.18))
-	_usable("eggbook", Vector3(0.1, 1.0, 1.1), Vector3(-4.47, 1.45, 1.8))
-	_usable("shelf", Vector3(0.3, 1.9, 1.55), Vector3(-4.34, 1.4, 0.06))
+	_usable("eggbook", Vector3(0.1, 1.0, 1.1), Vector3(-4.47, 1.45, 2.17))
+	_usable("shelf", Vector3(0.3, 1.9, 1.55), Vector3(-4.34, 1.4, 0.72))
 	_usable("poster", Vector3(1.25, 0.82, 0.1), Vector3(-0.95, 1.5, 4.34))
 	_usable("changer", Vector3(0.1, 0.8, 0.5), Vector3(4.39, 0.95, 1.6))
 	_usable("exit", Vector3(0.9, 2.0, 0.1), Vector3(1.9, 1.05, 4.36))
@@ -1562,8 +1572,11 @@ func _process(dt: float) -> void:
 	for a in together.avatars.values():
 		if (a as Node3D).visible:
 			pts.append((a as Node3D).global_position)
+	for w2 in crew.where():
+		pts.append(w2[0])
 	floors.super_door_tick(pts, dt)
 	floors.laundry_tick(pts, dt)
+	floors.wc.tick(dt)
 	var ar := floors.area_of(player.global_position)
 	if ar != area:
 		area = ar
@@ -1670,6 +1683,10 @@ func _update_focus() -> void:
 	elif kind == "tel":
 		var tk := _focus_machine()
 		hud.set_prompt(key, "전화 받기" if tel.ringing(tk) else "내선 전화 쓰기 · %s" % Tel.EXT[tk][0])
+	elif kind.begins_with("wc_"):
+		hud.set_prompt(key, floors.wc.prompt(focus))
+	elif kind == "crew":
+		hud.set_prompt(key, crew.prompt(_focus_machine()))
 	elif PROMPTS.has(kind):
 		hud.set_prompt(key, PROMPTS[kind][1])
 	else:
@@ -1964,6 +1981,14 @@ func _use(id: String) -> void:
 	var kind := id.split(":")[0]
 	if seat >= 0 and (kind == "sit" or kind == ""):
 		stand_up()
+		return
+	if kind == "crew":
+		crew.talk(_focus_machine())
+		return
+	if kind.begins_with("wc_"):
+		var said := floors.wc.use(id)
+		if said != "":
+			hud.toast_msg(said, 3.0)
 		return
 	match kind:
 		"sit":
@@ -2702,7 +2727,7 @@ func _go(dest: String) -> void:
 
 
 func _area_changed() -> void:
-	var nm: String = AREA_NAME.get(area, "")
+	var nm: String = AREA_NAME.get(area, "") if area != "wc" else "%s 화장실" % Restroom.FLOORS[maxi(0, Restroom.floor_at(player.global_position))]
 	if mode != "machine":
 		hud.menu_sub.text = "골목 뽑기방" + ((" · " + nm) if nm != "" else "")
 	_outdoors(float(OUT_DB.get(area, -80.0)))

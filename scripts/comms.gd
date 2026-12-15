@@ -19,6 +19,30 @@ const RD_LINES := ["이상 없음", "확인했어요", "지금 갈게요", "도�
 const RD_REPLY := ["상황실, 이상 없음 확인했어요.", "상황실, 수고하세요.", "상황실, 알겠어요. 조심히 오세요.",
 	"상황실, 카메라로 보고 있어요. 바로 사람 보낼게요.", "상황실, 위치 확인했어요. 카메라 돌려 볼게요.", "상황실, 기다릴게요."]
 
+## 1.17.0: 상황실의 대답은 부른 말마다 세 가지, 운영진 곰(남자)과 운영진 토끼(여자)가 번갈아 받는다 (rr_*_m · rr_*_f)
+const RR := [["상황실, 이상 없음 확인했어요.", "네, 확인했어요. 계속 수고해 주세요.", "여기도 이상 없어요. 고생하세요."],
+	["네, 상황실도 확인했어요.", "알겠어요. 기록해 둘게요.", "상황실, 수고하세요."],
+	["상황실, 알겠어요. 조심히 오세요.", "네, 천천히 오세요. 뛰지 마시고요.", "알겠어요. 문 열어 둘게요."],
+	["지금 바로 갈게요. 거기 그대로 계세요.", "무슨 일이에요? 바로 출발할게요.", "카메라로 보고 있어요. 얼른 갈게요."],
+	["위치 확인했어요. 지금 갈게요.", "네, 지금 내려갈게요. 조금만 기다려 주세요.", "알겠어요. 금방 갈게요."],
+	["상황실, 기다릴게요.", "네, 편할 때 연락 주세요.", "알겠어요. 무전기 켜 두고 있을게요."]]
+## 무전에서만 하는 말 (r_*_m · r_*_f 녹음과 같은 순서)
+const R_SAY := {
+	"r_out": ["밖으로 나가시네요. 어디 가세요?", "상황실이에요. 골목 카메라에 보이는데, 무슨 일로 나가세요?", "어디 가시는 길이에요? 기록에 남겨 둘게요."],
+	"r_snack": ["네, 맛있는 거 사 오세요.", "좋겠다. 제 것도 하나만 부탁해요."],
+	"r_patrol": ["네, 어두운 데는 조심하세요.", "알겠어요. 카메라로 같이 보고 있을게요."],
+	"r_air": ["네, 천천히 쉬다 오세요.", "그럴 때 있죠. 다녀오세요."],
+	"r_soon": ["네, 들어오면 알려 주세요.", "알겠어요. 기다리고 있을게요."],
+	"r_back": ["다녀오셨어요? 들어오신 거 확인했어요.", "어서 오세요. 밖에는 별일 없었죠?"],
+	"r_who": ["상황실입니다. 말씀하세요.", "네, 상황실 듣고 있어요."],
+	"r_thx": ["별말씀을요. 언제든 무전 주세요."], "r_bored": ["저도 심심했는데 무전 잘하셨어요."],
+	"r_scared": ["무서워하지 마세요. 무전 계속 듣고 있을게요."], "r_love": ["저도 얘기해서 즐거웠어요."],
+	"r_bye": ["네, 수고하세요. 상황실은 대기할게요.", "네, 조심히 다니세요."],
+	"r_out2": ["지금은 둘 다 나와 있어요. 조금만 기다려 주세요."]}
+const SUF := ["", "_b", "_c", "_d"]
+## 밖으로 나갈 때 상황실이 물으면 고르는 대답 → 상황실의 대답
+const OUT_LINES := [["간식 사러 가요", "r_snack"], ["골목 순찰 돌아요", "r_patrol"], ["바람 쐬러 가요", "r_air"], ["금방 들어갈게요", "r_soon"]]
+
 ## The chime's four notes (sfx.gd pa_in) and how long it lasts before the words
 const CHIME_GAP := 0.42
 const CHIME_LEN := 2.5
@@ -48,6 +72,16 @@ var _relay_t := -100.0
 var _chat_t := 200.0
 var _chk := 0.0
 var _rng := RandomNumberGenerator.new()
+## 1.17.0
+var rtalk: RadioTalk
+var _rd_fem := false
+var _rd_last := {}
+## "out": 상황실이 어디 가냐고 물었다 · "gone": 대답하고 나갔다 (들어오면 반긴다)
+var rd_ask := ""
+var _ask_k := 0
+var _ask_t := 0.0
+var _out_t := -999.0
+var _was_out := false
 
 
 func _ready() -> void:
@@ -142,6 +176,11 @@ static func zone_of(p: Vector3) -> int:
 	return 5 if p.z > 4.6 else 1
 
 
+## 구역 → 층 (0 1층, 1 2층, 2 3층, 3 지하): 골목과 슈퍼는 1층
+static func floor_of(z: int) -> int:
+	return {2: 1, 3: 2, 4: 3}.get(z, 0)
+
+
 func my_zone() -> int:
 	return zone_of((main.player as Node3D).global_position)
 
@@ -173,10 +212,52 @@ func pa_say(i: int) -> void:
 	main.together.send_msg({"t": "pa", "z": pa_zone, "i": i})
 
 
-func pa_hear(z: int, i: int, id: int) -> void:
-	if z < 0 or z >= ZONES.size() or i < 0 or i >= PA_LINES.size() or not in_ctrl(id):
+## 1.17.0: 직접 쓴 글을 방송한다. 띵동댕동 뒤에 기기의 목소리로 읽고, 화면에도 띄운다.
+func pa_type(text: String) -> bool:
+	text = text.strip_edges().left(80)
+	if text == "":
+		return false
+	if my_zone() != 3:
+		main.hud.toast_msg("방송은 3층 상황실에서만 할 수 있어요", 3.0)
+		return false
+	set_pa_mic(false)
+	_pa_play(pa_zone, -1, "", text)
+	var tg: Together = main.together
+	if tg.in_room():
+		if tg.tx_ok:
+			tg.send_msg({"t": "pa", "z": pa_zone, "i": -1, "s": text})
+		elif tg.chat_ok:
+			tg.send_msg({"t": "chat", "s": ("[방송] " + text).left(80)})
+	return true
+
+
+func pa_hear(z: int, i: int, id: int, s := "") -> void:
+	if z < 0 or z >= ZONES.size() or not in_ctrl(id):
 		return
-	_pa_play(z, i, main.together.who(id))
+	if i == -1 and s != "":
+		_pa_play(z, -1, main.together.who(id), s)
+	elif i >= 0 and i < PA_LINES.size():
+		_pa_play(z, i, main.together.who(id))
+
+
+## 지금 방송하는 글
+func pa_text() -> String:
+	if pa_now.is_empty():
+		return ""
+	return str(pa_now.get("s", "")) if int(pa_now.i) < 0 else str(PA_LINES[int(pa_now.i)][1])
+
+
+## 기기에 있는 한국어 목소리로 읽는다. 없으면 글만 화면에 나온다.
+func _tts(text: String, loud: float) -> float:
+	if tts_off or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		return 0.0
+	var vs := DisplayServer.tts_get_voices_for_language("ko")
+	if vs.is_empty():
+		return 0.0
+	DisplayServer.tts_stop()
+	var v := clampf(loud * db_to_linear(sfx_db()), 0.0, 1.0)
+	DisplayServer.tts_speak(text, vs[0], int(v * 100.0), 1.0, 1.0)
+	return 1.0 + text.length() * 0.2
 
 
 static func _now() -> float:
@@ -193,23 +274,24 @@ func pa_stage_time() -> float:
 
 
 ## 띵동댕동, then the words read aloud (and written on the screen), then the chime going down.
-func _pa_play(z: int, i: int, who: String) -> void:
+func _pa_play(z: int, i: int, who: String, typed := "") -> void:
 	_pa_n += 1
 	var n := _pa_n
 	var c: ControlRoom = main.floors.ctrl
-	var line := str(PA_LINES[i][1])
+	var line := typed if i < 0 else str(PA_LINES[i][1])
+	var title := "직접 쓴 방송" if i < 0 else str(PA_LINES[i][0])
 	var near := hears_pa(z)
 	# whoever made it hears it softly on the desk's own speaker, whatever zone it goes to
 	var loud := 1.0 if near else (0.35 if who == "" else 0.0)
 	pa_note = ""
-	var voice := clip("pa_%d" % i)
+	var voice := clip("pa_%d" % i) if i >= 0 else null
 	var est := voice.get_length() if voice != null else 1.0 + line.length() * 0.17
-	pa_now = {"z": z, "i": i, "who": who, "stage": "chime", "t0": _now(), "t1": _now(), "est": est, "loud": loud}
+	pa_now = {"z": z, "i": i, "who": who, "stage": "chime", "t0": _now(), "t1": _now(), "est": est, "loud": loud, "s": line}
 	c.pa_on(0, 0.0)
 	c.pa_on(z, 40.0)
-	c._log_add("방송 · %s · %s%s" % [ZONES[z], PA_LINES[i][0], "" if who == "" else " (%s)" % who])
+	c._log_add("방송 · %s · %s%s" % [ZONES[z], title, "" if who == "" else " (%s)" % who])
 	if not near and who == "":
-		main.hud.toast_msg("%s에 방송했어요: %s" % [ZONES[z], PA_LINES[i][0]], 3.0)
+		main.hud.toast_msg("%s에 방송했어요: %s" % [ZONES[z], title if i >= 0 else line], 3.0)
 	if loud > 0.0:
 		Sfx.play("pa_in", linear_to_db(loud))
 	await get_tree().create_timer(CHIME_LEN).timeout
@@ -219,8 +301,11 @@ func _pa_play(z: int, i: int, who: String) -> void:
 	pa_now.t1 = _now()
 	if near:
 		main.hud.toast_msg("[안내 방송] " + line, est + 3.0)
-	if loud > 0.0:
+	if loud > 0.0 and voice != null:
 		_play(_pa_say, voice, linear_to_db(loud))
+	elif loud > 0.0 and i < 0:
+		est = maxf(est, _tts(line, loud))
+		pa_now.est = est
 	await get_tree().create_timer(est + 0.5).timeout
 	_pa_end(n)
 
@@ -257,6 +342,8 @@ func pa_stop() -> void:
 		return
 	_pa_n += 1
 	_pa_say.stop()
+	if int(pa_now.i) < 0 and not tts_off and DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		DisplayServer.tts_stop()
 	if float(pa_now.loud) > 0.0:
 		Sfx.play("pa_out", -8.0 + linear_to_db(float(pa_now.loud)))
 	main.floors.ctrl.pa_on(int(pa_now.z), 0.0)
@@ -308,14 +395,147 @@ func rd_say(i: int) -> void:
 	_rd_note("", RD_LINES[i])
 	var tg: Together = main.together
 	tg.send_msg({"t": "rd", "i": i, "z": my_zone()})
-	if not tg.in_room() or tg.head_count() <= 1:
-		get_tree().create_timer(2.4).timeout.connect(func() -> void: _rd_show("", RD_REPLY[i], "rr_%d" % i))
+	# 혼자일 때는 상황실이 늘 대답한다. 같이 놀 때는 친구들이 듣고, 와 달라는 말에만 상황실이 대답한다.
+	if _alone() or i == 3 or i == 4:
+		get_tree().create_timer(2.4).timeout.connect(_rd_answer.bind(i))
 
 
-func rd_hear(id: int, i: int, z: int) -> void:
-	if not has_radio or i < 0 or i >= RD_LINES.size():
+func _alone() -> bool:
+	var tg: Together = main.together
+	return not tg.in_room() or tg.head_count() <= 1
+
+
+## 상황실에서 무전을 받을 사람: 둘 다 자리에 있으면 번갈아, 한 사람만 있으면 그 사람 (걸어가는 중에도 무전은 받는다)
+func _rd_pick() -> int:
+	var cr: Crew = main.get("crew")
+	if cr != null and cr.at_desk(0) != cr.at_desk(1):
+		return 0 if cr.at_desk(0) else 1
+	_rd_fem = not _rd_fem
+	return 1 if _rd_fem else 0
+
+
+## One of several, never the one said last.
+func _vary(key: String, n: int) -> int:
+	var j := _rng.randi_range(0, n - 1)
+	if n > 1 and int(_rd_last.get(key, -1)) == j:
+		j = (j + 1 + _rng.randi_range(0, n - 2)) % n
+	_rd_last[key] = j
+	return j
+
+
+func _rd_answer(i: int) -> void:
+	var k := _rd_pick()
+	if i == 3 or i == 4:
+		var cr: Crew = main.get("crew")
+		var went := cr.send((main.player as Node3D).global_position, k) if cr != null else -1
+		if went < 0:
+			crew_say(k, "r_out2")
+			return
+		k = went
+	var j := _vary("rr_%d" % i, RR[i].size())
+	_rd_show(Crew.NAMES[k], RR[i][j], "rr_%d%s_%s" % [i, SUF[j], "f" if k == 1 else "m"])
+
+
+## 운영진이 무전으로 하는 말 (R_SAY)
+func crew_say(k: int, key: String) -> void:
+	var lines: Array = R_SAY[key]
+	var j := _vary(key, lines.size())
+	_rd_show(Crew.NAMES[k], lines[j], key + SUF[j] + ("_f" if k == 1 else "_m"))
+
+
+## 무전기에 직접 적은 말. 같이 놀 때는 친구들도 보고, 상황실은 혼자일 때 · 상황실을 부를 때 대답한다.
+func rd_type(text: String) -> bool:
+	text = text.strip_edges().left(80)
+	if not has_radio or text == "":
+		return false
+	Sfx.play("radio_key", -4.0)
+	get_tree().create_timer(0.8).timeout.connect(func() -> void: Sfx.play("radio_roger", -4.0))
+	main.hud.toast_msg("[무전] 나: " + text, 3.0)
+	rd_tx_until = _now() + 1.2
+	_rd_note("", text)
+	var tg: Together = main.together
+	var alone := _alone()
+	if not alone:
+		if tg.tx_ok:
+			tg.send_msg({"t": "rd", "i": -1, "z": my_zone(), "s": text})
+		elif tg.chat_ok:
+			# 글을 넘겨 주지 않는 옛 서버: 채팅으로
+			tg.send_msg({"t": "chat", "s": ("[무전] " + text).left(80)})
+	if rd_ask == "out":
+		_out_words(text)
+		return true
+	var w: String = Words.read(text)[0]
+	if alone or Talk._has(w, "상황실|운영진|곰|토끼|와주|와줘|와봐|도와|도움|살려|불이|화재|다쳤"):
+		if rtalk == null:
+			rtalk = RadioTalk.new(self)
+		rtalk.hear(text, _rd_pick())
+	return true
+
+
+func rd_hear(id: int, i: int, z: int, s := "") -> void:
+	if not has_radio:
 		return
-	_rd_show("%s · %s" % [main.together.who(id), ZONES[clampi(z, 0, ZONES.size() - 1)]], RD_LINES[i])
+	var who := "%s · %s" % [main.together.who(id), ZONES[clampi(z, 0, ZONES.size() - 1)]]
+	if i == -1 and s != "":
+		_rd_show(who, s)
+	elif i >= 0 and i < RD_LINES.size():
+		_rd_show(who, RD_LINES[i])
+
+
+# --- 밖으로 나가면 상황실이 묻는다 (1.17.0) ---------------------------------------------------
+
+func _out_tick() -> void:
+	var out := my_zone() in [5, 6]
+	if rd_ask == "out" and _now() - _ask_t > 60.0:
+		rd_ask = "gone"
+	if out and not _was_out and has_radio and rd_ask == "" and _now() - _out_t > 120.0:
+		_out_t = _now()
+		get_tree().create_timer(2.5).timeout.connect(_ask_out)
+	elif not out and _was_out and rd_ask != "":
+		var back := rd_ask == "gone" and has_radio
+		rd_ask = ""
+		if back:
+			get_tree().create_timer(1.5).timeout.connect(crew_say.bind(_ask_k, "r_back"))
+	_was_out = out
+
+
+func _ask_out() -> void:
+	if not has_radio or not (my_zone() in [5, 6]):
+		return
+	_ask_k = _rd_pick()
+	rd_ask = "out"
+	_ask_t = _now()
+	crew_say(_ask_k, "r_out")
+	if not main.hud.menu_open():
+		get_tree().create_timer(3.0).timeout.connect(func() -> void:
+			if rd_ask == "out":
+				main.hud.toast_msg("무전기로 대답해 보세요 (%s)" % ("메뉴 → 무전기" if Save.mobile() else "B"), 3.5))
+
+
+## 어디 가냐는 물음에 고른 대답
+func rd_out(i: int) -> void:
+	if rd_ask != "out" or i < 0 or i >= OUT_LINES.size():
+		return
+	Sfx.play("radio_key", -4.0)
+	get_tree().create_timer(0.8).timeout.connect(func() -> void: Sfx.play("radio_roger", -4.0))
+	rd_tx_until = _now() + 1.2
+	_rd_note("", OUT_LINES[i][0])
+	main.hud.toast_msg("[무전] 나: " + str(OUT_LINES[i][0]), 3.0)
+	rd_ask = "gone"
+	get_tree().create_timer(2.2).timeout.connect(crew_say.bind(_ask_k, str(OUT_LINES[i][1])))
+
+
+## 적어서 한 대답
+func _out_words(text: String) -> void:
+	var s: String = Words.read(text)[0]
+	var key := "r_soon"
+	for e in [["r_snack", "간식|먹|사러|편의|슈퍼|배고|음료|마실|포장마차|오뎅|어묵|떡볶이"], ["r_patrol", "순찰|둘러|살펴|확인|보러|점검"],
+			["r_air", "바람|쉬|산책|답답|머리|공기"], ["r_soon", "금방|곧|잠깐|바로|잠시|빨리"]]:
+		if Talk._has(s, e[1]):
+			key = e[0]
+			break
+	rd_ask = "gone"
+	get_tree().create_timer(2.2).timeout.connect(crew_say.bind(_ask_k, key))
 
 
 ## Kept for the radio's own display.
@@ -427,6 +647,7 @@ func _process(dt: float) -> void:
 	if rd_mic and (not tg.mic or not has_radio):
 		_mic_by_us = _mic_by_us and tg.mic
 		set_rd_mic(false)
+	_out_tick()
 	# now and then 상황실 checks in, like a real shift
 	if has_radio and main.mode == "walk" and not get_tree().paused:
 		_chat_t -= 0.5
@@ -467,6 +688,8 @@ func act(a: String) -> void:
 		set_pa_mic(not pa_mic)
 	elif a.begins_with("rd_say:"):
 		rd_say(int(a.substr(7)))
+	elif a.begins_with("rd_out:"):
+		rd_out(int(a.substr(7)))
 	elif a == "rd_mic":
 		set_rd_mic(not rd_mic)
 	elif a == "radio":

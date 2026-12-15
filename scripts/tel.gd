@@ -5,7 +5,10 @@ extends Node3D
 ## up: a friend standing there, or the person on duty, who answers in their own voice. Friends can
 ## talk to each other with the microphone; only the two of them hear it.
 
-const EXT := [["001", "3층 상황실"], ["002", "1층 매장"], ["003", "2층"], ["004", "지하 창고"], ["005", "EPS실"]]
+const EXT := [["001", "3층 상황실"], ["002", "1층 매장"], ["003", "2층"], ["004", "지하 창고"], ["005", "EPS실"],
+	["006", "1층 화장실"], ["007", "2층 화장실"], ["008", "3층 화장실"], ["009", "지하 화장실"]]
+## 1.17.0: 화장실 전화는 지나가던 사람이 받을 수도 있지만, 보통은 아무도 받지 않는다
+const NOANS := "지금은 받는 사람이 없어요. 잠시 후 다시 걸어 주세요."
 ## What you can say without a microphone
 const LINES := ["거기 이상 없나요?", "네, 이상 없어요", "지금 뭐 하고 있어요?", "밖에 날씨 어때요?", "여기로 와 주세요", "수고하세요"]
 const RATE := 22050
@@ -56,6 +59,10 @@ var _call_t := 210.0
 var _lamp_on: StandardMaterial3D
 var _lamp_off: StandardMaterial3D
 var _rng := RandomNumberGenerator.new()
+## 화장실 비상벨: 몇 초 뒤 상황실이 그 층 화장실 전화로 건다
+var _bell_f := -1
+var _bell_t := 0.0
+var _fem_next := false
 
 
 func build() -> void:
@@ -78,6 +85,11 @@ func build() -> void:
 	_phone(2, Floors.O2 + Vector3(2.6, 1.42, -0.37), 90.0)
 	_phone(3, Floors.OB + Vector3(-1.46, 1.42, 2.2), 0.0)
 	_phone(4, Floors.OB + Vector3(4.56, 1.42, -0.45), 180.0)
+	for f in 4:
+		_phone(5 + f, Restroom.xf(f) * Vector3(1.276, 1.42, 0.5), float(Restroom.AT[f][1]) + 90.0)
+	fl.wc.bell_rang.connect(func(i: int) -> void:
+		_bell_f = i / 2
+		_bell_t = 5.0)
 
 
 ## A wall phone: the wall plate, the body with its little display, twelve keys and a ringing lamp,
@@ -221,7 +233,35 @@ func place_name(k: int) -> String:
 
 ## Who is at the other end.
 func who() -> String:
-	return main.together.who(peer) if peer > 0 else place_name(other)
+	if peer > 0:
+		return main.together.who(peer)
+	if other == 0 and st == "talk":
+		return "%s · %s" % [place_name(other), Crew.NAMES[1 if talk.fem else 0]]
+	return place_name(other)
+
+
+## 상황실에서 받는 사람: 둘 다 자리에 있으면 번갈아, 한 사람이 나가 있으면 남은 사람이. 둘 다 없으면 null.
+func _desk() -> Variant:
+	var cr: Crew = main.get("crew")
+	var both: bool = cr == null or cr.at_desk(0) and cr.at_desk(1)
+	if both:
+		_fem_next = not _fem_next
+		return _fem_next
+	if cr.at_desk(0):
+		return false
+	if cr.at_desk(1):
+		return true
+	return null
+
+
+## 와 달라는 부탁: 상황실의 두 사람 중 한 명이 이 전화가 있는 곳으로 걸어온다.
+func come(to := Vector3.INF) -> void:
+	var cr: Crew = main.get("crew")
+	if cr == null:
+		return
+	if to == Vector3.INF:
+		to = place(me) * Vector3(0, -1.42, -0.7) if me >= 0 else (main.player as Node3D).global_position
+	cr.send(to, 1 if talk.fem else 0)
 
 
 ## E at a phone: pick it up. If it rings, that is the answer.
@@ -246,6 +286,7 @@ func use(k: int) -> void:
 			_send({"op": "pick", "to": peer})
 		_connect()
 		if peer == 0:
+			talk.fem = bool(c.get("fem", false))
 			talk.begin(str(c.get("menu", "main")), c.get("ask", []))
 			answer(str(c.get("clip", "tel_call_0")), str(c.get("words", Talk.CALLS[0][3])))
 			_reply[0] = 0.5
@@ -263,7 +304,7 @@ func use(k: int) -> void:
 
 
 func key(c: String) -> void:
-	if not (st in ["idle", "dial", "ended", "busy", "none"]) or digits.length() >= 3 and st == "dial":
+	if not (st in ["idle", "dial", "ended", "busy", "none", "noans"]) or digits.length() >= 3 and st == "dial":
 		return
 	if st != "dial":
 		digits = ""
@@ -286,7 +327,7 @@ func erase() -> void:
 
 ## From the number card: the three keys go down one after another.
 func dial_ext(e: int) -> void:
-	if not (st in ["idle", "dial", "ended", "busy", "none"]) or _go > 0.0:
+	if not (st in ["idle", "dial", "ended", "busy", "none", "noans"]) or _go > 0.0:
 		return
 	if st == "dial":
 		digits = ""
@@ -317,7 +358,7 @@ func _call() -> void:
 		_send({"op": "ring", "a": me, "b": e})
 		_pick_at = WAIT_FRIEND
 	else:
-		_pick_at = _rng.randf_range(3.3, 6.2)
+		_pick_at = _rng.randf_range(3.3, 6.2) if e < 5 else 9.0
 
 
 func _connect() -> void:
@@ -433,6 +474,9 @@ func _set_mic(on: bool) -> void:
 
 func _speak(clip: String) -> void:
 	_say.stop()
+	# 상황실의 여자 목소리 (운영진 토끼)
+	if talk.fem and other == 0 and clip.begins_with("tel_") and Comms.clip("f_" + clip) != null:
+		clip = "f_" + clip
 	_say.stream = Comms.clip(clip)
 	_say.volume_db = Comms.sfx_db()
 	if _say.stream != null and not Comms.tts_off:
@@ -485,6 +529,9 @@ func incoming(k: int, from: int, id: int, more := {}) -> void:
 
 ## The phone of the place you are in, -1 in the street and the shops there.
 func near() -> int:
+	var wf := Restroom.floor_at((main.player as Node3D).global_position)
+	if wf >= 0:
+		return 5 + wf
 	var z: int = main.comms.my_zone()
 	if z == 4:
 		# EPS실 is at the end of the storage room
@@ -500,6 +547,8 @@ func _process(dt: float) -> void:
 		var lit := fmod(float(_ringing[k]), 3.0) < 1.05 and fmod(float(_ringing[k]), 0.3) < 0.17
 		(_phones[k].lamp as MeshInstance3D).material_override = _lamp_on if lit else _lamp_off
 		if incs.has(k) and float(_ringing[k]) > RING_FOR:
+			if str(incs[k].get("menu", "")) == "bell" and main.get("crew") != null:
+				main.crew.send(Restroom.xf(k - 5) * Vector3(0.7, 0, 0.0), 1 if bool(incs[k].get("fem", false)) else 0)
 			incs.erase(k)
 			_ring(k, false)
 	if st == "off":
@@ -522,10 +571,19 @@ func _process(dt: float) -> void:
 	if st == "out" and _t >= _pick_at:
 		if _net():
 			_send({"op": "stop"})
-		_connect()
-		var h := talk.hi(other)
-		answer(h[0], h[1])
-		_reply[0] = 0.25
+		var fem: Variant = _desk() if other == 0 else false
+		if other >= 5 or fem == null:
+			# nobody there to pick it up
+			_ring(other, false)
+			_hum("")
+			st = "noans"
+			_speak("tel_noans")
+		else:
+			talk.fem = bool(fem)
+			_connect()
+			var h := talk.hi(other)
+			answer(h[0], h[1])
+			_reply[0] = 0.25
 	if _job.is_valid():
 		_job_t -= dt
 		if _job_t <= 0.0:
@@ -569,7 +627,17 @@ func _fire_call() -> void:
 	if k < 0 or not incs.is_empty():
 		return
 	var w: int = {0: 2, 1: 0, 2: 1, 3: 3, 4: 4}[k]
-	incoming(k, 1 if k == 0 else 0, 0, {"clip": "tel_al_%d" % w, "words": Talk.ALARM[w], "menu": "fire"})
+	var v := talk.vary("tel_al_%d" % w, [Talk.ALARM[w]] + Talk.AL2[w])
+	incoming(k, 1 if k == 0 else 0, 0, {"clip": v[0], "words": v[1], "menu": "fire"})
+
+
+## 화장실 비상벨: 상황실이 그 층 화장실 전화로 묻는다. 아무도 안 받으면 한 사람이 가 본다.
+func _bell_call() -> void:
+	var k := 5 + _bell_f
+	var fem: Variant = _desk()
+	var f := bool(fem) if fem != null else false
+	var v := talk.vary("bell_ask", Talk.BELL.ask)
+	incoming(k, 0, 0, {"clip": "%s_%s" % [v[0], "f" if f else "m"], "words": v[1], "menu": "bell", "fem": f})
 
 
 ## 차단기가 내려가 있으면 12초쯤 뒤에 전기가 꺼졌다고 전화가 온다 (그래도 그대로면 한 번 더).
@@ -601,6 +669,13 @@ func _duty(dt: float) -> void:
 		return
 	if main.together.in_room() and main.together.head_count() > 1:
 		return
+	if _bell_f >= 0:
+		_bell_t -= dt
+		if _bell_t <= 0.0:
+			if incs.is_empty() and fl.wc.any_bell() >= 0:
+				_bell_call()
+			_bell_f = -1
+		return
 	if _fire_to >= 0 and fl.eps.alarm_btn:
 		_fire_t -= dt
 		if _fire_t <= 0.0:
@@ -623,7 +698,8 @@ func _duty(dt: float) -> void:
 	var i := talk.next_call(k)
 	if i >= 0:
 		var c: Array = Talk.CALLS[i]
-		incoming(k, int(c[1]), 0, {"clip": c[2], "words": c[3], "ask": c[4]})
+		var fem: Variant = _desk() if int(c[1]) == 0 else false
+		incoming(k, int(c[1]), 0, {"clip": c[2], "words": c[3], "ask": c[4], "fem": bool(fem) if fem != null else false})
 
 
 # --- 같이 놀기 ------------------------------------------------------------------------------------

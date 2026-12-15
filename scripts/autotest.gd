@@ -123,6 +123,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1161()
 	if args.has("v1162"):
 		await v1162()
+	if args.has("v117"):
+		await v117()
 	if args.has("v1151"):
 		await v1151(str(args.get("only", "")))
 	if args.has("v115s"):
@@ -145,6 +147,12 @@ func run(m: Node3D, args: Dictionary) -> void:
 		_probe(main.floors, AABB(Vector3(6.6, 0.0, 4.6), Vector3(0.6, 0.12, 0.25)), true)
 	if args.has("su"):
 		await su_shots()
+	if args.has("before"):
+		await before()
+	if args.has("plan"):
+		plan()
+	if args.has("wc"):
+		await wc_shots()
 	if args.has("ovl"):
 		ovl_report(Vector3(4.7, -0.1, 0.2), Vector3(9.3, 3.3, 6.6))
 	if args.has("ovl3"):
@@ -2832,6 +2840,80 @@ func ovl_report(lo: Vector3, hi: Vector3) -> int:
 	return hits
 
 
+func before() -> void:
+	main._start_walk()
+	await _wait(1.0)
+	for c in [[Vector3(1.5, 1.6, 1.6), Vector3(-4.5, 1.3, 0.6), "1f_west"], [Vector3(-1.5, 1.7, 2.6), Vector3(-4.5, 1.3, 0.3), "1f_west2"], [Vector3(41.6, 1.6, 0.6), Vector3(37.3, 1.2, -1.2), "2f_west"], [Vector3(39.0, 1.6, -3.4), Vector3(37.4, 1.4, -6.4), "2f_play_west"],
+			[Vector3(80.0, 1.7, 0.6), Vector3(81.6, 1.4, 3.5), "3f_front"], [Vector3(80.0, 1.7, 0.6), Vector3(77.0, 1.4, 3.5), "3f_front2"], [Vector3(80.0, 1.7, 1.0), Vector3(76.0, 1.4, 0.0), "3f_west"], [Vector3(81.5, 1.7, 1.2), Vector3(84.0, 1.4, 0.6), "3f_east"],
+			[Vector3(-39.8, 1.6, 0.9), Vector3(-38.4, 1.3, -2.2), "b1_north"], [Vector3(-40.5, 1.6, -0.6), Vector3(-42.0, 1.6, 2.2), "b1_south"], [Vector3(-35.6, 1.6, -0.2), Vector3(-34.9, 1.9, 1.3), "eps_wall"], [Vector3(-1.5, 1.6, -1.3), Vector3(-2.3, 0.2, -3.2), "corr_down"], [Vector3(-0.42, 1.6, -1.4), Vector3(-0.42, 1.3, -3.2), "corr_up"], [Vector3(2.0, 1.7, 2.8), Vector3(4.5, 1.5, 0.0), "1f_east"], [Vector3(0.0, 1.7, 0.4), Vector3(-0.5, 1.5, 4.5), "1f_front"], [Vector3(0.0, 1.7, 2.6), Vector3(-0.5, 1.7, -1.1), "1f_back"]]:
+		await _cam_shot(c[0], c[1], c[2], 74.0)
+
+
+## 1.17.0 (--wc): the restrooms, the two flights of stairs, the fans on the walls.
+func wc_shots() -> void:
+	main._start_walk()
+	await _wait(1.0)
+	var fl: Floors = main.floors
+	for id in ["staff", "up", "down"]:
+		fl.open_door(id, true)
+	fl.eps_open(true)
+	var L := func(f: int, v: Vector3) -> Vector3: return Restroom.xf(f) * v
+	var o2 := Floors.O2
+	var o3 := ControlRoom.O3
+	var ob := Floors.OB
+	var shots := [[Vector3(-2.6, 1.6, 1.2), Vector3(-4.6, 1.3, -0.6), "1f_door"], [L.call(0, Vector3(0.25, 1.55, 0.0)), L.call(0, Vector3(1.3, 1.45, 0.0)), "1f_foyer"],
+		[L.call(0, Vector3(1.6, 1.6, 0.9)), L.call(0, Vector3(5.0, 1.1, 1.6)), "men"], [L.call(0, Vector3(4.7, 1.6, 1.0)), L.call(0, Vector3(1.8, 0.9, 2.7)), "men_back"],
+		[L.call(0, Vector3(1.6, 1.6, -1.0)), L.call(0, Vector3(5.0, 1.1, -1.4)), "women"], [L.call(0, Vector3(4.7, 1.6, -1.3)), L.call(0, Vector3(1.6, 0.9, -2.4)), "women_back"],
+		[L.call(0, Vector3(3.2, 1.45, -1.9)), L.call(0, Vector3(3.2, 0.55, -3.05)), "stall"], [L.call(0, Vector3(3.25, 1.55, -1.5)), L.call(0, Vector3(3.25, 1.05, 0.0)), "vanity"],
+		[L.call(2, Vector3(3.2, 1.3, 1.9)), L.call(2, Vector3(3.2, 2.5, 1.28)), "3f_vent"],
+		[o2 + Vector3(1.2, 1.6, 0.8), o2 + Vector3(-2.65, 1.3, -1.4), "2f_door"], [o3 + Vector3(-1.0, 1.7, 0.6), o3 + Vector3(-4.05, 1.3, 2.7), "3f_door"],
+		[o3 + Vector3(1.6, 1.5, -0.4), o3 + Vector3(3.95, 1.2, -0.45), "3f_water"], [ob + Vector3(1.4, 1.6, 1.4), ob + Vector3(1.4, 1.2, -2.3), "b1_door"],
+		[L.call(3, Vector3(0.25, 1.55, 0.0)), L.call(3, Vector3(1.3, 1.45, 0.0)), "b1_foyer"],
+		[Vector3(-1.5, 1.6, -1.35), Vector3(-2.3, 0.2, -3.2), "corr_down"], [Vector3(-2.3, 0.0, -2.2), Vector3(-2.3, -1.5, -3.6), "corr_down2"], [Vector3(-0.42, 1.6, -1.3), Vector3(-0.42, 1.4, -3.2), "corr_up"],
+		[o2 + Vector3(2.2, 1.6, 0.4), o2 + Vector3(2.2, 0.4, -2.2), "f2_down"],
+		[Vector3(2.6, 1.6, 1.9), Vector3(4.85, 2.3, 2.95), "fan_1f"], [o2 + Vector3(-0.6, 1.6, 0.6), o2 + Vector3(-1.62, 2.2, 2.4), "fan_2f"], [o2 + Vector3(0.6, 1.6, -4.6), o2 + Vector3(1.4, 2.2, -2.5), "fan_play"],
+		[ob + Vector3(-1.0, 1.6, 0.4), ob + Vector3(-2.3, 2.1, 2.2), "fan_b1"], [ob + Vector3(3.7, 1.6, 0.4), ob + Vector3(5.1, 2.1, 1.25), "fan_eps"]]
+	for c in shots:
+		await _cam_shot(c[0], c[1], c[2], 74.0)
+	var wc := fl.wc
+	print("WC fans ", [wc.fan(0), wc.fan(1)], " screen ", wc.who_in(0), " / ", wc.title(5))
+
+
+## What stands where, seen from above (--plan): one letter per 0.2 m, from knee to head height.
+func plan() -> void:
+	for rg in [["1F", Vector2(-9.0, -10.0), Vector2(9.0, 5.0)], ["2F", Vector2(33.0, -12.0), Vector2(47.0, 4.0)], ["B1", Vector2(-50.0, -7.0), Vector2(-31.0, 6.0)], ["3F", Vector2(73.0, -7.0), Vector2(87.0, 8.0)]]:
+		var lo: Vector2 = rg[1]
+		var hi: Vector2 = rg[2]
+		var nx := int((hi.x - lo.x) / 0.2)
+		var nz := int((hi.y - lo.y) / 0.2)
+		var g := PackedInt32Array()
+		g.resize(nx * nz)
+		_plan_of(main, AABB(Vector3(lo.x, 0.25, lo.y), Vector3(hi.x - lo.x, 2.15, hi.y - lo.y)), g, nx, nz)
+		print("PLAN ", rg[0], " x from ", lo.x)
+		for j in nz:
+			var s := ""
+			for i in nx:
+				var v := g[j * nx + i]
+				s += "." if v == 0 else ("+" if v < 4 else "#")
+			print("PLAN %6.1f %s" % [lo.y + j * 0.2, s])
+
+
+func _plan_of(nd: Node, box: AABB, g: PackedInt32Array, nx: int, nz: int) -> void:
+	if nd is MeshInstance3D and (nd as MeshInstance3D).mesh != null:
+		var mi := nd as MeshInstance3D
+		if (mi.global_transform * mi.get_aabb()).intersects(box):
+			var f := mi.mesh.get_faces()
+			for k in range(0, f.size() - 2, 3):
+				var a := AABB(mi.global_transform * f[k], Vector3.ZERO).expand(mi.global_transform * f[k + 1]).expand(mi.global_transform * f[k + 2])
+				if a.end.y < box.position.y or a.position.y > box.end.y or a.size.y > 9.0:
+					continue
+				for i in range(maxi(0, floori((a.position.x - box.position.x) / 0.2)), mini(nx, floori((a.end.x - box.position.x) / 0.2) + 1)):
+					for j in range(maxi(0, floori((a.position.z - box.position.z) / 0.2)), mini(nz, floori((a.end.z - box.position.z) / 0.2) + 1)):
+						g[j * nx + i] += 1
+	for c in nd.get_children():
+		_plan_of(c, box, g, nx, nz)
+
+
 func _encl(a: AABB, c: AABB) -> bool:
 	return a.grow(0.002).encloses(c)
 
@@ -3269,7 +3351,7 @@ func v115(only: String) -> void:
 				miss += 0 if Comms.clip("tel_wx_%s_%d" % [k, e]) != null else 1
 		for k in 6:
 			miss += 0 if Comms.clip("pa_%d" % k) != null else 1
-			miss += 0 if Comms.clip("rr_%d" % k) != null else 1
+			miss += 0 if Comms.clip("rr_%d_m" % k) != null and Comms.clip("rr_%d_c_f" % k) != null else 1
 		for k in ControlRoom.LOG_LINES.size():
 			miss += 0 if Comms.clip("log_%d" % k) != null else 1
 		_check(miss == 0, "목소리 파일 빠짐 %d개" % miss)
@@ -3627,6 +3709,133 @@ func v1151t(only := "") -> void:
 		tel._call_t = 0.2
 		await _wait(0.8)
 		_check(not tel.incs.is_empty(), "상황실로 전화가 걸려 옴")
+
+
+## 1.17.0 (--v117): 영어 · 영타로 적은 말, 새 대화, 무전에 적기와 두 목소리, 밖에 나가면 묻는 무전, 글로 하는 방송,
+## 걸어서 오는 운영진, 새 녹음 파일.
+func v117() -> void:
+	main._start_walk()
+	await _wait(1.0)
+	var tel: Tel = main.tel
+	var cm: Comms = main.comms
+	var cr: Crew = main.crew
+	tel._call_t = 9999.0
+	cm._chat_t = 9999.0
+	Comms.tts_off = true
+	# 자판
+	for w in [["dkssudgktpdy", "안녕하세요"], ["dpdjzjs zuwnj", "에어컨 켜줘"], ["rhakdnj", "고마워"], ["Rkatk", "감사"], ["dhkTdj", "왔어"]]:
+		_check(Words.from_keys(w[0]) == w[1], "영타 %s → %s" % [w[0], Words.from_keys(w[0])])
+	_check(str(Words.read("hello there")[1]) == "en" and str(Words.read("dkssud")[1]) == "keys", "영어와 영타를 가려 읽음")
+	# 1층 전화로 상황실과 통화하면서 적기
+	var q := tel.place(1)
+	var at := q * Vector3(0, 0, -0.75)
+	main.player.global_position = Vector3(at.x, 0, at.z)
+	await _wait(0.4)
+	tel.use(1)
+	await _wait(0.3)
+	tel.dial_ext(0)
+	for i in 100:
+		await _wait(0.1)
+		if tel.st == "talk" and not tel._wait():
+			break
+	_check(tel.st == "talk", "상황실과 통화")
+	var tk: Talk = tel.talk
+	var say := func(words: String, want: String) -> void:
+		tk.begin()
+		tel._reply = []
+		tel.type_in(words)
+		var got := str(tel._reply[1]) if not tel._reply.is_empty() else "-"
+		_check(got.begins_with(want), "“%s” → %s" % [words, got])
+	for w in [["hello", "tel_c_hello"], ["thanks a lot!", "tel_c_thx"], ["how is the weather outside?", "tel_wx_"], ["turn off the air conditioner", "tel_rq_off"],
+			["it's too hot on the first floor", "tel_rq_"], ["dkssudgktpdy", "tel_c_hello"], ["rhakdnjdy", "tel_c_thx"], ["purple monkey dishwasher", "tel_c_huh"],
+			["이름이 뭐예요?", "tel_c_name"], ["퇴근 언제 해요?", "tel_c_off"], ["오늘 소풍 다녀왔어요", "tel_c_aha"], ["비행기 타 본 적 있나요?", "tel_c_q"],
+			["2층 화장실에 휴지가 없어요", "bell_paper_"], ["what's your name", "tel_c_name"], ["sorry", "tel_c_sorry"], ["good night", "tel_c_night"]]:
+		say.call(w[0], w[1])
+	main.hud.pads._press("close")
+	await _wait(0.5)
+	# 무전기: 적은 말, 두 목소리
+	cm.has_radio = true
+	Comms.tts_off = true
+	main.player.global_position = Vector3(1.0, 0, 2.0)
+	await _wait(0.6)
+	cm.rd_log.clear()
+	cm.rd_say(0)
+	await _wait(3.2)
+	cm.rd_say(1)
+	await _wait(3.2)
+	var names: Array = []
+	for e in cm.rd_log:
+		if str(e[0]) != "":
+			names.append(str(e[1]).get_slice(":", 0))
+	_check(names.size() == 2 and names[0] != names[1], "무전 대답을 두 사람이 번갈아: %s" % str(names))
+	cm.rd_type("1층 에어컨 꺼 줘")
+	await _wait(3.0)
+	_check(str(cm.rd_log[-1][1]).begins_with("운영진") or str(cm.rd_log[-1][0]) == "상황실", "적은 무전에 상황실이 대답: %s" % str(cm.rd_log[-1]))
+	main._pause("radio")
+	await _wait(0.6)
+	var gr: Gear = main.hud.gear
+	_check(gr._edit != null and gr._edit.visible, "무전 카드에 쓰는 칸")
+	await _shot("radio_card")
+	main.hud.act.emit("resume")
+	await _wait(0.4)
+	# 밖으로 나가면 묻는다
+	cm._out_t = -999.0
+	main.player.global_position = Vector3(1.9, 0, 6.0)
+	await _wait(4.0)
+	_check(cm.rd_ask == "out", "밖으로 나가니 상황실이 어디 가냐고 물음")
+	main._pause("radio")
+	await _wait(0.5)
+	await _shot("radio_out")
+	main.hud.act.emit("resume")
+	cm.rd_type("간식 사러 가요")
+	await _wait(3.0)
+	_check(cm.rd_ask == "gone" and "맛있는" in str(cm.rd_log[-1][1]) or "부탁" in str(cm.rd_log[-1][1]), "간식 사러 간다니: %s" % str(cm.rd_log[-1][1]))
+	main.player.global_position = Vector3(1.0, 0, 2.0)
+	await _wait(3.0)
+	_check(cm.rd_ask == "" and ("다녀오" in str(cm.rd_log[-1][1]) or "어서 오" in str(cm.rd_log[-1][1])), "들어오니 반김: %s" % str(cm.rd_log[-1][1]))
+	# 글로 하는 방송
+	main.player.global_position = ControlRoom.P(Vector3(0.8, 0, 2.6))
+	await _wait(0.6)
+	_check(cm.pa_type("잠시 후 청소가 있어요"), "상황실에서 글로 방송")
+	_check(int(cm.pa_now.get("i", 0)) == -1 and str(cm.pa_now.stage) == "chime", "글 방송도 띵동댕동부터")
+	main._pause("pa")
+	await _wait(Comms.CHIME_LEN + 0.6)
+	_check(str(cm.pa_now.get("stage", "")) == "talk" and cm.pa_text() == "잠시 후 청소가 있어요", "글 방송: %s" % cm.pa_text())
+	await _shot("pa_typed")
+	main.hud.act.emit("resume")
+	cm.pa_stop()
+	# 운영진: 자리에서 일하다가, 부르면 걸어서 온다
+	_check(cr.at_desk(0) and cr.at_desk(1), "운영진 두 명이 자리에 있음")
+	await _cam_shot(ControlRoom.P(Vector3(0.0, 1.6, 1.6)), ControlRoom.P(Vector3(0.0, 0.9, -0.6)), "crew_desk", 70.0)
+	await _cam_shot(ControlRoom.P(Vector3(-0.35, 1.25, 0.75)), ControlRoom.P(Vector3(-1.55, 0.85, 0.2)), "crew_seat", 64.0)
+	var me := Vector3(1.0, 0, 2.0)
+	main.player.global_position = me
+	await _wait(0.5)
+	cr.fast = 5.0
+	var who := cr.send(me, 1)
+	var saw := {}
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 60000 and str(cr.c[who].st) != "stay":
+		await _wait(0.2)
+		saw[cr.region_of((cr.c[who].n as Node3D).position)] = true
+	var pos: Vector3 = (cr.c[who].n as Node3D).position
+	_check(str(cr.c[who].st) == "stay" and pos.distance_to(me) < 1.6 and pos.distance_to(me) > 0.4 and saw.has("f2"), "운영진이 계단으로 걸어 1층까지 옴 (%.1fm, 지나간 층 %s, %.0f초)" % [pos.distance_to(me), str(saw.keys()), (Time.get_ticks_msec() - t0) / 1000.0])
+	_check(not cr.at_desk(who) and cr.at_desk(1 - who), "한 명은 자리에 남음")
+	await _cam_shot(me + Vector3(0.0, 1.5, 0.0), pos + Vector3(0, 0.6, 0), "crew_here", 64.0)
+	main.focus = "crew:%d" % who
+	main._use(main.focus)
+	await _wait(1.0)
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 60000 and not cr.at_desk(who):
+		await _wait(0.3)
+	_check(cr.at_desk(who), "이제 괜찮다고 하니 걸어서 자리로 돌아감")
+	# 새 녹음
+	var miss: Array = []
+	for nm in ["rr_0_b_f", "rr_3_c_m", "cr_here_m", "cr_work_d_f", "f_tel_hi_0", "tel_wc_ack_0", "tel_wc_no_1", "r_out_c_f", "bell_paper_f", "tel_c_name_0", "tel_c_q_b_4",
+			"tel_noans", "tel_in_19", "tel_al_0_b", "tel_fire_0_c"]:
+		if Comms.clip(nm) == null:
+			miss.append(nm)
+	_check(miss.is_empty(), "새 녹음 파일 %s" % ("모두 있음" if miss.is_empty() else "없음: " + str(miss)))
 
 
 ## 1.16.2 (--v1162): writing 한글 in a call. The field is left alone while nothing about it changes, and it takes one

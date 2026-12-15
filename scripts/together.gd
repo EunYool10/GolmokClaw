@@ -41,6 +41,7 @@ var chat_ok := true  # 서버가 글자 채팅을 켜 두었는지
 var voice_ok := true  # 서버가 음성 채팅을 켜 두었는지
 var eat_ok := false  # 서버가 같이 먹기(1.4.0)를 아는지
 var tel_ok := false  # 서버가 내선 전화(1.6.0)를 아는지
+var tx_ok := false  # 서버가 무전 · 방송에 직접 쓴 글(1.7.0)을 넘겨 주는지
 var blocked := {}  # 차단한 사람 id -> true (이 방에 있는 동안). 운영자는 차단할 수 없다.
 var _log: VBoxContainer
 var _lines: Array = []  # [Label, 남은 시간]
@@ -251,6 +252,7 @@ func _cleanup() -> void:
 		main.floors.pick_weather(str(Save.data.get("wx_pick", "")) if not main.testing else main.floors.wx_pick)
 		main.tel.room_off()
 	tel_ok = false
+	tx_ok = false
 	state = "off"
 	code = ""
 	my_id = 0
@@ -599,6 +601,7 @@ func _msg(d: Dictionary) -> void:
 			voice_ok = d.get("vo", false) == true
 			eat_ok = d.get("ea", false) == true
 			tel_ok = d.get("tl", false) == true
+			tx_ok = d.get("tx", false) == true
 			peers[my_id] = {"n": str(Save.data.nick), "a": look(), "adm": my_adm, "tf": 0, "tc": 0, "pass": false, "col": int(d.get("col", 0))}
 			for p in d.ps:
 				if p is Dictionary:
@@ -710,14 +713,14 @@ func _msg(d: Dictionary) -> void:
 		"eat":
 			_got_eat(int(d.get("id", 0)), str(d.get("f", "")), d.get("tr", false) == true)
 		"pa":
-			main.comms.pa_hear(int(d.get("z", 0)), int(d.get("i", 0)), int(d.get("id", 0)))
+			main.comms.pa_hear(int(d.get("z", 0)), int(d.get("i", 0)), int(d.get("id", 0)), str(d.get("s", "")))
 		"tel":
 			main.tel.hear(d)
 		"wx":
 			main.floors.pick_weather(str(d.get("k", "")))
 			hud.toast_msg("%s님이 날씨를 바꿨어요: %s" % [who(int(d.get("id", 0))), Wx.title(main.floors.weather)], 3.5)
 		"rd":
-			main.comms.rd_hear(int(d.get("id", 0)), int(d.get("i", 0)), int(d.get("z", 0)))
+			main.comms.rd_hear(int(d.get("id", 0)), int(d.get("i", 0)), int(d.get("z", 0)), str(d.get("s", "")))
 
 
 # --- 기계 차례 ----------------------------------------------------------------------
@@ -933,7 +936,7 @@ func _move_avatars(dt: float) -> void:
 		a.position = a.position.lerp(a.get_meta("to"), w)
 		a.rotation.y = lerp_angle(a.rotation.y, float(a.get_meta("yaw")), w)
 		# inside 골목 슈퍼 only its own lamps light them (see Floors.SU_LIT)
-		var su: bool = main.floors.area_of(a.position) == "super"
+		var su: bool = main.floors.area_of(a.position) in ["super", "wc"]
 		if su != bool(a.get_meta("su", false)):
 			a.set_meta("su", su)
 			_relayer(a, su)

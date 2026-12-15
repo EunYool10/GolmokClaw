@@ -49,6 +49,35 @@ const OUT := ["상황실입니다. 건물 전기가 꺼져 있어요. 차단기�
 	"지하 창고예요. 전기가 꺼져서 아무것도 안 보여요. 차단기를 올려 주시겠어요?", "EPS실입니다. 그쪽 전기가 꺼져 있네요. 차단기를 올려 드릴까요?"]
 ## 어느 차단기가 내려가면 누가 거는지
 const OUT_FROM := [0, 1, 1, 1, 2, 2, 0, 0, 3, 3, 0]
+## 1.17.0: 같은 일에 하는 다른 말들 (녹음은 원래 것 다음에 _b, _c, _d). 화재 경보가 울리는 동안 하는 말도 따로 있다.
+const FIRE_V := ["경보 소리 들리시죠? 저도 지금 확인하고 있어요.", "네, 여기도 경보가 울려요. 일단 밖으로 나가세요!", "사이렌이 계속 울려요. 불이 난 곳이 보이나요?"]
+const FDO := [["카메라로 불이 난 곳을 찾고 있어요.", "119에 전화할 준비를 하고 있어요."], ["손님들을 밖으로 안내하고 있어요.", "출입문을 활짝 열어 두었어요."],
+	["이 층 사람들을 계단으로 내려보내고 있어요.", "놀이방에 남은 사람이 없는지 보고 있어요."], ["소화기를 챙기고 있어요.", "상자를 치워서 나가는 길을 만들고 있어요."],
+	["소방 밸브를 확인하고 있어요.", "전기를 내려야 하는지 살피고 있어요."]]
+const FCOME := ["네, 소화기를 들고 바로 갈게요!", "지금 가고 있어요. 먼저 대피하세요!"]
+const FBYE := ["네, 조심하세요. 밖에서 만나요!", "네, 어서 나가세요!"]
+const FACK := ["경보가 울리는데 정말 괜찮아요? 한 번만 더 확인해 주세요.", "알겠어요. 그래도 경보가 꺼질 때까지는 조심하세요."]
+const AF2 := {"oops": ["휴, 놀랐어요. 경보는 제가 끌게요.", "괜찮아요, 그럴 수 있어요. 지금 끌게요."], "real": ["알겠어요! 119에 신고했어요. 계단으로 대피하세요!", "불길이 크면 바로 나가세요. 119에 신고할게요!"],
+	"drill": ["훈련이었군요. 기록해 둘게요.", "네, 다 같이 침착하게 움직여 볼게요."], "look": ["네, 저도 같이 보고 있을게요.", "알겠어요. 위험하면 바로 나오세요."]}
+const AL2 := [["상황실이에요. 1층에서 화재 신호가 들어왔어요. 괜찮으세요?", "1층 경보가 떴어요. 불이 난 건가요?"], ["상황실이에요. 2층에서 화재 신호가 들어왔어요. 괜찮으세요?", "2층 경보가 떴어요. 불이 난 건가요?"],
+	["1층이에요. 경보가 울려서 손님들이 놀랐어요. 무슨 일이에요?", "1층입니다. 위에서 경보가 울려요. 상황실은 괜찮아요?"], ["상황실이에요. 지하 창고에서 화재 신호가 들어왔어요. 괜찮으세요?", "지하 창고 경보가 떴어요. 불이 난 건가요?"],
+	["상황실이에요. EPS실에서 화재 신호가 들어왔어요. 괜찮으세요?", "EPS실 경보가 떴어요. 불이 난 건가요?"]]
+## 1.17.0: 더 많은 이야기 (tel_c_<이름>_<곳>)
+const CHAT2 := {"name": "저는 여기서 일하는 사람이에요. 편하게 불러 주세요.", "sorry": "괜찮아요. 신경 쓰지 마세요.", "praise": "칭찬 고마워요. 더 열심히 할게요.",
+	"congrats": "정말 축하할 일이네요. 좋은 하루 되세요.", "night": "네, 푹 쉬세요. 좋은 꿈 꾸세요.", "morning": "좋은 아침이에요. 오늘도 힘내요.",
+	"sad": "많이 속상하셨겠어요. 맛있는 거 드시고 힘내세요.", "angry": "화 푸세요. 잠깐 바람이라도 쐬고 오세요.", "busy": "조금 바쁘지만 이야기할 시간은 있어요.",
+	"off": "교대 시간까지 조금 남았어요. 끝나면 바로 쉬려고요.", "guest": "지금은 손님이 많지 않아서 한가해요.", "wc": "화장실은 층마다 있어요. 입구 화면에서 빈자리를 볼 수 있어요.",
+	"open": "가게는 하루 종일 열려 있어요. 언제든 오세요.", "price": "필요한 코인은 기계 앞에 적혀 있어요.", "fav": "저는 고양이 인형이 제일 좋아요. 어떤 걸 좋아하세요?",
+	"why": "글쎄요, 저도 이유가 궁금하네요.", "really": "네, 정말이에요.", "ext": "상황실은 001, 1층은 002, 2층은 003번이에요.", "limited": "한정 인형은 2층에서 볼 수 있어요. 때마다 바뀌어요.",
+	"key": "문이 잠겨 있으면 도감을 더 채워 보세요. 열쇠를 받을 수 있어요.", "hobby": "쉬는 날에는 영화 보는 걸 좋아해요.", "music": "저는 조용한 노래를 좋아해요. 틀어 놓으면 일이 잘돼요.",
+	"wait": "네, 천천히 하세요. 기다리고 있을게요.", "eng": "네, 영어로 말씀하셔도 괜찮아요.", "huh_c": "죄송해요, 소리가 끊겨서 잘 못 들었어요.", "aha": "아, 그렇군요. 더 말씀해 주세요.",
+	"aha_b": "네, 듣고 있어요. 계속 말씀하세요.", "q": "음, 그건 저도 잘 모르겠네요. 알아보고 알려 드릴게요.", "q_b": "좋은 질문인데요, 저도 확인해 봐야겠어요."}
+## 화장실 비상벨에 상황실이 건 전화
+const BELL := {"ask": ["상황실입니다. 화장실 비상벨이 눌렸어요. 괜찮으세요?", "상황실이에요. 화장실에서 비상벨이 울렸어요. 무슨 일 있으세요?"], "ok": ["다행이에요. 비상벨은 제가 끌게요."],
+	"help": ["지금 바로 갈게요. 그대로 계세요."], "paper": ["네, 휴지와 비누를 채워 둘게요."]}
+## 화장실 전화로 걸려 온 부탁의 끝인사 (tel_wc_ack_0 남자, _1 여자)
+const WC_ACK := "고마워요. 그럼 부탁드릴게요."
+const WC_NO := "알겠어요. 나중에 꼭 부탁드려요."
 ## 걸려 오는 전화: [받는 곳들, 거는 곳, 녹음, 말, 부탁]
 const CALLS := [
 	[[1, 2, 3, 4], 0, "tel_call_0", "상황실입니다. 그쪽은 이상 없나요?", []],
@@ -70,9 +99,15 @@ const CALLS := [
 	[[4], 2, "tel_in_14", "2층입니다. 에어컨이 안 켜져요. 차단기를 확인하고 켜 주시겠어요?", ["on", 1]],
 	[[0, 4], 3, "tel_in_15", "지하 창고입니다. 환풍기가 안 도는 것 같아요. 켜 주시겠어요?", ["vent", 3, 1]],
 	[[0, 4], 3, "tel_in_16", "지하 창고입니다. 소화전 앞을 치워 뒀어요. 나중에 한 번 봐 주세요.", []],
+	[[0], 6, "tel_in_17", "2층 화장실인데요, 휴지가 떨어졌어요. 채워 주시겠어요?", ["wc", 1, "paper", 0]],
+	[[0], 5, "tel_in_18", "1층 화장실이에요. 물비누가 안 나와요. 채워 주시겠어요?", ["wc", 0, "soap", 1]],
+	[[0], 8, "tel_in_19", "지하 화장실인데요, 냄새가 조금 나요. 환풍기를 세게 돌려 주시겠어요?", ["wc", 3, "fan", 0]],
 ]
 
-var t: Tel
+## Tel, or the radio's stand-in for it (RadioTalk): other, me, fl, log, out_calls, answer()
+var t
+## 1.17.0: 상황실에서 받는 사람이 여자 쪽(운영진 토끼)이면 f_ 녹음
+var fem := false
 ## main · rq (부탁) · ac (zone) · vent · fire · out
 var menu := "main"
 var zone := 0
@@ -82,7 +117,7 @@ var _recent: Array = []
 var _rng := RandomNumberGenerator.new()
 
 
-func _init(tel: Tel) -> void:
+func _init(tel) -> void:
 	t = tel
 	_rng.randomize()
 
@@ -100,9 +135,22 @@ func can() -> bool:
 	return t.other == 0 or t.other == 4
 
 
+## 지금 거는 곳이 어디에 있는지 (Hvac 구역): 0 1층, 1 2층, 2 3층, 3 지하
+func _here() -> int:
+	return [2, 0, 1, 3, 3, 0, 1, 2, 3][clampi(int(t.me), 0, 8)]
+
+
+## 화재 경보가 울리는 동안인지
+func _fire_on() -> bool:
+	return t.fl.fire.ringing or t.fl.eps.alarm_btn
+
+
 func begin(m := "main", a: Array = []) -> void:
 	menu = m
 	ask = a
+	if not a.is_empty() and str(a[0]) == "wc":
+		menu = "wc"
+		_wc_voice = int(a[3])
 
 
 # --- 대답 고르기 -------------------------------------------------------------------------------------
@@ -121,7 +169,7 @@ func hi(k: int) -> Array:
 
 
 func _chat(nm: String) -> void:
-	t.answer("tel_c_%s_%d" % [nm, t.other], CHAT[nm])
+	t.answer("tel_c_%s_%d" % [nm, t.other], CHAT[nm] if CHAT.has(nm) else CHAT2[nm])
 
 
 func _rq(nm: String, job := Callable()) -> void:
@@ -135,22 +183,25 @@ func _ack(job := Callable()) -> void:
 
 ## The six old lines.
 func line(i: int) -> void:
-	var k := t.other
+	var k := clampi(int(t.other), 0, 4)
 	var v: Array = []
+	var fire := _fire_on()
 	match i:
 		0:
-			v = ["tel_fire_%d" % k, FIRE] if t.fl.fire.ringing else vary("tel_ok_%d" % k, OK[k])
+			v = vary("tel_fire_%d" % k, [FIRE] + FIRE_V) if fire else vary("tel_ok_%d" % k, OK[k])
 		1:
-			v = vary("tel_ack_%d" % k, ACK)
+			v = vary("tel_fack_%d" % k, FACK) if fire else vary("tel_ack_%d" % k, ACK)
 		2:
-			v = vary("tel_do_%d" % k, DOING[k])
+			v = vary("tel_fdo_%d" % k, FDO[k]) if fire else vary("tel_do_%d" % k, DOING[k])
 		3:
 			var w: String = t.fl.weather if SKY.has(t.fl.weather) else "clear"
 			v = vary("tel_wx_%s_%d" % [w, k], SKY[w]) if k <= 1 else ["tel_blind_%d" % k, BLIND]
 		4:
-			v = vary("tel_come_%d" % k, COME)
+			v = vary("tel_fcome_%d" % k, FCOME) if fire else vary("tel_come_%d" % k, COME)
+			if k == 0 and t.has_method("come"):
+				t.come()
 		5:
-			v = vary("tel_bye_%d" % k, BYE)
+			v = vary("tel_fbye_%d" % k, FBYE) if fire else vary("tel_bye_%d" % k, BYE)
 	t.answer(v[0], v[1], i == 5)
 
 
@@ -191,6 +242,13 @@ func options() -> Array:
 			o.append(["진짜 불이 났어요!", false, _fire.bind("real")])
 			o.append(["대피 훈련이에요", false, _fire.bind("drill")])
 			o.append(["지금 확인하고 있어요", false, _fire.bind("look")])
+		"bell":
+			o.append(["괜찮아요, 잘못 눌렀어요", false, _bell.bind("ok")])
+			o.append(["도와주세요", false, _bell.bind("help")])
+			o.append(["휴지가 없어요", false, _bell.bind("paper")])
+		"wc":
+			o.append([_ask_label(), false, _ask_do])
+			o.append(["지금은 어려워요", false, _refuse])
 		"out":
 			if t.other == 4:
 				o.append(["네, 올려 주세요", false, _out_yes])
@@ -247,8 +305,41 @@ func _back(m: String) -> void:
 
 func _refuse() -> void:
 	ask = []
+	if menu == "wc":
+		t.answer("tel_wc_no_%d" % int(_wc_voice), WC_NO, true)
+		return
 	menu = "main"
 	_chat("no")
+
+
+var _wc_voice := 0
+
+
+## 화장실 비상벨 전화: 괜찮다 · 와 달라 · 휴지가 없다
+func _bell(how: String) -> void:
+	menu = "main"
+	var wc: Restroom = t.fl.wc
+	var f := clampi(int(t.me) - 5, 0, 3)
+	var job := Callable()
+	match how:
+		"ok":
+			job = func() -> String:
+				for g in 2:
+					if int(wc.rooms[f * 2 + g].bell) >= 0:
+						wc.bell_off(f * 2 + g)
+				return "비상벨 끔"
+		"help":
+			if t.has_method("come"):
+				t.come(Restroom.xf(f) * Vector3(0.7, 0, 0.0))
+		"paper":
+			job = func() -> String:
+				wc.refill(f * 2)
+				wc.refill(f * 2 + 1)
+				for g in 2:
+					if int(wc.rooms[f * 2 + g].bell) >= 0:
+						wc.bell_off(f * 2 + g)
+				return "%s 화장실 비품을 채웠어요" % Restroom.FLOORS[f]
+	t.answer("bell_%s_%s" % [how, "f" if fem else "m"], str(BELL[how][0]), false, job)
 
 
 # --- 부탁 --------------------------------------------------------------------------------------------
@@ -368,6 +459,8 @@ func _ask_label() -> String:
 			return "지금 %.1f kWh예요" % _eps().kwh
 		"say":
 			return str(ask[1])
+		"wc":
+			return "네, 세게 돌려 드릴게요" if str(ask[2]) == "fan" else "네, 지금 채워 드릴게요"
 	return "네, 알겠어요"
 
 
@@ -383,6 +476,19 @@ func _ask_do() -> void:
 		"power":
 			if not _eps().down().is_empty():
 				job = _raise
+		"wc":
+			var f := int(a[1])
+			var wc: Restroom = t.fl.wc
+			if str(a[2]) == "fan":
+				wc.set_fan(f * 2, 2)
+				wc.set_fan(f * 2 + 1, 2)
+				t.log.append([2, "%s 화장실 환풍기 강" % Restroom.FLOORS[f]])
+			else:
+				wc.refill(f * 2)
+				wc.refill(f * 2 + 1)
+				t.log.append([2, "%s 화장실 비품을 채웠어요" % Restroom.FLOORS[f]])
+			t.answer("tel_wc_ack_%d" % int(a[3]), WC_ACK, true)
+			return
 	# the thing is done first, then they answer
 	if job.is_valid():
 		t.log.append([2, job.call()])
@@ -394,7 +500,8 @@ func _fire(how: String) -> void:
 	var job := Callable()
 	if how == "oops" and _eps().alarm_btn:
 		job = _alarm_job
-	t.answer("tel_af_%s_%d" % [how, clampi(t.other, 0, 1)], AF[how], false, job)
+	var v := vary("tel_af_%s_%d" % [how, clampi(int(t.other), 0, 1)], [AF[how]] + AF2[how])
+	t.answer(v[0], v[1], false, job)
 
 
 func _out_yes() -> void:
@@ -418,6 +525,8 @@ func next_call(k: int) -> int:
 	for i in CALLS.size():
 		var c: Array = CALLS[i]
 		if not (k in c[0]) or int(c[1]) == k or i in _recent:
+			continue
+		if int(c[1]) >= Tel.EXT.size():
 			continue
 		var a: Array = c[4]
 		if not a.is_empty():
@@ -496,9 +605,18 @@ static func place(s: String) -> int:
 
 ## Somebody wrote a line of their own: find what it is about and answer it.
 func understand(text: String) -> void:
-	var s := flat(text)
-	var q := "?" in text or _has(s, "나요|까요|인가")
+	# 1.17.0: 영어로 적어도, 한/영 키를 안 바꾸고 쳐도 알아듣는다
+	var w := Words.read(text)
+	var s: String = w[0]
+	var q := "?" in text or _has(s, "나요|까요|인가|뭐예|뭐에|어디|언제|누가|무슨|어떻게")
+	if str(w[1]) == "en":
+		q = q or _has(" " + text.to_lower(), " what| where| when| how| who| which| do you| are you| can you| is it| is there")
 	t.log.append([1, text])
+	if str(w[1]) == "?":
+		if _reply_to(s):
+			return
+		_chat(["huh_c", "huh", "huh_b"][_rng.randi_range(0, 2)])
+		return
 	if _reply_to(s):
 		return
 	if _has(s, "바보|멍청|닥쳐|시발|씨발|병신|새끼|미친|ㅅㅂ|ㅂㅅ|존나|죽어") or s in ["꺼져", "꺼져라", "시끄러", "시끄러워"]:
@@ -522,11 +640,24 @@ func understand(text: String) -> void:
 	if _has(s, "날씨|비와|비오|비가|눈와|눈오|눈이와|우산|밖은|밖에어때|바깥"):
 		line(3)
 		return
+	if _restroom(s):
+		return
 	if _things(s):
+		return
+	if _has(s, "퇴근|교대|언제끝|몇시까지|집에가"):
+		_chat("off")
 		return
 	if _has(s, "몇시|시간|시계|며칠|날짜|요일|계량기|전력|몇키로|몇킬로"):
 		_read_out(s)
 		return
+	for e in [["fav", "좋아하는|최애|제일좋|가장좋"], ["sorry", "미안|죄송|쏘리|잘못했"], ["praise", "잘했|최고|멋지|멋있|대단|짱|훌륭|천재"],
+			["congrats", "축하|생일|합격"], ["night", "잘자|굿나잇|좋은밤|주무세요|자러"], ["morning", "좋은아침|굿모닝|일어났"], ["sad", "슬퍼|슬프|우울|속상|눈물|울고|울었"],
+			["angry", "화나|화났|짜증|열받|빡쳐|빡치"], ["guest", "손님|사람많|붐벼|붐비"], ["open", "영업|가게열|언제열어|문닫|몇시에닫|몇시에열"], ["price", "가격|얼마|비싸|비용"],
+			["ext", "번호|내선|몇번"], ["limited", "한정"], ["key", "열쇠|잠겼|잠겨|안열려|안열리"], ["hobby", "취미|쉬는날|주말"], ["music", "노래|음악"],
+			["wait", "잠깐|잠시만|기다려|기다리"], ["eng", "영어|english"], ["name", "이름|성함"], ["busy", "바빠|바쁘|바쁜"]]:
+		if _has(s, e[1]):
+			_chat(e[0])
+			return
 	for e in [["scared", "무서|무섭|귀신|떨려"], ["lost", "분실|잃어|잃었|두고왔|놓고왔|놓고간"], ["meal", "밥먹었|밥은|식사|점심|저녁먹|아침먹|밥드"], ["food", "배고|배가고|먹을|간식|떡볶이|어묵|라면|목말|음료|마실"],
 			["tip", "어떻게뽑|안뽑|못뽑|뽑는|뽑기|집게|요령|잡는법|팁|비결|인형"], ["coin", "코인|동전|돈이"], ["thx", "고마|감사|땡큐|고맙"], ["tired", "피곤|힘들|졸려|졸리|쉬어"], ["bored", "심심|놀아|지루"],
 			["love", "좋아해|좋아요|사랑|보고싶|재밌|재미있|즐거|친구"], ["joke", "ㅋㅋ|ㅎㅎ|하하|농담|개그|웃"]]:
@@ -555,12 +686,76 @@ func understand(text: String) -> void:
 		_chat("no")
 	elif _has(s, "네|응|예|알겠|확인|그래|좋아|오케이|ok"):
 		line(1)
-	else:
+	elif _has(s, "왜"):
+		_chat("why")
+	elif _has(s, "진짜|정말|레알|참말"):
+		_chat("really")
+	elif s.length() < 4 or _jamo(s):
 		_chat("huh" if _rng.randf() < 0.5 else "huh_b")
+	elif q:
+		_chat("q" if _rng.randf() < 0.5 else "q_b")
+	else:
+		_chat("aha" if _rng.randf() < 0.5 else "aha_b")
+
+
+## 자모만 늘어놓은 말 (ㅁㄴㅇㄹ)
+static func _jamo(s: String) -> bool:
+	var n := 0
+	for ch in s:
+		var u := ch.unicode_at(0)
+		if u >= 0x3131 and u <= 0x318E:
+			n += 1
+	return n * 2 >= s.length()
+
+
+## 화장실 이야기: 비품이 없다 · 냄새가 난다 · 어디 있냐
+func _restroom(s: String) -> bool:
+	var stuff := _has(s, "휴지|비누|타월|두루마리|화장지")
+	if not (stuff or "화장실" in s):
+		return false
+	var air := _has(s, "냄새|환풍|환기|공기|답답")
+	if not (stuff or air or _has(s, "없어|떨어|모자|채워")):
+		_chat("wc")
+		return true
+	if not can():
+		t.answer("tel_c_ref_%d" % t.other, REF)
+		return true
+	var f := place(s)
+	if f < 0:
+		f = _here()
+	var wc: Restroom = t.fl.wc
+	if air and not stuff:
+		var job := func() -> String:
+			wc.set_fan(f * 2, 2)
+			wc.set_fan(f * 2 + 1, 2)
+			return "%s 화장실 환풍기 강" % Restroom.FLOORS[f]
+		_ack(job)
+		return true
+	var job2 := func() -> String:
+		wc.refill(f * 2)
+		wc.refill(f * 2 + 1)
+		return "%s 화장실 비품을 채웠어요" % Restroom.FLOORS[f]
+	if t.other == 0:
+		t.answer("bell_paper_%s" % ("f" if fem else "m"), str(BELL.paper[0]), false, job2)
+	else:
+		_ack(job2)
+	return true
 
 
 ## An answer to what they called for: true when the words were one.
 func _reply_to(s: String) -> bool:
+	if menu == "wc":
+		if _has(s, "안돼|안되|어려|못해|나중|싫|바빠|아니"):
+			_refuse()
+		else:
+			_ask_do()
+		return true
+	if menu == "bell":
+		for e in [["help", "도와|와주|와줘|아파|다쳤|갇혔|살려|못나가|문이안"], ["paper", "휴지|비누|타월|없어|떨어졌"], ["ok", "괜찮|실수|잘못|아니|장난|모르고"]]:
+			if _has(s, e[1]):
+				_bell(e[0])
+				return true
+		return false
 	if menu == "fire":
 		for e in [["oops", "실수|잘못|장난|아무일"], ["drill", "훈련|연습"], ["look", "확인|보고있|가볼|모르"], ["real", "불|연기|진짜|타고"]]:
 			if _has(s, e[1]):

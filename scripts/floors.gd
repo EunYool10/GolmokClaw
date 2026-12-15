@@ -60,6 +60,8 @@ var capsule: Capsule
 var up: Upstairs
 var ctrl: ControlRoom
 var hvac: Hvac
+## 1.17.0: 네 층의 화장실
+var wc: Restroom
 ## Light groups on wall switches (1.8): id → {on, items (lights, glow materials), rockers, glow}.
 var lamp_groups: Dictionary = {}
 var fuse_pv: Node3D
@@ -437,6 +439,10 @@ func build(day: int, hour: int) -> void:
 	hvac.fl = self
 	add_child(hvac)
 	hvac.build()
+	wc = Restroom.new()
+	wc.fl = self
+	add_child(wc)
+	wc.build()
 	_storage()
 	_dev_room()
 	_my_room()
@@ -448,15 +454,15 @@ func build(day: int, hour: int) -> void:
 	add_child(fire)
 	fire.build()
 	capsule = Capsule.new()
-	capsule.position = Vector3(-3.45, 0, -0.79)
+	capsule.position = Vector3(-3.1, 0, -0.79)
 	capsule.rotation_degrees.y = 0.0
 	add_child(capsule)
 	capsule.build()
 	for k in 2:
 		spawn_floor_coin()
 	_coin_t = 240.0
-	_block(Vector3(0.56, 1.6, 0.5), Vector3(-3.45, 0.8, -0.79))
-	_usable("capsule", Vector3(0.5, 0.9, 0.12), Vector3(-3.45, 0.6, -0.57))
+	_block(Vector3(0.56, 1.6, 0.5), Vector3(-3.1, 0.8, -0.79))
+	_usable("capsule", Vector3(0.5, 0.9, 0.12), Vector3(-3.1, 0.6, -0.57))
 	for k in SEATS.size():
 		_usable("sit:%d" % k, Vector3(0.36, 0.14, 0.36), (SEATS[k][0] as Vector3) - Vector3(0, 0.05, 0))
 	wxfx = Wx.new()
@@ -531,7 +537,7 @@ func _corridor() -> void:
 	Mk.box(self, Vector3(0.1, 2.9, 0.15), Vector3(0.05, 1.45, -1.195), cw)
 	Mk.box(self, Vector3(0.1, 2.9, 2.0), Vector3(0.05, 1.45, -2.87), cw)
 	Mk.box(self, Vector3(0.1, 0.9, 0.6), Vector3(0.05, 2.45, -1.57), cw)
-	Mk.box(self, Vector3(2.9, 2.9, 0.1), Vector3(-1.35, 1.45, -3.87), cw)
+	Mk.box(self, Vector3(1.94, 2.9, 0.1), Vector3(-1.83, 1.45, -3.87), cw)
 	var ceil := Mk.mat(Color("#2a2d33"), 0.9)
 	Mk.box(self, Vector3(1.82, 0.06, 2.65), Vector3(-1.79, 2.93, -2.495), ceil)
 	Mk.box(self, Vector3(0.85, 0.06, 1.38), Vector3(-0.425, 2.93, -1.86), ceil)
@@ -539,24 +545,9 @@ func _corridor() -> void:
 	Mk.box(self, Vector3(2.7, 0.02, 0.78), Vector3(-1.35, -0.01, -1.56), fl)
 	Mk.box(self, Vector3(1.9, 0.02, 1.87), Vector3(-0.95, -0.01, -2.885), fl)
 
-	# stairs down to 지하 창고 (left), with a chain across until you may go down
-	for i in 10:
-		var top := -0.17 * (i + 1)
-		var zf := -1.95 - 0.18 * i
-		Mk.box(self, Vector3(0.8, 0.17, 0.18), Vector3(-2.3, top - 0.085, zf - 0.09), concrete)
-		Mk.box(self, Vector3(0.8, 0.012, 0.03), Vector3(-2.3, top + 0.006, zf - 0.015), Mk.mat(Color("#d9b43a"), 0.6))
-	Mk.box(self, Vector3(0.8, 0.158, 0.02), Vector3(-2.3, -0.079, -1.96), concrete)
-	Mk.box(self, Vector3(0.1, 2.0, 1.9), Vector3(-2.75, -1.0, -2.885), cw)
-	Mk.box(self, Vector3(0.04, 1.98, 1.87), Vector3(-1.88, -1.01, -2.885), cw)
-	Mk.box(self, Vector3(0.025, 0.024, 1.864), Vector3(-1.9125, -0.013, -2.887), Mk.mat(Color("#5a5d62"), 0.4, 0.6))
-	Mk.box(self, Vector3(0.8, 2.0, 0.1), Vector3(-2.3, -1.0, -3.87), cw)
-	Mk.box(self, Vector3(0.8, 0.02, 0.3), Vector3(-2.3, -1.72, -3.7), dark)
-	_light(Vector3(-2.3, -1.3, -3.4), 1.6, 0.25, Color("#8fa6c8"))
-	var rail := Mk.mat(Color("#3a3d44"), 0.4, 0.5)
-	for z in [-1.98, -3.78]:
-		Mk.cyl(self, 0.02, 1.0, Vector3(-1.9, 0.5, z), rail)
-	Mk.cyl(self, 0.018, 1.82, Vector3(-1.9, 1.0, -2.88), rail, Vector3(90, 0, 0))
-	Mk.cyl(self, 0.014, 1.82, Vector3(-1.9, 0.55, -2.88), rail, Vector3(90, 0, 0))
+	# 1.17.0: the stairs down to 지하 창고 (left) are a whole flight like the one in 2층, with a chain across until you
+	# may go down
+	_flight_down(Vector3.ZERO, -2.3, -1.0, -1.95, -3.82, "hall", ["지하 창고", "B1"], null)
 	chain = Node3D.new()
 	add_child(chain)
 	var yel := Mk.mat(Color("#e0b43a"), 0.5)
@@ -583,15 +574,8 @@ func _corridor() -> void:
 	Mk.box(self, Vector3(0.1, 2.9, 0.06), Vector3(-0.8, 1.45, -1.95), cw)
 	Mk.box(self, Vector3(0.1, 2.9, 0.06), Vector3(-0.05, 1.45, -1.95), cw)
 	Mk.box(self, Vector3(0.65, 0.88, 0.06), Vector3(-0.425, 2.46, -1.95), cw)
-	for i in 9:
-		var top2 := 0.2 * (i + 1)
-		Mk.box(self, Vector3(0.75, top2, 0.19), Vector3(-0.425, top2 / 2.0, -2.05 - 0.19 * i - 0.095), concrete)
-		Mk.box(self, Vector3(0.75, 0.012, 0.03), Vector3(-0.425, top2 + 0.006, -2.05 - 0.19 * i - 0.015), Mk.mat(Color("#d9b43a"), 0.6))
-	Mk.box(self, Vector3(0.1, 1.1, 1.3), Vector3(0.05, 3.45, -3.2), cw)
-	Mk.box(self, Vector3(0.06, 1.1, 1.3), Vector3(-0.85, 3.45, -3.2), cw)
-	Mk.box(self, Vector3(0.9, 1.1, 0.1), Vector3(-0.425, 3.45, -3.87), cw)
-	Mk.box(self, Vector3(0.9, 0.04, 1.4), Vector3(-0.425, 4.0, -3.2), ceil)
-	_light(Vector3(-0.425, 3.55, -3.4), 2.2, 0.55, Color(1.0, 0.86, 0.65))
+	# 1.17.0: a whole flight up behind it, to 2층's own door (there were nine steps and a wall)
+	ControlRoom.stairwell(self, Vector3(-0.41, 0, -1.98), 90.0, true, 0.74, 0.74, ["2층 홀", "1", "2"])
 	var pv := _door("up", Vector3(-0.75, 0, -1.95), 0.65, 2.0, 0.0, 95.0, Mk.mat(Color("#6e5a48"), 0.6))
 	Mk.box(pv, Vector3(0.34, 0.2, 0.006), Vector3(0.325, 1.6, 0.026), Mk.mat(Color("#fbfaf6"), 0.8))
 	_text(pv, "2층", Vector3(0.325, 1.64, 0.03), 96, Color("#2b2723"), Mk.dot_b, 0.0006)
@@ -1257,12 +1241,13 @@ func _street() -> void:
 ## 1.16.0: the whole flight down to 1층 (there were ten grey steps into the dark): 13 steps with yellow nosings
 ## between two-tone walls, a rail on the wall, a guard rail with balusters round the opening, a ceiling that
 ## follows the steps under the 놀이방, a lamp, and the corridor's door on the landing. It runs toward -z.
-func _stairs_to_1f(o: Vector3, low: Material) -> void:
+## A whole flight down: the opening in the floor with its rail, 13 steps with yellow nosings, two-tone walls, a hand
+## rail on the wall, a ceiling that follows the steps and the next floor's door on the landing. X: the middle of the
+## opening, s: which side the room's wall is on (1 right, -1 left), Z0: the first edge, ZB: the room's back wall.
+func _flight_down(o: Vector3, X: float, s: float, Z0: float, ZB: float, lamp: String, names: Array, low: Material) -> void:
 	const N := 14
 	const RISE := 0.2
 	const RUN := 0.21
-	const Z0 := -0.6
-	const X := 2.2
 	var n := Node3D.new()
 	n.position = o
 	add_child(n)
@@ -1291,8 +1276,8 @@ func _stairs_to_1f(o: Vector3, low: Material) -> void:
 	var deep := bot - 0.3
 	var mid := (Z0 + 0.025 + z2) / 2.0
 	var long := Z0 + 0.025 - z2
-	Mk.box(n, Vector3(0.1, -deep, long), Vector3(2.65, deep / 2.0 - 0.001, mid), cream)
-	Mk.box(n, Vector3(0.04, -deep, long), Vector3(1.779, deep / 2.0 - 0.001, mid), cream)
+	Mk.box(n, Vector3(0.1, -deep, long), Vector3(X + s * 0.45, deep / 2.0 - 0.001, mid), cream)
+	Mk.box(n, Vector3(0.04, -deep, long), Vector3(X - s * 0.421, deep / 2.0 - 0.001, mid), cream)
 	var zc := Z0 - 1.1 / RISE * RUN
 	for side in [-1.0, 1.0]:
 		var xw: float = X + side * 0.3985
@@ -1302,32 +1287,36 @@ func _stairs_to_1f(o: Vector3, low: Material) -> void:
 			if q[0] != Z0 + 0.02:
 				Mk.part(n, ControlRoom._sheet([Vector3(xw, minf(q[1] + 0.03, -0.002), q[0]), Vector3(xw, q[3] + 0.03, q[2]), Vector3(xw, q[3] - 0.002, q[2]), Vector3(xw, q[1] - 0.002, q[0])], nm), Vector3.ZERO, line)
 	# the room's dark wainscot goes on round the opening
-	Mk.box(n, Vector3(0.02, 0.8, 1.83), Vector3(2.59, 0.4, -1.475), low)
-	Mk.box(n, Vector3(0.8, 0.8, 0.02), Vector3(X, 0.4, -2.39), low)
-	# the ceiling under the 놀이방: level, then down with the steps, level over the landing
-	Mk.box(n, Vector3(0.8, 0.03, 0.1), Vector3(X, -0.016, -2.45), cream)
-	var cl: Array = [Vector2(-2.4, -0.032), Vector2(-2.7, -0.032), Vector2(-3.4, -0.72), Vector2(z2 - 0.02, -0.72)]
+	if low != null:
+		Mk.box(n, Vector3(0.02, 0.8, 1.83), Vector3(X + s * 0.39, 0.4, -1.475), low)
+		Mk.box(n, Vector3(0.8, 0.8, 0.02), Vector3(X, 0.4, -2.39), low)
+	# the ceiling behind the room's back wall: level, then down with the steps, level over the landing
+	Mk.box(n, Vector3(0.8, 0.03, 0.1), Vector3(X, -0.016, ZB - 0.05), cream)
+	var cl: Array = [Vector2(ZB, -0.032), Vector2(ZB - 0.3, -0.032), Vector2(ZB - 1.0, -0.72), Vector2(z2 - 0.02, -0.72)]
 	for k in 3:
-		Mk.part(n, ControlRoom._sheet([Vector3(1.79, cl[k].y, cl[k].x), Vector3(2.61, cl[k].y, cl[k].x), Vector3(2.61, cl[k + 1].y, cl[k + 1].x), Vector3(1.79, cl[k + 1].y, cl[k + 1].x)], Vector3.DOWN), Vector3.ZERO, Mk.mat(Color("#e4e1d7"), 0.9))
-	# the rail on the right wall, on brackets
+		Mk.part(n, ControlRoom._sheet([Vector3(X - 0.41, cl[k].y, cl[k].x), Vector3(X + 0.41, cl[k].y, cl[k].x), Vector3(X + 0.41, cl[k + 1].y, cl[k + 1].x), Vector3(X - 0.41, cl[k + 1].y, cl[k + 1].x)], Vector3.DOWN), Vector3.ZERO, Mk.mat(Color("#e4e1d7"), 0.9))
+	# the rail on the wall, on brackets
 	var slope := RISE / RUN
 	var ry := func(z: float) -> float: return 0.9 if z > Z0 else maxf(0.9 - (Z0 - z) * slope, bot + 0.9)
-	Mk.tube(n, [Vector3(2.52, 0.9, -0.36), Vector3(2.52, 0.9, Z0 + 0.03), Vector3(2.52, float(ry.call(Z0 - 0.08)), Z0 - 0.08), Vector3(2.52, bot + 0.94, z1 + 0.04), Vector3(2.52, bot + 0.9, z1 - 0.05), Vector3(2.52, bot + 0.9, z2 + 0.12)], 0.019, wood)
+	var rx := X + s * 0.32
+	Mk.tube(n, [Vector3(rx, 0.9, Z0 + 0.24), Vector3(rx, 0.9, Z0 + 0.03), Vector3(rx, float(ry.call(Z0 - 0.08)), Z0 - 0.08), Vector3(rx, bot + 0.94, z1 + 0.04), Vector3(rx, bot + 0.9, z1 - 0.05), Vector3(rx, bot + 0.9, z2 + 0.12)], 0.019, wood)
 	for k in 6:
-		var bz := lerpf(-0.45, z2 + 0.25, k / 5.0)
+		var bz := lerpf(Z0 + 0.15, z2 + 0.25, k / 5.0)
 		var by: float = ry.call(bz)
-		Mk.cyl(n, 0.006, 0.07, Vector3(2.552, by - 0.032, bz), Mk.chrome(), Vector3(0, 0, -62), -1.0, 8)
-		Mk.cyl(n, 0.02, 0.005, Vector3(2.578 if by > 0.0 else 2.5965, by - 0.05, bz), Mk.chrome(), Vector3(0, 0, 90), -1.0, 12)
+		Mk.cyl(n, 0.006, 0.07, Vector3(X + s * 0.352, by - 0.032, bz), Mk.chrome(), Vector3(0, 0, -62 * s), -1.0, 8)
+		Mk.cyl(n, 0.02, 0.005, Vector3(X + s * (0.378 if by > 0.0 and low != null else 0.3965), by - 0.05, bz), Mk.chrome(), Vector3(0, 0, 90), -1.0, 12)
 	# round the opening: two posts, a wooden hand rail, a bottom rail and balusters between them
-	Mk.box(n, Vector3(0.04, 0.02, 1.846), Vector3(1.806, 0.006, -1.5), Mk.mat(Color("#5a5d62"), 0.4, 0.6))
-	for z in [-0.63, -2.36]:
-		Mk.cyl(n, 0.021, 1.0, Vector3(1.8, 0.51, z), iron)
-		Mk.cyl(n, 0.036, 0.012, Vector3(1.8, 0.022, z), iron, Vector3.ZERO, -1.0, 20)
-		Mk.sph(n, 0.027, Vector3(1.8, 1.025, z), iron, Vector3(1, 0.8, 1), 14)
-	Mk.cyl(n, 0.021, 1.69, Vector3(1.8, 0.985, -1.495), wood, Vector3(90, 0, 0))
-	Mk.cyl(n, 0.01, 1.69, Vector3(1.8, 0.09, -1.495), iron, Vector3(90, 0, 0), -1.0, 12)
+	Mk.box(n, Vector3(0.04, 0.02, Z0 - ZB + 0.046), Vector3(X - s * 0.394, 0.006, (Z0 + ZB) / 2.0), Mk.mat(Color("#5a5d62"), 0.4, 0.6))
+	var za := Z0 - 0.03
+	var zb := ZB + 0.04
+	for z in [za, zb]:
+		Mk.cyl(n, 0.021, 1.0, Vector3(X - s * 0.4, 0.51, z), iron)
+		Mk.cyl(n, 0.036, 0.012, Vector3(X - s * 0.4, 0.022, z), iron, Vector3.ZERO, -1.0, 20)
+		Mk.sph(n, 0.027, Vector3(X - s * 0.4, 1.025, z), iron, Vector3(1, 0.8, 1), 14)
+	Mk.cyl(n, 0.021, za - zb - 0.04, Vector3(X - s * 0.4, 0.985, (za + zb) / 2.0), wood, Vector3(90, 0, 0))
+	Mk.cyl(n, 0.01, za - zb - 0.04, Vector3(X - s * 0.4, 0.09, (za + zb) / 2.0), iron, Vector3(90, 0, 0), -1.0, 12)
 	for k in 12:
-		Mk.cyl(n, 0.0075, 0.88, Vector3(1.8, 0.53, lerpf(-0.63, -2.36, (k + 1) / 13.0)), iron, Vector3.ZERO, -1.0, 10)
+		Mk.cyl(n, 0.0075, 0.88, Vector3(X - s * 0.4, 0.53, lerpf(za, zb, (k + 1) / 13.0)), iron, Vector3.ZERO, -1.0, 10)
 	# the landing's end: the corridor's steel door in its frame, a sign over it, the floor's name on the wall
 	var ex := Vector3(X, bot, z2)
 	Mk.box(n, Vector3(0.9, 2.4, 0.1), ex + Vector3(0, 1.05, -0.05), cream)
@@ -1341,19 +1330,19 @@ func _stairs_to_1f(o: Vector3, low: Material) -> void:
 	Mk.cyl(n, 0.009, 0.05, ex + Vector3(0.27, 1.04, 0.06), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
 	Mk.box(n, Vector3(0.12, 0.016, 0.016), ex + Vector3(0.22, 1.04, 0.085), Mk.chrome())
 	Mk.box(n, Vector3(0.4, 0.14, 0.005), ex + Vector3(0, 1.5, 0.033), Mk.mat(Color("#f4f1e6"), 0.6))
-	Loft.text(n, "1층 직원 통로", ex + Vector3(0, 1.5, 0.0365), 0.34, 0.09, Color("#2b2723"), Mk.font_b)
-	_text(n, "1층", Vector3(2.5965, bot + 1.55, z1 - 0.42), 120, Color("#55685d"), Mk.font_sign, 0.0014, -90.0)
-	# a lamp on the ceiling over the landing; it goes out with 2층's lights
-	Mk.box(n, Vector3(0.5, 0.03, 0.13), Vector3(X, -0.737, -3.85), Mk.mat(Color("#f4f4f0"), 0.5))
-	Mk.box(n, Vector3(0.46, 0.012, 0.09), Vector3(X, -0.756, -3.85), lamp_glow("f2", Color("#fff4dc"), 2.2))
-	for lp in [[Vector3(X, -1.1, -3.6), 2.6, 0.75], [Vector3(X, 0.35, -1.7), 2.0, 0.35]]:
+	Loft.text(n, str(names[0]), ex + Vector3(0, 1.5, 0.0365), 0.34, 0.09, Color("#2b2723"), Mk.font_b)
+	_text(n, str(names[1]), Vector3(X + s * 0.3965, bot + 1.55, z1 - 0.42), 120, Color("#55685d"), Mk.font_sign, 0.0014, -90.0 * s)
+	# a lamp on the ceiling over the landing; it goes out with the room's lights
+	Mk.box(n, Vector3(0.5, 0.03, 0.13), Vector3(X, -0.737, z2 + 0.46), Mk.mat(Color("#f4f4f0"), 0.5))
+	Mk.box(n, Vector3(0.46, 0.012, 0.09), Vector3(X, -0.756, z2 + 0.46), lamp_glow(lamp, Color("#fff4dc"), 2.2))
+	for lp in [[Vector3(X, -1.1, z2 + 0.71), 2.6, 0.75], [Vector3(X, 0.35, Z0 - 1.1), 2.0, 0.35]]:
 		var l := OmniLight3D.new()
 		l.position = lp[0]
 		l.omni_range = lp[1]
 		l.light_energy = lp[2]
 		l.light_color = Color("#fff1dc")
 		n.add_child(l)
-		lamp_add("f2", l)
+		lamp_add(lamp, l)
 	Mk.merge(n)
 
 
@@ -1373,7 +1362,10 @@ func _second_floor() -> void:
 	Mk.box(self, Vector3(1.0, 0.2, 0.02), o + Vector3(-1.9, 2.285, -2.39), Mk.mat(Color("#fbfaf6"), 0.9))
 	_text(self, "놀이방", o + Vector3(-1.9, 2.32, -2.379), 165, Color("#2b2723"), Mk.font_pen, 0.0006)
 	_text(self, "캡슐 · 사진 · 경품 · 게임", o + Vector3(-1.9, 2.222, -2.379), 62, Color("#2b2723"), Mk.font_b, 0.0005)
-	Mk.box(self, Vector3(0.1, 2.8, 4.9), o + Vector3(-2.65, 1.4, 0), wall)
+	# 1.17.0: the way to the 화장실 (z -1.83..-0.97)
+	Mk.box(self, Vector3(0.1, 2.8, 0.62), o + Vector3(-2.65, 1.4, -2.14), wall)
+	Mk.box(self, Vector3(0.1, 2.8, 3.42), o + Vector3(-2.65, 1.4, 0.74), wall)
+	Mk.box(self, Vector3(0.1, 0.67, 0.86), o + Vector3(-2.65, 2.465, -1.4), wall)
 	# the 3층 door's jambs (z -0.1..-0.05, 0.75..0.8) hide the wall's ends
 	Mk.box(self, Vector3(0.1, 2.8, 2.375), o + Vector3(2.65, 1.4, -1.2625), wall)
 	Mk.box(self, Vector3(0.1, 2.8, 1.675), o + Vector3(2.65, 1.4, 1.6125), wall)
@@ -1385,7 +1377,8 @@ func _second_floor() -> void:
 	Mk.box(self, Vector3(0.15, 0.8, 0.02), o + Vector3(-2.525, 0.4, -2.39), low)
 	Mk.box(self, Vector3(3.13, 0.8, 0.02), o + Vector3(0.215, 0.4, -2.39), low)
 	Mk.box(self, Vector3(5.2, 0.8, 0.02), o + Vector3(0, 0.4, 2.39), low)
-	Mk.box(self, Vector3(0.02, 0.8, 4.8), o + Vector3(-2.59, 0.4, 0), low)
+	Mk.box(self, Vector3(0.02, 0.8, 0.57), o + Vector3(-2.59, 0.4, -2.115), low)
+	Mk.box(self, Vector3(0.02, 0.8, 3.37), o + Vector3(-2.59, 0.4, 0.715), low)
 	Mk.box(self, Vector3(0.02, 0.8, 0.43), o + Vector3(2.59, 0.4, -0.335), low)
 	Mk.box(self, Vector3(0.02, 0.8, 1.58), o + Vector3(2.59, 0.4, 1.61), low)
 	Mk.box(self, Vector3(5.3, 0.06, 4.9), o + Vector3(0, 2.83, 0), Mk.mat(Color("#1b1e24"), 0.9))
@@ -1397,7 +1390,7 @@ func _second_floor() -> void:
 	Mk.probe(self, o + Vector3(-0.4, 1.45, 0), Vector3(4.4, 2.9, 4.8))
 	Mk.box(self, Vector3(0.8, 0.02, 3.0), o + Vector3(2.2, -0.01, 0.9), fl)
 
-	_stairs_to_1f(o, low)
+	_flight_down(o, 2.2, 1.0, -0.6, -2.4, "f2", ["1층 직원 통로", "1층"], low)
 	Mk.box(self, Vector3(0.006, 0.18, 0.4), o + Vector3(2.597, 1.9, -1.5), Mk.mat(Color("#fbfaf6"), 0.8))
 	_text(self, "1층 ↓", o + Vector3(2.592, 1.9, -1.5), 80, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
 	_block(Vector3(0.86, 2.0, 1.86), o + Vector3(2.22, 1.0, -1.5))
@@ -1449,7 +1442,8 @@ func _second_floor() -> void:
 	_block(Vector3(0.25, 3.0, 0.2), o + Vector3(-2.575, 1.5, -2.5))
 	_block(Vector3(4.05, 3.0, 0.2), o + Vector3(0.675, 1.5, -2.5))
 	_block(Vector3(5.4, 3.0, 0.2), o + Vector3(0, 1.5, 2.5))
-	_block(Vector3(0.2, 3.0, 5.0), o + Vector3(-2.7, 1.5, 0))
+	_block(Vector3(0.2, 3.0, 0.7), o + Vector3(-2.7, 1.5, -2.15))
+	_block(Vector3(0.2, 3.0, 3.5), o + Vector3(-2.7, 1.5, 0.75))
 	_block(Vector3(0.2, 3.0, 5.0), o + Vector3(2.7, 1.5, 0))
 
 
@@ -1491,7 +1485,10 @@ func _plant(p: Vector3) -> void:
 func _storage() -> void:
 	var o := OB
 	var wall := Mk.mat(Color("#6a6d6f"), 0.95)
-	Mk.box(self, Vector3(6.1, 2.6, 0.1), o + Vector3(0, 1.3, -2.25), wall)
+	# 1.17.0: the way to the 화장실 (x 0.97..1.83)
+	Mk.box(self, Vector3(4.02, 2.6, 0.1), o + Vector3(-1.04, 1.3, -2.25), wall)
+	Mk.box(self, Vector3(1.22, 2.6, 0.1), o + Vector3(2.44, 1.3, -2.25), wall)
+	Mk.box(self, Vector3(0.86, 0.47, 0.1), o + Vector3(1.4, 2.365, -2.25), wall)
 	Mk.box(self, Vector3(6.1, 2.6, 0.1), o + Vector3(0, 1.3, 2.25), wall)
 	Mk.box(self, Vector3(0.1, 2.6, 2.63), o + Vector3(3.05, 1.3, -0.985), wall)
 	Mk.box(self, Vector3(0.1, 2.6, 1.13), o + Vector3(3.05, 1.3, 1.735), wall)
@@ -1657,7 +1654,8 @@ func _storage() -> void:
 	doors.dev.block = blk
 	_usable("dev", Vector3(0.12, 2.0, 0.7), o + Vector3(-2.98, 1.0, 0))
 
-	_block(Vector3(6.2, 3.0, 0.2), o + Vector3(0, 1.5, -2.3))
+	_block(Vector3(4.1, 3.0, 0.2), o + Vector3(-1.1, 1.5, -2.3))
+	_block(Vector3(1.3, 3.0, 0.2), o + Vector3(2.5, 1.5, -2.3))
 	_block(Vector3(6.2, 3.0, 0.2), o + Vector3(0, 1.5, 2.3))
 	_block(Vector3(0.2, 3.0, 2.63), o + Vector3(3.1, 1.5, -0.985))
 	_block(Vector3(0.2, 3.0, 1.13), o + Vector3(3.1, 1.5, 1.735))
@@ -2826,6 +2824,8 @@ func in_dev_room(p: Vector3) -> bool:
 
 
 func area_of(p: Vector3) -> String:
+	if Restroom.floor_at(p) >= 0:
+		return "wc"
 	if p.x > 60.0:
 		return "f3"
 	if p.x > 20.0:
@@ -3081,7 +3081,7 @@ func apply_style() -> void:
 
 func _keys_board() -> void:
 	keys_node = Node3D.new()
-	keys_node.position = Vector3(-4.55, 0, 3.22)
+	keys_node.position = Vector3(-4.55, 0, 3.38)
 	keys_node.rotation_degrees.y = 90.0
 	add_child(keys_node)
 	var c := Vector3(0, 1.45, 0.02)
