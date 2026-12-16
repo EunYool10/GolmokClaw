@@ -72,8 +72,8 @@ const SPOTS := {
 ## 일마다 머무는 시간 (초)
 const DUR := {"type": [30.0, 70.0], "wipe": [8.0, 14.0], "mop": [10.0, 16.0], "stock": [8.0, 14.0], "check": [6.0, 11.0],
 	"stir": [16.0, 30.0], "fold": [10.0, 18.0]}
-## 자리: 상황실 왼쪽 · 오른쪽 책상 (control.gd _consoles)과 뒷줄 왼쪽 끝 책상 (_desks의 0번)
-const SEAT := [[Vector3(-1.66, 0, -0.46), -10.0, "seat_a"], [Vector3(1.66, 0, -0.46), 10.0, "seat_b"]]
+## 자리: 상황실 홀의 뒷줄 두 책상 (control.gd _consoles)과 영상 벽 앞 줄의 책상 (_desks의 0번)
+const SEAT := [[Vector3(5.95, 0, 0.2), 0.0, "seat_a"], [Vector3(7.5, 0, 0.2), 0.0, "seat_b"]]
 const CELL := 0.2
 const SPEED := 1.35
 const SCALE := 6.0
@@ -177,14 +177,13 @@ var drill_t := -1.0
 var _drill_in := false
 var _drill_me := false
 var _drill_end := 0.0
+var _more: TalkMore
 var _bar_k := -1
+var _bar_said := ""
 var _bar_log: VBoxContainer
-var _bar_opts: HFlowContainer
 var _bar_title: Label
 var _bar_head: HBoxContainer
 var _bar_foot: Label
-var _bar_sel := -1
-var _bar_list: Array = []
 var _bar_text := ""
 var _uses := {}  # "@물건" 자리 찾기용: use id → 위치
 var _re := {}
@@ -1624,7 +1623,18 @@ func talk(k: int) -> String:
 				t = _bubble(k, "잠깐만요, 가는 중이에요.", 2.5)
 	open_bar(k)
 	_bar_line(nm(k), t)
+	if not bool(C.guest) and str(C.st) in ["desk", "work", "wait", "stay"] and not (str(C.ctx) != "" and _t < float(C.ctx_t)):
+		get_tree().create_timer(1.8).timeout.connect(_ask_first.bind(k))
 	return t
+
+
+## 인사만 하고 가만히 있으면 먼저 하나 물어본다
+func _ask_first(k: int) -> void:
+	if _bar == null or not _bar.visible or _bar_k != k or _bar_log.get_child_count() > 1 or _bar_edit.text != "":
+		return
+	var q := more().opener(k)
+	if q != "":
+		_bar_line(nm(k), _bubble(k, q, _read_sec(q)))
 
 
 func _job_key(k: int) -> String:
@@ -1731,8 +1741,16 @@ func hear(text: String, force := -1) -> String:
 		what = ""
 	if ch in Chat.BAD:
 		what = ""
+	# 이야기하는 말이지 시키는 말이 아닌 것: "쉬는 날에 뭐 해?", "시험 잘 됐어", "친구가 와", "엄마랑 같이 가"
+	if what == "doing" and _rx("무슨일하|무슨일해|하는일|쉬는날|주말|퇴근|쉴때|평소|보통|내일|저녁에|끝나고").search(s) != null \
+			or what == "back" and "됐" in s and s.length() > 4 and _rx("이제됐|돌아|가봐|가도|일하러|들어가|괜찮").search(s) == null \
+			or what == "come" and _rx("(가|이|도|은|는|안|잠)(자주|곧|막|또)?와요?$").search(s) != null \
+			or what == "follow" and _rx("친구|가족|엄마|아빠|동생|여행").search(s) != null:
+		what = ""
 	var k := pick_in(text)
 	var named := k >= 0
+	if what == "doing" and force >= 0 and named and k != force:
+		what = ""  # 다른 사람이 뭐 하는지 묻는 말
 	if force >= 0 and (k < 0 or not (what in ["come", "follow"])):
 		k = force
 	if k < 0:
@@ -1746,6 +1764,9 @@ func hear(text: String, force := -1) -> String:
 	var d := n.position.distance_to(me)
 	var far := d > 6.0 or not n.visible
 	var close := not far and (k == force or d < 3.2 or str(C.st) == "stay")
+	# "도와주세요"의 "와주"는 곁에 있는 사람에게는 오라는 말이 아니다
+	if what == "come" and ch == "help" and close and _rx("이리와|일로와|이리오").search(s) == null:
+		what = ""
 	if _t - float(C.bad_t) > 90.0:
 		C.bad = 0
 	if str(C.st) == "stay":
@@ -1814,6 +1835,10 @@ func _small_talk(k: int, ch: String, text: String, named: bool) -> String:
 	C.ctx = ""
 	var me: Vector3 = (main.player as Node3D).global_position
 	var wf := Restroom.floor_at(me)
+	if not (ctx != "" and ch in ["yes", "no", "mistake", "help", "hurt", "stuck", "paper", "ready"]):
+		var r := more().answer(k, ch, text)
+		if r != "":
+			return _bubble(k, r, _read_sec(r))
 	match ch:
 		"no", "mistake":
 			if ctx == "bell":
@@ -1872,6 +1897,18 @@ func _small_talk(k: int, ch: String, text: String, named: bool) -> String:
 	return _bubble(k, Chat.line(ch if Chat.has(ch) else "aha"), 5.0)
 
 
+## 구체적인 이야기 (1.21.1)
+func more() -> TalkMore:
+	if _more == null:
+		_more = TalkMore.new(self)
+	return _more
+
+
+## 긴 말은 오래 띄운다
+static func _read_sec(t: String) -> float:
+	return clampf(2.5 + t.length() * 0.09, 4.5, 9.0)
+
+
 func _ctx(k: int, what: String) -> void:
 	c[k].ctx = what
 	c[k].ctx_t = _t + 60.0
@@ -1922,6 +1959,9 @@ func _guest_hear(k: int, what: String, ch: String, named: bool, far: bool, text:
 		return _reply(k, _bubble(k, "저는 그냥 놀러 온 손님이에요."))
 	if ch == "hi":
 		return _reply(k, _bubble(k, "안녕하세요!"))
+	var r := more().guest(k, ch, text)
+	if r != "":
+		return _reply(k, _bubble(k, r, _read_sec(r)))
 	if ch != "" and Chat.has(ch) and not (ch in ["paper", "light", "help", "ac", "guest", "fly", "robot", "mic", "meal"]):
 		return _reply(k, _bubble(k, Chat.line(ch), 5.0))
 	if named or what != "" or _bar_k == k or ch != "":
@@ -1985,16 +2025,13 @@ func open_bar(k := -1) -> void:
 	_bar_title.text = nm(k) if k >= 0 else ""
 	_bar_head.visible = k >= 0
 	_bar_log.visible = k >= 0
-	_bar_opts.visible = k >= 0
 	_bar_foot.visible = not Save.mobile()
-	_bar_foot.text = "↑↓ 고르기 · Enter 보내기 · Esc 닫기" if k >= 0 else "Enter 보내기 · Esc 닫기"
-	_bar_edit.placeholder_text = "하고 싶은 말" if k >= 0 else "가까운 사람에게 말하기"
-	if k >= 0:
-		_bar_choices()
+	_bar_foot.text = "Enter 보내기 · Esc 닫기"
+	_bar_edit.placeholder_text = "하고 싶은 말을 적어 주세요" if k >= 0 else "가까운 사람에게 말하기"
 	_bar.visible = true
 	_bar.reset_size()
-	if not Save.mobile() or k < 0:
-		_bar_edit.focus()
+	_bar_fit()
+	_bar_edit.focus()
 
 
 func _make_bar() -> void:
@@ -2015,10 +2052,6 @@ func _make_bar() -> void:
 	_bar_log = VBoxContainer.new()
 	_bar_log.add_theme_constant_override("separation", 6)
 	col.add_child(_bar_log)
-	_bar_opts = HFlowContainer.new()
-	_bar_opts.add_theme_constant_override("h_separation", 7)
-	_bar_opts.add_theme_constant_override("v_separation", 7)
-	col.add_child(_bar_opts)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	col.add_child(row)
@@ -2056,38 +2089,22 @@ func _make_bar() -> void:
 	main.hud.add_child(_bar)
 
 
-## 바로 할 수 있는 말들
-func _bar_choices() -> void:
-	for ch in _bar_opts.get_children():
-		ch.queue_free()
-	_bar_sel = -1
-	_bar_list = ["안녕하세요", "따라와 주세요", "비켜 주세요", "도와주세요", "이제 괜찮아요"]
-	if bool(c[_bar_k].guest):
-		_bar_list = ["안녕하세요", "비켜 주세요", "뭐 하고 계세요?", "안녕히 가세요"]
-	elif str(c[_bar_k].ctx) == "bell":
-		_bar_list = ["괜찮아요, 잘못 눌렀어요", "도와주세요", "휴지가 없어요", "몸이 안 좋아요"]
-	for i in _bar_list.size():
-		var b := TalkUI.button(_bar_list[i])
-		b.pressed.connect(_bar_pick.bind(i))
-		_bar_opts.add_child(b)
-
-
-func _bar_pick(i: int) -> void:
-	_bar_say(str(_bar_list[i]))
-
-
-func _bar_mark() -> void:
-	var bs := _bar_opts.get_children().filter(func(b: Node) -> bool: return not b.is_queued_for_deletion())
-	for i in bs.size():
-		TalkUI.paint(bs[i], false, i == _bar_sel)
-
-
 ## 이야기한 말 (마지막 다섯 줄)
 func _bar_line(who: String, t: String) -> void:
 	if _bar_log == null or t == "":
 		return
-	_bar_log.add_child(TalkUI.bubble(t, who == "나"))
-	while _bar_log.get_child_count() > 5:
+	if who != "나":
+		_bar_said = t
+	var b := TalkUI.bubble(t, who == "나")
+	b.set_meta("rows", ceili(t.length() / 30.0))
+	_bar_log.add_child(b)
+	# 긴 말이 이어져도 칸이 이야기하는 사람을 가리지 않게: 두 줄짜리는 두 개로 센다
+	while _bar_log.get_child_count() > 2:
+		var rows := 0
+		for q in _bar_log.get_children():
+			rows += int(q.get_meta("rows", 1))
+		if rows <= (5 if Save.mobile() else 6):
+			break
 		var o := _bar_log.get_child(0)
 		_bar_log.remove_child(o)
 		o.queue_free()
@@ -2102,15 +2119,30 @@ func _bar_hint(k: int) -> void:
 
 ## 이야기하던 사람이 멀어지거나 사라지면 칸을 닫는다
 func _bar_watch(me: Vector3) -> void:
-	if not Save.mobile():
-		# 말이 늘면 위로 자란다 (아래의 조작법 줄을 덮지 않게)
-		var h := _bar.get_combined_minimum_size().y
-		if absf(_bar.offset_top + 110.0 + h) > 0.5:
-			_bar.offset_top = -110.0 - h
-			_bar.offset_bottom = -110.0
+	_bar_fit()
+	# 하는 말이 칸에 다 나오니 머리 위 말풍선은 접어 둔다. 혼잣말처럼 말풍선으로만 한 말은 칸에 옮겨 적는다.
+	var bub: Label3D = c[_bar_k].bub
+	if bub.visible:
+		bub.visible = false
+		if bub.text != _bar_said:
+			_bar_line(nm(_bar_k), bub.text)
 	var n: Node3D = c[_bar_k].n
 	if not n.visible or Vector2(n.position.x - me.x, n.position.z - me.z).length() > 7.0 or main.mode != "walk" or main.hud.menu_open():
 		close_bar()
+
+
+## 말이 늘면 위로 자란다 (아래의 조작법 줄을 덮지 않게). 이야기할 때는 오른쪽에 붙어서 앞에 선 사람을 가리지 않는다.
+func _bar_fit() -> void:
+	if Save.mobile():
+		return
+	var m := _bar.get_combined_minimum_size()
+	var side := _bar_k >= 0
+	_bar.anchor_left = 1.0 if side else 0.5
+	_bar.anchor_right = _bar.anchor_left
+	_bar.offset_right = -40.0 if side else m.x * 0.5
+	_bar.offset_left = _bar.offset_right - m.x
+	_bar.offset_bottom = -110.0
+	_bar.offset_top = -110.0 - m.y
 
 
 func close_bar() -> void:
@@ -2126,8 +2158,6 @@ func _bar_send(_s := "") -> void:
 	var s := _bar_edit.text.strip_edges().left(60)
 	_bar_edit.text = ""
 	if _bar_k >= 0:
-		if s == "" and _bar_sel >= 0:
-			s = str(_bar_list[_bar_sel])
 		if s == "":
 			close_bar()
 			return
@@ -2145,13 +2175,8 @@ func _bar_say(s: String) -> void:
 	var k := _bar_k
 	if k < 0:
 		return
-	_bar_sel = -1
-	_bar_mark()
 	_bar_line("나", s)
-	get_tree().create_timer(0.5).timeout.connect(func() -> void:
-		hear(s, k)
-		if _bar_k == k and _bar.visible:
-			_bar_choices())
+	get_tree().create_timer(0.5).timeout.connect(hear.bind(s, k))
 
 
 func _input(e: InputEvent) -> void:
@@ -2160,11 +2185,6 @@ func _input(e: InputEvent) -> void:
 	var kc := (e as InputEventKey).physical_keycode
 	if kc == KEY_ESCAPE:
 		close_bar()
-		get_viewport().set_input_as_handled()
-	elif _bar_k >= 0 and kc in [KEY_UP, KEY_DOWN]:
-		_bar_sel = posmod(_bar_sel + (1 if kc == KEY_DOWN else -1), _bar_list.size()) if _bar_sel >= 0 else (0 if kc == KEY_DOWN else _bar_list.size() - 1)
-		_bar_mark()
-		Sfx.play("tick", -8.0)
 		get_viewport().set_input_as_handled()
 
 

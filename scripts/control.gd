@@ -1881,33 +1881,31 @@ func _wings() -> void:
 		fl._block(Vector3(1.8, 2.7, 0.36), n.position + Basis(Vector3.UP, deg_to_rad(rot)) * Vector3(cx, 1.35, -0.05), rot)
 
 
+const HALL_CCTV := Vector3(5.95, 0, -1.85)
+
+
 func _consoles() -> void:
-	for c in [[Vector3(-1.66, 0, -0.46), -10.0, [3, 4, 5], false], [Vector3(0, 0, -0.6), 0.0, [0, -1, 1], true],
-			[Vector3(1.66, 0, -0.46), 10.0, [7, 8, 9], false], [Vector3(0.75, 0, 1.75), -5.0, [10, 2, 6], false],
-			[Vector3(2.45, 0, 1.75), 5.0, [-5, -6, -7], false, true]]:
+	# 1.21.1: 작동하는 네 자리는 홀의 큰 화면을 보고 두 줄로 (앞줄 관제 콘솔 · 방재 제어반, 뒷줄 곰 · 토끼), 하나는 영상 벽 앞 줄에
+	for c in [[Vector3(5.95, 0, 0.2), 0.0, [3, 4, 5], false], [HALL_CCTV, 0.0, [0, -1, 1], true],
+			[Vector3(7.5, 0, 0.2), 0.0, [7, 8, 9], false], [Vector3(0.5, 0, 0.3), 2.0, [10, 2, 6], false],
+			[Vector3(7.5, 0, -1.85), 0.0, [-5, -6, -7], false, true]]:
 		_console(c[0], c[1], c[2], c[3], c.size() > 4)
-	fl._usable("cctv", Vector3(1.0, 0.5, 0.4), P(Vector3(0, 1.12, -0.86)))
+	fl._usable("cctv", Vector3(1.0, 0.5, 0.4), P(HALL_CCTV + Vector3(0, 1.12, -0.26)))
 
 
-## 1.18: more desks: one at the near end of the back row, a pair in the left corner facing that monitor wing.
-## 1.20.0: two in the hall facing its display wall, and the 실장 desk with the 운영 컴퓨터 up on 3.5층.
+## 1.21.1: three small desks in one row with the console in front of the video wall (the corner and the way by the
+## hydrant stay free), and the 실장 desk with the 운영 컴퓨터 up on 3.5층.
 ## desk_spots: [chair seat, facing yaw, where you stand up] in world space, also where the staff sit.
 var desk_spots: Array = []
 
 
 func _desks() -> void:
-	var m := Vector3(-3.155, 0, -2.2)
-	var nn := Vector3(0.766, 0, 0.643)
-	var uu := Vector3(-0.643, 0, 0.766)
-	var c1 := m + nn * 0.45 + uu * 0.55
-	var c2 := m + nn * 0.45 - uu * 0.35
-	for d in [[Vector3(-0.8, 0, 1.75), -10.0, 1.1, [11, 12], null], [Vector3(5.65, 0, -0.95), 0.0, 1.2, [13, 14], null],
-			[c1, 50.0, 0.84, [15], Vector3(-2.78, 0, -0.72)], [c2, 50.0, 0.84, [16], c2 + nn * 1.02],
-			[Vector3(9.5, Annex.LOFT, 0.35), 90.0, 1.2, [17, 18], null], [Vector3(7.15, 0, -0.95), 0.0, 1.2, [19, 20], null]]:
+	for d in [[Vector3(-0.9, 0, 0.26), -5.0, 1.1, [11, 12], false], [Vector3(-1.95, 0, 0.1), -12.0, 0.84, [15], false],
+			[Vector3(1.77, 0, 0.14), 10.0, 0.84, [16], false], [Vector3(9.5, Annex.LOFT, 0.35), 90.0, 1.2, [17, 18], true]]:
 		var q := Basis(Vector3.UP, deg_to_rad(d[1]))
 		var at: Vector3 = d[0]
-		var up: Vector3 = at + q * Vector3(0, 0, 1.05) if d[4] == null else d[4]
-		_desk2(at, d[1], d[2], d[3], desk_spots.size() == 4)
+		var up := at + q * Vector3(0, 0, 1.05)
+		_desk2(at, d[1], d[2], d[3], d[4])
 		desk_spots.append([P(at + q * Vector3(0, 0.51, 0.6)), deg_to_rad(d[1]), P(up)])
 	for s in desk_spots:
 		Floors.SEATS.append(s)

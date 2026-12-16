@@ -50,6 +50,13 @@ const R_SAY := {
 const SUF := ["", "_b", "_c", "_d"]
 ## 밖으로 나갈 때 상황실이 물으면 고르는 대답 → 상황실의 대답
 const OUT_LINES := [["간식 사러 가요", "r_snack"], ["골목 순찰 돌아요", "r_patrol"], ["바람 쐬러 가요", "r_air"], ["금방 들어갈게요", "r_soon"]]
+const OUT_SUB := ["포장마차나 슈퍼에 들렀다 와요", "가로등 · 실외기 · 자판기를 봐요", "골목에서 잠깐 쉬다 와요", "가게 앞만 보고 바로 와요"]
+
+## 1.21.1: 무전 카드. 같은 말이라도 어디에서 무엇을 보고 하는 말인지까지 같이 보낸다.
+## 구역마다 확인한 것 (ZONES 순서: 전체 · 1층 매장 · 2층 · 3층 상황실 · 지하 · 골목 · 골목 슈퍼)
+const SEEN := ["둘러본 곳", "뽑기 기계 · 바닥 · 유리문", "한정 기계 · 놀이방 · 쉼터", "영상 벽 · 서버실 · 화장실", "창고 · 전기실 · 배관", "가로등 · 포장마차 · 자판기", "냉장고 · 진열대 · 계산대"]
+## 순찰하는 차례: 지금 구역 → 다음에 볼 곳
+const NEXT := ["1층 매장", "2층", "3층 상황실", "지하", "골목", "골목 슈퍼", "1층 매장"]
 
 ## The chime's four notes (sfx.gd pa_in) and how long it lasts before the words
 const CHIME_GAP := 0.42
@@ -469,16 +476,125 @@ func take_toggle() -> void:
 		main.hud.toast_msg("무전기를 충전기에 꽂았어요", 2.5)
 
 
+## 지금 시각 (무전에서는 24시로 말한다)
+static func _hm() -> String:
+	var t := Time.get_time_dict_from_system()
+	return "%d시 %d분" % [t.hour, t.minute]
+
+
+## 지금 있는 곳에서 제일 가까운 이름난 자리 ("1층 매장 3번 기계 앞")
+func rd_place() -> String:
+	var me: Vector3 = (main.player as Node3D).global_position
+	var z := my_zone()
+	var wf := Restroom.floor_at(me)
+	if wf >= 0:
+		return Restroom.FLOORS[wf] + " 화장실"
+	if Elevator.cab_at(me) >= 0:
+		return "엘리베이터 안"
+	if Annex.is_up(me):
+		return "3.5층"
+	var best := ""
+	var bd := 1.9
+	for m: Machine in main.machines:
+		var d := Vector2(m.global_position.x - me.x, m.global_position.z - me.z).length()
+		if d < bd:
+			bd = d
+			best = "%d번 기계 앞" % int(m.th.no)
+	for q: Array in Tablet.SPOTS:
+		var p: Vector3 = q[2]
+		var d := Vector2(p.x - me.x, p.z - me.z).length()
+		if d < bd:
+			bd = d
+			best = {"계산대 쪽 의자": "계산대 앞", "지하 계단": "지하 계단 앞", "2층 계단": "2층 계단 앞"}.get(str(q[0]), str(q[0]) + " 앞")
+	return (ZONES[z] + " " + best).strip_edges()
+
+
+## 무전 카드의 작은 글씨: 지금 보내면 나가는 내용
+func rd_sub(i: int) -> String:
+	var z := my_zone()
+	match i:
+		0:
+			return SEEN[z] + " 확인"
+		1:
+			return "%s, %s 기준" % [ZONES[z], _hm()]
+		2:
+			return "상황실 앞이에요. 바로 들어가요" if z == 3 else "%s에서 상황실로 출발" % ZONES[z]
+		3:
+			return "%s, 한 사람 보내 달라고" % rd_place()
+		4:
+			return rd_place()
+		5:
+			return "%s 확인을 마치고 다시 무전" % ZONES[z]
+	return ""
+
+
+## 무전으로 나가는 말 전체
+func rd_full(i: int) -> String:
+	var z := my_zone()
+	var josa := func(w: String, a: String, b: String) -> String: return main._josa(w, a, b)
+	match i:
+		0:
+			if bool(main.floors.fire_open):
+				return "%s입니다. 경보가 울려서 둘러보고 있어요. 아직 불은 안 보여요." % ZONES[z]
+			return "%s 이상 없어요. %s 확인했어요." % [ZONES[z], josa.call(SEEN[z].replace(" · ", ", "), "을", "를")]
+		1:
+			return "확인했어요. 지금 %s, %s이에요." % [ZONES[z], _hm()]
+		2:
+			return "상황실 앞이에요. 바로 들어갈게요." if z == 3 else "지금 갈게요. %s에서 상황실로 출발해요." % ZONES[z]
+		3:
+			return "도와주세요. 여기 %s. 한 사람 보내 주세요." % josa.call(rd_place(), "이에요", "예요")
+		4:
+			return "여기로 와 주세요. %s에서 기다릴게요." % rd_place()
+		5:
+			return "지금은 %s 보는 중이에요. 잠시 후 다시 연락할게요." % josa.call(ZONES[z], "을", "를")
+	return RD_LINES[i]
+
+
+## 상황실의 대답에 덧붙이는 자세한 말 (녹음된 첫마디 다음에 이어진다). k: 대답하는 사람, went: 보낸 사람
+func _rd_more(i: int, went := -1) -> String:
+	var z := my_zone()
+	var cr: Crew = main.get("crew")
+	match i:
+		0:
+			if bool(main.floors.fire_open):
+				return "경보가 켜져 있으니 먼저 밖으로 나가 주세요."
+			var n := 0
+			if cr != null:
+				for g: Array in cr.guests_now():
+					if zone_of((cr.c[g[0]].n as Node3D).global_position) == z:
+						n += 1
+			var eye := "카메라에도 손님 %d명만 보여요." % n if n > 0 else "카메라에도 이상한 건 없어요."
+			return "%s %s, %s에 확인한 걸로 적어 둘게요." % [eye, ZONES[z], _hm()]
+		1:
+			return "다음은 %s 쪽을 봐 주세요." % NEXT[z]
+		2:
+			var lf: Elevator = main.floors.lift
+			if z != 3 and lf != null:
+				return "엘리베이터는 지금 %s층에 있어요." % Elevator.STOPS[lf.at][0]
+			return "문은 열려 있어요."
+		3, 4:
+			if cr != null and went >= 0:
+				var to := (cr.c[went].n as Node3D).global_position.distance_to((main.player as Node3D).global_position)
+				return "%s 맞죠? 층이 달라서 조금 걸려요." % rd_place() if to > 25.0 else "%s 맞죠? 금방 도착해요." % rd_place()
+		5:
+			return "10분 안에 소식이 없으면 제가 먼저 부를게요."
+	return ""
+
+
 func rd_say(i: int) -> void:
 	if not has_radio or i < 0 or i >= RD_LINES.size():
 		return
+	var full := rd_full(i)
 	Sfx.play("radio_key", -4.0)
 	get_tree().create_timer(0.8).timeout.connect(func() -> void: Sfx.play("radio_roger", -4.0))
-	main.hud.toast_msg("[무전] 나: " + RD_LINES[i], 3.0)
+	main.hud.toast_msg("[무전] 나: " + full, 4.0)
 	rd_tx_until = _now() + 1.2
-	_rd_note("", RD_LINES[i])
+	_rd_note("", full)
 	var tg: Together = main.together
-	tg.send_msg({"t": "rd", "i": i, "z": my_zone()})
+	if tg.tx_ok:
+		tg.send_msg({"t": "rd", "i": -1, "z": my_zone(), "s": full.left(80)})
+	else:
+		tg.send_msg({"t": "rd", "i": i, "z": my_zone()})
 	# 혼자일 때는 상황실이 늘 대답한다. 같이 놀 때는 친구들이 듣고, 와 달라는 말에만 상황실이 대답한다.
 	if _alone() or i == 3 or i == 4:
 		get_tree().create_timer(2.4).timeout.connect(_rd_answer.bind(i))
@@ -509,15 +625,16 @@ func _vary(key: String, n: int) -> int:
 
 func _rd_answer(i: int) -> void:
 	var k := _rd_pick()
+	var went := -1
 	if i == 3 or i == 4:
 		var cr: Crew = main.get("crew")
-		var went := cr.send((main.player as Node3D).global_position, k) if cr != null else -1
+		went = cr.send((main.player as Node3D).global_position, k) if cr != null else -1
 		if went < 0:
 			crew_say(k, "r_out2")
 			return
 		k = went
 	var j := _vary("rr_%d" % i, RR[i].size())
-	_rd_show(Crew.NAMES[k], RR[i][j], "rr_%d%s_%s" % [i, SUF[j], "f" if k == 1 else "m"])
+	_rd_show(Crew.NAMES[k], (str(RR[i][j]) + " " + _rd_more(i, went)).strip_edges(), "rr_%d%s_%s" % [i, SUF[j], "f" if k == 1 else "m"])
 
 
 ## 운영진이 무전으로 하는 말 (R_SAY)
@@ -569,6 +686,13 @@ func rd_type(text: String) -> bool:
 		var it := cr.intent(text)
 		if pk >= 0 and pk < Crew.G0 and (it in ["come", "follow"] or Talk._has(w, "와|오세|불러|부탁")):
 			get_tree().create_timer(2.0).timeout.connect(_send_staff.bind(pk))
+			return true
+	# 1.21.1: 코인 · 도감 · 가는 길 · 다른 운영진이 있는 곳 같은 것은 보고 대답한다
+	if cr != null and alone and not Talk._has(w, "도와|도움|살려|불이|화재|다쳤|와주|와줘"):
+		var kk := _rd_pick()
+		var fact := cr.more().facts(kk, w, text, Chat.asks(text))
+		if fact != "":
+			get_tree().create_timer(2.2).timeout.connect(_rd_show.bind(Crew.NAMES[kk], fact))
 			return true
 	if alone or Talk._has(w, "상황실|운영진|곰|토끼|와주|와줘|와봐|도와|도움|살려|불이|화재|다쳤"):
 		if rtalk == null:

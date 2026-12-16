@@ -5234,8 +5234,6 @@ func _quick119() -> void:
 	for s in ["안녕", "아니요", "응", "ㅋㅋㅋ", "뭐 해?"]:
 		cr._bar_say(s)
 		await _wait(0.9)
-	cr._bar_sel = 1
-	cr._bar_mark()
 	await _wait(0.3)
 	await _shot("bar")
 	cr.close_bar()
@@ -5429,6 +5427,117 @@ func v122(only := "") -> void:
 	main.get_tree().quit()
 
 
+## 1.21.1: 구체적인 이야기. 이어지는 말까지 차례로 적어 보고 대답을 적는다.
+func _say123() -> void:
+	var cr: Crew = main.crew
+	main.player.global_position = Vector3(1.0, 0, 2.6)
+	await _wait(0.5)
+	var same := 0
+	var last := ""
+	for q: Array in [[3, "안녕하세요", "무슨 일 하세요?", "힘든 점은 없어요?", "좋아하는 음식이 뭐예요?", "왜요?", "저는 떡볶이요", "코인 몇 개 있어요?", "토끼 인형 어디 있어요?", "화장실 어디예요?", "상황실 어떻게 가요?", "여우 어디 있어?", "고마워요"],
+			[0, "내 이름은 지우야", "내 이름 뭐야?", "내일 수학 시험이야", "하나도 안 했어", "더 알려줘", "너는?", "친구랑 싸웠어", "내가 잘못한 것 같아", "쉬는 날 뭐 해?", "너구리 뭐 해?", "오늘 할 일 뭐야?", "날씨 어때?", "배고파", "떡볶이 얼마야?"],
+			[8, "양자역학이 뭐예요?", "우리 집 강아지가 아파", "곰 어때?", "더", "어제 스키장 다녀왔어", "스키가 재밌었어", "저녁은 김치찌개 먹었어", "잠이 안 와", "게임하다가 늦게 잤어", "어떤 기계가 좋아?", "왜?", "도감 몇 종이야?", "인형이 예뻐", "ㅋㅋㅋ", "잘 가"]]:
+		var k: int = q[0]
+		(cr.c[k].n as Node3D).visible = true
+		(cr.c[k].n as Node3D).global_position = Vector3(0.2, 0, 1.2)
+		cr.c[k].st = "wait"
+		cr.c[k].wait = 400.0
+		cr.talk(k)
+		await _wait(2.4)
+		print("SAY ", Crew.NAMES[k], " / 먼저: ", (cr.c[k].bub as Label3D).text)
+		for i in range(1, q.size()):
+			(cr.c[k].n as Node3D).global_position = Vector3(0.2, 0, 1.2)
+			cr.c[k].st = "wait"
+			cr.c[k].wait = 400.0
+			if not cr._bar.visible:
+				cr.open_bar(k)
+			cr._bar_line("나", q[i])
+			var r := cr.hear(q[i], k)
+			print("SAY   ", q[i], " -> ", r)
+			same += 1 if r == last or r == "" else 0
+			last = r
+			await _wait(0.15)
+			if i in [4, 12] and k == 3 or i == 5 and k == 0:
+				await _wait(0.5)
+				await _shot("say%d_%d" % [k, i])
+		cr.close_bar()
+		await _wait(0.2)
+	_check(same == 0, "같은 대답을 되풀이하거나 대답이 없는 말: %d" % same)
+
+
+## 1.21.1: 무전 카드의 자세한 내용과 대답
+func _rcard123() -> void:
+	var cm: Comms = main.comms
+	cm._radio = true
+	Comms.tts_off = true
+	main.player.global_position = Vector3(1.2, 0, 1.2)
+	await _wait(0.5)
+	main._pause("radio")
+	await _wait(0.8)
+	await _shot("rc0")
+	for i in 6:
+		cm.rd_say(i)
+		await _wait(2.8)
+		print("RD ", cm.rd_log[-1], " <- ", cm.rd_log[-2] if cm.rd_log.size() > 1 else "")
+		if i == 0 or i == 3:
+			await _shot("rc%d" % (i + 1))
+	cm.rd_type("엘리베이터 어디예요?")
+	await _wait(2.8)
+	print("RD ", cm.rd_log[-1])
+
+
+## 1.21.1: 홀로 옮긴 책상들, 영상 벽 앞, 소화전 쪽 길, 화장실 문틀
+func _desk123() -> void:
+	main.player.global_position = Vector3(85.0, 0, 1.9)
+	await _wait(7.0)
+	for q: Array in [["dk_hall", Vector3(83.7, 1.75, 2.9), Vector3(87.0, 0.9, -1.2), 78.0], ["dk_hall2", Vector3(88.9, 1.75, -3.2), Vector3(85.2, 0.9, 0.2), 78.0],
+			["dk_room", Vector3(82.6, 1.7, 2.9), Vector3(78.6, 0.9, -0.6), 78.0], ["dk_way", Vector3(77.2, 1.6, 2.6), Vector3(83.0, 0.9, 1.3), 72.0],
+			["dk_wc", Vector3(75.6, 1.5, 2.4), Vector3(74.5, 1.35, 1.5), 72.0], ["dk_wcw", Vector3(75.6, 1.5, 3.0), Vector3(74.5, 1.35, 3.9), 72.0], ["dk_wc1", Vector3(75.2, 1.6, 1.6), Vector3(74.4, 2.0, 1.6), 60.0]]:
+		main.player.global_position = Vector3((q[1] as Vector3).x, 0, (q[1] as Vector3).z)
+		await _wait(0.5)
+		await _cam_shot(q[1], q[2], q[0], q[3], 0, 0.6)
+	for v: String in ["cctv", "seat_a", "bms", "seat_c"]:
+		main._enter_inspect(v)
+		await _wait(1.6)
+		await _shot("dkv_" + v)
+		main._set_mode("walk")
+		await _wait(0.4)
+
+
+## 1.21.1: 운영진과는 글로만 이야기한다 (고르는 단추 없음). 예전 단추에 있던 말도 적으면 알아듣는지.
+func _write123() -> void:
+	var cr: Crew = main.crew
+	main.player.global_position = Vector3(1.0, 0, 2.6)
+	(cr.c[3].n as Node3D).global_position = Vector3(0.2, 0, 1.0)
+	cr.c[3].st = "wait"
+	cr.c[3].wait = 60.0
+	main.yaw = 0.3
+	cr.talk(3)
+	await _wait(0.4)
+	_check(cr._bar.visible and cr._bar_edit.focused(), "말을 걸면 글 칸이 바로 선택됨")
+	_check(cr._bar.find_children("*", "Button", true, false).is_empty(), "고르는 단추가 없음")
+	await _shot("write0")
+	for q in ["안녕하세요", "따라와 주세요", "도와주세요", "이제 괜찮아요"]:
+		if not cr._bar.visible:
+			cr.talk(3)
+			await _wait(0.2)
+		var n0 := cr._bar_log.get_child_count()
+		cr._bar_edit.text = q
+		cr._bar_send()
+		await _wait(0.45)
+		if q == "따라와 주세요":
+			await _wait(0.3)
+			await _shot("write1")
+		await _wait(0.5)
+		print("WRITE ", q, " -> ", (cr.c[3].bub as Label3D).text, " st ", cr.c[3].st, " log ", n0, ">", cr._bar_log.get_child_count())
+	if not cr._bar.visible:
+		cr.talk(3)
+	await _wait(0.2)
+	cr._bar_edit.text = ""
+	cr._bar_send()
+	_check(not cr._bar.visible, "빈 칸에서 Enter: 닫힘")
+
+
 ## 인트로를 실제 시간으로 흘려 보내며 장면마다 한 장씩, 이어서 제목 화면
 func _intro122() -> void:
 	main._intro()
@@ -5473,6 +5582,7 @@ func v121(only := "") -> void:
 	if only != "ride":
 		for q: Array in [["shop", Vector3(-1.2, 1.65, 4.0), Vector3(1.6, 1.1, -1.0), 82.0], ["shop2", Vector3(-4.0, 1.65, 3.9), Vector3(3.2, 1.1, 0.6), 78.0], ["ev1", Vector3(4.0, 1.6, 1.3), Vector3(4.15, 1.25, -1.1), 66.0],
 				["ceil1", Vector3(-3.6, 0.9, 4.0), Vector3(1.6, 3.0, 0.2), 92.0], ["ceil1b", Vector3(4.4, 0.9, 4.1), Vector3(-1.6, 3.0, 0.0), 92.0], ["cab", Vector3(4.2, 1.55, -0.3), Vector3(4.45, 1.2, -2.5), 84.0], ["cop", Vector3(3.85, 1.5, -2.1), Vector3(4.85, 1.35, -1.6), 70.0], ["cabl", Vector3(4.65, 1.5, -1.9), Vector3(3.6, 1.45, -1.9), 70.0],
+				["cabf", Vector3(4.2, 1.5, -2.42), Vector3(4.2, 1.36, -1.2), 92.0], ["cabp", Vector3(3.95, 1.45, -1.85), Vector3(3.68, 1.34, -1.2), 60.0], ["cabc", Vector3(4.6, 1.3, -1.4), Vector3(3.8, 1.5, -2.6), 92.0], ["callp", Vector3(3.6, 1.4, -0.55), Vector3(3.6, 1.3, -1.07), 50.0],
 				["hall2", Vector3(38.0, 1.6, -1.9), Vector3(42.4, 1.2, 1.6), 78.0], ["ceil2", Vector3(38.2, 0.9, 2.0), Vector3(41.5, 2.8, -1.2), 92.0], ["play2", Vector3(40.0, 0.9, -2.8), Vector3(40.3, 2.6, -7.6), 92.0], ["b1", Vector3(-38.6, 1.6, -1.2), Vector3(-41.4, 1.1, 2.2), 78.0],
 				["lobby", Vector3(87.6, 1.6, 1.4), Vector3(90.2, 1.15, 2.6), 78.0], ["lobby2", Vector3(89.9, 1.6, 1.6), Vector3(89.9, 1.2, 3.6), 84.0], ["server", Vector3(89.6, 1.6, 1.6), Vector3(90.4, 1.1, -2.6), 84.0], ["loft", Vector3(91.6, 3.9, 0.4), Vector3(89.7, 3.3, 3.5), 80.0], ["room", Vector3(1.0, 1.5, -2.6), Vector3(3.1, 1.6, -2.75), 60.0],
 				["booth", Vector3(38.5, 1.5, -5.2), Vector3(38.1, 1.1, -7.6), 66.0], ["boothin", Vector3(37.85, 1.35, -6.75), Vector3(38.2, 0.95, -8.1), 80.0], ["boothf", Vector3(38.45, 1.35, -6.35), Vector3(38.45, 1.2, -7.0), 60.0], ["boothc", Vector3(37.6, 1.2, -7.6), Vector3(38.4, 1.1, -7.75), 80.0],
@@ -5486,6 +5596,18 @@ func v121(only := "") -> void:
 				main.floors.lift.k = 0.99
 				main.floors.lift.phase = "open"
 				main.floors.lift._hold = 60.0
+			elif q[0] in ["cabf", "cabp", "cabc", "callp"]:
+				# 1층에서 3.5층으로 올라가는 중 (가장 긴 글자)
+				var lf: Elevator = main.floors.lift
+				lf.at = 1
+				lf.k = 0.0
+				lf._place()
+				lf._from = 1
+				lf.to = 4
+				lf._moved = true
+				lf._dur = 600.0
+				lf._t = 580.0
+				lf.phase = "move"
 			await _frames(50 if q[1].x > 60.0 else 24)
 			await _cam_shot(q[1], q[2], q[0], q[3], 0, 0.6)
 	var toks := only.split(",")
@@ -5493,6 +5615,14 @@ func v121(only := "") -> void:
 		await _ride121()
 	if only == "" or "play" in toks:
 		await _play121()
+	if "write" in toks:
+		await _write123()
+	if "desk" in toks:
+		await _desk123()
+	if "say" in toks:
+		await _say123()
+	if "rcard" in toks:
+		await _rcard123()
 	if "map" in toks:
 		await _map122()
 	if "scout" in toks or "dev" in toks:

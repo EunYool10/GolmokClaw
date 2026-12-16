@@ -401,7 +401,7 @@ func _draw_radio() -> void:
 			break
 	if rows.is_empty():
 		_tx(Vector2(646, 456), "상황실 채널", Mk.dot_b, 24, LCD_INK, 1)
-		_tx(Vector2(646, 490), "부를 말을 골라 보내세요", Mk.dot, 18, Color(LCD_INK, 0.8), 1)
+		_tx(Vector2(646, 490), "카드에서 골라 보내세요", Mk.dot, 18, Color(LCD_INK, 0.8), 1)
 	for rw: Array in rows:
 		if y < 404.0:
 			break
@@ -432,59 +432,100 @@ func _draw_radio() -> void:
 			_tx(c, str(["마이크", "보내기", "닫기"][k - 6]), Mk.font_b, 20, Color("#f1f2f0"), 1)
 		_hit(id, Rect2(r.position - Vector2(3, 4), r.size + Vector2(7, 11)))
 	_tx(Vector2(646, 842), "골목 뽑기방 3층 상황실", Mk.font_b, 17, Color("#8d9194"), 1)
-	# the card of calls on its cord (1.17.0: straight, with a line to write on)
-	_frame(Vector2(1085, 470), 0.0)
-	var w := 440.0
-	var h := 690.0
+	# the card of calls on its cord (1.17.0: straight, with a line to write on; 1.21.1: 지금 상황과 나가는 내용까지)
+	_frame(Vector2(1085, 462), 0.0)
+	var w := 460.0
+	var h := 790.0
+	var top := -h / 2.0
 	var asking: bool = cm.rd_ask == "out"
 	if asking:
 		_roster = false
-	draw_polyline(_cord(Vector2(0, -h / 2.0 + 24), Vector2(120, -620)), Color("#1f3f6b"), 7.0, true)
-	draw_polyline(_cord(Vector2(0, -h / 2.0 + 24), Vector2(60, -620)), Color("#2b5690"), 7.0, true)
-	_rr(Rect2(-w / 2.0 - 10, -h / 2.0 - 10, w + 20, h + 20), Color(0.93, 0.95, 0.96, 0.5), 16, 1, Color(1, 1, 1, 0.6), 18)
-	_rr(Rect2(-w / 2.0, -h / 2.0, w, h), Color("#f4efdf"), 8)
-	_rr(Rect2(-24, -h / 2.0 + 12, 48, 14), Color("#3a3c3e"), 7)
-	_tx(Vector2(-w / 2.0 + 30, -h / 2.0 + 66), "상황실이 물어요" if asking else ("사람 부르기" if _roster else "무전 카드"), Mk.font_pen, 36, Color("#9a3b2c") if asking else INK)
+	draw_polyline(_cord(Vector2(0, top + 24), Vector2(120, -620)), Color("#1f3f6b"), 7.0, true)
+	draw_polyline(_cord(Vector2(0, top + 24), Vector2(60, -620)), Color("#2b5690"), 7.0, true)
+	_rr(Rect2(-w / 2.0 - 10, top - 10, w + 20, h + 20), Color(0.93, 0.95, 0.96, 0.5), 16, 1, Color(1, 1, 1, 0.6), 18)
+	_rr(Rect2(-w / 2.0, top, w, h), Color("#f4efdf"), 8)
+	_rr(Rect2(-24, top + 12, 48, 14), Color("#3a3c3e"), 7)
+	_tx(Vector2(-w / 2.0 + 30, top + 62), "상황실이 물어요" if asking else ("사람 부르기" if _roster else "무전 카드"), Mk.font_pen, 36, Color("#9a3b2c") if asking else INK)
 	if asking:
-		_tx(Vector2(w / 2.0 - 30, -h / 2.0 + 70), "어디 가세요?", Mk.font_b, 18, Color("#7d776a"), 2)
+		_tx(Vector2(w / 2.0 - 30, top + 66), "어디 가세요?", Mk.font_b, 18, Color("#7d776a"), 2)
 	else:
-		var tr := Rect2(w / 2.0 - 176, -h / 2.0 + 46, 148, 40)
+		var tr := Rect2(w / 2.0 - 176, top + 42, 148, 40)
 		_rr(tr, Color("#2b5a80") if _hover != "roster" else Color("#33688f"), 6)
 		_tx(tr.get_center(), "무전 카드로" if _roster else "사람 부르기", Mk.font_b, 19, Color.WHITE, 1)
 		_hit("roster", tr)
-	draw_line(Vector2(-w / 2.0 + 26, -h / 2.0 + 98), Vector2(w / 2.0 - 26, -h / 2.0 + 98), INK, 2.0)
+	draw_line(Vector2(-w / 2.0 + 26, top + 92), Vector2(w / 2.0 - 26, top + 92), INK, 2.0)
 	if _roster and not asking:
 		_draw_roster(w, h)
 		return
+	# 지금: 받는 사람 · 내 위치 · 골목 상황
+	var soft := Color("#7d776a")
+	for k in 3:
+		var iy := top + 113.0 + k * 24.0
+		_tx(Vector2(-w / 2.0 + 30, iy), ["받는 곳", "내 위치", "지금"][k], Mk.font_b, 16, soft)
+		_fit_tx(Vector2(-w / 2.0 + 100, iy), [_rd_who(), cm.rd_place(), _rd_state()][k], 17, INK, w - 130.0)
+	draw_dashed_line(Vector2(-w / 2.0 + 26, top + 182), Vector2(w / 2.0 - 26, top + 182), Color(INK, 0.5), 1.5, 6.0)
 	var n := Comms.OUT_LINES.size() if asking else Comms.RD_LINES.size()
 	var cur := clampi(sel, 0, n - 1)
 	for i in n:
-		var ry := -h / 2.0 + 138.0 + i * 56.0
+		var ry := top + 215.0 + i * 58.0
 		var id := ("out:%d" % i) if asking else ("call:%d" % i)
 		if i == cur:
-			draw_colored_polygon(PackedVector2Array([Vector2(-w / 2.0 + 74, ry - 17), Vector2(w / 2.0 - 40, ry - 20), Vector2(w / 2.0 - 34, ry + 16), Vector2(-w / 2.0 + 70, ry + 19)]), Color("#ffe25c"))
+			draw_colored_polygon(PackedVector2Array([Vector2(-w / 2.0 + 74, ry - 25), Vector2(w / 2.0 - 30, ry - 27), Vector2(w / 2.0 - 25, ry + 24), Vector2(-w / 2.0 + 70, ry + 26)]), Color("#ffe25c"))
 		elif _hover == id:
-			draw_rect(Rect2(-w / 2.0 + 20, ry - 25, w - 40, 50), Color(0, 0, 0, 0.05))
+			draw_rect(Rect2(-w / 2.0 + 20, ry - 27, w - 40, 54), Color(0, 0, 0, 0.05))
 		draw_arc(Vector2(-w / 2.0 + 46, ry), 17.0, 0, TAU, 32, INK, 2.2, true)
 		_tx(Vector2(-w / 2.0 + 46, ry), str(i + 1), Mk.font_b, 21, INK, 1)
-		_tx(Vector2(-w / 2.0 + 84, ry), str(Comms.OUT_LINES[i][0] if asking else Comms.RD_LINES[i]), Mk.font_b, 25, INK)
-		_hit(id, Rect2(-w / 2.0 + 18, ry - 28, w - 36, 56))
+		_tx(Vector2(-w / 2.0 + 84, ry - 10), str(Comms.OUT_LINES[i][0] if asking else Comms.RD_LINES[i]), Mk.font_b, 23, INK)
+		_fit_tx(Vector2(-w / 2.0 + 84, ry + 14), str(Comms.OUT_SUB[i]) if asking else cm.rd_sub(i), 16, Color("#5d584c"), w - 122.0)
+		_hit(id, Rect2(-w / 2.0 + 18, ry - 29, w - 36, 58))
 	# a line to write on, and its send key
-	var er := Rect2(-w / 2.0 + 22, 108, w - 44 - 96, 48)
+	var er := Rect2(-w / 2.0 + 22, top + 545, w - 44 - 96, 48)
 	_place_edit(er, false, "어디 가는지 적기" if asking else "직접 적어서 무전하기")
 	var sr := Rect2(er.end.x + 8, er.position.y, 88, 48)
 	_rr(sr, Color("#33688f") if _hover == "type" else Color("#2b5a80"), 6)
 	_tx(sr.get_center(), "보내기", Mk.font_b, 20, Color.WHITE, 1)
 	_hit("type", sr)
-	var ny := h / 2.0 - 128.0
-	draw_dashed_line(Vector2(-w / 2.0 + 26, ny - 20), Vector2(w / 2.0 - 26, ny - 20), Color(INK, 0.5), 1.5, 6.0)
+	var ny := top + 628.0
 	var mic_line := "방에서는 마이크로 직접 말할 수도 있어요." if tg.in_room() and tg.voice_ok else "혼자일 때는 상황실이 대답해요."
 	if tg.in_room() and tg.head_count() > 1:
 		mic_line = "상황실을 부르면 상황실도 대답해요."
-	var notes := ["무전기를 든 사람끼리는 어디서든 들려요.", mic_line, "다 쓰면 3층 상황실 충전기에 꽂아 두기"]
-	for k in 3:
-		_tx(Vector2(-w / 2.0 + 28, ny + 2 + k * 27), str(notes[k]), Mk.font_b, 18, Color("#5d584c"))
-	_tx(Vector2(-w / 2.0 + 28, ny + 96), "눌러서 바로 보내기" if Save.mobile() else "숫자 · Enter 보내기    T 적기    ↑↓ 고르기    B · Esc 내려놓기", Mk.font_b, 16, Color("#9a3b2c"))
+	var notes := ["이렇게도 적어 보세요: \"엘리베이터 어디예요?\"", "\"여우 이리 와 줘\"  \"코인 몇 개예요?\"", mic_line + " 어디서든 들려요.", "다 쓰면 3층 상황실 충전기에 꽂아 주세요."]
+	for k in notes.size():
+		_fit_tx(Vector2(-w / 2.0 + 28, ny + k * 26), str(notes[k]), 17, Color("#5d584c"), w - 56.0)
+	_tx(Vector2(-w / 2.0 + 28, h / 2.0 - 26), "눌러서 바로 보내기" if Save.mobile() else "숫자 · Enter 보내기    T 적기    ↑↓ 고르기    B · Esc 내려놓기", Mk.font_b, 16, Color("#9a3b2c"))
+
+
+## 폭이 넘치면 글씨를 줄여서 한 줄에 넣는다
+func _fit_tx(p: Vector2, s: String, px: int, col: Color, w: float) -> void:
+	while px > 11 and Mk.font_b.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > w:
+		px -= 1
+	_tx(p, s, Mk.font_b, px, col)
+
+
+func _rd_who() -> String:
+	var cr: Crew = hud.get_parent().get("crew")
+	if cr == null:
+		return "3층 상황실"
+	var on: Array = []
+	for k in 2:
+		if cr.at_desk(k):
+			on.append(Crew.NAMES[k].trim_prefix("운영진 "))
+	return "3층 상황실 · " + ("%s 자리에 있음" % " · ".join(on) if not on.is_empty() else "잠깐 자리 비움")
+
+
+func _rd_state() -> String:
+	var m := hud.get_parent()
+	var cr: Crew = m.get("crew")
+	var out: Array = []
+	if bool(m.floors.fire_open):
+		out.append("경보 울리는 중")
+	if cr != null:
+		var g := cr.guests_now().size()
+		out.append("손님 %d명" % g if g > 0 else "손님 없음")
+	if m.floors.lift != null:
+		out.append("엘리베이터 %s층" % Elevator.STOPS[m.floors.lift.at][0])
+	out.append(Wx.title(m.floors.weather))
+	return " · ".join(out)
 
 
 ## 1.18: 부를 사람을 고른다. 이름과 지금 있는 곳 · 하는 일. 손님이 와 있으면 맨 위에 알리기.

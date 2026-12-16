@@ -24,7 +24,7 @@ static func flat(c: Color, r: int, mx: float, my: float) -> StyleBoxFlat:
 
 static func card() -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := flat(Color(PAPER, 0.97), 10, 16, 14)
+	var sb := flat(PAPER, 10, 16, 14)
 	sb.shadow_color = Color(0, 0, 0, 0.32)
 	sb.shadow_size = 14
 	sb.shadow_offset = Vector2(0, 5)

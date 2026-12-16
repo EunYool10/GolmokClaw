@@ -760,6 +760,12 @@ func tick(dt: float) -> void:
 		_q = (_q + 1) % _tiles.size()
 		(_tiles[_q][1] as Control).queue_redraw()
 		(_tiles[_q][0] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+	# 1.21.1: 관제 콘솔에 앉아 있는 동안에는 고른 카메라를 큰 화면에 띄운다
+	if cr.ins and not cr.rp:
+		_big_t = 4.0
+		if _big_i != cr.sel:
+			_big_i = cr.sel
+			big.set_shader_parameter("feed", (cr.feeds[_big_i].vp as SubViewport).get_texture())
 	_big_t -= dt
 	if _big_t <= 0.0:
 		_big_t = 7.0

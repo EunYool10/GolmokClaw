@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.21.0"
+const VERSION := "1.21.1"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -43,18 +43,17 @@ const VIEWS := {
 	"ac4": [Vector3(5.53, 1.5, 3.86), Vector3(5.18, 1.5, 3.86)],
 	"ac5": [Vector3(-7.73, 1.5, 4.12), Vector3(-8.08, 1.5, 4.12)],
 	"ac6": [Vector3(-0.8, 1.42, 7.31), Vector3(-0.8, 1.42, 7.66)],
-	"cctv": [Vector3(80.0, 1.24, 0.12), Vector3(80.0, 1.16, -0.85)],
+	"cctv": [Vector3(85.95, 1.24, -1.13), Vector3(85.95, 1.16, -2.1)],
 	# the other four desks in 상황실 (chair eye → their monitors)
-	"seat_a": [Vector3(78.215, 1.24, 0.249), Vector3(78.383, 1.12, -0.706)],
-	"seat_b": [Vector3(81.785, 1.24, 0.249), Vector3(81.617, 1.12, -0.706)],
-	"seat_c": [Vector3(80.687, 1.24, 2.467), Vector3(80.772, 1.12, 1.501)],
-	"seat_d": [Vector3(82.513, 1.24, 2.467), Vector3(82.428, 1.12, 1.501)],
-	"bms": [Vector3(82.52, 1.28, 2.62), Vector3(82.428, 1.13, 1.501)],
+	"seat_a": [Vector3(85.95, 1.24, 0.92), Vector3(85.95, 1.12, -0.05)],
+	"seat_b": [Vector3(87.5, 1.24, 0.92), Vector3(87.5, 1.12, -0.05)],
+	"seat_c": [Vector3(80.525, 1.24, 1.02), Vector3(80.491, 1.12, 0.05)],
+	"bms": [Vector3(87.5, 1.28, -0.98), Vector3(87.5, 1.13, -2.1)],
 	# EPS실 lighting and power panel, at its top row of breakers
 	"eps_panel": [Vector3(-35.5, 1.62, 1.22), Vector3(-34.9, 1.62, 1.22)],
 }
 ## Field of view for the close looks that need more than the default 50°.
-const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "ac3": 32.0, "ac4": 32.0, "ac5": 32.0, "ac6": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "seat_d": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "sofa": 64.0}
+const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "ac3": 32.0, "ac4": 32.0, "ac5": 32.0, "ac6": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "sofa": 64.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
@@ -91,7 +90,6 @@ const PROMPTS := {
 	"seat_a": [["E"], "의자에 앉기"],
 	"seat_b": [["E"], "의자에 앉기"],
 	"seat_c": [["E"], "의자에 앉기"],
-	"seat_d": [["E"], "의자에 앉기"],
 	"enter": [["E"], "가게로 들어가기"],
 	"eps_panel": [["E"], "분전반 차단기 보기"],
 	"bms": [["E"], "방재 · 전기 원격 제어반 앉기"],
@@ -2152,7 +2150,7 @@ func _use(id: String) -> void:
 				hud.toast_msg("스위치를 켰지만 차단기가 내려가 있어요", 1.6)
 		"cctv":
 			_enter_inspect("cctv")
-		"seat_a", "seat_b", "seat_c", "seat_d", "eps_panel", "bms":
+		"seat_a", "seat_b", "seat_c", "eps_panel", "bms":
 			_enter_inspect(kind)
 		"shut":
 			var did := id.substr(5)
