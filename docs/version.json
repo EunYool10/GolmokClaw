@@ -1,17 +1,17 @@
 {
-  "version": "1.21.0",
+  "version": "1.21.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "엘리베이터와 골목 네컷, 새 펀치 기계가 생겼고 태블릿 지도와 시작 장면이 새로워졌어요.",
+  "notes": "운영진과 글로 이야기해요 · 자세해진 무전 카드 · 새로 꾸민 엘리베이터 · 넓어진 상황실",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.21.0/GolmokClaw-1.21.0-windows.zip",
-      "sha256": "724049a6dc6e4bd99c3f4cffa78f786fe096cb5fc958f88138a6341ea15ede3a",
-      "size": 70424643
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.21.1/GolmokClaw-1.21.1-windows.zip",
+      "sha256": "07ec8db35eee6f8a7f1e23a68ee0ebc36fa220d3c8a0ca07cfc43a1cf61c238e",
+      "size": 70497869
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.21.0/GolmokClaw-1.21.0.apk",
-      "sha256": "3b614d492015abdca725a9f64f229e0ebad3b845b1c5c563d034268d637821b8",
-      "size": 60123302
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.21.1/GolmokClaw-1.21.1.apk",
+      "sha256": "b4d51558779a2ac1d49e28101a24d9c4a1d50914920ec3adb2283fe54d351c6a",
+      "size": 60197413
     }
   }
 }
