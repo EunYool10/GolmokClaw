@@ -64,8 +64,6 @@ var _hot := [0.0, 0.0, 0.0]
 var sv: SubViewport
 var screen: Control
 
-var _booth_plush: Node3D
-var _bg := -1
 var last_photo := ""
 var count_l: Label
 
@@ -146,7 +144,7 @@ func _process(dt: float) -> void:
 # --- keys -------------------------------------------------------------------------------
 
 func is_game(view: String) -> bool:
-	return view == "punch" or view == "rhythm" or view == "booth"
+	return view == "punch" or view == "rhythm"
 
 
 func keys(pad: bool) -> Array:
@@ -163,8 +161,6 @@ func keys(pad: bool) -> Array:
 			if r_on:
 				return [[["←", "↓", "→"], "두드리기", ""], [["B"] if pad else ["Q"], "그만하기", "back"]]
 			return [[go, "시작 · 코인 1개", "hit"], bk]
-		"booth":
-			return []
 	return [bk]
 
 
@@ -210,9 +206,6 @@ func input(e: InputEvent) -> bool:
 			elif e.is_action_pressed("use") or e.is_action_pressed("drop"):
 				hit()
 				return true
-		"booth":
-			if busy:
-				return true
 	return false
 
 
@@ -241,8 +234,6 @@ func on_mode(m: String) -> void:
 		busy = false
 		game = ""
 		_redraw_once()
-	if game == "booth" and not busy:
-		game = ""
 	count_l.text = ""
 
 
@@ -283,8 +274,9 @@ func _punch() -> void:
 	last_punch = score
 	Sfx.play("punch")
 	var tw := create_tween()
-	tw.tween_property(up.bag, "rotation_degrees:x", 55.0, 0.07)
-	tw.tween_property(up.bag, "rotation_degrees:x", 0.0, 0.9).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	up.punch_hit(power)
+	tw.tween_property(up.bag, "rotation_degrees:x", 18.0 + 42.0 * power, 0.06)
+	tw.tween_property(up.bag, "rotation_degrees:x", 0.0, 1.1).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	var tc := create_tween()
 	tc.tween_method(func(v: float) -> void: up.punch_l.text = "%03d" % int(v), 0.0, float(score), 0.9)
 	await tc.finished
@@ -309,7 +301,7 @@ func _punch() -> void:
 
 func _fold() -> void:
 	var tw := create_tween()
-	tw.tween_property(up.bag, "rotation_degrees:x", -190.0, 0.8).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(up.bag, "rotation_degrees:x", Upstairs.FOLD, 0.7).set_trans(Tween.TRANS_SINE)
 	tw.parallel().tween_property(up.gauge, "scale:x", 0.02, 0.5)
 
 
@@ -456,107 +448,10 @@ func draw_screen(c: Control) -> void:
 
 # --- 사진 부스 ------------------------------------------------------------------------------
 
+## Opens the booth's own screen (booth.gd).
 func booth_use() -> void:
-	if busy:
-		return
-	if not bool(Save.data.free) and int(Save.data.coins) < BOOTH_PRICE:
-		Sfx.play("fail")
-		main.hud.toast_msg("사진 부스는 코인 %d개가 필요해요" % BOOTH_PRICE, 3.0)
-		return
-	main._pick_open("booth")
-
-
-## Sits the plush on the stool, counts down, takes the picture and prints it with a border.
-func booth_shoot(t: Dictionary) -> void:
-	if busy or not _pay(BOOTH_PRICE, "사진 부스는"):
-		return
-	busy = true
-	game = "booth"
-	_bg = (_bg + 1) % Upstairs.BOOTH_BG.size()
-	up.set_backdrop(_bg)
-	var d := Time.get_date_dict_from_system()
-	up.booth_date.text = "골목 뽑기방 · %04d.%02d.%02d" % [d.year, d.month, d.day]
-	up.booth_date.modulate = Color("#fff7ea") if _bg == 3 else Color("#2b2723")
-	_clear_plush()
-	var v := Plush.visual(t)
-	up.add_child(v)
-	v.rotation_degrees.y = 90.0
-	var tb := Transform3D(v.basis.orthonormalized(), Vector3.ZERO) * v.get_aabb()
-	var k := minf(1.0, 0.24 / maxf(tb.size.y, 0.001))
-	v.scale = Vector3.ONE * k
-	var cc := tb.get_center()
-	v.position = up.stool_top + Vector3(-cc.x * k, -tb.position.y * k + 0.001, -cc.z * k)
-	_booth_plush = v
-	Sfx.play("coin")
-	main._enter_inspect("booth")
-	await get_tree().create_timer(1.1).timeout
-	for n in [3, 2, 1]:
-		if main.mode != "inspect" or main.inspect != "booth":
-			_booth_abort()
-			return
-		count_l.text = str(n)
-		Sfx.play("tick", -2.0, 1.2)
-		await get_tree().create_timer(0.75).timeout
-	count_l.text = ""
-	if main.mode != "inspect" or main.inspect != "booth":
-		_booth_abort()
-		return
-	main.hud.root.visible = false
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
-	var img := main.get_viewport().get_texture().get_image()
-	main.hud.root.visible = true
-	Sfx.play("shutter")
-	var card := _compose(img, _bg)
-	var dir: String = main._photo_dir()
-	DirAccess.make_dir_recursive_absolute(dir)
-	var tm := Time.get_datetime_dict_from_system()
-	var fname := "골목뽑기방_%04d%02d%02d_%02d%02d%02d.png" % [tm.year, tm.month, tm.day, tm.hour, tm.minute, tm.second]
-	last_photo = dir.path_join(fname)
-	var err := card.save_png(last_photo)
-	main.hud.photo_flash(card)
-	up.show_print(card)
-	if err == OK:
-		main.hud.toast_msg("사진이 나왔어요. 사진첩에 넣었고, 내 방 액자에도 걸 수 있어요", 4.0)
-		main._card("photo")
-	else:
-		main.hud.toast_msg("사진을 저장하지 못했어요", 3.0)
-	await get_tree().create_timer(1.8).timeout
-	_clear_plush()
-	busy = false
-	game = ""
-	if main.mode == "inspect" and main.inspect == "booth":
-		main._set_mode("walk")
-
-
-func _booth_abort() -> void:
-	count_l.text = ""
-	_clear_plush()
-	busy = false
-	game = ""
-
-
-func _clear_plush() -> void:
-	if _booth_plush != null and is_instance_valid(_booth_plush):
-		_booth_plush.queue_free()
-	_booth_plush = null
-
-
-## The middle of the shot, in a frame the colour of the backdrop, with dots along the bottom.
-static func _compose(img: Image, bg: int) -> Image:
-	var w := img.get_width()
-	var h := img.get_height()
-	var cw := mini(w, int(h * 0.82))
-	var src := img.get_region(Rect2i(int((w - cw) / 2.0), 0, cw, h))
-	src.convert(Image.FORMAT_RGBA8)
-	src.resize(656, 800, Image.INTERPOLATE_LANCZOS)
-	var out := Image.create(736, 960, false, Image.FORMAT_RGBA8)
-	out.fill(Color(Upstairs.BOOTH_BG[bg][2]))
-	out.blit_rect(src, Rect2i(0, 0, 656, 800), Vector2i(40, 40))
-	var dots := ["#ff7aa8", "#ffd65a", "#7fd0ff", "#7fe08a", "#c9b3f0"]
-	for i in 5:
-		Upstairs._disc(out, Vector2i(208 + i * 80, 900), 13, Color(dots[i]))
-	return out
+	if not busy:
+		main._pause("booth")
 
 
 # --- 경품 교환소 ------------------------------------------------------------------------------

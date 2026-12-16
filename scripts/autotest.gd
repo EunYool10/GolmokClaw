@@ -143,6 +143,12 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1162()
 	if args.has("v117"):
 		await v117()
+	if args.has("v122"):
+		await v122(str(args.get("only", "")))
+		return
+	if args.has("v121"):
+		await v121(str(args.get("only", "")))
+		return
 	if args.has("v120"):
 		await v120(str(args.get("only", "")))
 		return
@@ -1825,11 +1831,8 @@ func v170() -> void:
 	await _wait(0.5)
 	# photo booth
 	c0 = int(Save.data.coins)
-	ar.booth_shoot(Plush.by_id("cat"))
-	await _wait(3.0)
-	await _shot("up_booth_view")
-	await _until(func() -> bool: return not ar.busy, 10.0)
-	_check(FileAccess.file_exists(ar.last_photo) and int(Save.data.coins) == c0 - Arcade.BOOTH_PRICE and main.mode == "walk", "사진 부스: 테두리 사진 저장")
+	await _booth_run([], 0, 0)
+	_check(FileAccess.file_exists(ar.last_photo) and int(Save.data.coins) == c0 - Arcade.BOOTH_PRICE, "사진 부스: 네 컷 사진 저장")
 	var pimg := Image.load_from_file(ar.last_photo)
 	if pimg:
 		pimg.save_png(dir.path_join("up_booth_photo.png"))
@@ -1904,11 +1907,7 @@ func site17() -> void:
 	ar.auto = false
 	main._set_mode("walk")
 	await _wait(0.5)
-	ar.booth_shoot(Plush.by_id("rabbit"))
-	await _until(func() -> bool: return ar.last_photo != "", 10.0)
-	await _wait(0.45)
-	await _site("booth", true)
-	await _until(func() -> bool: return not ar.busy, 10.0)
+	await _booth_run([], 0, 0)
 	var pimg := Image.load_from_file(ar.last_photo)
 	if pimg:
 		pimg.save_png(dir.path_join("booth_print.png"))
@@ -5419,3 +5418,259 @@ func _walk120() -> void:
 		_check(not fl.ctrl.annex._sch.is_empty(), "학교 시설 신고 현황을 받았다")
 		await _frames(20)
 		await _cam_shot(Vector3(84.72, 1.7, 2.3), Vector3(84.72, 1.7, 3.5), "board", 50.0)
+
+
+func v122(only := "") -> void:
+	main._start_walk()
+	await _wait(1.5)
+	main.hud.hide_menu()
+	if only in ["", "map"]:
+		await _map122()
+	main.get_tree().quit()
+
+
+## 인트로를 실제 시간으로 흘려 보내며 장면마다 한 장씩, 이어서 제목 화면
+func _intro122() -> void:
+	main._intro()
+	for i in 14:
+		await _wait(2.0)
+		if main.mode != "intro":
+			break
+		await _shot("in%02d" % i)
+	await _until(func() -> bool: return main.mode == "title", 12.0)
+	_check(main.mode == "title", "인트로가 끝나고 제목 화면")
+	await _wait(1.6)
+	await _shot("title0")
+	for i in main.TITLE_SHOTS.size() - 1:
+		main.title_t = main.TITLE_DUR
+		await _wait(2.4)
+		await _shot("title%d" % (i + 1))
+	main._start_walk()
+	await _frames(4)
+	_check(main.mode == "walk" and main.cam.global_position.distance_to(main.player.global_position) < 2.0, "들어가면 바로 가게 안")
+	await _wait(1.4)
+	await _shot("walkin")
+
+
+func _scout122(dev := false) -> void:
+	if true:
+		for q: Array in [["a1", Vector3(1.9, 6.2, 12.0), Vector3(1.4, 1.2, 4.5), 52.0], ["a2", Vector3(-7.0, 1.2, 8.6), Vector3(2.4, 1.5, 5.2), 50.0], ["a3", Vector3(1.9, 1.5, 8.2), Vector3(1.9, 1.7, 4.4), 52.0], ["a4", Vector3(8.4, 3.2, 9.2), Vector3(0.0, 1.2, 5.4), 52.0],
+				["a5", Vector3(1.9, 0.22, 8.4), Vector3(1.9, 1.3, 4.4), 50.0], ["a6", Vector3(-1.2, 1.4, 6.0), Vector3(0.6, 1.1, 9.0), 50.0], ["a7", Vector3(1.9, 9.5, 16.0), Vector3(1.0, 2.0, 5.0), 44.0], ["a8", Vector3(-8.0, 2.4, 6.4), Vector3(6.0, 1.3, 7.2), 46.0],
+				["d6", Vector3(-44.6, 1.25, 0.1), Vector3(-43.8, 0.65, 1.1), 62.0], ["d7", Vector3(-45.0, 1.15, -0.2), Vector3(-45.9, 0.3, -1.3), 58.0], ["d8", Vector3(-44.6, 1.35, -0.3), Vector3(-43.1, 1.0, 0.1), 74.0],
+				["d1", Vector3(-43.4, 1.6, 0.0), Vector3(-46.4, 1.0, -0.6), 78.0], ["d2", Vector3(-46.2, 1.6, 1.4), Vector3(-43.4, 0.9, -1.2), 78.0], ["d3", Vector3(-44.8, 1.5, 0.6), Vector3(-45.2, 0.9, -1.8), 70.0], ["d4", Vector3(-43.4, 1.6, -1.4), Vector3(-46.2, 0.9, 1.4), 78.0], ["d5", Vector3(-45.0, 1.5, -0.6), Vector3(-44.6, 1.0, 1.8), 72.0]]:
+			if dev != str(q[0]).begins_with("d"):
+				continue
+			main.player.global_position = Vector3(q[1].x, 0.0, clampf(q[1].z, -4.0, 8.0))
+			await _frames(40)
+			await _cam_shot(q[1], q[2], q[0], q[3], 0, 0.5)
+
+
+## 1.21.0 (--v121 [--only=look|ride|names,...])
+func v121(only := "") -> void:
+	main._start_walk()
+	await _wait(1.5)
+	main.hud.hide_menu()
+	if only != "ride":
+		for q: Array in [["shop", Vector3(-1.2, 1.65, 4.0), Vector3(1.6, 1.1, -1.0), 82.0], ["shop2", Vector3(-4.0, 1.65, 3.9), Vector3(3.2, 1.1, 0.6), 78.0], ["ev1", Vector3(4.0, 1.6, 1.3), Vector3(4.15, 1.25, -1.1), 66.0],
+				["ceil1", Vector3(-3.6, 0.9, 4.0), Vector3(1.6, 3.0, 0.2), 92.0], ["ceil1b", Vector3(4.4, 0.9, 4.1), Vector3(-1.6, 3.0, 0.0), 92.0], ["cab", Vector3(4.2, 1.55, -0.3), Vector3(4.45, 1.2, -2.5), 84.0], ["cop", Vector3(3.85, 1.5, -2.1), Vector3(4.85, 1.35, -1.6), 70.0], ["cabl", Vector3(4.65, 1.5, -1.9), Vector3(3.6, 1.45, -1.9), 70.0],
+				["hall2", Vector3(38.0, 1.6, -1.9), Vector3(42.4, 1.2, 1.6), 78.0], ["ceil2", Vector3(38.2, 0.9, 2.0), Vector3(41.5, 2.8, -1.2), 92.0], ["play2", Vector3(40.0, 0.9, -2.8), Vector3(40.3, 2.6, -7.6), 92.0], ["b1", Vector3(-38.6, 1.6, -1.2), Vector3(-41.4, 1.1, 2.2), 78.0],
+				["lobby", Vector3(87.6, 1.6, 1.4), Vector3(90.2, 1.15, 2.6), 78.0], ["lobby2", Vector3(89.9, 1.6, 1.6), Vector3(89.9, 1.2, 3.6), 84.0], ["server", Vector3(89.6, 1.6, 1.6), Vector3(90.4, 1.1, -2.6), 84.0], ["loft", Vector3(91.6, 3.9, 0.4), Vector3(89.7, 3.3, 3.5), 80.0], ["room", Vector3(1.0, 1.5, -2.6), Vector3(3.1, 1.6, -2.75), 60.0],
+				["booth", Vector3(38.5, 1.5, -5.2), Vector3(38.1, 1.1, -7.6), 66.0], ["boothin", Vector3(37.85, 1.35, -6.75), Vector3(38.2, 0.95, -8.1), 80.0], ["boothf", Vector3(38.45, 1.35, -6.35), Vector3(38.45, 1.2, -7.0), 60.0], ["boothc", Vector3(37.6, 1.2, -7.6), Vector3(38.4, 1.1, -7.75), 80.0],
+				["punch", Vector3(40.3, 1.45, -3.1), Vector3(42.3, 1.3, -3.5), 66.0], ["punchs", Vector3(41.1, 1.5, -2.6), Vector3(42.2, 1.6, -3.5), 72.0], ["b1ev", Vector3(-41.1, 1.5, -0.6), Vector3(-41.1, 1.2, 2.2), 70.0]]:
+			if only != "" and only != "look" and not (q[0] in only.split(",")):
+				continue
+			var f := {"ev1": 1, "cab": 1, "cop": 1, "cabl": 1, "hall2": 2, "b1": 0, "lobby": 3, "lobby2": 3, "loft": 4}
+			main.player.global_position = Vector3(q[1].x, 2.3 if q[1].y > 2.5 else 0.0, q[1].z)
+			if f.has(q[0]):
+				main.floors.lift.at = f[q[0]]
+				main.floors.lift.k = 0.99
+				main.floors.lift.phase = "open"
+				main.floors.lift._hold = 60.0
+			await _frames(50 if q[1].x > 60.0 else 24)
+			await _cam_shot(q[1], q[2], q[0], q[3], 0, 0.6)
+	var toks := only.split(",")
+	if only == "" or "ride" in toks:
+		await _ride121()
+	if only == "" or "play" in toks:
+		await _play121()
+	if "map" in toks:
+		await _map122()
+	if "scout" in toks or "dev" in toks:
+		await _scout122("dev" in toks)
+	if "intro" in toks:
+		await _intro122()
+	main.get_tree().quit()
+
+
+## 1.22.0 (--v122 [--only=map|intro|dev|...]): 태블릿 지도
+func _map122() -> void:
+	var tb: Tablet = main.hud.tablet
+	main.tablet_test = true
+	main.open_tablet()
+	tb.tab = 0
+	for i in Tablet.MAPS.size():
+		tb._press("fl:%d" % i)
+		await _until(func() -> bool: return tb._map_tex(i) != null, 20.0)
+		await _frames(6)
+		await _shot("map%d" % i)
+		for k in 2:
+			tb._press("mz:in")
+		await _frames(6)
+		await _shot("map%dz" % i)
+	tb._press("fl:0")
+	tb._mouse = tb._xf * tb._to_map(Vector3(1.0, 0, 2.0))
+	tb._press("map")
+	_check(tb._pick == "", "누르는 것만으로는 고르지 않음")
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = tb._mouse
+	tb._map_input(up)
+	_check(tb._pick == "p" and tb._spot.distance_to(Vector3(1.0, 0, 2.0)) < 0.05, "누른 자리가 그대로 골라짐: " + str(tb._spot))
+	main._unpause()
+	await _frames(6)
+
+
+## 사진 부스와 펀치 머신을 실제로 한 번씩 쓴다.
+func _play121() -> void:
+	for t in Plush.TYPES:
+		Save.data.owned[t.id] = 1
+	Save.data.free = false
+	Save.data.coins = 20
+	main.player.global_position = Vector3(38.3, 0, -6.0)
+	main.yaw = 0.0
+	await _frames(10)
+	var c0 := int(Save.data.coins)
+	await _booth_run(["t:rabbit"], 0, 2, "s1", 0, 1, 0)
+	_check(FileAccess.file_exists(main.arcade.last_photo) and main.mode == "walk" and not main.get_tree().paused, "네 컷 한 번: 사진 저장 · 돌아옴")
+	# 오늘의 할 일에 '사진 1장 찍기'가 있으면 그 선물도 들어온다
+	var want := c0 - Arcade.BOOTH_PRICE + (Save.TODO_GIFT if "t_photo" in Save.todo().ids else 0)
+	_check(int(Save.data.coins) in [want, want + 1], "코인 2개를 냄 (그사이 저절로 1개 찰 수 있음): %d → %d" % [c0, int(Save.data.coins)])
+	_check(main.arcade.up.booth_print.visible, "사진이 부스 밖 투입구에 놓임")
+	await _cam_shot(Vector3(38.45, 1.2, -6.4), Vector3(38.45, 1.05, -7.0), "slot", 50.0, 0, 0.4)
+	await _booth_run(["t:penguin", "t:fox"], 0, 3, "s2", 2, 3, 1)
+	await _booth_run(["t:whale", "t:hamster"], 0, 4, "s3", 1, 5, 3)
+	await _booth_run(["t:panda"], 1, 0, "s4", 3, 2, 4)
+	Save.data.coins = 1
+	main.arcade.booth_use()
+	await _frames(4)
+	main.hud.booth._press("start")
+	_check(main.hud.booth.step == "pick", "코인이 모자라면 시작하지 않음")
+	main.hud.booth._press("close")
+	await _frames(6)
+	_check(main.mode == "walk" and main.arcade.up.get_node_or_null("x") == null and main.hud.booth._set_root == null, "나가면 의자가 비워짐")
+	Save.data.coins = 5
+	main._enter_inspect("punch")
+	await _wait(1.0)
+	main.arcade.punch_use()
+	await _until(func() -> bool: return main.arcade._p_state == "aim", 4.0)
+	await _until(func() -> bool: return main.arcade._p_v > 0.9, 4.0)
+	await _shot("p_aim")
+	main.arcade.hit()
+	await _frames(3)
+	await _shot("p_hit")
+	await _wait(1.0)
+	await _shot("p_score")
+	await _until(func() -> bool: return not main.arcade.busy, 8.0)
+	_check(main.arcade.last_punch > 0, "펀치 한 번: %d점" % main.arcade.last_punch)
+	await _wait(0.9)
+	await _shot("p_rest")
+	main._set_mode("walk")
+
+
+## 사진 부스를 처음부터 끝까지 한 번 쓴다. shots: 단계마다 화면을 남길 이름 앞머리
+func _booth_run(who: Array, lay: int, paper: int, shots := "", tone := 0, hat := 0, bg := 0) -> void:
+	var b: PhotoBooth = main.hud.booth
+	main.arcade.booth_use()
+	await _frames(4)
+	if not who.is_empty():
+		b.friends = who
+		b._seat()
+	if hat > 0:
+		b._press("hat:%d" % hat)
+	b._press("bg:%d" % bg)
+	await _frames(12)
+	if shots != "":
+		await _shot(shots + "_pick")
+	b._press("start")
+	var left := PhotoBooth.SHOTS
+	for i in left:
+		b._press("pose:%d" % [1, 2, 3, 4, 5, 0][i])
+		await _until(func() -> bool: return b.step != "shoot" or b._cnt < (1.2 if i == 1 and shots != "" else 2.9) and b.shots.size() == i and not b._snap, 8.0)
+		if i == 1 and shots != "":
+			await _shot(shots + "_shoot")
+		if i != 1:
+			b._cnt = minf(b._cnt, 0.4)
+		await _until(func() -> bool: return b.shots.size() > i, 8.0)
+	await _until(func() -> bool: return b.step == "choose", 5.0)
+	b._press("lay:%d" % lay)
+	b._press("paper:%d" % paper)
+	b._press("tone:%d" % tone)
+	for i in [1, 0, 2, 3]:
+		b._press("shot:%d" % i)
+	await _frames(6)
+	if shots != "":
+		await _shot(shots + "_choose")
+	b._press("print")
+	await _until(func() -> bool: return b.step == "done" and b._out >= 1.0, 8.0)
+	if shots != "":
+		await _shot(shots + "_done")
+		var im := Image.load_from_file(main.arcade.last_photo)
+		if im:
+			im.save_png(dir.path_join(shots + "_print.png"))
+	b._press("bye")
+	await _frames(8)
+
+
+func _ride121() -> void:
+	var lf: Elevator = main.floors.lift
+	for t in Plush.TYPES:
+		Save.data.owned[t.id] = 1
+	var pl: CharacterBody3D = main.player
+	lf.at = 1
+	lf.k = 0.0
+	lf.phase = "idle"
+	lf._next.clear()
+	lf._place()
+	pl.global_position = Vector3(4.2, 0, 0.3)
+	main.yaw = 0.0
+	main.pitch = 0.0
+	await _frames(5)
+	lf.press("ev:call:1")
+	await _wait(1.6)
+	Input.action_press("fwd", 1.0)
+	var t0 := Time.get_ticks_msec()
+	while pl.global_position.z > -1.95 and Time.get_ticks_msec() - t0 < 6000:
+		await main.get_tree().physics_frame
+	Input.action_release("fwd")
+	_check(Elevator.cab_at(pl.global_position) == 1, "걸어서 탄다: " + str(pl.global_position))
+	_check(main.floors.area_of(pl.global_position) == "shop", "1층 칸 안은 매장")
+	for j in [3, 4, 2, 0, 1]:
+		lf.press("ev:b%d:%d" % [j, lf.at])
+		t0 = Time.get_ticks_msec()
+		while not (lf.at == j and lf.phase == "idle" and lf.k >= 1.0) and Time.get_ticks_msec() - t0 < 16000:
+			await main.get_tree().process_frame
+		var ok: bool = Elevator.cab_at(pl.global_position) == j and lf.at == j and lf.k >= 1.0
+		_check(ok, "%s에 도착 (%.1f초): %s" % [Elevator.STOPS[j][1], (Time.get_ticks_msec() - t0) / 1000.0, pl.global_position])
+		if j in [3, 4]:
+			await _shot("arrive%d" % j)
+	# 3.5층에서 걸어 나온다
+	lf.press("ev:b4:1")
+	t0 = Time.get_ticks_msec()
+	while not (lf.at == 4 and lf.phase == "idle" and lf.k >= 1.0) and Time.get_ticks_msec() - t0 < 16000:
+		await main.get_tree().process_frame
+	main.yaw = 0.0
+	Input.action_press("fwd", 1.0)
+	t0 = Time.get_ticks_msec()
+	while pl.global_position.z > 2.2 and Time.get_ticks_msec() - t0 < 5000:
+		await main.get_tree().physics_frame
+	Input.action_release("fwd")
+	_check(Annex.is_up(pl.global_position) and pl.global_position.z < 2.4, "3.5층에서 내린다: " + str(pl.global_position))
+	_check(main.tel.near() == 9, "3.5층 전화")
+	main.floors.fire_doors(true)
+	await _wait(9.0)
+	_check(lf.at == 1 and lf.k >= 1.0, "불이 나면 1층으로 가서 문을 연다")
+	main.floors.fire_doors(false)
+	var cr: Crew = main.crew
+	for p: Array in [["f3", Vector3(89.9, 0, 2.4)], ["f3", Vector3(89.2, 0, -1.0)], ["f3", Vector3(91.0, 0, 0.4)], ["f1", Vector3(2.98, 0, 2.85)], ["f1", Vector3(4.2, 0, -0.3)], ["f2", Vector3(40.8, 0, 0.62)], ["b1", Vector3(-41.1, 0, 1.4)]]:
+		var G: Dictionary = cr._grid(p[0])
+		_check(not cr._solid(G, p[1]), "걸어서 닿는 자리 %s %s" % p)

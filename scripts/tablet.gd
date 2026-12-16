@@ -13,26 +13,52 @@ const X0 := 458.0
 const Y0 := 178.0
 const X1 := 1310.0
 ## 지도: [이름, 길 지도의 층들, 보이는 범위 (x, z)]
-const MAPS := [["1층 · 골목", ["f1", "st"], Rect2(-8.7, -5.3, 17.6, 15.4)], ["2층", ["f2"], Rect2(32.0, -8.2, 11.4, 11.0)],
-	["3층", ["f3"], Rect2(70.6, -3.9, 22.8, 9.0)], ["지하", ["b1"], Rect2(-46.2, -7.6, 11.8, 9.8)],
-	["3.5층", ["f35"], Rect2(86.9, -3.9, 6.5, 7.8)]]
+const MAPS := [["1층 · 골목", ["f1", "st"], Rect2(-8.7, -5.3, 17.6, 15.4)], ["2층", ["f2"], Rect2(32.0, -8.7, 12.4, 11.5)],
+	["3층", ["f3"], Rect2(70.6, -3.9, 22.8, 9.0)], ["지하", ["b1"], Rect2(-46.2, -7.6, 11.8, 11.6)],
+	["3.5층", ["f35"], Rect2(86.9, -3.9, 6.5, 9.2)]]
 const MAP_R := Rect2(458, 222, 560, 494)
 ## 바로 가는 곳: [이름, 지도, 서는 곳, 바라보는 방향]
-const GO := [["매장", 0, Vector3(1.0, 0, 2.6), 0.0], ["직원 통로", 0, Vector3(-1.4, 0, -1.62), 1.57], ["내 방", 0, Vector3(1.5, 0, -2.0), 0.0],
+const GO := [["매장", 0, Vector3(1.0, 0, 2.6), 0.0], ["엘리베이터", 0, Vector3(4.0, 0, 0.4), 0.0], ["직원 통로", 0, Vector3(-1.4, 0, -1.62), 1.57], ["내 방", 0, Vector3(1.5, 0, -2.0), 0.0],
 	["화장실", 0, Vector3(-6.35, 0, -0.62), 1.57], ["골목", 0, Vector3(1.9, 0, 6.2), PI], ["골목 슈퍼", 0, Vector3(6.9, 0, 3.6), 0.0],
 	["세탁소", 0, Vector3(-6.2, 0, 3.3), 0.0], ["포장마차", 0, Vector3(0.4, 0, 7.2), PI],
-	["홀", 1, Vector3(41.3, 0, 0.2), 1.57], ["쉼터", 1, Vector3(39.4, 0, 0.5), 0.0], ["놀이방", 1, Vector3(40.0, 0, -4.6), 0.0], ["화장실", 1, Vector3(36.6, 0, -1.4), 1.57],
-	["상황실", 2, Vector3(77.0, 0, 2.7), -0.5], ["홀", 2, Vector3(85.6, 0, 1.2), 0.0], ["서버실", 2, Vector3(89.15, 0, 1.9), 0.3],
-	["3.5층", 4, Vector3(90.2, 2.3, 2.2), 0.6], ["화장실", 2, Vector3(75.2, 0, 2.7), 1.57],
-	["창고", 3, Vector3(-38.9, 0, -0.4), 1.57], ["EPS실", 3, Vector3(-36.1, 0, 0.6), 0.0], ["화장실", 3, Vector3(-38.6, 0, -3.0), 0.0]]
+	["홀", 1, Vector3(41.3, 0, 0.2), 1.57], ["엘리베이터", 1, Vector3(41.7, 0, 1.68), -PI / 2.0], ["쉼터", 1, Vector3(39.4, 0, 0.5), 0.0], ["놀이방", 1, Vector3(40.0, 0, -4.6), 0.0], ["화장실", 1, Vector3(36.6, 0, -1.4), 1.57],
+	["상황실", 2, Vector3(77.0, 0, 2.7), -0.5], ["홀", 2, Vector3(85.6, 0, 1.2), 0.0], ["서버실", 2, Vector3(89.2, 0, 0.7), 0.0], ["엘리베이터", 2, Vector3(89.9, 0, 2.1), PI],
+	["3.5층", 4, Vector3(90.2, 2.3, 2.2), 0.6], ["엘리베이터", 4, Vector3(89.95, 2.3, 2.6), PI], ["화장실", 2, Vector3(75.2, 0, 2.7), 1.57],
+	["창고", 3, Vector3(-38.9, 0, -0.4), 1.57], ["엘리베이터", 3, Vector3(-41.1, 0, 1.3), PI], ["EPS실", 3, Vector3(-36.1, 0, 0.6), 0.0], ["화장실", 3, Vector3(-38.6, 0, -3.0), 0.0]]
 const DOOR_NAME := {"staff": "직원 통로 문", "room": "내 방 문", "up": "2층으로 가는 문", "locker_door": "사물함 방 문", "eps": "EPS실 문", "dev": "창고 안쪽 문"}
+## 도면: 바닥에서 이 높이에서 잘라 위에서 내려다본 그림. 1m가 PX점, 벽은 높은 막이에서 그린다
+const PX := 88.0
+const CUT := 2.02
+const WALL := Color("#4d5b67")
+## 작은 자리 이름 (확대하면 보인다): [이름, 지도, 자리]
+const SPOTS := [["계산대 쪽 의자", 0, Vector3(1.9, 0, 3.9)], ["도감 · 진열장", 0, Vector3(-4.1, 0, 2.6)], ["지하 계단", 0, Vector3(-3.3, 0, -2.0)], ["2층 계단", 0, Vector3(-2.6, 0, -3.2)],
+	["골목 네컷", 1, Vector3(38.12, 0, -7.7)], ["경품 교환소", 1, Vector3(40.05, 0, -7.7)], ["펀치 머신", 1, Vector3(42.2, 0, -3.45)], ["박자 맞추기", 1, Vector3(42.2, 0, -4.85)], ["캡슐 뽑기", 1, Vector3(37.7, 0, -3.9)],
+	["사물함 방", 1, Vector3(34.6, 0, -5.4)], ["영상 벽", 2, Vector3(80.0, 0, -2.6)], ["서버 랙", 2, Vector3(91.0, 0, -1.6)], ["주 차단기", 3, Vector3(-36.1, 0, 1.2)]]
 static var _maps := {}
+static var _busy := {}
 
 var _open := 0.0
 var _pick := ""  # 고른 사람: "c:번호" 운영진 · 손님, "f:번호" 친구, "p" 지도의 빈 곳
 var _spot := Vector3.ZERO
 var _map_i := 0
 var _mouse := Vector2.ZERO
+var _zoom := 1.0
+var _ctr := Vector2.ZERO  # 지도 가운데 (x, z)
+var _grab := Vector2.INF  # 지도를 누르고 있는 자리
+var _dragged := false
+var _taken: Array = []  # 이번에 그린 이름표 자리 (겹치지 않게)
+
+
+## 도면 위에 벽을 칠한다: 사람을 막는 높은 막이를 그대로 위에서 본 모양
+class Walls:
+	extends Control
+	var polys: Array = []
+	var veil := Color(1, 1, 1, 0.24)
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), veil)
+		for p: Array in polys:
+			draw_colored_polygon(p[0], p[1])
 
 
 func main() -> Node:
@@ -45,6 +71,7 @@ func open(k: String) -> void:
 	_pick = ""
 	var i := floor_of((main().player as Node3D).global_position)
 	_map_i = maxi(0, i)
+	_fit()
 	_on_tab()
 
 
@@ -83,7 +110,60 @@ func _process(dt: float) -> void:
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouse:
 		_mouse = (e as InputEventMouse).position
+	if tab == 0 and _map_input(e):
+		accept_event()
+		return
 	super(e)
+
+
+## 지도 위에서: 휠로 확대, 끌면 움직이고, 끌지 않고 떼면 그 자리를 고른다
+func _map_input(e: InputEvent) -> bool:
+	var v := _xf.affine_inverse() * _mouse
+	if e is InputEventMouseButton and e.pressed and MAP_R.has_point(v) and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_zoom_at(v, 1.18 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.18)
+		return true
+	if _grab == Vector2.INF:
+		return false
+	if e is InputEventMouseMotion:
+		if _dragged or v.distance_to(_grab) > 7.0:
+			_dragged = true
+			_ctr -= (v - _grab) / _map_k()
+			_grab = v
+			_keep()
+			queue_redraw()
+		return true
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+		_grab = Vector2.INF
+		if not _dragged:
+			_map_tap()
+		return true
+	return false
+
+
+func _fit() -> void:
+	_zoom = 1.0
+	_grab = Vector2.INF
+	_ctr = (MAPS[_map_i][2] as Rect2).get_center()
+
+
+## 화면의 v에 있는 자리를 그대로 두고 확대한다
+func _zoom_at(v: Vector2, f: float) -> void:
+	var a := _from_map(v)
+	_zoom = clampf(_zoom * f, 1.0, 5.0)
+	var b := _from_map(v)
+	_ctr += Vector2(a.x - b.x, a.z - b.z)
+	_keep()
+	queue_redraw()
+
+
+func _keep() -> void:
+	var R: Rect2 = MAPS[_map_i][2]
+	var half := MAP_R.size / _map_k() / 2.0
+	for q in 2:
+		if half[q] * 2.0 >= R.size[q]:
+			_ctr[q] = R.get_center()[q]
+		else:
+			_ctr[q] = clampf(_ctr[q], R.position[q] + half[q], R.end[q] - half[q])
 
 
 func _input(e: InputEvent) -> void:
@@ -144,10 +224,18 @@ func _press(id: String) -> void:
 			_on_tab()
 		"fl":
 			_map_i = int(p[1])
+			_fit()
 			_pick = ""
 			Sfx.play("click")
 		"map":
-			_map_tap()
+			_grab = _xf.affine_inverse() * _mouse
+			_dragged = false
+		"mz":
+			if p[1] == "all":
+				_fit()
+			else:
+				_zoom_at(MAP_R.get_center(), 1.5 if p[1] == "in" else 1.0 / 1.5)
+			Sfx.play("tick", -5.0)
 		"who":
 			_pick = id.substr(4)
 			Sfx.play("tick", -3.0)
@@ -332,65 +420,186 @@ func _free_at(r: String, p: Vector3) -> bool:
 	return not (G.g as AStarGrid2D).is_point_solid(q)
 
 
-## 걸어 다닐 수 있는 바닥을 그대로 지도로 만든다 (길 찾기에 쓰는 격자를 부드럽게 다듬는다)
+## 층마다 한 번, 천장을 걷어 낸 건물을 바로 위에서 찍어 도면으로 쓴다. 다 되기 전에는 null
 func _map_tex(i: int) -> ImageTexture:
 	var key := "%d%s" % [i, "d" if bool(Save.data.dev) else ""]
-	if _maps.has(key):
-		return _maps[key]
 	var cr := _crew()
 	for r in MAPS[i][1]:
 		if not cr._grids.has(r):
-			cr._want(r)
-			return null
+			cr._want(r)  # 누른 자리가 설 수 있는 곳인지 볼 때 쓴다
+	if _maps.has(key):
+		return _maps[key]
+	if not _busy.has(key):
+		_busy[key] = true
+		_plan(i, key)
+	return null
+
+
+func _plan(i: int, key: String) -> void:
 	var R: Rect2 = MAPS[i][2]
-	var w := ceili(R.size.x / Crew.CELL)
-	var h := ceili(R.size.y / Crew.CELL)
-	var im := Image.create(w, h, false, Image.FORMAT_L8)
-	for y in h:
-		for x in w:
-			var p := Vector3(R.position.x + (x + 0.5) * Crew.CELL, 0, R.position.y + (y + 0.5) * Crew.CELL)
-			var free := false
-			for r in MAPS[i][1]:
-				free = free or _free_at(r, p)
-			if free and not _hidden(p):
-				im.set_pixel(x, y, Color.WHITE)
-	im.resize(w * 6, h * 6, Image.INTERPOLATE_CUBIC)
-	var d := im.get_data()
-	var out := PackedByteArray()
-	out.resize(d.size() * 4)
-	for k in d.size():
-		var v := d[k]
-		if v > 150:
-			out[k * 4] = 255
-			out[k * 4 + 1] = 255
-			out[k * 4 + 2] = 255
-			out[k * 4 + 3] = 255
-		elif v > 45:
-			out[k * 4] = 120
-			out[k * 4 + 1] = 136
-			out[k * 4 + 2] = 148
-			out[k * 4 + 3] = 255
-	_maps[key] = ImageTexture.create_from_image(Image.create_from_data(w * 6, h * 6, false, Image.FORMAT_RGBA8, out))
-	return _maps[key]
+	var base := Annex.LOFT if i == 4 else 0.0
+	var top := base + CUT
+	var vp := SubViewport.new()
+	vp.size = Vector2i(R.size * PX)
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.debug_draw = Viewport.DEBUG_DRAW_UNSHADED  # 낮이든 밤이든, 불이 꺼져 있어도 같은 그림
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.size = R.size.y
+	cam.near = 0.01
+	cam.far = CUT + (0.12 if i == 4 else 0.6)
+	cam.cull_mask = 0xFFFFF & ~(1 << 10)
+	var env := Environment.new()
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color.WHITE
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	cam.environment = env
+	vp.add_child(cam)
+	add_child(vp)
+	cam.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(R.get_center().x, top, R.get_center().y))
+	cam.current = true
+	# 사람과 문은 그때그때 따로 그리니 도면에는 넣지 않는다
+	for c: Dictionary in _crew().c:
+		_aside(c.n)
+	for id in main().together.avatars:
+		_aside(main().together.avatars[id])
+	for id in _floors().doors:
+		_aside(_floors().doors[id].pivot)
+	var w := Walls.new()
+	w.size = Vector2(vp.size)
+	for b: StaticBody3D in main().find_children("*", "StaticBody3D", true, false):
+		if b.collision_layer != 8 or b.get_child_count() == 0 or not (b.get_child(0) is CollisionShape3D):
+			continue
+		var sh := (b.get_child(0) as CollisionShape3D).shape as BoxShape3D
+		if sh == null:
+			continue
+		var h := sh.size / 2.0
+		var at := b.global_position
+		if at.y + h.y < top or at.y - h.y > top - 0.1 or not R.grow(0.5).has_point(Vector2(at.x, at.z)):
+			continue
+		# 벽: 천장까지 닿는 것, 또는 키가 크고 얇은 것 (기계와 진열장은 도면에 그림으로 보인다)
+		if sh.size.y < 2.7 and not (sh.size.y >= 2.25 and minf(sh.size.x, sh.size.z) < 0.36):
+			continue
+		var pts := PackedVector2Array()
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var p := b.global_transform * Vector3(q.x * h.x, 0, q.y * h.z)
+			pts.append((Vector2(p.x, p.z) - R.position) * PX)
+		w.polys.append([pts, WALL])
+	if i == 3 and not bool(Save.data.dev):
+		var o := (Vector2(Floors.OB.x - 7.2, -2.4) - R.position) * PX
+		w.polys.append([PackedVector2Array([o, o + Vector2(4.0, 0) * PX, o + Vector2(4.0, 4.8) * PX, o + Vector2(0, 4.8) * PX]), WALL])
+	vp.add_child(w)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	for k in 3:
+		await RenderingServer.frame_post_draw
+	var im := vp.get_texture().get_image()
+	im.generate_mipmaps()
+	_maps[key] = ImageTexture.create_from_image(im)
+	_busy.erase(key)
+	vp.queue_free()
+	queue_redraw()
+
+
+## 도면을 찍는 카메라만 못 보는 층으로 옮긴다 (다른 카메라 · 거울 · 불빛에는 그대로 보인다)
+func _aside(n: Node) -> void:
+	if n is VisualInstance3D and not (n is Light3D):
+		(n as VisualInstance3D).layers = 1 << 10
+	for c in n.get_children():
+		_aside(c)
 
 
 func _map_k() -> float:
 	var R: Rect2 = MAPS[_map_i][2]
-	return minf(MAP_R.size.x / R.size.x, MAP_R.size.y / R.size.y)
+	return minf(MAP_R.size.x / R.size.x, MAP_R.size.y / R.size.y) * _zoom
 
 
 func _to_map(p: Vector3) -> Vector2:
-	var R: Rect2 = MAPS[_map_i][2]
-	var k := _map_k()
-	var o := MAP_R.position + (MAP_R.size - R.size * k) / 2.0
-	return o + Vector2(p.x - R.position.x, p.z - R.position.y) * k
+	return MAP_R.get_center() + (Vector2(p.x, p.z) - _ctr) * _map_k()
 
 
 func _from_map(v: Vector2) -> Vector3:
-	var R: Rect2 = MAPS[_map_i][2]
+	var q := (v - MAP_R.get_center()) / _map_k() + _ctr
+	return Vector3(q.x, Annex.LOFT if _map_i == 4 else 0.0, q.y)
+
+
+## 지도 밖으로 나간 표시는 그리지 않는다
+func _on_map(v: Vector2, pad := 8.0) -> bool:
+	return MAP_R.grow(-pad).has_point(v)
+
+
+## 도면 위의 표시: 문(지금 열린 모양 그대로) · 엘리베이터 · 기계 번호 · 전화 · 소화전 · 카메라
+func _marks() -> void:
+	var m := main()
+	var fl2 := _floors()
 	var k := _map_k()
-	var o := MAP_R.position + (MAP_R.size - R.size * k) / 2.0
-	return Vector3((v.x - o.x) / k + R.position.x, Annex.LOFT if _map_i == 4 else 0.0, (v.y - o.y) / k + R.position.y)
+	for id in fl2.doors:
+		var d: Dictionary = fl2.doors[id]
+		var pv: Node3D = d.pivot
+		if floor_of(pv.global_position) != _map_i or _hidden(pv.global_position - Vector3(0.3, 0, 0)) and id != "dev":
+			continue
+		var a := _to_map(pv.global_position)
+		var b := _to_map(pv.global_transform * Vector3(float(d.w), 0, 0))
+		if _on_map(a, 2.0) and _on_map(b, 2.0):
+			draw_line(a, b, Color("#2f8f5b") if bool(d.open) else Color("#a8662a"), maxf(2.5, 0.06 * k), true)
+			draw_circle(a, maxf(2.0, 0.045 * k), INK2)
+	var big := k > 38.0
+	for i in Elevator.STOPS.size():
+		if [3, 0, 1, 2, 4][i] != _map_i:
+			continue
+		var q: Transform3D = Elevator.xf(i)
+		var c := _to_map(q * Vector3(0, 0, -0.84))
+		if _on_map(c, 14.0):
+			var s2 := maxf(13.0, 0.36 * k)
+			_rr(Rect2(c - Vector2(s2, s2), Vector2(s2, s2) * 2.0), Color("#24384a"), 3)
+			_tx(c, "EV", Mk.font_b, int(s2 * 0.95), Color.WHITE, 1)
+	for i in m.machines.size():
+		var g: Vector3 = (m.machines[i] as Node3D).global_position
+		var c2 := _to_map(g)
+		if floor_of(g) == _map_i and _on_map(c2, 12.0):
+			_rr(Rect2(c2 - Vector2(11, 11), Vector2(22, 22)), Color("#f2c14e"), 4, 1, Color("#8a6a1c"))
+			_tx(c2, str(i + 1), Mk.font_b, 15, INK2, 1)
+	for id in m.tel.places:
+		_sign(m.tel.places[id], "전", Color("#2f8f5b"), big)
+	for c3: Array in FireSys.CABINETS:
+		_sign(c3[0], "소", Color("#c5362c"), big)
+	_sign(Floors.OB + Vector3(4.4, 0, 1.8), "소", Color("#c5362c"), big)
+	for f: Dictionary in fl2.ctrl.feeds:
+		_sign((f.head as Node3D).global_position, "카", Color("#5b6670"), big)
+
+
+func _sign(at: Vector3, s: String, col: Color, big: bool) -> void:
+	var y := 2.6 if at.y > 4.3 or (at.y > 3.2 and at.x > 86.0) else 0.0
+	if floor_of(Vector3(at.x, y, at.z)) != _map_i:
+		return
+	var v := _to_map(at)
+	if not _on_map(v, 9.0):
+		return
+	if not big:
+		draw_circle(v, 3.6, Color.WHITE)
+		draw_circle(v, 2.7, col)
+		return
+	draw_circle(v, 9.5, Color.WHITE, true, -1.0, true)
+	draw_circle(v, 8.2, col, true, -1.0, true)
+	_tx(v, s, Mk.font_b, 11, Color.WHITE, 1)
+
+
+func _plate(v: Vector2, s: String, px: int, col: Color) -> void:
+	var w := Mk.font_b.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var sz := Vector2(w + 10, px * 1.36)
+	for dy in [0.0, 1.0, -1.0, 2.0, -2.0]:
+		var r := Rect2(v + Vector2(0, float(dy) * (sz.y + 1.0)) - sz / 2.0, sz)
+		if not MAP_R.encloses(r):
+			continue
+		var free := true
+		for q: Rect2 in _taken:
+			free = free and not q.intersects(r)
+		if free:
+			_taken.append(r)
+			_rr(r, Color(1, 1, 1, 0.92), 4)
+			_tx(r.get_center(), s, Mk.font_b, px, col, 1)
+			return
 
 
 func _map_tap() -> void:
@@ -432,40 +641,56 @@ func _map_tab() -> void:
 	var mine := floor_of(me)
 	var here_t := "내 위치  %s" % MAPS[mine][0]
 	_tx(Vector2(X0 + 560, Y0 + 12), here_t, Mk.font_b, 15, MUTED, 2)
-	draw_rect(MAP_R, Color("#e3e8ec"))
+	draw_rect(MAP_R, Color("#cfd6db"))
 	var tex := _map_tex(_map_i)
 	if tex == null:
 		_tx(MAP_R.get_center(), "지도를 그리는 중이에요", Mk.font_b, 18, MUTED, 1)
 	else:
+		# 지도 칸에 들어오는 만큼만 잘라 그린다
 		var R: Rect2 = MAPS[_map_i][2]
-		draw_texture_rect(tex, Rect2(_to_map(Vector3(R.position.x, 0, R.position.y)), R.size * _map_k()), false)
+		var k := _map_k()
+		var see := Rect2(_ctr - MAP_R.size / k / 2.0, MAP_R.size / k).intersection(R)
+		var a := _to_map(Vector3(see.position.x, 0, see.position.y))
+		draw_texture_rect_region(tex, Rect2(a, see.size * k), Rect2((see.position - R.position) * PX, see.size * PX))
+		_marks()
 	_hit("map", MAP_R)
-	for g: Array in GO:
-		if int(g[1]) == _map_i:
-			# 벽 선 위에 겹쳐도 읽히게 흰 바탕을 깐다
-			var gp := _to_map(g[2]) + Vector2(0, -16)
-			var gw := Mk.font_b.get_string_size(str(g[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-			draw_rect(Rect2(gp - Vector2(gw / 2.0 + 3, 9), Vector2(gw + 6, 18)), Color(1, 1, 1, 0.82))
-			_tx(gp, str(g[0]), Mk.font_b, 14, Color("#5f6c77"), 1)
+	_taken = [Rect2(MAP_R.end.x - 46.0, MAP_R.position.y + 6.0, 42.0, 124.0)]
 	var all := people()
+	if mine == _map_i:
+		_taken.append(Rect2(_to_map(me) - Vector2(14, 14), Vector2(28, 46)))
+	for p: Array in all:
+		if floor_of(p[2]) == _map_i and bool(p[5]):
+			_taken.append(Rect2(_to_map(p[2]) - Vector2(9, 9), Vector2(18, 18)))
 	for p: Array in all:
 		if floor_of(p[2]) != _map_i or not bool(p[5]):
 			continue
 		var at := _to_map(p[2])
+		if not _on_map(at, 12.0):
+			continue
 		var col: Color = {"staff": Color("#2867b8"), "guest": Color("#d2691e"), "friend": Color("#2f8f5b")}[p[3]]
 		if _pick == str(p[0]):
 			draw_arc(at, 13.0, 0, TAU, 32, col, 2.5, true)
 		draw_circle(at, 8.0, Color.WHITE)
 		draw_circle(at, 6.5, col)
-		_tx(at + Vector2(0, 17), str(p[1]).replace("운영진 ", "").replace(" 손님", ""), Mk.font_b, 14, INK2, 1)
+		_plate(at + Vector2(0, 19), str(p[1]).replace("운영진 ", "").replace(" 손님", ""), 13, col.darkened(0.25))
 		_hit("who:" + str(p[0]), Rect2(at - Vector2(20, 14), Vector2(40, 40)))
-	if mine == _map_i:
+	for g: Array in GO:
+		if int(g[1]) == _map_i and g[0] != "엘리베이터":
+			_plate(_to_map(g[2]) + Vector2(0, -16), str(g[0]), 14, Color("#33414c"))
+	if _map_k() > 52.0:
+		for g: Array in SPOTS:
+			if int(g[1]) == _map_i:
+				_plate(_to_map(g[2]), str(g[0]), 13, Color("#5f6c77"))
+	if mine == _map_i and _on_map(_to_map(me), 10.0):
 		var at2 := _to_map(me)
 		var f := -Vector2(sin(main().yaw), cos(main().yaw))
 		var s := Vector2(-f.y, f.x)
 		draw_colored_polygon(PackedVector2Array([at2 + f * 14.0, at2 - f * 8.0 + s * 8.5, at2 - f * 4.0, at2 - f * 8.0 - s * 8.5]), Color("#d0342c"))
 		_tx(at2 + Vector2(0, 20), "나", Mk.font_b, 14, Color("#d0342c"), 1)
-	if _pick == "p":
+	var zx := MAP_R.end.x - 44.0
+	for b in [["mz:in", "+", 0.0], ["mz:out", "−", 42.0], ["mz:all", "전체", 84.0]]:
+		_hb(b[0], Rect2(zx, MAP_R.position.y + 8.0 + float(b[2]), 36, 36), b[1], false, true, 13 if b[0] == "mz:all" else 22)
+	if _pick == "p" and _on_map(_to_map(_spot)):
 		var at3 := _to_map(_spot)
 		draw_line(at3 - Vector2(9, 0), at3 + Vector2(9, 0), Color("#d0342c"), 2.5)
 		draw_line(at3 - Vector2(0, 9), at3 + Vector2(0, 9), Color("#d0342c"), 2.5)
@@ -511,8 +736,13 @@ func _map_side(all: Array) -> void:
 		_tx(Vector2(x, y), str(GO[i][0]), Mk.font_b, 18, INK2)
 		_hb("go:%d" % i, Rect2(X1 - 78, y - 16, 78, 33), "이동", false, true, 16)
 		y += 44.0
-	_tx(Vector2(x, 690), "지도를 누르면 그 자리로 갈 수 있어요.", Mk.font_b, 14, MUTED)
-	_tx(Vector2(x, 709), "사람을 누르면 부를 수 있어요.", Mk.font_b, 14, MUTED)
+	var lx := x
+	for g in [["전", "전화", Color("#2f8f5b")], ["소", "소화전", Color("#c5362c")], ["카", "카메라", Color("#5b6670")]]:
+		draw_circle(Vector2(lx + 8, 668), 8.2, g[2], true, -1.0, true)
+		_tx(Vector2(lx + 8, 668), g[0], Mk.font_b, 11, Color.WHITE, 1)
+		lx += 22.0 + _tx(Vector2(lx + 20, 668), g[1], Mk.font_b, 14, MUTED) + 12.0
+	_tx(Vector2(x, 692), "지도를 누르면 그 자리로, 사람을 누르면 부르기.", Mk.font_b, 13, MUTED)
+	_tx(Vector2(x, 710), "두 손가락 대신 + − 로 확대, 끌어서 옮겨요." if Save.mobile() else "휠로 확대하고, 끌어서 옮겨요.", Mk.font_b, 13, MUTED)
 
 
 func _picked() -> Array:
@@ -531,7 +761,7 @@ func _go_to_pick() -> void:
 		return
 	# 그 사람 바로 앞의 빈 곳으로, 마주 보고
 	var cr := _crew()
-	var at := Vector3(p[2].x, 0, p[2].z)
+	var at := Vector3(p[2].x, Annex.LOFT if Annex.is_up(p[2]) else 0.0, p[2].z)
 	var G := cr._grid(cr.region_of(at))
 	var best := at
 	for rr in [1.3, 1.0, 1.7]:

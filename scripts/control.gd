@@ -38,7 +38,7 @@ const CAMS := [
 	["세탁소 앞", "housing", Vector3(-8.0, 2.98, 4.86), Vector3(0, 0, 1), Vector3(-2.2, 0.6, 7.8), 60.0],
 	["골목 포장마차", "bullet", Vector3(-2.4, 2.6, 9.6), Vector3(0, 0, -1), Vector3(1.0, 0.9, 7.2), 60.0],
 	["골목 슈퍼 안", "dome", Vector3(5.45, 2.19, 0.62), Vector3(0, -1, 0), Vector3(7.3, 0.8, 3.9), 170.0],
-	["3층 서버실", "dome", Vector3(91.0, 2.17, 3.1), Vector3(0, -1, 0), Vector3(91.0, 0.9, -2.0), 170.0],
+	["3층 서버실", "dome", Vector3(91.0, 2.17, 1.12), Vector3(0, -1, 0), Vector3(90.8, 0.9, -2.2), 170.0],
 	["3.5층", "dome", Vector3(92.6, 4.59, 2.6), Vector3(0, -1, 0), Vector3(89.6, 2.9, -0.8), 170.0],
 ]
 ## The remote panel at the fifth desk: rows 0-10 are the breakers of EPS실, then the fire alarm and the

@@ -15,7 +15,7 @@ const FEM := [false, true, false, true, false, true, false, false, true]
 const JOB := ["desk", "desk", "desk", "f1", "f2", "b1", "store", "cart", "wc3"]
 ## 한 사람이 맡은 곳들과 그곳에 가는 정도
 const AREAS := {"f1": [["shop", 6], ["wc1", 2], ["super", 1], ["laundry", 1], ["street", 1]],
-	"f2": [["hall2", 3], ["lounge", 2], ["play", 3], ["wc2", 1]], "b1": [["eps", 3], ["wcb", 2]], "store": [["store", 3], ["dev", 1]],
+	"f2": [["hall2", 3], ["lounge", 2], ["play", 3], ["wc2", 1]], "b1": [["eps", 3], ["wcb", 2]], "store": [["store", 3]],
 	"guest1": [], "guest2": [["g2", 1]]}
 const HOME := {"desk": "3층 상황실", "f1": "1층", "f2": "2층", "b1": "지하", "store": "지하 창고", "cart": "포장마차", "wc3": "3층 화장실"}
 ## 부르는 이름 (한글은 띄어쓰기를 뺀 글에서, 영어는 그대로)
@@ -29,11 +29,11 @@ const SPOTS := {
 	"desk": [[Vector3(89.2, 0, -1.0), Vector3(89.6, 1.2, -1.0), "check"], [Vector3(91.0, 0, 0.4), Vector3(91.6, 1.2, 0.4), "check"],
 		[Vector3(86.4, 0, -2.7), Vector3(86.4, 1.6, -3.4), "check"], [Vector3(90.6, 2.3, -2.75), Vector3(90.6, 3.7, -3.4), "check"],
 		[Vector3(77.4, 0, -0.5), Vector3(76.9, 1.0, -0.6), "check"], [Vector3(76.62, 0, 1.4), Vector3(76.0, 1.5, 1.4), "check"]],
-	"shop": [[Vector3(0, 0, 0.8), Vector3(0, 1.0, -0.52), "wipe"], [Vector3(-1.15, 0, 0.8), Vector3(-1.15, 1.0, -0.55), "wipe"],
-		[Vector3(2.15, 0, 0.8), Vector3(2.15, 1.0, -0.52), "wipe"], [Vector3(3.85, 0, 0.8), Vector3(3.85, 1.0, -0.52), "wipe"],
+	"shop": [[Vector3(0, 0, 0.8), Vector3(0, 1.0, -0.52), "wipe"], [Vector3(1.3, 0, 0.8), Vector3(1.3, 1.0, -0.52), "wipe"],
+		[Vector3(2.6, 0, 0.8), Vector3(2.6, 1.0, -0.52), "wipe"], [Vector3(2.98, 0, 2.85), Vector3(4.3, 1.0, 2.85), "wipe"],
 		["@shelf", Vector3(0, 0, 1.5), "stock"], ["@changer", Vector3(0, 0, 1.6), "check"], ["@eggbook", Vector3(0, 0, 2.2), "stock"],
 		[Vector3(1.0, 0, 2.6), Vector3(1.0, 0, 3.6), "mop"], [Vector3(-2.0, 0, 2.3), Vector3(-2.0, 0, 3.3), "mop"]],
-	"hall2": [[Vector3(41.6, 0, 0.62), Vector3(41.6, 1.0, 1.85), "wipe"], ["@ltdshelf", Vector3(40, 0, 0.6), "stock"],
+	"hall2": [[Vector3(40.8, 0, 0.62), Vector3(40.8, 1.0, 1.85), "wipe"], ["@ltdshelf", Vector3(40, 0, 0.6), "stock"],
 		["@ltdboard", Vector3(40.8, 0, 0), "check"], [Vector3(39.6, 0, 0.3), Vector3(39.6, 0, 1.3), "mop"],
 		[Vector3(38.9, 0, -0.9), Vector3(39.9, 0, -0.9), "mop"]],
 	"lounge": [["@vend", Vector3(39.5, 0, 0), "stock"], ["@sofa", Vector3(41.0, 0, 0), "wipe"], [Vector3(40.3, 0, -0.95), Vector3(40.3, 0, 0.05), "mop"]],
@@ -1073,7 +1073,7 @@ func _tick(k: int, dt: float, me: Vector3) -> void:
 	if cam != null:
 		var near := Vector2(n.global_position.x - cam.global_position.x, n.global_position.z - cam.global_position.z).length() < 0.5
 		body.visible = not near
-		(C.tag as Label3D).visible = not near and n.global_position.distance_to(cam.global_position) < 9.0
+		(C.tag as Label3D).visible = not near and not (str(main.mode) in ["intro", "title"]) and n.global_position.distance_to(cam.global_position) < 9.0
 	match st:
 		"desk":
 			# 일하는 척: 자판을 치듯 살짝 들썩이고, 가끔 옆 화면을 본다

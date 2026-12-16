@@ -27,6 +27,7 @@ var fl: Floors
 var st := "off"
 var me := -1
 var other := -1
+var places := {}  # 전화기 자리 (태블릿 지도)
 var peer := 0  # 0: the person on duty, otherwise the friend's id
 var digits := ""
 var log: Array = []  # [0 the other · 1 me · 2 what was done, words]
@@ -88,12 +89,12 @@ func build() -> void:
 	_phone(0, ControlRoom.O3 + Vector3(-0.92, 1.42, 3.5), 0.0)
 	_phone(1, Vector3(-3.94, 1.42, 4.45), 0.0)
 	_phone(2, Floors.O2 + Vector3(2.6, 1.42, -0.37), 90.0)
-	_phone(3, Floors.OB + Vector3(-1.46, 1.42, 2.2), 0.0)
+	_phone(3, Floors.OB + Vector3(-1.95, 1.42, 2.2), 0.0)
 	_phone(4, Floors.OB + Vector3(4.56, 1.42, -0.45), 180.0)
 	for f in 4:
 		_phone(5 + f, Restroom.xf(f) * Vector3(1.276, 1.42, 0.5), float(Restroom.AT[f][1]) + 90.0)
-	_phone(UP, ControlRoom.P(Vector3(10.3, Annex.LOFT + 1.42, 3.5)), 0.0)
-	_phone(UP + 1, ControlRoom.P(Vector3(9.35, 1.42, 3.5)), 0.0)
+	_phone(UP, ControlRoom.P(Vector3(10.75, Annex.LOFT + 1.42, 3.5)), 0.0)
+	_phone(UP + 1, ControlRoom.P(Vector3(10.8, 1.42, 3.5)), 0.0)
 	fl.wc.bell_rang.connect(func(i: int, k: int) -> void:
 		_bell_q.append([i, k])
 		if _bell_f < 0:
@@ -104,6 +105,7 @@ func build() -> void:
 ## A wall phone: the wall plate, the body with its little display, twelve keys and a ringing lamp,
 ## the handset hanging on the left with its coiled cord, the number card above it. Front towards -z.
 func _phone(k: int, at: Vector3, rot: float) -> void:
+	places[k] = at
 	var n := Node3D.new()
 	n.position = at
 	n.rotation_degrees.y = rot

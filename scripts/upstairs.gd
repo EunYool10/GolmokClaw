@@ -4,8 +4,8 @@ extends Node3D
 ## photo booth, prize counter, punch and rhythm machines) and the staff locker room beside it.
 ## Everything is placed in 2층's own frame: Floors.O2 + the local position.
 
-## Backdrops of the photo booth: [background, pattern, border of the printed photo].
-const BOOTH_BG := [["#f6c3d1", "#fff6f8", "#ffffff"], ["#a9d8f5", "#ffffff", "#fdfbf4"], ["#bfe8d6", "#a6dcc4", "#fff8e8"], ["#26325a", "#ffd65a", "#1d2440"]]
+## Backdrops of the photo booth: [background, pattern].
+const BOOTH_BG := [["#f6c3d1", "#fff6f8"], ["#a9d8f5", "#ffffff"], ["#bfe8d6", "#a6dcc4"], ["#26325a", "#ffd65a"], ["#f7e2b4", "#f2d493"], ["#d6d2cb", "#d6d2cb"]]
 ## Whose locker each one is (for the prompt) and the name card on its door.
 const LOCKER_WHO := ["내", "점장님", "주말 알바", "청소 도구", "정비 도구", "빈"]
 const LOCKER_TAG := ["알바생", "점장", "주말 알바", "청소", "정비", ""]
@@ -20,7 +20,9 @@ var rhythm_mat: StandardMaterial3D
 var rhythm_btns: Array = []
 var rhythm_best_l: Label3D
 var booth_bg_mat: StandardMaterial3D
-var booth_date: Label3D
+var booth_eye := Vector3.ZERO
+var booth_aim := Vector3.ZERO
+var punch_lamp: OmniLight3D
 var booth_print: MeshInstance3D
 var booth_print_mat: StandardMaterial3D
 var stool_top := Vector3.ZERO
@@ -230,121 +232,208 @@ func _refresh_figs() -> void:
 
 # --- 사진 부스 (back left corner; the opening faces the room) -----------------------------------
 
+## A surface turned round the y axis. prof: [radius, y] from top to bottom.
+static func _lathe(parent: Node3D, prof: Array, m: Material, seg := 28) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in prof.size() - 1:
+		for k in seg:
+			var q: Array = []
+			for c in [[i, k], [i, k + 1], [i + 1, k + 1], [i + 1, k]]:
+				var a := TAU * float(c[1] % seg) / seg
+				q.append(Vector3(cos(a) * float(prof[c[0]][0]), float(prof[c[0]][1]), sin(a) * float(prof[c[0]][0])))
+			for v in [q[0], q[1], q[2], q[0], q[2], q[3]]:
+				st.add_vertex(v)
+	st.generate_normals()
+	return Mk.part(parent, st.commit(), Vector3.ZERO, _two_sided(m))
+
+
+## A board t thick across x, cut to an outline given as (z, y).
+static func _board(parent: Node3D, poly: PackedVector2Array, x: float, t: float, m: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var tri := Geometry2D.triangulate_polygon(poly)
+	for sx in [-0.5, 0.5]:
+		for i in tri:
+			st.add_vertex(Vector3(x + sx * t, poly[i].y, poly[i].x))
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var q := [Vector3(x - t / 2.0, a.y, a.x), Vector3(x + t / 2.0, a.y, a.x), Vector3(x + t / 2.0, b.y, b.x), Vector3(x - t / 2.0, b.y, b.x)]
+		for v in [q[0], q[1], q[2], q[0], q[2], q[3]]:
+			st.add_vertex(v)
+	st.generate_normals()
+	return Mk.part(parent, st.commit(), Vector3.ZERO, _two_sided(m))
+
+
+static func _two_sided(m: Material) -> Material:
+	var d := m.duplicate() as StandardMaterial3D
+	d.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return d
+
+
+## A hanging curtain: w wide from the parent's x 0 to the right, h down from y 0, in n folds.
+static func _curtain(parent: Node3D, pos: Vector3, w: float, h: float, n: int, amp: float, m: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols := n * 10
+	var pt := func(i: int, j: int) -> Vector3:
+		var u := float(i) / cols
+		var v := float(j) / 8.0
+		var ph := TAU * n * u
+		return Vector3(u * w + sin(ph * 2.0) * 0.004 * v, -v * h, sin(ph) * amp * (0.55 + 0.45 * v) + sin(u * 7.0 + v * 2.0) * 0.004)
+	for j in 8:
+		for i in cols:
+			for c in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]:
+				st.add_vertex(pt.call(c[0], c[1]))
+	st.generate_normals()
+	return Mk.part(parent, st.commit(), pos, _two_sided(m))
+
+
+## 1.21.0: 골목 네컷. A rounded ivory booth: a lit name board over the front, a curtained way in on the
+## left with the bench and the paper backdrop, and on the right the machine with sample strips outside,
+## the slot the photos come out of, and inside the lens in its ring light under the touch screen.
 func _booth() -> void:
-	var shell := Mk.mat(Color("#e8665a"), 0.5)
-	var cream := Mk.mat(Color("#f4efe4"), 0.6)
-	var dark := Mk.mat(Color("#1d1f24"), 0.5)
-	var c := P(Vector3(-1.9, 0, -7.7))
-	Mk.box(self, Vector3(1.3, 2.15, 0.05), c + Vector3(0, 1.075, -0.625), shell)
-	Mk.box(self, Vector3(0.05, 2.15, 1.2), c + Vector3(-0.625, 1.075, 0), shell)
-	Mk.box(self, Vector3(0.05, 2.15, 1.2), c + Vector3(0.625, 1.075, 0), shell)
-	Mk.box(self, Vector3(1.3, 0.05, 1.3), c + Vector3(0, 2.175, 0), shell)
-	Mk.box(self, Vector3(0.22, 2.15, 0.05), c + Vector3(-0.54, 1.075, 0.625), shell)
-	Mk.box(self, Vector3(0.22, 2.15, 0.05), c + Vector3(0.54, 1.075, 0.625), shell)
-	Mk.box(self, Vector3(0.86, 0.3, 0.05), c + Vector3(0, 2.0, 0.625), shell)
-	# white band round the outside
-	Mk.box(self, Vector3(0.006, 0.08, 1.3), c + Vector3(0.653, 1.72, 0), cream)
-	Mk.box(self, Vector3(0.22, 0.08, 0.006), c + Vector3(-0.54, 1.72, 0.653), cream)
-	Mk.box(self, Vector3(0.22, 0.08, 0.006), c + Vector3(0.54, 1.72, 0.653), cream)
-	# sign on the roof
-	Mk.box(self, Vector3(0.9, 0.22, 0.06), c + Vector3(0, 2.31, 0.58), cream)
-	var sl := fl._text(self, "사진 부스", c + Vector3(0, 2.31, 0.611), 150, Color("#e8665a"), Mk.dot_b, 0.0006, 0.0, false)
-	sl.modulate = Color("#e8665a")
-	# curtain drawn over the camera side of the opening
-	Mk.cyl(self, 0.008, 0.88, c + Vector3(0, 1.82, 0.585), Mk.chrome(), Vector3(0, 0, 90))
-	var cur := Mk.fabric(Color("#3f4a8a"))
+	var ivory := Mk.mat(Color("#efe8da"), 0.42)
+	var coral := Mk.mat(Color("#e2604f"), 0.45)
+	var dark := Mk.mat(Color("#1f2125"), 0.5)
+	var chr := Mk.chrome()
+	var warm := Mk.glow(Color("#fff1d8"), 1.5)
+	var ink := Color("#2b2723")
+	var c := P(Vector3(-1.88, 0, -7.72))
+	# shell
+	Mk.soft(self, Vector3(1.36, 2.2, 0.05), c + Vector3(0, 1.1, -0.675), ivory, 0.018)
+	Mk.soft(self, Vector3(0.05, 2.2, 1.4), c + Vector3(-0.655, 1.1, 0), ivory, 0.018)
+	Mk.soft(self, Vector3(0.05, 2.2, 1.4), c + Vector3(0.655, 1.1, 0), ivory, 0.018)
+	Mk.soft(self, Vector3(1.36, 0.06, 1.4), c + Vector3(0, 2.19, 0), ivory, 0.02)
+	Mk.soft(self, Vector3(0.44, 1.84, 0.05), c + Vector3(0.46, 0.92, 0.675), ivory, 0.014)
+	Mk.soft(self, Vector3(0.08, 1.84, 0.05), c + Vector3(-0.64, 0.92, 0.675), ivory, 0.014)
+	Mk.soft(self, Vector3(1.36, 0.4, 0.06), c + Vector3(0, 2.0, 0.675), coral, 0.016)
+	Mk.box(self, Vector3(0.44, 0.07, 0.006), c + Vector3(0.46, 0.045, 0.702), dark)
+	Mk.box(self, Vector3(0.004, 0.07, 1.36), c + Vector3(0.682, 0.045, 0), dark)
+	Mk.box(self, Vector3(0.004, 1.76, 0.1), c + Vector3(0.6815, 0.92, 0.52), coral)
+	# name board
+	Mk.soft(self, Vector3(1.22, 0.27, 0.03), c + Vector3(0, 2.0, 0.715), Mk.glow(Color("#fff6e6"), 1.0), 0.012)
+	for k in 4:
+		Mk.box(self, Vector3(0.068, 0.068, 0.004), c + Vector3(-0.475 + (k % 2) * 0.082, 2.041 - int(k / 2.0) * 0.082, 0.733), Mk.mat([Color("#e2604f"), Color("#2b2723"), Color("#2b2723"), Color("#e2604f")][k], 0.5))
+	fl._text(self, "골목 네컷", c + Vector3(0.08, 2.005, 0.734), 210, Color("#e2604f"), Mk.font_pen, 0.00095, 0.0, false).modulate = Color("#e2604f")
+	# a warm line of light round the way in, the rail and the curtain drawn half across
+	for x in [-0.596, 0.236]:
+		Mk.box(self, Vector3(0.01, 1.78, 0.01), c + Vector3(x, 0.9, 0.698), warm)
+	Mk.box(self, Vector3(0.842, 0.01, 0.01), c + Vector3(-0.18, 1.793, 0.698), warm)
+	Mk.cyl(self, 0.008, 0.84, c + Vector3(-0.18, 1.76, 0.63), chr, Vector3(0, 0, 90))
+	_curtain(self, c + Vector3(-0.17, 1.742, 0.63), 0.39, 1.2, 6, 0.02, Mk.fabric(Color("#49608c")))
 	for k in 7:
-		Mk.box(self, Vector3(0.062, 1.22, 0.012), c + Vector3(0.06 + k * 0.058, 1.2, 0.585 + (0.012 if k % 2 == 0 else -0.012)), cur)
-	# backdrop, stool, camera
+		Mk.cyl(self, 0.014, 0.004, c + Vector3(-0.16 + k * 0.062, 1.757, 0.63), chr, Vector3(0, 0, 90), -1.0, 14)
+	# paper backdrop off its roll, the bench, the floor
 	booth_bg_mat = StandardMaterial3D.new()
 	booth_bg_mat.roughness = 0.9
-	booth_bg_mat.uv1_scale = Vector3(3, 3, 1)
+	booth_bg_mat.uv1_scale = Vector3(4.8, 3.97, 1)  # 무늬 한 장이 가로세로 같은 크기(0.78m)로
 	set_backdrop(0)
-	Mk.box(self, Vector3(0.01, 1.4, 1.2), c + Vector3(-0.595, 1.0, 0), booth_bg_mat)
-	booth_date = fl._text(self, "", c + Vector3(-0.588, 0.86, -0.1), 34, Color("#2b2723"), Mk.font_b, 0.0005, 90.0)
-	# floor mat and a padded bench in front of the backdrop
-	Mk.box(self, Vector3(1.16, 0.008, 1.16), c + Vector3(0, 0.004, 0), Mk.mat(Color("#2a2c31"), 0.9))
-	var wood := Mk.mat(Color("#6b4a33"), 0.6)
-	Mk.box(self, Vector3(0.34, 0.43, 0.88), c + Vector3(-0.32, 0.215, 0), wood)
-	Mk.soft(self, Vector3(0.4, 0.07, 0.92), c + Vector3(-0.3, 0.465, 0), Mk.fabric(Color("#2e3442")), 0.03)
-	stool_top = c + Vector3(-0.15, 0.5, 0)
-	# the camera unit facing the bench: a touch screen, the lens in a ring light at the sitter's eye
-	# height, a speaker grille and the shutter button, and a soft light on either side
-	var unit := Mk.mat(Color("#24262b"), 0.45, 0.2)
-	Mk.soft(self, Vector3(0.05, 0.98, 0.62), c + Vector3(0.575, 0.97, 0), unit, 0.02)
-	Mk.box(self, Vector3(0.004, 0.25, 0.4), c + Vector3(0.549, 1.2, 0), Mk.glow(Color("#cfe6ff"), 0.6))
-	Mk.box(self, Vector3(0.003, 0.02, 0.4), c + Vector3(0.549, 1.06, 0), Mk.mat(Color("#3a3d44"), 0.4))
-	Mk.cyl(self, 0.042, 0.014, c + Vector3(0.547, 0.66, 0), Mk.mat(Color("#0b0c0e"), 0.15, 0.3), Vector3(0, 0, 90), -1.0, 24)
+	Mk.box(self, Vector3(0.008, 1.55, 1.25), c + Vector3(-0.6, 1.25, 0), booth_bg_mat)
+	Mk.cyl(self, 0.04, 1.27, c + Vector3(-0.585, 2.04, 0), Mk.mat(Color("#f4f1ea"), 0.8), Vector3(90, 0, 0), -1.0, 24)
+	for z in [-0.636, 0.636]:
+		Mk.cyl(self, 0.016, 0.03, c + Vector3(-0.585, 2.04, z), dark, Vector3(90, 0, 0), -1.0, 14)
+	Mk.box(self, Vector3(0.86, 0.008, 1.3), c + Vector3(-0.2, 0.004, 0), Mk.mat(Color("#34363c"), 0.95))
+	Mk.soft(self, Vector3(0.42, 0.43, 1.26), c + Vector3(-0.41, 0.215, 0), Mk.mat(Color("#d9cfbd"), 0.6), 0.012)
+	Mk.soft(self, Vector3(0.45, 0.07, 1.26), c + Vector3(-0.395, 0.465, 0), Mk.fabric(Color("#e6ded0")), 0.03, Vector3.ZERO, 0.006)
+	stool_top = c + Vector3(-0.36, 0.5, 0)
+	booth_eye = c + Vector3(0.66, 0.87, 0)
+	booth_aim = c + Vector3(-0.36, 0.79, 0)
+	# the machine's inner face: touch screen, lens, lamps, coins, speaker
+	Mk.soft(self, Vector3(0.05, 2.1, 1.3), c + Vector3(0.225, 1.06, 0), Mk.mat(Color("#f5f1e8"), 0.45), 0.012)
+	Mk.soft(self, Vector3(0.024, 0.38, 0.56), c + Vector3(0.194, 1.44, 0), dark, 0.01)
+	Mk.box(self, Vector3(0.004, 0.33, 0.5), c + Vector3(0.181, 1.44, 0), Mk.glow(Color("#fbfaf7"), 0.55))
+	fl._text(self, "골목 네컷", c + Vector3(0.1785, 1.5, 0), 120, Color("#e2604f"), Mk.font_pen, 0.0006, -90.0, false).modulate = Color("#e2604f")
+	fl._text(self, "화면을 눌러 시작해 주세요", c + Vector3(0.1785, 1.39, 0), 46, ink, Mk.font_b, 0.0005, -90.0, false).modulate = ink
+	fl._text(self, "코인 2개", c + Vector3(0.1785, 1.335, 0), 40, ink, Mk.font_r, 0.0005, -90.0, false).modulate = Color("#8b857c")
+	Mk.cyl(self, 0.085, 0.016, c + Vector3(0.194, 0.93, 0), dark, Vector3(0, 0, 90), -1.0, 36)
+	Mk.cyl(self, 0.05, 0.006, c + Vector3(0.184, 0.93, 0), Mk.mat(Color("#0a0b0f"), 0.06, 0.5), Vector3(0, 0, 90), -1.0, 30)
+	Mk.cyl(self, 0.024, 0.004, c + Vector3(0.18, 0.93, 0), Mk.mat(Color("#27314d"), 0.05, 0.7), Vector3(0, 0, 90), -1.0, 24)
 	var ring: Array = []
-	for k in 24:
-		var ra := TAU * k / 24.0
-		ring.append(c + Vector3(0.545, 0.66 + sin(ra) * 0.08, cos(ra) * 0.08))
-	Mk.tube(self, ring, 0.009, Mk.glow(Color("#fff8ee"), 1.6), true)
-	Mk.box(self, Vector3(0.003, 0.05, 0.18), c + Vector3(0.549, 0.5, 0), Mk.tex_mat(Mk.dots(Color("#2a2c31"), Color("#0b0c0e"), 64), 0.8, Vector3(6, 2, 1)))
-	Mk.cyl(self, 0.03, 0.012, c + Vector3(0.546, 0.56, 0.22), Mk.glow(Color("#ff5a4e"), 0.8), Vector3(0, 0, 90), -1.0, 20)
-	Mk.cyl(self, 0.036, 0.006, c + Vector3(0.549, 0.56, 0.22), Mk.chrome(), Vector3(0, 0, 90), -1.0, 20)
+	for k in 36:
+		var ra := TAU * k / 36.0
+		ring.append(c + Vector3(0.192, 0.93 + sin(ra) * 0.115, cos(ra) * 0.115))
+	Mk.tube(self, ring, 0.01, Mk.glow(Color("#fff8ee"), 1.8), true)
+	fl._text(self, "여기를 봐 주세요", c + Vector3(0.198, 0.765, 0), 36, ink, Mk.font_b, 0.0005, -90.0).modulate = Color("#8b857c")
 	for sz in [-1.0, 1.0]:
-		var sb := Node3D.new()
-		sb.position = c + Vector3(0.52, 1.15, sz * 0.44)
-		sb.rotation_degrees.y = -sz * 30.0
-		add_child(sb)
-		Mk.soft(sb, Vector3(0.06, 0.62, 0.18), Vector3.ZERO, Mk.mat(Color("#e9e6df"), 0.5), 0.02)
-		Mk.box(sb, Vector3(0.004, 0.56, 0.14), Vector3(-0.031, 0, 0), Mk.glow(Color("#fff6ea"), 1.1))
-	Mk.box(self, Vector3(1.0, 0.02, 1.0), c + Vector3(0, 2.14, 0), Mk.glow(Color("#fff6ea"), 0.9))
-	# a mirror and a rail of props on the back wall
-	Mk.box(self, Vector3(0.3, 0.42, 0.004), c + Vector3(-0.1, 1.45, -0.599), Mk.mat(Color("#f4efe4"), 0.6))
-	Mk.box(self, Vector3(0.27, 0.39, 0.004), c + Vector3(-0.1, 1.45, -0.596), Mk.mat(Color("#d7dde2"), 0.04, 0.95))
-	Mirror.make(self, Vector2(0.27, 0.39), c + Vector3(-0.1, 1.45, -0.5935))
-	Mk.cyl(self, 0.008, 0.4, c + Vector3(0.33, 1.64, -0.57), Mk.chrome(), Vector3(0, 0, 90), -1.0, 10)
-	for hx in [0.2, 0.33, 0.46]:
-		Mk.cyl(self, 0.004, 0.03, c + Vector3(hx, 1.625, -0.57), Mk.chrome(), Vector3.ZERO, -1.0, 6)
+		Mk.soft(self, Vector3(0.024, 1.2, 0.17), c + Vector3(0.192, 1.22, sz * 0.5), Mk.mat(Color("#dcd5c8"), 0.5), 0.01)
+		Mk.box(self, Vector3(0.004, 1.14, 0.125), c + Vector3(0.179, 1.22, sz * 0.5), Mk.glow(Color("#fff6ea"), 1.25))
+	Mk.soft(self, Vector3(0.012, 0.17, 0.13), c + Vector3(0.196, 0.5, 0.36), chr, 0.006)
+	Mk.box(self, Vector3(0.003, 0.05, 0.007), c + Vector3(0.189, 0.53, 0.36), dark)
+	Mk.box(self, Vector3(0.003, 0.034, 0.07), c + Vector3(0.189, 0.45, 0.36), dark)
+	for k in 5:
+		Mk.box(self, Vector3(0.003, 0.006, 0.16), c + Vector3(0.1985, 0.45 + k * 0.022, -0.36), dark)
+	Mk.box(self, Vector3(0.6, 0.02, 1.0), c + Vector3(-0.2, 2.155, 0), Mk.glow(Color("#fff6ea"), 0.9))
+	fl._light(c + Vector3(-0.06, 1.55, 0), 2.1, 0.85, Color(1.0, 0.97, 0.94))
+	fl._light(c + Vector3(0.1, 1.8, 1.15), 1.7, 0.55, Color(1.0, 0.95, 0.86))
+	# a mirror and two things to wear on the back wall
+	Mk.box(self, Vector3(0.3, 0.46, 0.004), c + Vector3(-0.33, 1.42, -0.648), Mk.mat(Color("#8a5f3c"), 0.6))
+	Mk.box(self, Vector3(0.27, 0.43, 0.004), c + Vector3(-0.33, 1.42, -0.645), Mk.mat(Color("#d7dde2"), 0.04, 0.95))
+	Mirror.make(self, Vector2(0.27, 0.43), c + Vector3(-0.33, 1.42, -0.6425))
+	Mk.cyl(self, 0.007, 0.28, c + Vector3(0.0, 1.6, -0.62), chr, Vector3(0, 0, 90), -1.0, 10)
+	for hx in [-0.13, 0.13]:
+		Mk.cyl(self, 0.005, 0.03, c + Vector3(hx, 1.6, -0.636), chr, Vector3(90, 0, 0), -1.0, 8)
 	var band: Array = []
 	for k in 13:
 		var ba := PI * k / 12.0
-		band.append(c + Vector3(0.2 + cos(ba) * 0.06, 1.55 + sin(ba) * 0.06, -0.565))
+		band.append(c + Vector3(-0.065 + cos(ba) * 0.055, 1.54 + sin(ba) * 0.066, -0.62))
 	Mk.tube(self, band, 0.006, Mk.mat(Color("#f29bb4"), 0.5))
-	for ex in [-0.028, 0.028]:
-		Mk.sph(self, 0.032, c + Vector3(0.2 + ex, 1.64, -0.567), Mk.fabric(Color("#f6f2ee")), Vector3(0.45, 1.0, 0.3), 12)
-	for gx in [-0.032, 0.032]:
+	for ex in [-0.026, 0.026]:
+		Mk.sph(self, 0.034, c + Vector3(-0.065 + ex, 1.637, -0.62), Mk.fabric(Color("#f6f2ee")), Vector3(0.42, 1.0, 0.3), 14)
+	for gx in [-0.03, 0.03]:
 		var lensr: Array = []
 		for k in 16:
 			var ga := TAU * k / 16.0
-			lensr.append(c + Vector3(0.33 + gx + cos(ga) * 0.027, 1.53 + sin(ga) * 0.027, -0.566))
+			lensr.append(c + Vector3(0.07 + gx + cos(ga) * 0.025, 1.5 + sin(ga) * 0.025, -0.62))
 		Mk.tube(self, lensr, 0.005, Mk.mat(Color("#141518"), 0.4), true)
-	Mk.box(self, Vector3(0.012, 0.006, 0.006), c + Vector3(0.33, 1.535, -0.566), Mk.mat(Color("#141518"), 0.4))
-	Mk.tube(self, [c + Vector3(0.33, 1.56, -0.566), c + Vector3(0.33, 1.625, -0.568)], 0.002, Mk.mat(Color("#141518"), 0.4))
-	var crown: Array = []
-	for k in 9:
-		crown.append(c + Vector3(0.42 + k * 0.01, 1.52 + (0.035 if k % 2 == 0 else 0.0), -0.566))
-	Mk.tube(self, crown, 0.005, Mk.mat(Color("#e8c34a"), 0.3, 0.7))
-	Mk.box(self, Vector3(0.09, 0.015, 0.008), c + Vector3(0.46, 1.515, -0.566), Mk.mat(Color("#e8c34a"), 0.3, 0.7))
-	Mk.tube(self, [c + Vector3(0.46, 1.555, -0.566), c + Vector3(0.46, 1.625, -0.568)], 0.002, Mk.mat(Color("#e8c34a"), 0.3, 0.7))
-	fl._light(c + Vector3(0.2, 1.6, 0), 2.2, 0.9, Color(1.0, 0.97, 0.94))
-	# outside, facing the room: sample photos, price and the slot the photo comes out of
-	var cols := ["#f6c3d1", "#a9d8f5", "#bfe8d6", "#26325a"]
-	for k in 4:
-		var sp := c + Vector3(0.655, 1.5 - int(k / 2.0) * 0.21, -0.12 + (k % 2) * 0.24)
-		Mk.box(self, Vector3(0.004, 0.18, 0.14), sp, Mk.mat(Color("#ffffff"), 0.6))
-		Mk.box(self, Vector3(0.004, 0.13, 0.11), sp + Vector3(0.002, 0.012, 0), Mk.mat(Color(cols[k]), 0.6))
-	Mk.box(self, Vector3(0.004, 0.08, 0.36), c + Vector3(0.655, 1.12, 0), cream)
-	fl._text(self, "사진 한 장 · 코인 2개", c + Vector3(0.658, 1.12, 0), 50, Color("#2b2723"), Mk.font_b, 0.0005, 90.0)
-	Mk.box(self, Vector3(0.012, 0.03, 0.18), c + Vector3(0.656, 0.97, 0), dark)
-	Mk.box(self, Vector3(0.08, 0.01, 0.2), c + Vector3(0.69, 0.84, 0), Mk.chrome())
+	Mk.box(self, Vector3(0.012, 0.006, 0.006), c + Vector3(0.07, 1.505, -0.62), Mk.mat(Color("#141518"), 0.4))
+	Mk.tube(self, [c + Vector3(0.07, 1.53, -0.62), c + Vector3(0.07, 1.6, -0.62)], 0.0016, Mk.mat(Color("#141518"), 0.4))
+	# outside, right: real strips from the booth under a frame, how it works, the slot and the service door
+	Mk.soft(self, Vector3(0.392, 0.47, 0.012), c + Vector3(0.46, 1.47, 0.704), Mk.mat(Color("#fbfaf6"), 0.55), 0.006)
+	for k in 3:
+		var strip: Material
+		var pth := "res://assets/booth/s%d.png" % (k + 1)
+		if ResourceLoader.exists(pth):
+			strip = Mk.tex_mat(load(pth), 0.4)
+		else:
+			strip = Mk.mat([Color("#f9d3dc"), Color("#bfe0f4"), Color("#222c4d")][k], 0.5)
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.112, 0.346)
+		var mi := Mk.part(self, qm, c + Vector3(0.338 + k * 0.122, 1.452, 0.7125), strip)
+		mi.rotation_degrees.z = [1.4, -0.8, 1.0][k]
+	fl._text(self, "이렇게 나와요", c + Vector3(0.46, 1.664, 0.711), 40, ink, Mk.font_pen, 0.0007).modulate = Color("#8b857c")
+	fl._text(self, "여섯 장 찍고 네 장 고르기", c + Vector3(0.46, 1.165, 0.7005), 54, ink, Mk.font_b, 0.0005).modulate = ink
+	fl._text(self, "코인 2개", c + Vector3(0.46, 1.115, 0.7005), 54, ink, Mk.font_b, 0.0005).modulate = Color("#e2604f")
+	Mk.soft(self, Vector3(0.26, 0.15, 0.014), c + Vector3(0.46, 0.94, 0.704), Mk.mat(Color("#d9cfbd"), 0.5), 0.006)
+	Mk.box(self, Vector3(0.2, 0.075, 0.006), c + Vector3(0.46, 0.94, 0.7105), dark)
+	Mk.box(self, Vector3(0.2, 0.004, 0.004), c + Vector3(0.46, 0.976, 0.714), warm)
+	Mk.soft(self, Vector3(0.22, 0.012, 0.06), c + Vector3(0.46, 0.885, 0.735), chr, 0.005)
+	Mk.box(self, Vector3(0.22, 0.02, 0.006), c + Vector3(0.46, 0.897, 0.763), chr)
+	fl._text(self, "사진 나오는 곳", c + Vector3(0.46, 0.998, 0.712), 34, ink, Mk.font_b, 0.0005).modulate = Color("#6f675c")
+	for q in [[Vector3(0.36, 0.003, 0.002), Vector3(0.46, 0.76, 0.7005)], [Vector3(0.36, 0.003, 0.002), Vector3(0.46, 0.14, 0.7005)], [Vector3(0.003, 0.62, 0.002), Vector3(0.28, 0.45, 0.7005)], [Vector3(0.003, 0.62, 0.002), Vector3(0.64, 0.45, 0.7005)]]:
+		Mk.box(self, q[0], c + q[1], Mk.mat(Color("#b5ab99"), 0.6))
+	Mk.cyl(self, 0.011, 0.008, c + Vector3(0.605, 0.47, 0.703), chr, Vector3(90, 0, 0), -1.0, 16)
+	for k in 6:
+		Mk.box(self, Vector3(0.2, 0.007, 0.003), c + Vector3(0.46, 0.2 + k * 0.022, 0.7005), Mk.mat(Color("#8f8676"), 0.7))
 	booth_print_mat = StandardMaterial3D.new()
-	booth_print_mat.roughness = 0.5
-	var q := QuadMesh.new()
-	q.size = Vector2(0.1, 0.13)
-	booth_print = Mk.part(self, q, c + Vector3(0.664, 0.9, 0), booth_print_mat, Vector3(0, 90, 0))
+	booth_print_mat.roughness = 0.45
+	booth_print = Mk.part(self, QuadMesh.new(), c + Vector3(0.46, 0.97, 0.74), booth_print_mat, Vector3(-8, 0, 0))
 	booth_print.visible = false
-	fl._block(Vector3(1.32, 2.2, 1.32), c + Vector3(0, 1.1, 0))
-	fl._usable("booth", Vector3(0.9, 1.7, 0.1), c + Vector3(0, 0.95, 0.66))
+	fl._block(Vector3(1.38, 2.2, 1.42), c + Vector3(0, 1.1, 0))
+	fl._usable("booth", Vector3(1.3, 1.7, 0.1), c + Vector3(0, 0.95, 0.73))
 
 
-func set_backdrop(i: int) -> void:
+func backdrops() -> Array:
 	if _bg_tex.is_empty():
 		for k in BOOTH_BG.size():
 			_bg_tex.append(ImageTexture.create_from_image(_backdrop_img(k)))
-	booth_bg_mat.albedo_texture = _bg_tex[i]
+	return _bg_tex
+
+
+func set_backdrop(i: int) -> void:
+	booth_bg_mat.albedo_texture = backdrops()[i]
 
 
 func _backdrop_img(k: int) -> Image:
@@ -373,6 +462,11 @@ func _backdrop_img(k: int) -> Image:
 		3:
 			for n in 70:
 				_disc(img, Vector2i(rng.randi_range(0, 255), rng.randi_range(0, 255)), rng.randi_range(1, 3), fg)
+		4:
+			for gx in 4:
+				img.fill_rect(Rect2i(gx * 64, 0, 32, 256), fg)
+	img.resize(512, 512, Image.INTERPOLATE_CUBIC)
+	img.generate_mipmaps()
 	return img
 
 
@@ -388,13 +482,12 @@ static func _disc(img: Image, c: Vector2i, r: int, col: Color) -> void:
 ## The printed photo slides out of the slot beside the booth.
 func show_print(img: Image) -> void:
 	var small := img.duplicate() as Image
-	small.resize(184, 240, Image.INTERPOLATE_BILINEAR)
+	small.resize(int(440.0 * img.get_width() / img.get_height()), 440, Image.INTERPOLATE_BILINEAR)
 	booth_print_mat.albedo_texture = ImageTexture.create_from_image(small)
-	var c := P(Vector3(-1.9, 0, -7.7))
-	booth_print.position = c + Vector3(0.664, 0.97, 0)
+	var h := 0.2 if img.get_height() > img.get_width() else 0.11
+	(booth_print.mesh as QuadMesh).size = Vector2(h * img.get_width() / img.get_height(), h)
+	booth_print.position = P(Vector3(-1.88, 0, -7.72)) + Vector3(0.46, 0.892 + h / 2.0, 0.742)
 	booth_print.visible = true
-	var tw := create_tween()
-	tw.tween_property(booth_print, "position:y", c.y + 0.9, 0.9).set_trans(Tween.TRANS_SINE)
 
 
 # --- 경품 교환소 (counter in the middle, big plushes on the shelf behind) -------------------------
@@ -468,50 +561,173 @@ func refresh_big() -> void:
 
 # --- 펀치 세기 (right wall, facing the room) -------------------------------------------------
 
+## 1.21.0: a boxing machine. Two shaped side boards with a yellow edge hold the lower cabinet with the burst
+## and the coin door, the sloped deck with the start button, the padded back, and the hood with the score.
+## The speed ball hangs on a hinge under the hood; it rests tucked up at FOLD and drops down for a play.
+const FOLD := 84.0
+
 func _punch() -> void:
 	var n := Node3D.new()
 	n.position = P(Vector3(2.27, 0, -3.45))
 	n.rotation_degrees.y = -90.0
 	add_child(n)
-	var red := Mk.mat(Color("#c8323d"), 0.45)
-	var dark := Mk.mat(Color("#1d1f24"), 0.5)
-	var yel := Mk.mat(Color("#f2c14e"), 0.5)
-	Mk.box(n, Vector3(0.7, 0.9, 0.55), Vector3(0, 0.45, -0.025), red)
-	Mk.box(n, Vector3(0.7, 1.5, 0.25), Vector3(0, 1.65, -0.175), dark)
-	Mk.box(n, Vector3(0.64, 0.06, 0.006), Vector3(0, 0.78, 0.253), yel)
-	Mk.box(n, Vector3(0.64, 0.06, 0.006), Vector3(0, 0.12, 0.253), yel)
-	fl._text(n, "펀치 세기", Vector3(0, 0.5, 0.252), 130, Color("#fff7ea"), Mk.dot_b, 0.0006).modulate = Color("#fff7ea")
-	fl._text(n, "코인 1개 · 900점이 넘으면 코인을 돌려받아요", Vector3(0, 0.34, 0.252), 40, Color("#fff7ea"), Mk.font_b, 0.0005).modulate = Color("#fff7ea")
-	Mk.box(n, Vector3(0.08, 0.12, 0.02), Vector3(0.22, 0.64, 0.26), Mk.chrome())
-	Mk.box(n, Vector3(0.008, 0.06, 0.004), Vector3(0.22, 0.645, 0.272), dark)
-	Mk.box(n, Vector3(0.7, 0.012, 0.41), Vector3(0, 0.006, 0.48), Mk.mat(Color("#2a2c31"), 0.9))
-	Mk.box(n, Vector3(0.7, 0.013, 0.04), Vector3(0, 0.0065, 0.705), yel)
-	# score screen, power gauge and the lit sign on top
-	Mk.box(n, Vector3(0.56, 0.3, 0.012), Vector3(0, 2.02, -0.044), Mk.mat(Color("#08090b"), 0.3))
-	punch_l = fl._text(n, "000", Vector3(0, 2.05, -0.036), 220, Color("#ff5a3c"), Mk.dot_b, 0.0006, 0.0, false)
-	punch_l.modulate = Color("#ff5a3c")
-	punch_best_l = fl._text(n, "최고 000", Vector3(0, 1.92, -0.036), 52, Color("#ffb54a"), Mk.dot_b, 0.0006, 0.0, false)
+	var red := Mk.mat(Color("#b4232d"), 0.3, 0.2)
+	var dark := Mk.mat(Color("#17181c"), 0.55)
+	var yel := Mk.mat(Color("#f2c14e"), 0.4)
+	var chr := Mk.chrome()
+	# side boards: (z, y), from the back foot round the front
+	var out := PackedVector2Array([Vector2(-0.31, 0.04), Vector2(0.25, 0.04), Vector2(0.25, 0.9)])
+	for cv in [[Vector2(0.25, 0.9), Vector2(0.24, 1.1), Vector2(0.04, 1.19)], [Vector2(0.04, 1.19), Vector2(-0.06, 1.24), Vector2(-0.07, 1.4)],
+			[Vector2(-0.07, 1.66), Vector2(-0.06, 1.9), Vector2(0.2, 1.95)], [Vector2(0.34, 1.965), Vector2(0.4, 1.975), Vector2(0.41, 2.04)]]:
+		for k in 7:
+			var t := k / 6.0
+			var p: Vector2 = (cv[0] as Vector2).lerp(cv[1], t).lerp((cv[1] as Vector2).lerp(cv[2], t), t)
+			if out[out.size() - 1].distance_to(p) > 0.004:
+				out.append(p)
+	out.append(Vector2(0.39, 2.4))
+	out.append(Vector2(-0.31, 2.4))
+	for sx in [-1.0, 1.0]:
+		_board(n, out, sx * 0.375, 0.026, red)
+		var edge: Array = []
+		for p in out:
+			edge.append(Vector3(sx * 0.375, p.y, p.x))
+		Mk.tube(n, edge, 0.0145, yel, true)
+		var sl := fl._text(n, "펀치!", Vector3(sx * 0.3895, 0.56, -0.03), 220, Color("#fff3d6"), Mk.dot_b, 0.0009, sx * 90.0)
+		sl.modulate = Color("#fff3d6")
+		for k in 3:
+			Mk.box(n, Vector3(0.002, 0.016, 0.46), Vector3(sx * 0.3885, 0.2 + k * 0.034, -0.03), yel)
+		Mk.box(n, Vector3(0.01, 0.62, 0.01), Vector3(sx * 0.352, 1.56, -0.08), Mk.glow(Color("#ff5a3c"), 1.8))
+		for fz in [-0.24, 0.18]:
+			Mk.cyl(n, 0.022, 0.04, Vector3(sx * 0.33, 0.02, fz), chr, Vector3.ZERO, -1.0, 16)
+	# lower cabinet: burst, coin door, speakers
+	Mk.box(n, Vector3(0.725, 0.86, 0.5), Vector3(0, 0.49, -0.04), dark)
+	var burst := Mk.tex_mat(ImageTexture.create_from_image(_burst_img()), 0.4)
+	var bq := QuadMesh.new()
+	bq.size = Vector2(0.68, 0.46)
+	Mk.part(n, bq, Vector3(0, 0.665, 0.2125), burst)
+	fl._text(n, "펀치 세기", Vector3(0, 0.69, 0.214), 150, Color("#b4232d"), Mk.dot_b, 0.0006).modulate = Color("#b4232d")
+	fl._text(n, "900점이 넘으면 코인을 돌려받아요", Vector3(0, 0.47, 0.214), 42, Color("#fff3d6"), Mk.font_b, 0.0005).modulate = Color("#fff3d6")
+	Mk.soft(n, Vector3(0.27, 0.25, 0.014), Vector3(0, 0.27, 0.212), Mk.mat(Color("#34363c"), 0.4, 0.5), 0.008)
+	for x in [-0.06, 0.06]:
+		Mk.soft(n, Vector3(0.062, 0.085, 0.012), Vector3(x, 0.325, 0.222), Mk.glow(Color("#e8452f"), 0.9), 0.006)
+		Mk.box(n, Vector3(0.006, 0.045, 0.004), Vector3(x, 0.325, 0.229), dark)
+		Mk.soft(n, Vector3(0.062, 0.05, 0.01), Vector3(x, 0.215, 0.22), Mk.mat(Color("#0b0c0e"), 0.3), 0.005)
+	Mk.cyl(n, 0.01, 0.01, Vector3(0, 0.27, 0.221), chr, Vector3(90, 0, 0), -1.0, 14)
+	for x in [-0.25, 0.25]:
+		Mk.cyl(n, 0.072, 0.012, Vector3(x, 0.27, 0.213), Mk.mat(Color("#0b0c0e"), 0.8), Vector3(90, 0, 0), -1.0, 28)
+		for r in [0.066, 0.045, 0.024]:
+			var rg: Array = []
+			for k in 24:
+				rg.append(Vector3(x + cos(TAU * k / 24.0) * r, 0.27 + sin(TAU * k / 24.0) * r, 0.221))
+			Mk.tube(n, rg, 0.003, Mk.mat(Color("#4a4d54"), 0.4, 0.6), true)
+	# sloped deck with the start button and how to play
+	var deck := Node3D.new()
+	deck.position = Vector3(0, 1.035, 0.137)
+	deck.rotation_degrees.x = 53.0
+	n.add_child(deck)
+	Mk.box(deck, Vector3(0.725, 0.02, 0.37), Vector3(0, -0.012, 0), Mk.mat(Color("#25272d"), 0.35, 0.4))
+	Mk.cyl(deck, 0.066, 0.014, Vector3(0, 0.004, 0.02), chr, Vector3.ZERO, -1.0, 36)
+	Mk.cyl(deck, 0.053, 0.026, Vector3(0, 0.018, 0.02), Mk.glow(Color("#ff4a34"), 0.75), Vector3.ZERO, 0.048, 32)
+	for q in [["시작", Vector3(0, 0.0325, 0.02), 56, Color("#fff7ea")], ["코인을 넣으면\n공이 내려와요", Vector3(-0.22, -0.0005, 0.02), 40, Color("#e9e2d2")], ["게이지가 가득할 때\n힘껏 치세요", Vector3(0.22, -0.0005, 0.02), 40, Color("#e9e2d2")]]:
+		var dl := fl._text(deck, q[0], q[1], q[2], q[3], Mk.font_b, 0.0005)
+		dl.rotation_degrees = Vector3(-90, 0, 0)
+		dl.modulate = q[3]
+	# the padded back with its seams, the ledge under it
+	Mk.box(n, Vector3(0.725, 0.02, 0.36), Vector3(0, 1.185, -0.13), dark)
+	Mk.box(n, Vector3(0.725, 1.24, 0.02), Vector3(0, 1.79, -0.3), Mk.mat(Color("#24262c"), 0.7))
+	Mk.soft(n, Vector3(0.6, 0.42, 0.06), Vector3(0, 1.42, -0.265), Mk.mat(Color("#2a2325"), 0.42), 0.026, Vector3.ZERO, 0.012)
+	var seam := Mk.mat(Color("#8d1b23"), 0.6)
+	for x in [-0.15, 0.0, 0.15]:
+		Mk.tube(n, [Vector3(x, 1.24, -0.234), Vector3(x, 1.42, -0.229), Vector3(x, 1.6, -0.234)], 0.0032, seam)
+	for y in [1.33, 1.51]:
+		Mk.tube(n, [Vector3(-0.27, y, -0.234), Vector3(0, y, -0.229), Vector3(0.27, y, -0.234)], 0.0032, seam)
+	# the hood: score, gauge in segments, bulbs along its lower edge, the lit name on top
+	Mk.box(n, Vector3(0.725, 0.4, 0.66), Vector3(0, 2.19, 0.05), dark)
+	Mk.soft(n, Vector3(0.68, 0.36, 0.016), Vector3(0, 2.2, 0.384), Mk.mat(Color("#070809"), 0.12, 0.2), 0.008)
+	var ghost := fl._text(n, "888", Vector3(0, 2.222, 0.3935), 250, Color("#2c0f0a"), Mk.dot_b, 0.0006, 0.0, false)
+	ghost.modulate = Color("#2c0f0a")
+	punch_l = fl._text(n, "000", Vector3(0, 2.222, 0.395), 250, Color("#ff4a2c"), Mk.dot_b, 0.0006, 0.0, false)
+	punch_l.modulate = Color("#ff4a2c")
+	punch_best_l = fl._text(n, "최고 000", Vector3(0, 2.342, 0.395), 50, Color("#ffb54a"), Mk.dot_b, 0.0006, 0.0, false)
 	punch_best_l.modulate = Color("#ffb54a")
-	Mk.box(n, Vector3(0.52, 0.06, 0.008), Vector3(0, 2.25, -0.046), Mk.mat(Color("#2a2c31"), 0.5))
+	Mk.box(n, Vector3(0.56, 0.05, 0.006), Vector3(0, 2.078, 0.392), Mk.mat(Color("#1d1f24"), 0.4))
 	gauge = Node3D.new()
-	gauge.position = Vector3(-0.245, 2.25, -0.04)
+	gauge.position = Vector3(-0.27, 2.078, 0.396)
 	gauge.scale.x = 0.02
 	n.add_child(gauge)
-	Mk.box(gauge, Vector3(0.49, 0.04, 0.004), Vector3(0.245, 0, 0), Mk.glow(Color("#ff8a3c"), 2.0))
-	Mk.box(n, Vector3(0.74, 0.18, 0.3), Vector3(0, 2.49, -0.15), Mk.glow(Color("#ffd65a"), 1.1))
-	fl._text(n, "펀치!", Vector3(0, 2.49, 0.002), 140, Color("#c8323d"), Mk.dot_b, 0.0006, 0.0, false).modulate = Color("#c8323d")
-	# the pad on its arm; it rests folded up and swings down for a play
-	Mk.box(n, Vector3(0.06, 0.06, 0.36), Vector3(0, 1.4, 0.13), Mk.chrome())
+	Mk.box(gauge, Vector3(0.54, 0.036, 0.004), Vector3(0.27, 0, 0), Mk.glow(Color("#ff8a3c"), 2.0))
+	for k in 17:
+		Mk.box(n, Vector3(0.005, 0.04, 0.004), Vector3(-0.24 + k * 0.03, 2.078, 0.4), Mk.mat(Color("#0b0c0e"), 0.5))
+	for k in 10:
+		Mk.sph(n, 0.015, Vector3(-0.315 + k * 0.07, 1.985, 0.386), Mk.glow(Color("#ffe2a0") if k % 2 == 0 else Color("#ff7a5a"), 1.6), Vector3.ONE, 12)
+	Mk.soft(n, Vector3(0.78, 0.2, 0.3), Vector3(0, 2.51, -0.02), Mk.glow(Color("#ffd65a"), 0.95), 0.03)
+	Mk.box(n, Vector3(0.8, 0.018, 0.32), Vector3(0, 2.412, -0.02), yel)
+	fl._text(n, "펀치!", Vector3(0, 2.512, 0.132), 150, Color("#b4232d"), Mk.dot_b, 0.0007, 0.0, false).modulate = Color("#b4232d")
+	# hinge and ball
+	for x in [-0.05, 0.05]:
+		Mk.soft(n, Vector3(0.014, 0.13, 0.07), Vector3(x, 1.93, 0.2), chr, 0.006)
+	Mk.cyl(n, 0.013, 0.14, Vector3(0, 1.885, 0.2), chr, Vector3(0, 0, 90), -1.0, 18)
 	bag = Node3D.new()
-	bag.position = Vector3(0, 1.4, 0.3)
+	bag.position = Vector3(0, 1.885, 0.2)
 	n.add_child(bag)
-	Mk.box(bag, Vector3(0.04, 0.22, 0.04), Vector3(0, -0.1, 0.04), dark)
-	Mk.sph(bag, 0.13, Vector3(0, -0.32, 0.12), Mk.mat(Color("#d8453f"), 0.35), Vector3(1.0, 1.2, 0.85), 20)
-	Mk.sph(bag, 0.07, Vector3(0, -0.32, 0.215), Mk.mat(Color("#f4f1ea"), 0.4), Vector3(1, 1, 0.25), 16)
-	bag.rotation_degrees.x = -190.0
+	Mk.cyl(bag, 0.024, 0.07, Vector3.ZERO, Mk.mat(Color("#3a3d44"), 0.35, 0.8), Vector3(0, 0, 90), -1.0, 22)
+	Mk.cyl(bag, 0.01, 0.12, Vector3(0, -0.075, 0), chr, Vector3.ZERO, -1.0, 16)
+	Mk.sph(bag, 0.02, Vector3(0, -0.135, 0), chr, Vector3.ONE, 16)
+	var prof := [[0.0, -0.138], [0.02, -0.14], [0.032, -0.155], [0.052, -0.185], [0.08, -0.225], [0.106, -0.27], [0.121, -0.318], [0.124, -0.36], [0.113, -0.405], [0.09, -0.442], [0.055, -0.468], [0.02, -0.479], [0.0, -0.48]]
+	_lathe(bag, prof, Mk.mat(Color("#a92a22"), 0.34), 36)
+	for k in 6:
+		var an := TAU * (k + 0.5) / 6.0
+		var mer: Array = []
+		for p in prof.slice(1, 12):
+			mer.append(Vector3(sin(an) * (float(p[0]) + 0.0006), float(p[1]), cos(an) * (float(p[0]) + 0.0006)))
+		Mk.tube(bag, mer, 0.0022, Mk.mat(Color("#e9d9b8"), 0.6))
+	# laces down the front
+	for k in 5:
+		var t := k / 4.0
+		var y := lerpf(-0.2, -0.315, t)
+		var r := lerpf(0.0665, 0.1235, sqrt(t) * 0.35 + t * 0.65)
+		Mk.tube(bag, [Vector3(-0.016, y, r - 0.002), Vector3(0, y - 0.002, r + 0.004), Vector3(0.016, y, r - 0.002)], 0.0028, Mk.mat(Color("#f4efe2"), 0.7))
+	bag.rotation_degrees.x = FOLD
+	punch_lamp = fl._light(P(Vector3(1.95, 1.75, -3.45)), 1.1, 0.5, Color(1.0, 0.86, 0.7))
+	# rubber mat with a hazard edge and where to put your feet
+	Mk.box(n, Vector3(0.76, 0.014, 0.44), Vector3(0, 0.007, 0.49), Mk.mat(Color("#2a2c31"), 0.9))
+	for k in 10:
+		Mk.box(n, Vector3(0.038, 0.0155, 0.036), Vector3(-0.342 + k * 0.076, 0.0078, 0.69), yel)
+	for x in [-0.12, 0.12]:
+		Mk.sph(n, 0.07, Vector3(x, 0.013, 0.5 - x * 0.35), Mk.mat(Color("#5a5d64"), 0.9), Vector3(0.55, 0.06, 1.2), 20)
 	set_punch_best()
-	fl._block(Vector3(0.56, 2.6, 0.72), P(Vector3(2.32, 1.3, -3.45)))
+	fl._block(Vector3(0.56, 2.6, 0.78), P(Vector3(2.32, 1.3, -3.45)))
 	fl._usable("punch", Vector3(0.1, 0.8, 0.7), P(Vector3(2.0, 1.0, -3.45)))
+
+
+## Rays and a star with many points, for the front of the punch machine.
+func _burst_img() -> Image:
+	var img := Image.create(272, 184, false, Image.FORMAT_RGB8)
+	for y in 184:
+		for x in 272:
+			var d := Vector2(x - 136, (y - 82) * 1.0)
+			var a := d.angle()
+			var r := d.length()
+			var ray := fposmod(a * 22.0 / TAU, 1.0) < 0.5
+			var col := Color("#8d1822") if ray else Color("#c4303a")
+			var spike := absf(fposmod(a * 18.0 / TAU, 1.0) * 2.0 - 1.0)
+			var lim := (66.0 + spike * 22.0) * (1.0 + 0.42 * absf(cos(a)))
+			if r < lim - 5.0:
+				col = Color("#ffd65a").lerp(Color("#fff3c4"), clampf(1.0 - r / 90.0, 0.0, 1.0))
+			elif r < lim:
+				col = Color("#17181c")
+			img.set_pixel(x, y, col)
+	return img
+
+
+## A hit: the lamp under the hood and the whole cabinet jump.
+func punch_hit(power: float) -> void:
+	var n := bag.get_parent() as Node3D
+	var tw := create_tween()
+	tw.tween_property(n, "rotation_degrees:z", -0.9 * power, 0.04)
+	tw.tween_property(n, "rotation_degrees:z", 0.0, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	punch_lamp.light_energy = 0.5 + 2.4 * power
+	create_tween().tween_property(punch_lamp, "light_energy", 0.5, 0.6)
 
 
 func set_punch_best() -> void:
@@ -891,12 +1107,13 @@ func _ceiling() -> void:
 	for z in [1.2, -0.9, -4.2, -6.75]:
 		Floors.vent_round(self, P(Vector3(-2.2, 2.4, z)), 0.82, 0.11, galv)
 	# sprinkler mains across each room with heads, hung from the slab
-	for z in [-0.3, -4.0, -6.9]:
+	# (1.21.0: three heads in each row, evenly, clear of the lamps and the air conditioners)
+	for z in [-0.35, -3.85, -6.65]:
 		# ends with a cap short of the cable tray on the right
 		Mk.cyl(self, 0.025, 3.88, P(Vector3(0.04, 2.76, z)), red, Vector3(0, 0, 90), -1.0, 12)
 		Mk.cyl(self, 0.029, 0.03, P(Vector3(1.995, 2.76, z)), red, Vector3(0, 0, 90), -1.0, 12)
 		Mk.cyl(self, 0.025, 0.06, P(Vector3(-1.9, 2.79, z)), red, Vector3.ZERO, -1.0, 12)
-		for x in [-1.2, 0.3, 1.8]:
+		for x in [-1.45, 0.1, 1.65]:
 			Mk.cyl(self, 0.012, 0.03, P(Vector3(x, 2.725, z)), red, Vector3.ZERO, -1.0, 10)
 			fl._sprinkler(P(Vector3(x, 2.71, z)), brass)
 		for x in [-1.6, 0.9, 1.6]:
@@ -914,10 +1131,14 @@ func _ceiling() -> void:
 		for sx in [-0.17, 0.17]:
 			Mk.cyl(self, 0.004, 0.11, P(Vector3(2.2 + sx, 2.745, z)), black, Vector3.ZERO, -1.0, 6)
 	# hung LED lights
-	for p in [Vector3(-0.9, 2.45, 1.2), Vector3(-0.9, 2.45, -0.9)]:
-		_led_fixture(P(p), "f2")
-	for z in [-3.6, -5.5, -7.3]:
-		_led_fixture(P(Vector3(0, 2.45, z)), "play")
+	# (1.21.0: in pairs, in straight rows; one light for each pair)
+	for z in [1.62, -1.25]:
+		_led_fixture(P(Vector3(-0.85, 2.45, z)), "f2", 0.85)
+		_led_fixture(P(Vector3(0.85, 2.45, z)), "f2", 9.0)
+	for z in [-3.2, -5.6]:
+		_led_fixture(P(Vector3(-0.85, 2.45, z)), "play", 0.85)
+		_led_fixture(P(Vector3(0.85, 2.45, z)), "play", 9.0)
+	_led_fixture(P(Vector3(0.05, 2.45, -7.35)), "play")
 	# smoke detectors
 	for p in [Vector3(0.0, 2.785, -1.75), Vector3(-1.0, 2.785, -5.0)]:
 		Mk.cyl(self, 0.055, 0.03, P(p), white, Vector3.ZERO, -1.0, 24)
@@ -936,15 +1157,18 @@ func _ceiling() -> void:
 	fl._usable("sw_play", Vector3(0.06, 0.12, 0.026), P(Vector3(2.57, 1.25, 1.064)))
 
 
-func _led_fixture(p: Vector3, grp: String) -> void:
+## light_x: 불빛의 중심을 등 옆으로 옮긴 만큼 (9보다 크거나 같으면 등만 달고 불빛은 만들지 않는다)
+func _led_fixture(p: Vector3, grp: String, light_x := 0.0) -> void:
 	var gm: StandardMaterial3D = fl.lamp_glow(grp, Color("#f4f7ff"), 2.4)
 	Mk.box(self, Vector3(1.2, 0.045, 0.07), p, Mk.mat(Color("#2a2c31"), 0.4, 0.5))
 	Mk.box(self, Vector3(1.18, 0.01, 0.055), p + Vector3(0, -0.027, 0), gm)
 	for sx in [-0.5, 0.5]:
 		Mk.cyl(self, 0.0015, 2.8 - p.y, p + Vector3(sx, (2.8 - p.y) / 2.0, 0), Mk.mat(Color("#9ea4a8"), 0.3, 0.8), Vector3.ZERO, -1.0, 6)
 		Mk.cyl(self, 0.02, 0.01, Vector3(p.x + sx, 2.795, p.z), Mk.mat(Color("#dfe2e4"), 0.4), Vector3.ZERO, -1.0, 12)
+	if light_x >= 9.0:
+		return
 	var om := OmniLight3D.new()
-	om.position = p + Vector3(0, -0.25, 0)
+	om.position = p + Vector3(light_x, -0.25, 0)
 	om.omni_range = 4.5
 	om.light_energy = 0.6
 	om.light_color = Color(1.0, 0.97, 0.92)

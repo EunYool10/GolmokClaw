@@ -99,7 +99,11 @@ func _shell() -> void:
 	Mk.box(s, Vector3(0.14, 3.0, 0.05), Vector3(4.05, 1.5, 3.475), trim)
 	Mk.box(s, Vector3(0.1, 1.72, 7.1), Vector3(4.05, 3.86, 0), dark)
 	Mk.box(s, Vector3(0.14, 0.06, 4.4), Vector3(4.05, 3.0, 1.275), trim)
-	Mk.box(s, Vector3(9.0, 4.72, 0.1), Vector3(8.6, 2.36, 3.55), wall)
+	# 1.21.0: the front wall has the elevator's two doorways in it (x 9.52..10.38), one above the other
+	Mk.box(s, Vector3(5.42, 4.72, 0.1), Vector3(6.81, 2.36, 3.55), wall)
+	Mk.box(s, Vector3(2.72, 4.72, 0.1), Vector3(11.74, 2.36, 3.55), wall)
+	Mk.box(s, Vector3(0.86, 0.22, 0.1), Vector3(9.95, 2.19, 3.55), wall)
+	Mk.box(s, Vector3(0.86, 0.34, 0.1), Vector3(9.95, 4.55, 3.55), wall)
 	Mk.box(s, Vector3(9.0, 4.72, 0.1), Vector3(8.6, 2.36, -3.55), back)
 	Mk.box(s, Vector3(0.1, 4.72, 7.0), Vector3(13.05, 2.36, 0), wall)
 	Mk.box(s, Vector3(4.5, 3.9, 0.02), Vector3(6.42, 2.35, -3.49), dark)
@@ -125,7 +129,8 @@ func _shell() -> void:
 		fl._sprinkler(P(p), brass)
 	Mk.probe(self, P(Vector3(6.4, 2.3, 0)), Vector3(4.7, 4.6, 7.0))
 	Mk.probe(self, P(Vector3(10.9, 3.4, 0)), Vector3(4.3, 2.3, 7.0))
-	for b in [[Vector3(0.2, 3.2, 2.65), Vector3(4.05, 1.6, -2.27)], [Vector3(0.12, 1.7, 7.0), Vector3(4.05, 3.87, 0)], [Vector3(9.2, 4.8, 0.2), Vector3(8.6, 2.4, 3.55)],
+	for b in [[Vector3(0.2, 3.2, 2.65), Vector3(4.05, 1.6, -2.27)], [Vector3(0.12, 1.7, 7.0), Vector3(4.05, 3.87, 0)], [Vector3(5.54, 4.8, 0.2), Vector3(6.76, 2.4, 3.55)], [Vector3(2.84, 4.8, 0.2), Vector3(11.79, 2.4, 3.55)],
+			[Vector3(0.84, 0.16, 0.2), Vector3(9.95, 2.2, 3.55)], [Vector3(0.84, 0.4, 0.2), Vector3(9.95, 4.6, 3.55)],
 			[Vector3(9.2, 4.8, 0.2), Vector3(8.6, 2.4, -3.55)], [Vector3(0.2, 4.8, 7.2), Vector3(13.05, 2.4, 0)]]:
 		fl._block(b[0], P(b[1]))
 	# the long sign over the opening: the same words as the one on the video wall
@@ -210,7 +215,7 @@ func _loft() -> void:
 	Mk.box(s, Vector3(0.06, 0.035, 5.86), Vector3(EDGE + 0.04, y + 1.02, -0.56), steel)
 	Mk.box(s, Vector3(0.02, 0.09, 5.86), Vector3(EDGE + 0.07, y + 0.045, -0.56), steel)
 	# skirting
-	for b in [[Vector3(0.02, 0.1, 6.96), Vector3(12.99, y + 0.05, 0)], [Vector3(4.2, 0.1, 0.02), Vector3(10.88, y + 0.05, 3.49)], [Vector3(4.2, 0.1, 0.02), Vector3(10.88, y + 0.05, -3.49)]]:
+	for b in [[Vector3(0.02, 0.1, 6.96), Vector3(12.99, y + 0.05, 0)], [Vector3(0.7, 0.1, 0.02), Vector3(9.13, y + 0.05, 3.49)], [Vector3(2.56, 0.1, 0.02), Vector3(11.7, y + 0.05, 3.49)], [Vector3(4.2, 0.1, 0.02), Vector3(10.88, y + 0.05, -3.49)]]:
 		Mk.box(s, b[0], b[1], Mk.mat(Color("#3a3d42"), 0.6))
 	# downlights
 	var rim := Mk.mat(Color("#f4f4f2"), 0.4)
@@ -299,37 +304,66 @@ func _servers() -> void:
 	Mk.box(s, Vector3(0.002, 0.2, 4.8), Vector3(gx - 0.008, 1.22, -1.075), Mk.glass(Color(0.95, 0.97, 1.0, 0.55)))
 	Mk.box(s, Vector3(0.05, 2.1, 0.05), Vector3(gx, 1.05, 2.26), alu)
 	Mk.box(s, Vector3(0.06, 0.06, 0.9), Vector3(gx, 2.08, 1.82), alu)
-	var dz := 0.9
-	Mk.box(s, Vector3(0.012, 1.94, 0.82), Vector3(gx + 0.06, 1.03, dz), gl)
-	for z in [dz - 0.43, dz + 0.43]:
-		Mk.box(s, Vector3(0.03, 2.0, 0.04), Vector3(gx + 0.06, 1.03, z), alu)
+	# 1.21.0: the doorway leads into the elevator's lobby (x 8.82..11.2, z 1.3..3.5); glass on its two inner sides,
+	# with the server room's own door in the near one, its leaf slid open over the next pane
+	Mk.box(s, Vector3(2.36, 0.004, 2.18), Vector3(10.0, 0.0145, 2.4), Mk.tex_mat(Mk.tiles(Color("#3d434b"), Color("#383d45"), Color("#2c3036")), 0.95, Vector3(2.4, 2.2, 1)))
+	var zp := 1.3
+	for p in [[0.72, 10.14], [0.66, 10.87]]:
+		Mk.box(s, Vector3(p[0], 1.98, 0.012), Vector3(p[1], 1.05, zp), gl)
+	for k in 2:
+		Mk.box(s, Vector3(0.012, 1.98, 1.04), Vector3(11.2, 1.05, 1.86 + k * 1.09), gl)
+	for x in [8.83, 9.75, 10.52, 11.2]:
+		Mk.box(s, Vector3(0.045, 2.1, 0.05), Vector3(x, 1.05, zp), alu)
+	for z in [2.405, 3.478]:
+		Mk.box(s, Vector3(0.05, 2.1, 0.045), Vector3(11.2, 1.05, z), alu)
+	Mk.box(s, Vector3(1.42, 0.06, 0.06), Vector3(10.475, 0.03, zp), alu)
+	Mk.box(s, Vector3(2.4, 0.06, 0.06), Vector3(10.0, 2.08, zp), alu)
+	for y in [0.03, 2.08]:
+		Mk.box(s, Vector3(0.06, 0.06, 2.1), Vector3(11.2, y, 2.4), alu)
+	Mk.box(s, Vector3(1.4, 0.2, 0.002), Vector3(10.475, 1.22, zp + 0.008), Mk.glass(Color(0.95, 0.97, 1.0, 0.55)))
+	var dx := 10.24
+	Mk.box(s, Vector3(0.82, 1.94, 0.012), Vector3(dx, 1.03, zp - 0.07), gl)
+	for x in [dx - 0.43, dx + 0.43]:
+		Mk.box(s, Vector3(0.04, 2.0, 0.03), Vector3(x, 1.03, zp - 0.07), alu)
 	for y in [0.05, 2.01]:
-		Mk.box(s, Vector3(0.03, 0.05, 0.88), Vector3(gx + 0.06, y, dz), alu)
-	Mk.cyl(s, 0.011, 0.5, Vector3(gx + 0.1, 1.05, dz + 0.36), Mk.chrome(), Vector3.ZERO, -1.0, 12)
+		Mk.box(s, Vector3(0.88, 0.05, 0.03), Vector3(dx, y, zp - 0.07), alu)
+	Mk.cyl(s, 0.011, 0.5, Vector3(dx - 0.36, 1.05, zp - 0.11), Mk.chrome(), Vector3.ZERO, -1.0, 12)
+	# a bench for whoever waits, along the lobby's far glass
+	Mk.soft(s, Vector3(0.4, 0.07, 1.2), Vector3(10.92, 0.43, 2.2), Mk.fabric(Color("#3f5a78")), 0.025)
+	for z in [1.72, 2.68]:
+		Mk.box(s, Vector3(0.34, 0.39, 0.04), Vector3(10.92, 0.205, z), dark)
 	# a cable tray over each row with its cables, blue-white strip lamps in the aisles
 	for x in [10.0, 12.05]:
-		Mk.box(s, Vector3(0.34, 0.008, 6.4), Vector3(x, 2.07, -0.2), alu)
+		var tl := 3.9 if x < 11.0 else 6.8
+		var tz := -1.48 if x < 11.0 else -0.03
+		Mk.box(s, Vector3(0.34, 0.008, tl), Vector3(x, 2.07, tz), alu)
 		for q in [-0.17, 0.17]:
-			Mk.box(s, Vector3(0.006, 0.05, 6.4), Vector3(x + q, 2.09, -0.2), alu)
+			Mk.box(s, Vector3(0.006, 0.05, tl), Vector3(x + q, 2.09, tz), alu)
 		for k in 5:
-			Mk.cyl(s, 0.011, 6.3, Vector3(x - 0.1 + k * 0.05, 2.088, -0.2), Mk.mat([Color("#2f6fd6"), Color("#e0b84a"), Color("#2a2b2e"), Color("#2f6fd6"), Color("#d6331d")][k], 0.6), Vector3(90, 0, 0), -1.0, 8)
+			Mk.cyl(s, 0.011, tl - 0.1, Vector3(x - 0.1 + k * 0.05, 2.088, tz), Mk.mat([Color("#2f6fd6"), Color("#e0b84a"), Color("#2a2b2e"), Color("#2f6fd6"), Color("#d6331d")][k], 0.6), Vector3(90, 0, 0), -1.0, 8)
 	for x in [9.15, 11.0]:
-		Mk.box(s, Vector3(0.12, 0.02, 5.2), Vector3(x, 2.185, -0.4), alu)
-		Mk.box(s, Vector3(0.09, 0.006, 5.1), Vector3(x, 2.173, -0.4), cr._lamp_mat)
+		Mk.box(s, Vector3(0.12, 0.02, 4.2), Vector3(x, 2.185, -1.1), alu)
+		Mk.box(s, Vector3(0.09, 0.006, 4.1), Vector3(x, 2.173, -1.1), cr._lamp_mat)
+	Mk.box(s, Vector3(1.5, 0.02, 0.12), Vector3(9.95, 2.185, 2.55), alu)
+	Mk.box(s, Vector3(1.4, 0.006, 0.09), Vector3(9.95, 2.173, 2.55), cr._lamp_mat)
 	Mk.merge(s)
-	Mk.box(self, Vector3(0.006, 0.13, 0.5), P(Vector3(EDGE - 0.034, LOFT - 0.12, 1.8)), Mk.mat(Color("#f4f1e6"), 0.6))
-	fl._text(self, "서버실", P(Vector3(EDGE - 0.04, LOFT - 0.12, 1.8)), 84, Color("#2b2723"), Mk.font_b, 0.001, -90.0)
+	Mk.box(self, Vector3(0.006, 0.13, 0.86), P(Vector3(EDGE - 0.034, LOFT - 0.12, 1.8)), Mk.mat(Color("#f4f1e6"), 0.6))
+	fl._text(self, "엘리베이터 · 서버실", P(Vector3(EDGE - 0.04, LOFT - 0.12, 1.8)), 84, Color("#2b2723"), Mk.font_b, 0.001, -90.0)
+	fl._text(self, "서버실   ·   관계자만 들어가요", P(Vector3(10.48, 1.22, 1.3105)), 62, Color("#39424c"), Mk.font_b, 0.001, 0.0)
 	fl._text(self, "서버실   ·   음료를 들고 들어가지 마세요", P(Vector3(gx - 0.012, 1.22, -1.07)), 74, Color("#39424c"), Mk.font_b, 0.0012, -90.0)
 	fl._block(Vector3(0.1, 2.12, 4.85), P(Vector3(gx, 1.06, -1.075)))
 	fl._block(Vector3(0.1, 2.12, 1.25), P(Vector3(gx, 1.06, 2.875)))
+	fl._block(Vector3(1.5, 2.12, 0.1), P(Vector3(10.48, 1.06, 1.28)))
+	fl._block(Vector3(0.1, 2.12, 2.2), P(Vector3(11.2, 1.06, 2.4)))
+	fl._block(Vector3(0.42, 0.6, 1.2), P(Vector3(10.95, 0.3, 2.2)))
 	_om(Vector3(9.9, 1.9, 1.6), 3.4, 0.55, Color(0.86, 0.93, 1.0))
 	_om(Vector3(11.0, 1.9, -1.2), 4.4, 0.75, Color(0.86, 0.93, 1.0))
 	# [x, z, kind, label]
 	var rows: Array = []
-	var front := [[0, "녹화기 · 네트워크"], [1, "서버 1"], [2, "서버 2"], [3, "저장 장치 1"], [1, "서버 3"], [2, "서버 4"], [3, "저장 장치 2"]]
+	var front := [[0, "녹화기 · 네트워크"], [1, "서버 1"], [2, "서버 2"], [3, "저장 장치 1"], [1, "서버 3"], [2, "서버 4"]]
 	for k in front.size():
 		rows.append([10.0, -3.14 + k * 0.62, front[k][0], front[k][1]])
-	var rear := [[0, "예비 녹화기"], [2, "서버 5"], [1, "서버 6"], [2, "서버 7"], [1, "서버 8"], [3, "백업 1"], [3, "백업 2"], [2, "같이 놀기"], [1, "날씨 · 방송"], [0, "예비 전원"]]
+	var rear := [[0, "예비 녹화기"], [2, "서버 5"], [1, "서버 6"], [2, "서버 7"], [1, "서버 8"], [3, "백업 1"], [3, "백업 2"], [2, "같이 놀기"], [1, "날씨 · 방송"], [0, "예비 전원"], [3, "저장 장치 2"]]
 	for k in rear.size():
 		rows.append([12.05, -3.14 + k * 0.62, rear[k][0], rear[k][1]])
 	var q := Basis(Vector3.UP, deg_to_rad(-90.0))
@@ -354,8 +388,8 @@ func _servers() -> void:
 		var l := Mk.label(self, r[3], P(Vector3(float(r[0]) - 0.413, 1.892, float(r[1]) - 0.1)), 40, Color("#2b2723"), Mk.font_b, 0.0008)
 		l.rotation_degrees.y = -90.0
 		l.visibility_range_end = 7.0
-	fl._block(Vector3(0.84, 2.05, 4.36), P(Vector3(10.0, 1.02, -1.28)))
-	fl._block(Vector3(0.84, 2.05, 6.22), P(Vector3(12.05, 1.02, -0.35)))
+	fl._block(Vector3(0.84, 2.05, 3.74), P(Vector3(10.0, 1.02, -1.59)))
+	fl._block(Vector3(0.84, 2.05, 6.84), P(Vector3(12.05, 1.02, -0.04)))
 
 
 # --- 화면들 -----------------------------------------------------------------------------------------

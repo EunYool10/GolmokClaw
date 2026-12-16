@@ -18,6 +18,9 @@ var size := Vector2.ONE
 var reach := RANGE
 var vp: SubViewport
 var mcam: Camera3D
+var _live: StandardMaterial3D
+var _idle: StandardMaterial3D
+var _warm := 0
 
 
 ## parent 아래 pos에 놓는다. rot_y: 0이면 +Z 쪽을 비춘다.
@@ -51,7 +54,9 @@ func _ready() -> void:
 	mat.albedo_color = Color(0.9, 0.93, 0.95)
 	mat.uv1_scale = Vector3(-1, 1, 1)
 	mat.uv1_offset = Vector3(1, 0, 0)
-	material_override = mat
+	_live = mat
+	_idle = Mk.mat(Color("#c3cacf"), 0.08, 1.0)
+	material_override = _idle
 
 
 func _process(_dt: float) -> void:
@@ -72,6 +77,10 @@ func _process(_dt: float) -> void:
 			var rel := c - pp
 			mcam.set_frustum(size.y, Vector2(rel.dot(-r), rel.dot(u)), d + 0.004, 80.0)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	_warm = mini(_warm + 1, 3) if on else 0
+	var want := _live if _warm >= 3 else _idle
+	if material_override != want:
+		material_override = want
 
 
 func _seen(cam: Camera3D, c: Vector3, b: Basis) -> bool:

@@ -402,6 +402,31 @@ func _build() -> void:
 		a[i] = 0.2 * sin(TAU * 150.0 * t) * (0.7 + 0.3 * sin(TAU * 8.0 * t)) + 0.1 * _saw(300.0 * t) + 0.04 * _noise()
 	streams["whir"] = _wav(a, true)
 
+	# 엘리베이터: 문이 미끄러지는 소리, 도착 종, 올라가고 내려가는 소리
+	a = _buf(1.0)
+	for i in a.size():
+		var t := float(i) / RATE
+		var env := minf(1.0, t * 12.0) * minf(1.0, (1.0 - t) * 9.0)
+		a[i] = (_dark(0.16) * 0.55 + 0.05 * sin(TAU * 92.0 * t) + 0.03 * sin(TAU * 187.0 * t)) * env
+		if t > 0.9:
+			a[i] += _dark(0.3) * exp(-(t - 0.9) * 60.0) * 0.5
+	streams["lift_door"] = _wav(a)
+	a = _buf(1.5)
+	for i in a.size():
+		var t := float(i) / RATE
+		var v := 0.0
+		for q: Array in [[0.0, 987.8], [0.32, 784.0]]:
+			var w := t - float(q[0])
+			if w > 0.0:
+				v += (sin(TAU * float(q[1]) * w) + 0.35 * sin(TAU * float(q[1]) * 2.01 * w) * exp(-w * 6.0)) * exp(-w * 3.6) * minf(1.0, w * 400.0)
+		a[i] = v * 0.22
+	streams["lift_ding"] = _wav(a)
+	a = _buf(2.0)
+	for i in a.size():
+		var t := float(i) / RATE
+		a[i] = 0.16 * _dark(0.04) + 0.07 * sin(TAU * 55.0 * t) + 0.035 * sin(TAU * 110.0 * t) * (0.8 + 0.2 * sin(TAU * 3.0 * t)) + 0.012 * sin(TAU * 440.0 * t)
+	streams["lift_run"] = _wav(a, true)
+
 	a = _buf(2.0)
 	for i in a.size():
 		var t := float(i) / RATE

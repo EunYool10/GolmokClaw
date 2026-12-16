@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.20.0"
+const VERSION := "1.21.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -34,7 +34,6 @@ const VIEWS := {
 	"ac": [Vector3(1.27, 1.53, 4.1), Vector3(1.27, 1.53, 4.44)],
 	"punch": [Vector3(40.25, 1.6, -3.45), Vector3(42.25, 1.6, -3.45)],
 	"rhythm": [Vector3(41.1, 1.62, -4.85), Vector3(42.14, 1.52, -4.85)],
-	"booth": [Vector3(38.64, 0.62, -7.7), Vector3(37.51, 0.6, -7.7)],
 	"sofa": [Vector3(41.0, 1.1, -1.9), Vector3(39.4, 1.35, 2.45)],
 	"badges": [Vector3(38.45, 1.45, -5.62), Vector3(37.43, 1.42, -5.62)],
 	"figures": [Vector3(41.75, 1.25, -7.0), Vector3(41.75, 1.05, -8.17)],
@@ -55,13 +54,14 @@ const VIEWS := {
 	"eps_panel": [Vector3(-35.5, 1.62, 1.22), Vector3(-34.9, 1.62, 1.22)],
 }
 ## Field of view for the close looks that need more than the default 50°.
-const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "ac3": 32.0, "ac4": 32.0, "ac5": 32.0, "ac6": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "seat_d": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "booth": 30.0, "sofa": 64.0}
+const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "ac3": 32.0, "ac4": 32.0, "ac5": 32.0, "ac6": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "seat_d": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "sofa": 64.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
 ## Machines in a row share the back wall, so 3번 and 4번 look from their left side (where the gap is).
-const MSIDE := {3: Vector3(-1.12, 1.62, 0.14), 4: Vector3(-1.12, 1.62, 0.14)}
-const MPOS := {1: [Vector3(0, 0, -0.52), 0.0], 2: [Vector3(-1.15, 0, -0.55), 0.0], 3: [Vector3(2.15, 0, -0.52), 0.0], 4: [Vector3(3.85, 0, -0.52), 0.0], 5: [Vector3(41.6, 0, 1.85), 180.0]}
+## 1.21.0: 1 · 2 · 3번은 뒷벽에 같은 간격으로, 4번은 오른쪽 벽에 (뒷벽 오른쪽 끝은 엘리베이터)
+const MSIDE := {1: Vector3(-1.12, 1.62, 0.14), 2: Vector3(0.0, 2.12, 1.02), 3: Vector3(1.12, 1.62, 0.14), 4: Vector3(-1.12, 1.62, 0.14)}
+const MPOS := {1: [Vector3(0, 0, -0.52), 0.0], 2: [Vector3(1.3, 0, -0.52), 0.0], 3: [Vector3(2.6, 0, -0.52), 0.0], 4: [Vector3(4.3, 0, 2.85), -90.0], 5: [Vector3(40.8, 0, 1.85), 180.0]}
 const AC_IDS := ["ac", "ac2", "ac3", "ac4", "ac5", "ac6"]
 const PROMPTS := {
 	"machine": [["E"], "뽑기 하기"],
@@ -118,7 +118,7 @@ const PROMPTS := {
 	"room_door": [["E"], "내 방 문 열기"],
 	"myroom": [["E"], "내 방 꾸미기"],
 	"myroom_bed": [["E"], "내 방 꾸미기"],
-	"booth": [["E"], "사진 부스 · 코인 2개"],
+	"booth": [["E"], "골목 네컷 · 코인 2개"],
 	"prize": [["E"], "경품 교환소"],
 	"punch": [["E"], "펀치 세기 · 코인 1개"],
 	"rhythm": [["E"], "박자 맞추기 · 코인 1개"],
@@ -222,12 +222,26 @@ var prize_t := 0.0
 var prize_shown := false
 var intro_skip := false
 ## The intro can't be skipped until it has been seen to the end once (again when INTRO_REV goes up).
-const INTRO_REV := 2
+const INTRO_REV := 3
+## Where the camera goes in the intro and behind the name of the game: [place, what it looks at, angle]
+const INTRO_ALLEY := [[Vector3(-8.1, 4.3, 7.0), Vector3(3.4, 1.5, 6.4), 50.0], [Vector3(-6.2, 2.9, 7.0), Vector3(2.8, 1.7, 5.9), 48.0], [Vector3(-4.1, 1.85, 6.8), Vector3(1.3, 2.1, 5.0), 46.0]]
+const INTRO_SIGN := [[Vector3(2.35, 1.45, 8.4), Vector3(1.3, 2.0, 4.6), 50.0], [Vector3(2.15, 1.45, 7.0), Vector3(1.55, 1.85, 4.5), 48.0], [Vector3(1.9, 1.48, 5.5), Vector3(1.9, 1.42, 3.0), 50.0]]
+const INTRO_SHOP := [[Vector3(1.95, 1.5, 4.0), Vector3(1.2, 1.35, 0.0), 58.0], [Vector3(1.5, 1.42, 3.0), Vector3(1.0, 1.3, -0.4), 54.0]]
+const INTRO_PLUSH := [[Vector3(3.1, 1.18, 0.82), Vector3(2.3, 1.08, -0.6), 44.0], [Vector3(1.3, 1.2, 0.86), Vector3(0.9, 1.08, -0.6), 44.0], [Vector3(0.25, 1.24, 0.95), Vector3(0.0, 1.12, -0.5), 44.0]]
+## Behind the title: one place after another
+const TITLE_SHOTS := [
+	[[Vector3(-7.2, 1.7, 7.3), Vector3(2.0, 1.9, 5.6), 48.0], [Vector3(-5.6, 1.6, 7.2), Vector3(2.0, 1.9, 5.4), 48.0]],
+	[[Vector3(3.4, 1.35, 2.7), Vector3(0.9, 1.2, -0.5), 50.0], [Vector3(2.2, 1.3, 2.5), Vector3(0.4, 1.2, -0.5), 50.0]],
+	[[Vector3(1.2, 1.5, 5.4), Vector3(1.9, 1.35, 8.8), 56.0], [Vector3(0.4, 1.42, 5.3), Vector3(1.4, 1.3, 8.8), 56.0]],
+]
+const TITLE_DUR := 11.0
 var intro_lock := false
 var _lock_said := false
 var intro_done := false
 var intro_tweens: Array = []
 var intro_coin: Node3D
+var title_i := 0
+var title_t := 0.0
 var testing := false
 var test_args: Dictionary = {}
 var changer_lcd: Label3D
@@ -516,12 +530,17 @@ func _build_room() -> void:
 	# back wall, with the STAFF door's opening at x -2.55 … -1.85
 	# (the wall's ends stop inside the steel frame, so their faces never meet the frame's inner faces)
 	Mk.box(self, Vector3(2.43, 3.2, 0.1), Vector3(-3.785, 1.6, -1.12), wall)
-	Mk.box(self, Vector3(6.83, 3.2, 0.1), Vector3(1.585, 1.6, -1.12), wall)
+	# 1.21.0: the elevator's doorway (x 3.77..4.63, 2.08 high) near the right end
+	Mk.box(self, Vector3(5.6, 3.2, 0.1), Vector3(0.97, 1.6, -1.12), wall)
+	Mk.box(self, Vector3(0.37, 3.2, 0.1), Vector3(4.815, 1.6, -1.12), wall)
+	Mk.box(self, Vector3(0.86, 1.12, 0.1), Vector3(4.2, 2.64, -1.12), wall)
 	Mk.box(self, Vector3(0.74, 1.13, 0.1), Vector3(-2.2, 2.635, -1.12), wall)
 	Mk.box(self, Vector3(2.38, 0.9, 0.02), Vector3(-3.81, 0.45, -1.06), low)
-	Mk.box(self, Vector3(6.78, 0.9, 0.02), Vector3(1.61, 0.45, -1.06), low)
+	Mk.box(self, Vector3(5.51, 0.9, 0.02), Vector3(0.975, 0.45, -1.06), low)
+	Mk.box(self, Vector3(0.33, 0.9, 0.02), Vector3(4.835, 0.45, -1.06), low)
 	Mk.box(self, Vector3(2.38, 0.03, 0.03), Vector3(-3.81, 0.915, -1.055), rail)
-	Mk.box(self, Vector3(6.78, 0.03, 0.03), Vector3(1.61, 0.915, -1.055), rail)
+	Mk.box(self, Vector3(5.51, 0.03, 0.03), Vector3(0.975, 0.915, -1.055), rail)
+	Mk.box(self, Vector3(0.33, 0.03, 0.03), Vector3(4.835, 0.915, -1.055), rail)
 	# 1.17.0: the way to the 화장실 (z -1.03..-0.17)
 	Mk.box(self, Vector3(0.1, 3.2, 0.09), Vector3(-4.6, 1.6, -1.075), wall)
 	Mk.box(self, Vector3(0.1, 3.2, 4.72), Vector3(-4.6, 1.6, 2.19), wall)
@@ -536,8 +555,9 @@ func _build_room() -> void:
 	Mk.box(self, Vector3(2.6, 0.9, 0.02), Vector3(3.7, 0.45, 4.44), low)
 	Mk.box(self, Vector3(9.5, 0.1, 5.67), Vector3(0.15, 3.05, 1.715), Mk.mat(Color("#1b1e24"), 0.9))
 	ceil_glow = Mk.glow(Color("#f4f7ff"), 2.4).duplicate() as StandardMaterial3D
-	for p in [Vector3(0, 2.98, 0.7), Vector3(1.8, 2.98, 0.2), Vector3(-1.4, 2.98, 0.9), Vector3(0.4, 2.98, 2.9), Vector3(-1.6, 2.98, 2.8),
-			Vector3(-3.4, 2.98, 0.9), Vector3(-3.4, 2.98, 3.1), Vector3(3.6, 2.98, 0.9), Vector3(3.6, 2.98, 3.1)]:
+	# 1.21.0: 두 줄로 반듯하게, 같은 간격으로
+	for p in [Vector3(-3.45, 2.98, 0.18), Vector3(-1.65, 2.98, 0.18), Vector3(0.15, 2.98, 0.18), Vector3(1.95, 2.98, 0.18), Vector3(3.75, 2.98, 0.18),
+			Vector3(-3.45, 2.98, 3.2), Vector3(-1.65, 2.98, 3.2), Vector3(0.15, 2.98, 3.2), Vector3(1.95, 2.98, 3.2), Vector3(3.75, 2.98, 3.2)]:
 		# linear LED pendants on two wires (the ceiling is open, painted dark)
 		var hp: Vector3 = p + Vector3(0, -0.36, 0)
 		Mk.box(self, Vector3(1.2, 0.05, 0.07), hp, Mk.mat(Color("#1c1d20"), 0.45, 0.5))
@@ -545,11 +565,11 @@ func _build_room() -> void:
 		for sx in [-0.5, 0.5]:
 			Mk.cyl(self, 0.0025, 0.39, hp + Vector3(sx, 0.22, 0), Mk.mat(Color("#2a2c31"), 0.5, 0.5), Vector3.ZERO, -1.0, 6)
 			Mk.cyl(self, 0.022, 0.012, Vector3(p.x + sx, 2.994, p.z), Mk.mat(Color("#1c1d20"), 0.45, 0.5), Vector3.ZERO, -1.0, 12)
-	for l in [[Vector3(0, 2.6, 1.1), 6.0, 0.8, Color(1.0, 0.97, 0.92)], [Vector3(1.8, 2.45, 0.1), 3.2, 0.75, Color.WHITE],
+	for l in [[Vector3(0, 2.6, 1.1), 6.0, 0.8, Color(1.0, 0.97, 0.92)], [Vector3(1.3, 2.45, 0.1), 3.2, 0.75, Color.WHITE],
 			[Vector3(-2.0, 2.0, 1.6), 4.0, 0.3, Color("#86a7ff")], [Vector3(0.4, 2.6, 2.9), 5.0, 0.55, Color(1.0, 0.97, 0.92)], [Vector3(-1.5, 2.6, 2.8), 3.5, 0.5, Color(1.0, 0.97, 0.92)]]:
 		var om := OmniLight3D.new()
 		om.position = l[0]
-		if (l[0] as Vector3).is_equal_approx(Vector3(1.8, 2.45, 0.1)):
+		if (l[0] as Vector3).is_equal_approx(Vector3(1.3, 2.45, 0.1)):
 			spot_omni.append(om)
 		elif (l[3] as Color) != Color("#86a7ff"):
 			ceil_omni.append(om)
@@ -559,12 +579,12 @@ func _build_room() -> void:
 		add_child(om)
 		if shop_light == null:
 			shop_light = om
-	# the wider side bays: a downlight each (spot lights, so phones keep their 8 omni lights per mesh)
-	for sx in [-3.4, 3.6]:
-		Mk.cyl(self, 0.1, 0.03, Vector3(sx, 2.985, 2.0), Mk.mat(Color("#cfd2d6"), 0.5), Vector3.ZERO, -1.0, 24)
-		Mk.cyl(self, 0.075, 0.004, Vector3(sx, 2.968, 2.0), Mk.glow(Color("#fff4e2"), 2.2), Vector3.ZERO, -1.0, 24)
+	# the wider side bays and the elevator door: a downlight each (spot lights, so phones keep their 8 omni lights per mesh)
+	for dl: Vector2 in [Vector2(-3.3, 2.0), Vector2(3.6, 2.0), Vector2(4.2, -0.4)]:
+		Mk.cyl(self, 0.1, 0.03, Vector3(dl.x, 2.985, dl.y), Mk.mat(Color("#cfd2d6"), 0.5), Vector3.ZERO, -1.0, 24)
+		Mk.cyl(self, 0.075, 0.004, Vector3(dl.x, 2.968, dl.y), Mk.glow(Color("#fff4e2"), 2.2), Vector3.ZERO, -1.0, 24)
 		var sp := SpotLight3D.new()
-		sp.position = Vector3(sx, 2.94, 2.0)
+		sp.position = Vector3(dl.x, 2.94, dl.y)
 		sp.rotation_degrees = Vector3(-90, 0, 0)
 		sp.spot_range = 4.4
 		sp.spot_angle = 64.0
@@ -574,8 +594,8 @@ func _build_room() -> void:
 		add_child(sp)
 
 	# painted sign above the machines, rules poster
-	Mk.box(self, Vector3(1.4, 0.32, 0.03), Vector3(0.05, 2.56, -1.055), Mk.mat(Color("#2f5d50"), 0.8))
-	var sg := Mk.label(self, "골목 뽑기방", Vector3(0.05, 2.56, -1.038), 180, Color("#f5efe2"), Mk.font_pen, 0.0011)
+	Mk.box(self, Vector3(1.4, 0.32, 0.03), Vector3(1.3, 2.56, -1.055), Mk.mat(Color("#2f5d50"), 0.8))
+	var sg := Mk.label(self, "골목 뽑기방", Vector3(1.3, 2.56, -1.038), 180, Color("#f5efe2"), Mk.font_pen, 0.0011)
 	sg.shaded = true
 
 	# front door (night outside)
@@ -593,6 +613,10 @@ func _build_room() -> void:
 	var ol := Mk.label(self, "영업 중", Vector3(1.9, 1.553, 4.379), 120, Color("#c8323d"), Mk.font_pen, 0.0007)
 	ol.rotation_degrees = Vector3(0, 180, -2)
 	ol.shaded = true
+	# the same words on the street side
+	var ol2 := Mk.label(self, "영업 중", Vector3(1.9, 1.553, 4.391), 120, Color("#c8323d"), Mk.font_pen, 0.0007)
+	ol2.rotation_degrees = Vector3(0, 0, 2)
+	ol2.shaded = true
 
 	# coin changer on the right wall: a steel cabinet on a plinth, lit header, screen, bill acceptor, coin cup
 	var ch := Node3D.new()
@@ -660,7 +684,9 @@ func _usable(id: String, size: Vector3, pos: Vector3, rot := 0.0) -> void:
 
 func _build_blockers() -> void:
 	_block(Vector3(2.45, 3, 0.2), Vector3(-3.775, 1.5, -1.16))
-	_block(Vector3(6.85, 3, 0.2), Vector3(1.575, 1.5, -1.16))
+	_block(Vector3(5.62, 3, 0.2), Vector3(0.96, 1.5, -1.16))
+	_block(Vector3(0.38, 3, 0.2), Vector3(4.81, 1.5, -1.16))
+	_block(Vector3(0.84, 0.9, 0.2), Vector3(4.2, 2.55, -1.16))
 	# 1.14.4: they stop at the shop front; they used to run 1.3 m on into the alley as walls nobody could see
 	_block(Vector3(0.2, 3, 0.97), Vector3(-4.65, 1.5, -1.515))
 	_block(Vector3(0.2, 3, 4.82), Vector3(-4.65, 1.5, 2.24))
@@ -879,11 +905,6 @@ func _tw() -> Tween:
 	return t
 
 
-func _iw(sec: float) -> bool:
-	await get_tree().create_timer(sec).timeout
-	return not intro_skip
-
-
 func _cam_set(pos: Vector3, look: Vector3, fov: float) -> void:
 	cam.global_position = pos
 	cam.look_at(look)
@@ -892,8 +913,55 @@ func _cam_set(pos: Vector3, look: Vector3, fov: float) -> void:
 	cam_k = 1.0
 
 
-## Coin into the slot, the claw dives into the pile and lifts the maker cushion,
-## and the picture fades out when the cushion reaches the middle of the screen.
+## The camera runs smoothly through [place, what it looks at, angle] points (a curve, not straight lines), with the
+## small sway of a camera held by hand.
+func _path_at(pts: Array, k: float) -> void:
+	var n := pts.size() - 1
+	var f := clampf(k, 0.0, 1.0) * n
+	var i := mini(int(f), n - 1)
+	var t := f - i
+	var a: Array = pts[i]
+	var b: Array = pts[i + 1]
+	var pre: Array = pts[maxi(0, i - 1)]
+	var post: Array = pts[mini(n, i + 2)]
+	var pos := (a[0] as Vector3).cubic_interpolate(b[0], pre[0], post[0], t)
+	var look := (a[1] as Vector3).cubic_interpolate(b[1], pre[1], post[1], t)
+	pos += Vector3(sin(_time * 0.83), sin(_time * 1.21 + 1.0), 0.0) * 0.006
+	cam.global_position = pos
+	cam.look_at(look)
+	cam.fov = lerpf(float(a[2]), float(b[2]), t)
+	cam_from = cam.global_transform
+	cam_k = 1.0
+
+
+## Plays one shot; false when the intro was skipped meanwhile. mix: seconds the last picture takes to melt into this one.
+func _cut(pts: Array, dur: float, mix := 0.7) -> bool:
+	if intro_skip:
+		return false
+	if mix > 0.0:
+		hud.dissolve(mix)
+	_path_at(pts, 0.0)
+	var t := _tw()
+	t.tween_method(func(k: float) -> void: _path_at(pts, k), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await t.finished
+	return not intro_skip
+
+
+func _focus(near: float, far: float, soft: float) -> void:
+	var d := cam.attributes as CameraAttributesPractical
+	if d == null:
+		return
+	d.dof_blur_near_enabled = near > 0.0
+	d.dof_blur_near_distance = near
+	d.dof_blur_near_transition = soft * 0.5
+	d.dof_blur_far_enabled = far > 0.0
+	d.dof_blur_far_distance = far
+	d.dof_blur_far_transition = soft
+
+
+## 1.22.0: one evening in pictures that melt into each other. High over the alley and down to the lit sign, along the
+## shop front to the door, the lamps coming on inside, past the machines, a coin into the slot, the claw lifting the
+## maker's cushion, and out to the alley again where the name of the game stands.
 func _intro() -> void:
 	var m: Machine = machines[0]
 	mode = "intro"
@@ -903,100 +971,86 @@ func _intro() -> void:
 	hud.show_layer("intro")
 	hud.set_fade(1.0)
 	hud.film(true, 0.01)
+	floors.stage_phase = "night"
+	floors.tick_phase()
 	Sfx.room.play()
-	_outdoors(-7.0)
+	_outdoors(-6.0)
 	m.scripted = true
 	m.car = Vector2(0.0, 0.02)
 	m.cable = Machine.L_MIN
 	var dof := CameraAttributesPractical.new()
-	dof.dof_blur_amount = 0.06
+	dof.dof_blur_amount = 0.07
 	cam.attributes = dof
-	# 1. the alley at night, slowly walking up to the lit door
-	dof.dof_blur_far_enabled = true
-	dof.dof_blur_far_distance = 6.0
-	dof.dof_blur_far_transition = 3.0
-	_cam_set(Vector3(2.5, 1.62, 8.3), Vector3(1.6, 1.7, 4.5), 52.0)
-	await _tw().tween_property(hud.fade, "color:a", 0.0, 1.4).finished
-	if intro_skip:
+	# 1. over the roofs, down into the alley
+	_focus(0.0, 12.0, 8.0)
+	_path_at(INTRO_ALLEY, 0.0)
+	_tw().tween_property(hud.fade, "color:a", 0.0, 1.6)
+	hud.show_caption("늦은 밤, 골목 끝 작은 가게", 4.6)
+	if not await _cut(INTRO_ALLEY, 6.4, 0.0):
 		return
-	hud.show_caption("늦은 밤, 골목 끝 작은 가게", 3.4)
-	var w := _tw().set_parallel()
-	w.tween_property(cam, "global_position", Vector3(1.95, 1.52, 5.6), 3.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	w.tween_method(func(k: float) -> void: cam.look_at(Vector3(lerpf(1.6, 1.9, k), lerpf(1.7, 1.4, k), 4.4)), 0.0, 1.0, 3.6)
-	await w.finished
-	if intro_skip:
+	# 2. the sign, then past the window to the door
+	_focus(0.0, 3.2, 3.0)
+	if not await _cut(INTRO_SIGN, 3.8, 0.9):
 		return
-	await _tw().tween_property(hud.fade, "color:a", 1.0, 0.45).finished
-	if intro_skip:
+	# 3. inside it is still dark: the lamps come on one after another
+	_focus(0.0, 0.0, 1.0)
+	env.tonemap_exposure = 0.16
+	var lamps := _tw()
+	lamps.tween_interval(0.5)
+	for k in [0.5, 0.24, 0.78, 0.5, 1.15]:
+		lamps.tween_callback(func() -> void: Sfx.play("tick", -9.0, 0.6))
+		lamps.tween_property(env, "tonemap_exposure", k, 0.13)
+		lamps.tween_interval(0.12)
+	lamps.tween_callback(func() -> void: m.say("어서 오세요", 4.0))
+	if not await _cut(INTRO_SHOP, 4.2, 0.8):
 		return
-	# 2. inside: the lights come on one after another
-	dof.dof_blur_far_enabled = false
-	_cam_set(Vector3(1.2, 1.55, 3.6), Vector3(-0.3, 1.3, 0.0), 56.0)
-	env.tonemap_exposure = 0.18
-	hud.set_fade(0.0)
-	for k in [0.55, 0.25, 0.8, 0.5, 1.15]:
-		Sfx.play("tick", -10.0, 0.6)
-		await _tw().tween_property(env, "tonemap_exposure", k, 0.12).finished
-		if not await _iw(0.12):
-			return
-	m.say("어서 오세요", 4.0)
-	await _tw().tween_property(cam, "global_position", Vector3(0.55, 1.5, 2.2), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).finished
-	if intro_skip:
+	# 4. close past the plushes behind the glass
+	_focus(0.35, 1.5, 1.2)
+	if not await _cut(INTRO_PLUSH, 3.4, 0.8):
 		return
-	await _tw().tween_property(hud.fade, "color:a", 1.0, 0.3).finished
-	if intro_skip:
-		return
-	# 3. a coin into the slot (close, with the background soft)
+	# 5. a coin into the slot
 	var slot := m.coin_slot_point()
 	var pb := m.panel_basis()
 	var up := pb.y
-	dof.dof_blur_far_enabled = true
-	dof.dof_blur_far_distance = 0.35
-	dof.dof_blur_far_transition = 0.4
-	_cam_set(slot + up * 0.07 + pb.z * 0.17 + pb.x * 0.07, slot + up * 0.012, 38.0)
+	_focus(0.0, 0.35, 0.4)
 	intro_coin = Mk.cyl(self, 0.0125, 0.0028, slot + up * 0.085, Mk.mat(Color("#dfe2e7"), 0.35, 0.45), Vector3.ZERO, -1.0, 28)
 	var coin_l := OmniLight3D.new()
 	coin_l.omni_range = 0.5
-	coin_l.light_energy = 0.6
+	coin_l.light_energy = 0.2
+	coin_l.light_specular = 0.0
+	# both faces of the coin: a raised rim and a paw print
+	var relief := Mk.mat(Color("#c3c8cf"), 0.3, 0.55)
+	for s in [-1.0, 1.0]:
+		var rim: Array = []
+		for k in 32:
+			rim.append(Vector3(cos(TAU * k / 32.0) * 0.0113, s * 0.00145, sin(TAU * k / 32.0) * 0.0113))
+		Mk.tube(intro_coin, rim, 0.00055, relief, true)
+		Mk.cyl(intro_coin, 0.0036, 0.0008, Vector3(0, s * 0.0014, 0.0022), relief, Vector3.ZERO, -1.0, 20)
+		for q in [[-0.0052, -0.0012], [-0.0021, -0.0043], [0.0021, -0.0043], [0.0052, -0.0012]]:
+			Mk.cyl(intro_coin, 0.0016, 0.0008, Vector3(q[0], s * 0.0014, q[1]), relief, Vector3.ZERO, -1.0, 14)
 	intro_coin.add_child(coin_l)
 	coin_l.position = Vector3(0.0, 0.0, 0.12)
 	intro_coin.basis = pb * Basis(Vector3.BACK, PI / 2.0)
-	await _tw().tween_property(hud.fade, "color:a", 0.0, 0.35).finished
-	if not await _iw(0.3):
-		return
-	var t := _tw().set_parallel()
+	var t := _tw()
+	t.tween_interval(0.75)
 	t.tween_property(intro_coin, "global_position", slot - up * 0.03, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_property(intro_coin, "rotation:z", intro_coin.rotation.z + 0.6, 0.5)
-	await t.finished
-	if intro_skip:
+	t.parallel().tween_property(intro_coin, "rotation:z", intro_coin.rotation.z + 0.6, 0.5)
+	t.tween_callback(func() -> void:
+		Sfx.play("coin")
+		intro_coin.visible = false)
+	if not await _cut([[slot + up * 0.075 + pb.z * 0.27 + pb.x * 0.13, slot + up * 0.05, 38.0], [slot + up * 0.06 + pb.z * 0.21 + pb.x * 0.07, slot + up * 0.026, 36.0]], 1.9, 0.6):
 		return
-	Sfx.play("coin")
-	intro_coin.visible = false
-	if not await _iw(0.6):
-		return
-	await _tw().tween_property(hud.fade, "color:a", 1.0, 0.3).finished
-	if intro_skip:
-		return
-	# 4. the claw goes down for something hidden in the pile
-	dof.dof_blur_far_distance = 1.6
-	dof.dof_blur_far_transition = 1.2
-	_cam_set(Vector3(0.0, 1.34, 1.02), Vector3(0.0, 1.24, 0.0), 46.0)
+	# 6. the claw goes down for something hidden in the pile
+	_focus(0.0, 1.6, 1.2)
 	m.say("집게가 내려가요", 6.0)
-	await _tw().tween_property(hud.fade, "color:a", 0.0, 0.35).finished
-	if intro_skip:
-		return
 	Sfx.play("drop")
 	var d := _tw().set_parallel()
-	d.tween_property(m, "cable", 0.405, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	d.tween_property(m, "cable", 0.405, 1.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	d.tween_method(m.set_all_angles, Machine.CLOSED_A, Machine.OPEN_A, 0.7)
-	d.tween_property(cam, "global_position", Vector3(0.0, 1.3, 0.92), 1.8)
-	await d.finished
-	if intro_skip:
+	if not await _cut([[Vector3(0.24, 1.42, 1.08), Vector3(0.0, 1.3, 0.0), 46.0], [Vector3(0.05, 1.3, 0.92), Vector3(0.0, 1.22, 0.0), 45.0]], 2.0, 0.6):
 		return
 	Sfx.play("servo")
-	var c := _tw()
-	c.tween_method(m.set_all_angles, Machine.OPEN_A, 15.0, 0.55)
-	await c.finished
+	await _tw().tween_method(m.set_all_angles, Machine.OPEN_A, 15.0, 0.55).finished
 	if intro_skip:
 		return
 	m.grab_yool()
@@ -1007,20 +1061,14 @@ func _intro() -> void:
 		sh.tween_property(cam, "global_position", base + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.004 * (6 - i), 0.04)
 	sh.tween_property(cam, "global_position", base, 0.05)
 	await sh.finished
-	m.say("잡았다!", 6.0)
-	if not await _iw(0.3):
+	if intro_skip:
 		return
+	m.say("잡았다!", 6.0)
 	var l := _tw().set_parallel()
-	l.tween_property(m, "cable", Machine.L_MIN, 2.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	l.tween_property(cam, "global_position", Vector3(0.0, 1.36, 0.88), 2.8)
-	var vh := get_viewport().get_visible_rect().size.y
-	while l.is_running():
-		await get_tree().process_frame
-		if intro_skip:
-			return
-		if m.yool != null and cam.unproject_position(m.yool.global_position).y <= vh * 0.5:
-			break
-	await _tw().tween_property(hud.fade, "color:a", 1.0, 0.9).finished
+	l.tween_property(m, "cable", Machine.L_MIN, 3.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	l.tween_property(cam, "global_position", Vector3(0.0, 1.36, 0.86), 3.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	l.tween_property(hud.fade, "color:a", 1.0, 0.8).set_delay(2.35)
+	await l.finished
 	if intro_skip:
 		return
 	_end_intro()
@@ -1070,11 +1118,10 @@ func _end_intro(fast := false) -> void:
 	yaw = 0.0
 	pitch = -0.06
 	mode = "title"
-	cam.fov = 70.0
 	fov_to = 70.0
-	cam.global_transform = _eye_xf()
-	cam_from = cam.global_transform
-	cam_k = 1.0
+	title_i = 0
+	title_t = 0.0
+	_path_at(TITLE_SHOTS[0], 0.0)
 	hud.show_layer("title")
 	if not testing:
 		Sfx.start_music()
@@ -1099,7 +1146,18 @@ func _title_go() -> void:
 ## multi: 가게에 들어서자마자 같이 놀기 화면을 연다 (캐릭터는 방에 들어갈 때 고른다).
 func _start_walk(multi := false) -> void:
 	Sfx.play("click")
+	var from_title := mode == "title"
+	if from_title:
+		hud.dissolve(1.0)
+		floors.stage_phase = ""
+		floors.tick_phase()
 	_set_mode("walk")
+	if from_title:
+		# the last picture melts into what you see standing in the shop
+		cam_k = 1.0
+		cam.fov = 70.0
+		cam.global_transform = _eye_xf()
+		_outdoors(float(OUT_DB.get(area, -80.0)))
 	if multi:
 		hud.page_note = ""
 		_pause("together")
@@ -1297,7 +1355,7 @@ static func _short_place(g: Variant) -> String:
 
 func _outside_changed() -> void:
 	_set_board()
-	_outdoors(-7.0 if mode == "intro" else float(OUT_DB.get(area, -80.0)))
+	_outdoors(-7.0 if mode in ["intro", "title"] else float(OUT_DB.get(area, -80.0)))
 
 
 ## The weather as it looks and sounds from where the player is.
@@ -1305,7 +1363,7 @@ func _outdoors(db: float) -> void:
 	var w := floors.wxfx
 	if w == null:
 		return
-	w.area = "intro" if mode == "intro" else area
+	w.area = "intro" if mode in ["intro", "title"] else area
 	w.look()
 	w.fog_env(env)
 	w.sound(db)
@@ -1387,13 +1445,21 @@ func _enter_inspect(what: String) -> void:
 func _eye_xf() -> Transform3D:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	var p := player.global_position + Vector3(0, SIT_EYE if seat >= 0 else EYE + sin(bob) * 0.012, 0)
-	if mode == "title":
-		b = Basis(Vector3.UP, yaw + sin(_time * 0.3) * 0.03) * Basis(Vector3.RIGHT, pitch + sin(_time * 0.21) * 0.01)
 	return Transform3D(b, p)
 
 
 func _look_xf(pos: Vector3, look: Vector3) -> Transform3D:
 	return Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
+
+
+## Behind the name of the game the camera drifts on, and every now and then the picture melts into another place.
+func _title_cam(dt: float) -> void:
+	title_t += dt
+	if title_t >= TITLE_DUR:
+		title_t = 0.0
+		title_i = (title_i + 1) % TITLE_SHOTS.size()
+		hud.dissolve(1.6)
+	_path_at(TITLE_SHOTS[title_i], smoothstep(0.0, 1.0, title_t / TITLE_DUR) * 0.6 + title_t / TITLE_DUR * 0.4)
 
 
 func _target_xf() -> Transform3D:
@@ -1414,6 +1480,9 @@ func _target_xf() -> Transform3D:
 
 func _update_cam(dt: float) -> void:
 	if mode == "intro":
+		return
+	if mode == "title":
+		_title_cam(dt)
 		return
 	var target := _target_xf()
 	if cam_k < 1.0:
@@ -1525,6 +1594,9 @@ func set_flying(on: bool) -> void:
 
 ## How high the feet may go where p is: under the ceilings indoors, below the roofs outside.
 func _fly_top(p: Vector3) -> float:
+	var cab := Elevator.cab_at(p)
+	if cab >= 0:
+		return float(Elevator.STOPS[cab][2].y) + 0.35
 	if p.x > 60.0 and Restroom.floor_at(p) < 0:
 		return Annex.top(p)
 	return {"street": 4.4, "super": 0.42, "laundry": 0.6, "shop": 0.95, "corridor": 0.7, "f2": 0.85, "f3": 0.7}.get(floors.area_of(p), 0.6)
@@ -1709,6 +1781,8 @@ func _update_focus() -> void:
 		hud.set_prompt(key, floors.wc.prompt(focus))
 	elif kind == "crew":
 		hud.set_prompt(key, crew.prompt(_focus_machine()))
+	elif kind == "ev":
+		hud.set_prompt(key, floors.lift.prompt(focus))
 	elif PROMPTS.has(kind):
 		hud.set_prompt(key, PROMPTS[kind][1])
 	else:
@@ -2167,6 +2241,8 @@ func _use(id: String) -> void:
 			_enter_inspect(kind)
 		"water":
 			arcade.water()
+		"ev":
+			floors.lift.press(id)
 		"tel":
 			tel.use(_focus_machine())
 		"wxctl", "hvac", "ops":
@@ -2482,7 +2558,7 @@ func _pick_lists(what: String) -> Array:
 func _pick_open(what: String, current := "") -> void:
 	_pick_sets = _pick_lists(what)
 	if _pick_sets.is_empty():
-		hud.toast_msg(str({"gift": "겹친 인형이 없어요. 같은 인형을 두 개 넘게 모으면 선물할 수 있어요", "booth": "아직 같이 찍을 인형이 없어요", "big": "큰 인형으로 받을 수 있는 인형이 없어요"}.get(what, "아직 놓을 인형이 없어요")), 3.5)
+		hud.toast_msg(str({"gift": "겹친 인형이 없어요. 같은 인형을 두 개 넘게 모으면 선물할 수 있어요", "big": "큰 인형으로 받을 수 있는 인형이 없어요"}.get(what, "아직 놓을 인형이 없어요")), 3.5)
 		return
 	_pick = what
 	_pick_si = 0
@@ -2503,9 +2579,6 @@ func _pick_show() -> void:
 	if _pick == "room":
 		acts = [["여기에 놓기", "place"], ["비우기", "clear"]]
 		head = "내 방에 놓을 인형 · ↑↓ 묶음 %d / %d" % [_pick_si + 1, _pick_sets.size()]
-	elif _pick == "booth":
-		acts = [["이 인형과 사진 찍기", "booth"]]
-		head = "사진 부스 · 같이 찍을 인형 · ↑↓ 묶음 %d / %d" % [_pick_si + 1, _pick_sets.size()]
 	elif _pick == "big":
 		acts = [["큰 인형으로 받기 · 겹친 인형 %d개" % Arcade.BIG_COST, "big"]]
 		head = "큰 인형으로 받을 인형 · ↑↓ 묶음 %d / %d" % [_pick_si + 1, _pick_sets.size()]
@@ -2542,13 +2615,10 @@ func _pick_action(a: String) -> void:
 	match a:
 		"nextset":
 			_pick_set_step(1)
-		"booth", "big":
+		"big":
 			_pick = ""
 			hud.viewer.close()
-			if a == "booth":
-				arcade.booth_shoot(t)
-			else:
-				arcade.make_big(t)
+			arcade.make_big(t)
 			return
 		"place":
 			Save.data.room[str(cursor)] = t.id
@@ -3118,10 +3188,11 @@ func warp(p: Vector3, yw: float) -> void:
 	if flying:
 		set_flying(false)
 	stand_up()
-	var to := Vector3(p.x, 0.0, p.z)
+	var to := Vector3(p.x, Annex.LOFT if Annex.is_up(p) else 0.0, p.z)
 	var G := crew._grid(crew.region_of(to))
 	if crew._solid(G, to):
-		to = crew._world(G, crew._snap(G, crew._cell(G, to)))
+		var q := crew._world(G, crew._snap(G, crew._cell(G, to)))
+		to = Vector3(q.x, to.y, q.z)
 	Sfx.play("chime", -8.0, 1.5)
 	await hud.fade_to(1.0, 0.22).finished
 	player.global_position = to

@@ -60,6 +60,7 @@ var paper: Paper
 var gear: Gear
 var pads: Pads
 var tablet: Tablet  # 운영진 태블릿 (1.19.0)
+var booth: PhotoBooth  # 골목 네컷 (1.21.0)
 var photos: Photos
 var sheet: MenuSheet  # 먹을거리 고르는 화면 (1.14.4)
 var treat_all := false  # 먹을거리 메뉴: 켜면 방 사람 모두에게 하나씩 (한턱 쏘기)
@@ -80,7 +81,7 @@ const TITLES := {"voice": "마이크 · 스피커", "start": "시작하기", "to
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
 	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "간식 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
 	"su_snack": "골목 슈퍼 · 과자 진열대", "su_fridge": "골목 슈퍼 · 음료 냉장고", "su_case": "골목 슈퍼 · 삼각김밥 칸",
-	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기", "tel": "내선 전화", "wxctl": "날씨 제어기", "hvac": "냉난방 · 환기", "ops": "운영 컴퓨터", "tablet": "운영진 태블릿"}
+	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기", "tel": "내선 전화", "wxctl": "날씨 제어기", "hvac": "냉난방 · 환기", "ops": "운영 컴퓨터", "tablet": "운영진 태블릿", "booth": "골목 네컷"}
 const FOOD_PAGES := ["cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]
 var _blink := 0.0
 var _keys_sig := ""
@@ -269,36 +270,33 @@ func _ready() -> void:
 	title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_box.visible = false
 	root.add_child(title_box)
+	# the name painted like the shop's own sign, low on the left, so the picture behind it stays open
 	var tv := VBoxContainer.new()
-	tv.anchor_left = 0.0
-	tv.anchor_right = 1.0
-	tv.anchor_top = 0.0
-	tv.anchor_bottom = 0.0
-	tv.offset_top = 36
-	tv.offset_bottom = 150
-	tv.alignment = BoxContainer.ALIGNMENT_CENTER
-	tv.add_theme_constant_override("separation", 18)
+	tv.anchor_top = 1.0
+	tv.anchor_bottom = 1.0
+	tv.offset_left = 76
+	tv.offset_right = 1000
+	tv.offset_top = -330
+	tv.offset_bottom = -60
+	tv.alignment = BoxContainer.ALIGNMENT_END
+	tv.add_theme_constant_override("separation", 2)
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_box.add_child(tv)
 	var tl := Label.new()
 	tl.text = "골목 뽑기방"
-	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_style(tl, Mk.ui_b, 88, TXT)
-	tl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-	tl.add_theme_constant_override("shadow_offset_x", 4)
-	tl.add_theme_constant_override("shadow_offset_y", 4)
+	_style(tl, Mk.font_pen, 138, Color("#fff4df"))
+	tl.add_theme_color_override("font_shadow_color", Color(0.08, 0.03, 0.02, 0.75))
+	tl.add_theme_constant_override("shadow_offset_x", 3)
+	tl.add_theme_constant_override("shadow_offset_y", 6)
+	tl.add_theme_constant_override("shadow_outline_size", 14)
 	tv.add_child(tl)
 	title_sub = Label.new()
-	title_sub.text = "아무 키나 누르면 들어가요"
-	title_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_sub.anchor_left = 0.0
-	title_sub.anchor_right = 1.0
-	title_sub.anchor_top = 1.0
-	title_sub.anchor_bottom = 1.0
-	title_sub.offset_top = -120
-	title_sub.offset_bottom = -80
-	_style(title_sub, Mk.ui, 33, AMBER)
-	_outline(title_sub)
-	title_box.add_child(title_sub)
+	title_sub.text = "아무 키나 누르면 들어가요" if not Save.mobile() else "화면을 누르면 들어가요"
+	_style(title_sub, Mk.font_pen, 36, Color("#ffd9a0"))
+	title_sub.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	title_sub.add_theme_constant_override("shadow_offset_y", 2)
+	title_sub.add_theme_constant_override("shadow_outline_size", 8)
+	tv.add_child(title_sub)
 	var credit := Label.new()
 	credit.text = "제작 은율 · QA 지우 / 한나 · 투자 TDS / YDS"
 	credit.anchor_left = 1.0
@@ -475,6 +473,8 @@ func show_layer(mode: String) -> void:
 	cross.visible = mode == "walk"
 	prompt.visible = mode == "walk"
 	title_box.visible = mode == "title"
+	if film_fx != null:
+		film_fx.visible = mode in ["title", "intro"]
 
 
 func toast_msg(text: String, dur := 3.0) -> void:
@@ -550,6 +550,9 @@ func _build_menu() -> void:
 	tablet = Tablet.new()
 	tablet.hud = self
 	menu.add_child(tablet)
+	booth = PhotoBooth.new()
+	booth.hud = self
+	menu.add_child(booth)
 	sheet = MenuSheet.new()
 	sheet.hud = self
 	menu.add_child(sheet)
@@ -691,6 +694,8 @@ func hide_menu() -> void:
 	pads.close()
 	if tablet.visible:
 		tablet.close()
+	if booth.visible:
+		booth.close()
 	sheet.close()
 	_stop_mic_test()
 	if title_sub != null:
@@ -848,7 +853,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					var im := Image.load_from_file(path)
 					if im == null or im.is_empty():
 						continue
-					im.resize(180, 101, Image.INTERPOLATE_BILINEAR)
+					var k2 := minf(180.0 / im.get_width(), 101.0 / im.get_height())
+					im.resize(maxi(1, int(im.get_width() * k2)), maxi(1, int(im.get_height() * k2)), Image.INTERPOLATE_BILINEAR)
 					var fr := PanelContainer.new()
 					var fsb2 := StyleBoxFlat.new()
 					fsb2.bg_color = Color(AMBER_DIM, 0.25)
@@ -858,6 +864,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					var tr := TextureRect.new()
 					tr.texture = ImageTexture.create_from_image(im)
 					tr.custom_minimum_size = Vector2(180, 101)
+					tr.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 					fr.add_child(tr)
 					if not mob:
 						var pth: String = path
@@ -1194,12 +1201,16 @@ func show_menu(p: String, context := "", keep := "") -> void:
 	var pad := p in ["tel", "wxctl", "hvac", "ops"]
 	# 먹을거리 고르기는 사진이 든 종이 메뉴 (1.14.4)
 	var food := p == "vend" or p in FOOD_PAGES
-	var tb := p == "tablet"
+	var tb := p == "tablet" or p == "booth"
 	menu_frame.visible = not dev and not food and not pad and not tb
-	if tb:
+	if p == "tablet":
 		tablet.open(p)
 	elif tablet.visible:
 		tablet.close()
+	if p == "booth":
+		booth.open(p)
+	elif booth.visible:
+		booth.close()
 	keys_bar.modulate.a = 0.0 if pad or tb else 1.0  # 기기 아래에 적힌 조작법과 겹치지 않게
 	if pad:
 		pads.open(p)
@@ -1341,7 +1352,64 @@ var bars: Array = []
 var caption: Label
 
 
+const FILM := """
+shader_type canvas_item;
+uniform float vig = 0.5;
+uniform float grain = 0.022;
+void fragment() {
+	vec2 u = (UV - 0.5) * vec2(1.0, 0.9);
+	float v = smoothstep(0.1, 0.52, dot(u, u)) * vig;
+	float n = fract(sin(dot(floor(FRAGCOORD.xy * 0.5) + fract(TIME * 7.0) * vec2(91.7, 37.3), vec2(12.9898, 78.233))) * 43758.5453);
+	float g = grain * (1.0 - v);
+	float a = v + g;
+	COLOR = vec4(vec3(n) * g / max(a, 0.001), a * COLOR.a);
+}
+"""
+var film_fx: ColorRect
+var melt: TextureRect
+var _melt_tw: Tween
+
+
+## Keeps the picture on the screen and lets it melt away over what comes next.
+func dissolve(dur := 0.7) -> void:
+	if melt == null:
+		return
+	var img := get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	melt.texture = ImageTexture.create_from_image(img)
+	melt.modulate.a = 1.0
+	melt.visible = true
+	if _melt_tw != null and _melt_tw.is_valid():
+		_melt_tw.kill()
+	_melt_tw = create_tween()
+	_melt_tw.tween_interval(0.03)
+	_melt_tw.tween_property(melt, "modulate:a", 0.0, dur).set_trans(Tween.TRANS_SINE)
+	_melt_tw.tween_callback(func() -> void:
+		melt.visible = false
+		melt.texture = null)
+
+
 func _build_film() -> void:
+	melt = TextureRect.new()
+	melt.set_anchors_preset(Control.PRESET_FULL_RECT)
+	melt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	melt.stretch_mode = TextureRect.STRETCH_SCALE
+	melt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	melt.visible = false
+	add_child(melt)
+	move_child(melt, 0)
+	film_fx = ColorRect.new()
+	film_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	film_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = FILM
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	film_fx.material = sm
+	film_fx.visible = false
+	add_child(film_fx)
+	move_child(film_fx, 1)
 	for top in [true, false]:
 		var r := ColorRect.new()
 		r.color = Color.BLACK
@@ -1715,7 +1783,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
-		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio", "tel", "wxctl", "hvac", "ops", "tablet"] or page in FOOD_PAGES:
+		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio", "tel", "wxctl", "hvac", "ops", "tablet", "booth"] or page in FOOD_PAGES:
 			act.emit("resume")
 		else:
 			show_menu(back_page())
