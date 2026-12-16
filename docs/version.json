@@ -1,17 +1,17 @@
 {
-  "version": "1.20.0",
+  "version": "1.21.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "3층 상황실이 넓어지고 3.5층과 서버실이 생겼어요. 골목 가게의 에어컨과 전등도 조절할 수 있어요.",
+  "notes": "엘리베이터와 골목 네컷, 새 펀치 기계가 생겼고 태블릿 지도와 시작 장면이 새로워졌어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.20.0/GolmokClaw-1.20.0-windows.zip",
-      "sha256": "a98f4f602ee4ef8136c6a36f2232bd28a44c11c397517cd00093ecc98df6f98a",
-      "size": 70066983
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.21.0/GolmokClaw-1.21.0-windows.zip",
+      "sha256": "724049a6dc6e4bd99c3f4cffa78f786fe096cb5fc958f88138a6341ea15ede3a",
+      "size": 70424643
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.20.0/GolmokClaw-1.20.0.apk",
-      "sha256": "d98128a5d881b2f45d3d9d521d41817ddd56751008ec28ab8bf3cb6c52c02ace",
-      "size": 59761760
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.21.0/GolmokClaw-1.21.0.apk",
+      "sha256": "3b614d492015abdca725a9f64f229e0ebad3b845b1c5c563d034268d637821b8",
+      "size": 60123302
     }
   }
 }
