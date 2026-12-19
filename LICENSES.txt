@@ -70,3 +70,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    실제 사람이 녹음한 것이 아니라 음성 합성 모델 Supertonic 3 (Supertone Inc.)으로 만든 소리입니다.
    모델 라이선스: OpenRAIL-M
    https://huggingface.co/Supertone/supertonic-3
+
+   11) 게임 전체 저작권 및 라이선스
+   게임 저작권 은율 보유 
