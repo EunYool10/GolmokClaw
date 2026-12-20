@@ -1,21 +1,71 @@
-# Security Policy
+# 보안 정책
 
-## Supported Versions
+골목 뽑기방에서 보안 문제를 찾았다면 다른 곳에 올리기 전에 먼저 알려 주세요.
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+## 신고하는 방법
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+**[비공개로 신고하기](https://github.com/EunYool10/GolmokClaw/security/advisories/new)**
 
-## Reporting a Vulnerability
+GitHub에 로그인하고 위 링크에서 적으면 저장소 운영자와 신고한 사람만 볼 수 있어요. [Issues](https://github.com/EunYool10/GolmokClaw/issues)는 누구나 볼 수 있으니 보안 문제는 적지 말아 주세요.
 
-Use this section to tell people how to report a vulnerability.
+아래 내용이 있으면 더 빨리 확인할 수 있어요.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+- 어디에서 생긴 문제인지 (게임, 같이 놀기 서버, 누리집)
+- 게임 버전과 기기 (예: 1.21.1, Windows 11)
+- 똑같이 해 볼 수 있는 순서
+- 이 문제로 생길 수 있는 일
+
+비밀번호, 로그인 토큰, 다른 사람의 개인정보는 넣지 말아 주세요.
+
+## 신고한 다음
+
+1. 신고 글에서 내용을 확인하고, 더 필요한 것이 있으면 물어봐요.
+2. 보안 문제가 맞으면 고쳐요. 게임은 새 버전으로 내고, 서버와 누리집은 바로 바꿔요.
+3. 고친 뒤에는 신고 글에 알리고, [버전 설명](https://github.com/EunYool10/GolmokClaw/releases)에 무엇을 고쳤는지 적어요.
+
+보안 문제가 아니라고 판단하면 그 이유를 신고 글에 적어 드려요.
+
+## 지원하는 버전
+
+| 버전 | 보안 수정 |
+|---|---|
+| [가장 최근 버전](https://github.com/EunYool10/GolmokClaw/releases/latest) | 받아요 |
+| 그보다 이전 버전 | 받지 않아요. 최근 버전으로 업데이트해 주세요 |
+
+1.5.0부터는 메뉴의 **새 버전 받기**로 게임 안에서 업데이트할 수 있어요.
+
+## 신고 대상
+
+| 대상 | 예 |
+|---|---|
+| 게임 (Windows, 안드로이드) | 로그인 정보가 새는 문제, 업데이트 파일을 바꿔치기할 수 있는 문제 |
+| 같이 놀기 서버 | 운영진이나 다른 사람으로 행세할 수 있는 문제, 들어가지 않은 방의 채팅과 목소리를 볼 수 있는 문제, 서버를 멈추게 하는 문제 |
+| 온라인 기록 | 다른 사람의 기록을 보거나 바꾸거나 지울 수 있는 문제 |
+| 누리집과 로그인 페이지 | 로그인 정보를 다른 곳으로 빼돌릴 수 있는 문제 |
+
+아래는 보안 신고 대신 다른 곳에 알려 주세요.
+
+- **게임 버그, 내 기기의 코인이나 인형 수 문제**: [Issues](https://github.com/EunYool10/GolmokClaw/issues)
+- **내 정보를 보거나 지워 달라는 요청**: [개인정보 처리방침](https://eunyool10.github.io/GolmokClaw/privacy.html)의 6번과 7번
+- **Google, GitHub, Render 서비스 자체의 문제**: 각 회사의 신고 창구
+
+코드에 있는 Firebase 웹 API 키(`AIza…`)는 앱에 넣어 쓰는 공개 값이라, 키가 보인다는 것만으로는 보안 문제가 아니에요. 그 키로 다른 사람의 기록에 접근할 수 있다면 꼭 신고해 주세요.
+
+## 확인할 때 지켜 주세요
+
+- 내 계정과 내가 만든 방에서만 확인해 주세요.
+- 같이 놀기 서버에 요청을 많이 보내는 시험은 하지 말아 주세요. 놀고 있는 사람들의 방이 끊길 수 있어요.
+- 다른 사람의 정보가 보이면 거기서 멈추고, 저장하거나 퍼뜨리지 말고 알려 주세요.
+- 고친 버전이 나올 때까지 문제를 공개하지 말아 주세요.
+
+## 내려받은 파일 확인하기
+
+공식 파일은 [내려받기 페이지](https://eunyool10.github.io/GolmokClaw/)와 [GitHub Releases](https://github.com/EunYool10/GolmokClaw/releases)에만 있어요. 다른 곳에서 받은 파일은 열지 말아 주세요.
+
+Releases의 파일 이름 옆에 있는 SHA-256 값과 내 파일의 값이 같으면 올린 그대로예요. Windows에서는 PowerShell로 확인해요.
+
+```powershell
+Get-FileHash .\받은파일이름 -Algorithm SHA256
+```
+
+게임 안에서 업데이트할 때는 파일 크기와 SHA-256을 게임이 확인하고, 다르면 설치하지 않아요.
