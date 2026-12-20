@@ -151,8 +151,8 @@ npm start
 
 ## 문의
 
-- **버그와 의견**: [Issues](https://github.com/EunYool10/GolmokClaw/issues)에 남겨 주세요. 누구나 볼 수 있는 곳이니 개인정보는 적지 말아 주세요.
-- **보안 문제**: Issues 대신 [비공개로 신고](https://github.com/EunYool10/GolmokClaw/security/advisories/new)해 주세요. 방법은 [보안 정책](SECURITY.md)에 있어요.
+- **버그와 의견**: [Issues](https://github.com/EunYool10/GolmokClaw/issues)
+- **보안 문제**: [비공개 신고](https://github.com/EunYool10/GolmokClaw/security/advisories/new) · [보안 정책](SECURITY.md)
 
 ## 저작권
 
