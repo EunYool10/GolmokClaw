@@ -1,17 +1,17 @@
 {
-  "version": "1.21.1",
+  "version": "1.22.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "운영진과 글로 이야기해요 · 자세해진 무전 카드 · 새로 꾸민 엘리베이터 · 넓어진 상황실",
+  "notes": "상황실 앞쪽이 홀까지 트이고, 메뉴 · 알림 · 전화기 · 태블릿이 새로 바뀌었어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.21.1/GolmokClaw-1.21.1-windows.zip",
-      "sha256": "07ec8db35eee6f8a7f1e23a68ee0ebc36fa220d3c8a0ca07cfc43a1cf61c238e",
-      "size": 70497869
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.22.0/GolmokClaw-1.22.0-windows.zip",
+      "sha256": "0e26f934dab8fee73b876a06a1f868ce1f8b2917db3265b0529d19dc29b5ab1d",
+      "size": 70524787
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.21.1/GolmokClaw-1.21.1.apk",
-      "sha256": "b4d51558779a2ac1d49e28101a24d9c4a1d50914920ec3adb2283fe54d351c6a",
-      "size": 60197413
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.22.0/GolmokClaw-1.22.0.apk",
+      "sha256": "9f71cb049c28b487b6df0e5a0a7f91faa9a39bc91ccc9bcb332796204f9890f0",
+      "size": 60222062
     }
   }
 }
