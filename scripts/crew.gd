@@ -30,7 +30,7 @@ const SPOTS := {
 		[Vector3(86.4, 0, -2.7), Vector3(86.4, 1.6, -3.4), "check"], [Vector3(90.6, 2.3, -2.75), Vector3(90.6, 3.7, -3.4), "check"],
 		[Vector3(77.4, 0, -0.5), Vector3(76.9, 1.0, -0.6), "check"], [Vector3(76.62, 0, 1.4), Vector3(76.0, 1.5, 1.4), "check"]],
 	"shop": [[Vector3(0, 0, 0.8), Vector3(0, 1.0, -0.52), "wipe"], [Vector3(1.3, 0, 0.8), Vector3(1.3, 1.0, -0.52), "wipe"],
-		[Vector3(2.6, 0, 0.8), Vector3(2.6, 1.0, -0.52), "wipe"], [Vector3(2.98, 0, 2.85), Vector3(4.3, 1.0, 2.85), "wipe"],
+		[Vector3(2.6, 0, 0.8), Vector3(2.6, 1.0, -0.52), "wipe"], [Vector3(2.98, 0, 3.2), Vector3(4.3, 1.0, 3.2), "wipe"],
 		["@shelf", Vector3(0, 0, 1.5), "stock"], ["@changer", Vector3(0, 0, 1.6), "check"], ["@eggbook", Vector3(0, 0, 2.2), "stock"],
 		[Vector3(1.0, 0, 2.6), Vector3(1.0, 0, 3.6), "mop"], [Vector3(-2.0, 0, 2.3), Vector3(-2.0, 0, 3.3), "mop"]],
 	"hall2": [[Vector3(40.8, 0, 0.62), Vector3(40.8, 1.0, 1.85), "wipe"], ["@ltdshelf", Vector3(40, 0, 0.6), "stock"],
@@ -73,7 +73,7 @@ const SPOTS := {
 const DUR := {"type": [30.0, 70.0], "wipe": [8.0, 14.0], "mop": [10.0, 16.0], "stock": [8.0, 14.0], "check": [6.0, 11.0],
 	"stir": [16.0, 30.0], "fold": [10.0, 18.0]}
 ## 자리: 상황실 홀의 뒷줄 두 책상 (control.gd _consoles)과 영상 벽 앞 줄의 책상 (_desks의 0번)
-const SEAT := [[Vector3(5.95, 0, 0.2), 0.0, "seat_a"], [Vector3(7.5, 0, 0.2), 0.0, "seat_b"]]
+const SEAT := [[Vector3(5.95, 0, 0.2), 0.0, "seat_a"], [Vector3(7.6, 0, 0.2), 0.0, "seat_b"]]
 const CELL := 0.2
 const SPEED := 1.35
 const SCALE := 6.0

@@ -738,11 +738,16 @@ func _draw_pa() -> void:
 	_hit("mic", Rect2(mp - Vector2(46, 96), Vector2(92, 190)))
 	_groove(Vector2(206, 752), Vector2(1394, 752))
 	# 1.17.0: a line to write an announcement of your own
-	var er := Rect2(212, 762, 520, 46)
+	# 1.22: 입력 칸과 단추를 줄이고 글쇠 안내는 오른쪽에 두 줄로 (한 줄일 때 목소리 고르기 단추 위로 겹쳤다)
+	var er := Rect2(212, 762, 460, 46)
 	_place_edit(er, live, "방송할 말을 직접 적기")
-	_key("type", Rect2(742, 762, 130, 46), "방송하기", Color("#b8322e"), Color("#ffffff"), 20)
-	_key("voices", Rect2(880, 762, 176, 46), "목소리 고르기", Color("#f1c24a") if _voices else Color("#3c3f42"), INK if _voices else Color("#f1f2f0"), 19)
-	_tx(Vector2(1394, 785), "안내 · 구역을 고르고 시작" if Save.mobile() else "←→ 구역  ↑↓ 안내  Enter 시작  M 마이크  T 적기  V 목소리", Mk.font_b, 14, Color("#45443f"), 2)
+	_key("type", Rect2(682, 762, 130, 46), "방송하기", Color("#b8322e"), Color("#ffffff"), 20)
+	_key("voices", Rect2(820, 762, 176, 46), "목소리 고르기", Color("#f1c24a") if _voices else Color("#3c3f42"), INK if _voices else Color("#f1f2f0"), 19)
+	if Save.mobile():
+		_tx(Vector2(1380, 785), "안내 · 구역을 고르고 시작", Mk.font_b, 14, Color("#45443f"), 2)
+	else:
+		_tx(Vector2(1380, 774), "←→ 구역   ↑↓ 안내   Enter 시작", Mk.font_b, 14, Color("#45443f"), 2)
+		_tx(Vector2(1380, 797), "M 마이크   T 적기   V 목소리", Mk.font_b, 14, Color("#45443f"), 2)
 	if _voices:
 		_draw_voices(cm)
 

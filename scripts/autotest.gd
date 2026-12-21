@@ -143,6 +143,9 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1162()
 	if args.has("v117"):
 		await v117()
+	if args.has("looks"):
+		await looks(str(args.looks), str(args.get("only", "")))
+		return
 	if args.has("v122"):
 		await v122(str(args.get("only", "")))
 		return
@@ -5804,3 +5807,125 @@ func _ride121() -> void:
 	for p: Array in [["f3", Vector3(89.9, 0, 2.4)], ["f3", Vector3(89.2, 0, -1.0)], ["f3", Vector3(91.0, 0, 0.4)], ["f1", Vector3(2.98, 0, 2.85)], ["f1", Vector3(4.2, 0, -0.3)], ["f2", Vector3(40.8, 0, 0.62)], ["b1", Vector3(-41.1, 0, 1.4)]]:
 		var G: Dictionary = cr._grid(p[0])
 		_check(not cr._solid(G, p[1]), "걸어서 닿는 자리 %s %s" % p)
+
+
+## 1.22: 사진만 찍는 시험. path의 JSON 배열: {"n": 이름, "at": [x,y,z], "to": [x,y,z], "fov": 70, "y": 발 높이,
+## "page": 메뉴 쪽, "use": 쓸 것, "inspect": 들여다볼 것, "wait": 초}
+func looks(path: String, only := "") -> void:
+	main._start_walk()
+	await _wait(1.5)
+	main.hud.hide_menu()
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not data is Array:
+		print("FAIL looks json")
+		return
+	var want := only.split(",") if only != "" else PackedStringArray()
+	for q: Dictionary in data:
+		if want.size() > 0 and not (str(q.n) in want):
+			continue
+		if q.has("tablet"):
+			var tb: Tablet = main.hud.tablet
+			main.tablet_test = true
+			main.open_tablet()
+			await _wait(0.6)
+			tb._press(str(q.tablet))
+			await _wait(0.8)
+			await _shot(str(q.n))
+			tb._press("close")
+			await _wait(0.4)
+			if main.mode != "walk":
+				main._set_mode("walk")
+			continue
+		if q.has("near"):
+			var nb: Array = q.near
+			var box := AABB(Vector3(float(nb[0]), float(nb[1]), float(nb[2])), Vector3(float(nb[3]), float(nb[4]), float(nb[5])))
+			var st: Array = [main]
+			while not st.is_empty():
+				var nd: Node = st.pop_back()
+				st.append_array(nd.get_children())
+				if nd is VisualInstance3D and (nd as Node3D).is_visible_in_tree():
+					var gb: AABB = (nd as VisualInstance3D).global_transform * (nd as VisualInstance3D).get_aabb()
+					if gb.intersects(box) and gb.size.length() < 30.0:
+						print("near %s: %s %s c=%s s=%s" % [q.n, nd.get_path(), nd.get_class(), gb.get_center(), gb.size])
+			continue
+		if q.has("complete"):
+			Save.data["complete"] = bool(q.complete)
+			main.shelf.refresh()
+		if q.has("tel"):
+			var tl: Tel = main.tel
+			var tq := tl.place(int(q.tel))
+			var tat := tq * Vector3(0, 0, -0.75)
+			main.player.global_position = Vector3(tat.x, 0, tat.z)
+			await _wait(0.4)
+			tl.use(int(q.tel))
+			await _wait(0.3)
+			if q.has("dial"):
+				tl.dial_ext(int(q.dial))
+				for i in 80:
+					await _wait(0.1)
+					if tl.st == "talk" and not tl._wait():
+						break
+			await _wait(0.6)
+			await _shot(str(q.n))
+			main.hud.pads._press("close")
+			await _wait(0.6)
+			if main.mode != "walk":
+				main._set_mode("walk")
+			await _frames(10)
+			continue
+		if q.has("page") or q.has("inspect") or q.has("use"):
+			var a: Array = q.get("at", [0, 0, 0])
+			main.player.global_position = Vector3(float(a[0]), float(q.get("y", 0.0)), float(a[2]))
+			if q.has("yaw"):
+				main.yaw = deg_to_rad(float(q.yaw))
+				main.pitch = float(q.get("pitch", 0.0))
+			await _frames(30)
+			if q.has("use"):
+				main._use(str(q.use))
+			if q.has("inspect"):
+				main._enter_inspect(str(q.inspect))
+			if q.has("page"):
+				main.call("_pause", str(q.page))
+			await _wait(float(q.get("wait", 1.2)))
+			for k in q.get("keys", []):
+				_key(str(k), true)
+				await _frames(3)
+				_key(str(k), false)
+				await _frames(6)
+			if q.has("acclick"):
+				print("acclick before: ac_on=%s" % main.floors.ac_on)
+				var acn: Node3D = main.floors.ac_ctl[str(q.inspect)]
+				var sp: Vector2 = main.cam.unproject_position(acn.global_transform * Vector3(-0.042, -0.036, 0.018))
+				for on in [true, false]:
+					var mb := InputEventMouseButton.new()
+					mb.button_index = MOUSE_BUTTON_LEFT
+					mb.pressed = on
+					mb.position = get_viewport().get_final_transform() * sp
+					mb.global_position = mb.position
+					Input.parse_input_event(mb)
+					await _frames(4)
+				print("acclick %s at %s: ac_on=%s" % [q.n, sp, main.floors.ac_on])
+			if q.has("toast"):
+				main.hud.toast_msg(str(q.toast), 6.0)
+				await _frames(8)
+			if q.has("keys"):
+				await _wait(0.8)
+				print("keys %s: mode=%s inspect=%s zone=%d ac_on=%s powered=%s" % [q.n, main.mode, str(main.inspect), main.floors.ac_zone, main.floors.ac_on, main.floors.ac_powered(main.floors.ac_zone)])
+			await _shot(str(q.n))
+			main.hud.hide_menu()
+			if get_tree().paused:
+				main.call("_unpause")
+			if main.mode != "walk":
+				main._set_mode("walk")
+			await _frames(10)
+			continue
+		if q.has("openfuse") and not main.floors.fuse_open:
+			main.floors.fuse_toggle()
+		var at: Array = q.at
+		var to: Array = q.to
+		var p := Vector3(float(at[0]), float(at[1]), float(at[2]))
+		main.player.global_position = Vector3(p.x, float(q.get("y", 0.0)), p.z)
+		await _frames(int(q.get("frames", 50 if p.x > 60.0 else 24)))
+		await _cam_shot(p, Vector3(float(to[0]), float(to[1]), float(to[2])), str(q.n), float(q.get("fov", 70.0)), 0, float(q.get("away", 0.6)))
+	print("looks done")
+	get_tree().quit()

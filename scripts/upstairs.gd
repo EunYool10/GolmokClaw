@@ -494,35 +494,70 @@ func show_print(img: Image) -> void:
 
 func _counter() -> void:
 	var wood := Mk.mat(Color("#8a5f3c"), 0.6)
+	var slat := Mk.mat(Color("#b98a5e"), 0.6)
+	var dark := Mk.mat(Color("#4a3426"), 0.7)
+	var yel := Mk.mat(Color("#f2c14e"), 0.55)
+	var cream := Mk.mat(Color("#efe9dc"), 0.45)
 	var c := P(Vector3(0.05, 0, -7.4))
-	Mk.box(self, Vector3(1.9, 0.98, 0.5), c + Vector3(0, 0.49, 0), wood)
-	Mk.box(self, Vector3(1.96, 0.04, 0.56), c + Vector3(0, 1.0, 0), Mk.mat(Color("#e9e4d8"), 0.45))
-	Mk.box(self, Vector3(1.86, 0.62, 0.01), c + Vector3(0, 0.55, 0.255), Mk.mat(Color("#f2c14e"), 0.55))
-	fl._text(self, "경품 교환", c + Vector3(0, 0.64, 0.261), 150, Color("#2b2723"), Mk.dot_b, 0.0006)
-	fl._text(self, "겹친 인형을 새 인형으로 바꿔 드려요", c + Vector3(0, 0.47, 0.261), 52, Color("#2b2723"), Mk.font_b, 0.0005)
-	# bell and a price card
-	Mk.cyl(self, 0.045, 0.012, c + Vector3(0.6, 1.026, 0.08), Mk.mat(Color("#2a2c31"), 0.5), Vector3.ZERO, -1.0, 20)
-	Mk.sph(self, 0.04, c + Vector3(0.6, 1.034, 0.08), Mk.chrome(), Vector3(1, 0.7, 1), 16)
-	Mk.cyl(self, 0.006, 0.02, c + Vector3(0.6, 1.07, 0.08), Mk.chrome(), Vector3.ZERO, -1.0, 8)
+	# counter (1.22: 다시 만듦): a recessed plinth, the body with a slatted wooden front, a rounded top,
+	# a yellow sign board mounted on the slats
+	Mk.box(self, Vector3(1.84, 0.08, 0.44), c + Vector3(0, 0.04, -0.01), dark)
+	Mk.box(self, Vector3(1.9, 0.9, 0.5), c + Vector3(0, 0.53, 0), wood)
+	for k in 15:
+		Mk.box(self, Vector3(0.1, 0.86, 0.014), c + Vector3(-0.875 + k * 0.125, 0.54, 0.257), slat)
+	Mk.soft(self, Vector3(1.98, 0.045, 0.58), c + Vector3(0, 1.0, 0), cream, 0.016)
+	Mk.soft(self, Vector3(1.1, 0.36, 0.024), c + Vector3(0, 0.6, 0.276), yel, 0.02)
+	for sx in [-0.5, 0.5]:
+		for sy in [0.45, 0.75]:
+			Mk.sph(self, 0.007, c + Vector3(sx, sy, 0.289), Mk.chrome(), Vector3(1, 1, 0.5), 8)
+	fl._text(self, "경품 교환", c + Vector3(0, 0.65, 0.2895), 150, Color("#2b2723"), Mk.dot_b, 0.0006)
+	fl._text(self, "겹친 인형을 새 인형으로 바꿔 드려요", c + Vector3(0, 0.5, 0.2895), 52, Color("#2b2723"), Mk.font_b, 0.0005)
+	# bell, a tent card with the prices on a little wooden stand, a jar of candy
+	Mk.cyl(self, 0.045, 0.012, c + Vector3(0.6, 1.0285, 0.08), Mk.mat(Color("#2a2c31"), 0.5), Vector3.ZERO, -1.0, 20)
+	Mk.sph(self, 0.04, c + Vector3(0.6, 1.036, 0.08), Mk.chrome(), Vector3(1, 0.7, 1), 16)
+	Mk.cyl(self, 0.006, 0.02, c + Vector3(0.6, 1.072, 0.08), Mk.chrome(), Vector3.ZERO, -1.0, 8)
+	Mk.box(self, Vector3(0.36, 0.02, 0.07), c + Vector3(-0.55, 1.032, 0.12), slat)
 	var card := Node3D.new()
-	card.position = c + Vector3(-0.55, 1.12, 0.1)
-	card.rotation_degrees.x = -12.0
+	card.position = c + Vector3(-0.55, 1.145, 0.115)
+	card.rotation_degrees.x = -10.0
 	add_child(card)
 	Mk.box(card, Vector3(0.34, 0.2, 0.006), Vector3.ZERO, Mk.mat(Color("#fbfaf6"), 0.9))
-	var pl := Mk.label(card, "겹친 인형 3개 → 새 인형\n겹친 인형 10개 → 큰 인형", Vector3(0, 0, 0.0035), 40, Color("#2b2723"), Mk.font_b, 0.0005)
+	Mk.box(card, Vector3(0.34, 0.03, 0.007), Vector3(0, 0.085, 0), Mk.mat(Color("#e8665a"), 0.7))
+	var pl := Mk.label(card, "겹친 인형 3개 → 새 인형\n겹친 인형 10개 → 큰 인형", Vector3(0, -0.012, 0.0035), 40, Color("#2b2723"), Mk.font_b, 0.0005)
 	pl.shaded = true
+	Mk.cyl(self, 0.05, 0.13, c + Vector3(0.25, 1.088, 0.0), Mk.glass(Color(0.9, 0.95, 1.0, 0.25)), Vector3.ZERO, -1.0, 20).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Mk.cyl(self, 0.053, 0.02, c + Vector3(0.25, 1.162, 0.0), Mk.mat(Color("#e8665a"), 0.5), Vector3.ZERO, -1.0, 20)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for k in 16:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(0.0, 0.036)
+		Mk.sph(self, 0.011, c + Vector3(0.25 + cos(a) * r, 1.035 + k * 0.0045, sin(a) * r), Mk.mat(Color(["#e8665a", "#f2c14e", "#7fb6ff", "#7fcf9a"][k % 4]), 0.35), Vector3(1, 0.8, 1), 8)
 	fl._block(Vector3(2.0, 1.1, 0.6), c + Vector3(0, 0.55, 0))
 	fl._usable("prize", Vector3(1.9, 0.5, 0.1), c + Vector3(0, 0.9, 0.3))
-	# shelf for the big plushes against the back wall
+	# display cabinet for the big plushes against the back wall: a lower cupboard with two doors, two lit
+	# tiers with round stands, name strips on the shelf fronts, a crown on top
 	var s := P(Vector3(0.05, 0, -8.17))
 	for sx in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.03, 2.33, 0.48), s + Vector3(sx * 1.065, 1.165, 0), wood)
+		Mk.box(self, Vector3(0.04, 2.36, 0.48), s + Vector3(sx * 1.07, 1.18, 0), wood)
 	Mk.box(self, Vector3(2.1, 1.1, 0.46), s + Vector3(0, 0.55, 0), wood)
+	Mk.box(self, Vector3(2.04, 0.08, 0.02), s + Vector3(0, 0.04, 0.226), dark)
+	for sx in [-0.515, 0.515]:
+		Mk.box(self, Vector3(1.0, 0.94, 0.012), s + Vector3(sx, 0.57, 0.236), slat)
+		Mk.box(self, Vector3(0.012, 0.3, 0.016), s + Vector3(signf(sx) * 0.06, 0.72, 0.248), Mk.chrome())
 	Mk.box(self, Vector3(2.1, 0.025, 0.46), s + Vector3(0, 1.72, 0), wood)
-	Mk.box(self, Vector3(2.1, 0.025, 0.46), s + Vector3(0, 2.31, 0), wood)
+	Mk.box(self, Vector3(2.1, 0.07, 0.02), s + Vector3(0, 1.7, 0.235), wood)
+	Mk.box(self, Vector3(2.1, 0.06, 0.02), s + Vector3(0, 1.075, 0.235), wood)
+	Mk.box(self, Vector3(2.18, 0.05, 0.52), s + Vector3(0, 2.36, 0.01), dark)
+	Mk.box(self, Vector3(2.1, 0.06, 0.02), s + Vector3(0, 2.305, 0.235), wood)
 	Mk.box(self, Vector3(2.1, 2.33, 0.01), s + Vector3(0, 1.165, -0.235), Mk.mat(Color("#f6e7c8"), 0.9))
-	Mk.box(self, Vector3(1.6, 0.24, 0.02), P(Vector3(0.05, 2.56, -8.44)), Mk.mat(Color("#fbfaf6"), 0.9))
-	var tl := fl._text(self, "경품 교환소", P(Vector3(0.05, 2.56, -8.428)), 150, Color("#e8665a"), Mk.font_pen, 0.0006)
+	for ly in [1.665, 2.27]:
+		Mk.box(self, Vector3(2.0, 0.008, 0.02), s + Vector3(0, ly, 0.2), Mk.glow(Color("#ffe6b8"), 1.6))
+	for i in 8:
+		var tier := int(i / 4.0)
+		Mk.cyl(self, 0.17, 0.03, s + Vector3(-0.72 + (i % 4) * 0.48, [1.1, 1.7325][tier] + 0.015, 0.02), cream, Vector3.ZERO, -1.0, 32)
+	Mk.box(self, Vector3(1.6, 0.24, 0.02), P(Vector3(0.05, 2.62, -8.44)), Mk.mat(Color("#fbfaf6"), 0.9))
+	var tl := fl._text(self, "경품 교환소", P(Vector3(0.05, 2.62, -8.428)), 150, Color("#e8665a"), Mk.font_pen, 0.0006)
 	tl.modulate = Color("#e8665a")
 	big_root = Node3D.new()
 	add_child(big_root)
@@ -538,7 +573,7 @@ func refresh_big() -> void:
 	var s := P(Vector3(0.05, 0, -8.17))
 	for i in 8:
 		var tier := int(i / 4.0)
-		var base := s + Vector3(-0.72 + (i % 4) * 0.48, [1.1, 1.7325][tier], 0.02)
+		var base := s + Vector3(-0.72 + (i % 4) * 0.48, [1.1, 1.7325][tier] + 0.03, 0.02)
 		var nm := "빈 자리"
 		if i < shown.size():
 			var t := Plush.by_id(str(shown[i]))
@@ -547,14 +582,14 @@ func refresh_big() -> void:
 			big_root.add_child(v)
 			v.rotation_degrees.y = [-8.0, 4.0, -4.0, 8.0][i % 4]
 			var tb := Transform3D(v.basis.orthonormalized(), Vector3.ZERO) * v.get_aabb()
-			var room := Vector3(0.44, 0.52, 0.42)
+			var room := Vector3(0.44, 0.5, 0.42)
 			var k := minf(room.x / maxf(tb.size.x, 0.001), minf(room.y / maxf(tb.size.y, 0.001), room.z / maxf(tb.size.z, 0.001)))
 			v.scale = Vector3.ONE * k
 			var cc := tb.get_center()
 			v.position = base + Vector3(-cc.x * k, -tb.position.y * k + 0.001, -cc.z * k)
-		var cy := 1.06 if tier == 0 else 1.68
-		Mk.box(big_root, Vector3(0.2, 0.05, 0.004), Vector3(base.x, cy, s.z + 0.232), Mk.mat(Color("#fbfaf6"), 0.95))
-		var l := fl._text(big_root, nm, Vector3(base.x, cy, s.z + 0.235), 36, Color("#2b2723") if i < shown.size() else Color("#8b847a"), Mk.font_b, 0.0005)
+		var cy := 1.075 if tier == 0 else 1.7
+		Mk.box(big_root, Vector3(0.3, 0.05, 0.004), Vector3(base.x, cy, s.z + 0.247), Mk.mat(Color("#fbfaf6"), 0.95))
+		var l := fl._text(big_root, nm, Vector3(base.x, cy, s.z + 0.25), 44, Color("#2b2723") if i < shown.size() else Color("#a0937f"), Mk.font_b, 0.0005)
 		l.width = 380.0
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 
@@ -1016,9 +1051,10 @@ func _lounge() -> void:
 		Mk.cyl(self, 0.072, 0.8, s + Vector3(x, 0.6, 0), fab2, Vector3(90, 0, 0), -1.0, 20)
 	Mk.box(self, Vector3(1.24, 0.03, 0.02), s + Vector3(0, 0.105, 0.4), legm)
 	var pil := Mk.pillow_mesh(0.34, 0.34, 0.12)
-	Mk.part(self, pil, s + Vector3(0.4, 0.6, -0.08), Mk.fabric(Color("#d9a441")), Vector3(-14, -18, 6))
-	Mk.part(self, pil, s + Vector3(-0.42, 0.58, -0.09), Mk.fabric(Color("#e8e2d4")), Vector3(-12, 16, -5))
-	fl._block(Vector3(1.4, 0.9, 0.82), s + Vector3(0, 0.45, 0))
+	# 1.22: 쿠션은 등받이 앞에 기대어 앉는다 (전에는 반쯤 등받이와 팔걸이 속에 들어가 있었다)
+	Mk.part(self, pil, s + Vector3(0.36, 0.615, -0.04), Mk.fabric(Color("#d9a441")), Vector3(-12, -8, 4))
+	Mk.part(self, pil, s + Vector3(-0.37, 0.612, -0.042), Mk.fabric(Color("#e8e2d4")), Vector3(-12, 7, -3))
+	fl._block(Vector3(1.36, 0.9, 0.82), s + Vector3(0, 0.45, 0))
 	fl._usable("sofa", Vector3(1.3, 0.6, 0.7), s + Vector3(0, 0.55, 0))
 	# low table, rug, two pendant lamps over the table (on the 2층 switch)
 	var t := P(Vector3(1.02, 0, -1.0))

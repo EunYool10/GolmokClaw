@@ -233,13 +233,52 @@ func _cabinet(i: int, pos: Vector3, rot: float) -> void:
 	for sx in [-0.34, 0.34]:
 		Mk.box(n, Vector3(0.02, 1.14, 0.17), Vector3(sx, 0.95, 0.005), red)
 	Mk.box(n, Vector3(0.7, 0.02, 0.17), Vector3(0, 0.39, 0.005), red)
-	Mk.cyl(n, 0.2, 0.07, Vector3(-0.05, 0.82, 0.02), Mk.mat(Color("#e8dcc0"), 0.7), Vector3(90, 0, 0), 0.2, 24)
+	# hose reel (1.22: 납작한 원판 대신 진짜 감개): a red back flange and hub, the flat canvas hose wound round
+	# in rings, the front rim, the hose running round to a nozzle hanging in its clip; the angle valve with
+	# its red handwheel underneath
+	var rc := Vector3(-0.07, 0.84, 0.0)
+	var dkred := Mk.mat(Color("#9e2630"), 0.45, 0.2)
+	var brass := Mk.mat(Color("#c9a24a"), 0.3, 0.8)
+	Mk.cyl(n, 0.2, 0.008, rc + Vector3(0, 0, 0.05), dkred, Vector3(90, 0, 0), -1.0, 40)
+	Mk.cyl(n, 0.07, 0.1, rc, red, Vector3(90, 0, 0), -1.0, 24)
+	Mk.cyl(n, 0.025, 0.104, rc, Mk.chrome(), Vector3(90, 0, 0), -1.0, 16)
+	var hose := [Mk.fabric(Color("#ece2cc")), Mk.fabric(Color("#ddd1b6"))]
+	for k in 6:
+		var rr := 0.082 + k * 0.019
+		var pts: Array = []
+		for j in 36:
+			var a := j * TAU / 36.0
+			pts.append(Vector3(cos(a) * rr, sin(a) * rr, 0))
+		var ring := Mk.tube(n, pts, 0.0095, hose[k % 2], true)
+		ring.position = rc + Vector3(0, 0, 0.012)
+		ring.scale = Vector3(1, 1, 2.6)
+	var rim: Array = []
+	for j in 48:
+		var a := j * TAU / 48.0
+		rim.append(Vector3(cos(a) * 0.2, sin(a) * 0.2, 0))
+	var rm := Mk.tube(n, rim, 0.006, red, true)
+	rm.position = rc + Vector3(0, 0, -0.03)
 	for k in 4:
-		var a := k * 0.5
-		Mk.tube(n, [Vector3(-0.05 + 0.19 * cos(a), 0.82 + 0.19 * sin(a), -0.017), Vector3(-0.05 + 0.19 * cos(a + 0.25), 0.82 + 0.19 * sin(a + 0.25), -0.017)], 0.004, Mk.mat(Color("#cfc2a4"), 0.7))
-	Mk.cyl(n, 0.08, 0.072, Vector3(-0.05, 0.82, 0.02), Mk.mat(Color("#b8322e"), 0.5), Vector3(90, 0, 0), -1.0, 18)
-	Mk.cyl(n, 0.03, 0.12, Vector3(0.22, 0.7, 0.0), Mk.mat(Color("#c9a24a"), 0.3, 0.8), Vector3.ZERO, -1.0, 12)
-	Mk.cyl(n, 0.016, 0.16, Vector3(0.22, 0.86, 0.0), Mk.mat(Color("#2b2d31"), 0.5), Vector3.ZERO, 0.026, 12)
+		var a := k * TAU / 4.0 + 0.4
+		Mk.box(n, Vector3(0.01, 0.13, 0.006), rc + Vector3(cos(a) * 0.135, sin(a) * 0.135, -0.03), red, Vector3(0, 0, rad_to_deg(a) - 90.0))
+	Mk.tube(n, [rc + Vector3(0.18, 0.03, 0.0), Vector3(0.15, 1.02, -0.01), Vector3(0.2, 1.03, -0.03), Vector3(0.215, 0.99, -0.035)], 0.012, hose[0])
+	Mk.box(n, Vector3(0.05, 0.018, 0.07), Vector3(0.215, 0.9, 0.022), Mk.chrome())
+	Mk.cyl(n, 0.018, 0.035, Vector3(0.215, 0.97, -0.035), brass, Vector3.ZERO, -1.0, 16)
+	Mk.cyl(n, 0.019, 0.09, Vector3(0.215, 0.91, -0.035), Mk.mat(Color("#1d1f24"), 0.7), Vector3.ZERO, 0.016, 16)
+	Mk.cyl(n, 0.014, 0.07, Vector3(0.215, 0.83, -0.035), brass, Vector3.ZERO, 0.008, 16)
+	Mk.cyl(n, 0.02, 0.14, Vector3(0.2, 0.48, 0.03), red, Vector3.ZERO, -1.0, 14)
+	Mk.sph(n, 0.028, Vector3(0.2, 0.57, 0.02), brass, Vector3.ONE, 14)
+	Mk.cyl(n, 0.022, 0.07, Vector3(0.2, 0.6, 0.02), brass, Vector3(90, 0, 0), -1.0, 14)
+	Mk.cyl(n, 0.006, 0.05, Vector3(0.2, 0.62, -0.03), brass, Vector3(90, 0, 0), -1.0, 8)
+	var wheel: Array = []
+	for j in 28:
+		var a := j * TAU / 28.0
+		wheel.append(Vector3(0.2 + cos(a) * 0.042, 0.62 + sin(a) * 0.042, -0.055))
+	Mk.tube(n, wheel, 0.006, red, true)
+	for k in 3:
+		var a := k * TAU / 3.0 + 0.5
+		Mk.box(n, Vector3(0.006, 0.042, 0.006), Vector3(0.2 + cos(a) * 0.021, 0.62 + sin(a) * 0.021, -0.055), red, Vector3(0, 0, rad_to_deg(a) - 90.0))
+	Mk.cyl(n, 0.012, 0.014, Vector3(0.2, 0.62, -0.055), red, Vector3(90, 0, 0), -1.0, 12)
 	# the door
 	var d := Node3D.new()
 	d.position = Vector3(-0.35, 0, -0.0905)

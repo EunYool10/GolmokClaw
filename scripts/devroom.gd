@@ -516,3 +516,86 @@ static func _crumple(parent: Node3D, at: Vector3, r: float, m: Material, sd: int
 				st.add_vertex(pt.call(c[0], c[1]))
 	st.generate_normals()
 	Mk.part(parent, st.commit(), at, Upstairs._two_sided(m))
+
+
+# --- 1.22: 모니터에 띄운 코드 편집기 -----------------------------------------------------------------
+
+## 큰 모니터의 그림: 파일 목록, 색이 들어간 코드 (벽 메모의 "곰 귀 더 동그랗게", "고래는 더 크게"를 고치는 중),
+## 아래 출력 창, 맨 아래 상태 줄. f: 그 위에 그리는 1024 × 576 Control.
+static func draw_code(cv: Control) -> void:
+	var mono: Font = Mk.dot if Mk.dot != null else Mk.font_r
+	var ui: Font = Mk.font_r
+	var bg := Color("#1e2023")
+	cv.draw_rect(Rect2(0, 0, 1024, 576), bg)
+	# title bar
+	cv.draw_rect(Rect2(0, 0, 1024, 28), Color("#2a2c30"))
+	for i in 3:
+		cv.draw_circle(Vector2(16 + i * 20, 14), 5.5, [Color("#e2685f"), Color("#e8b44f"), Color("#6cbf5a")][i])
+	_s(cv, ui, Vector2(512, 19), "plush.gd  ·  골목 뽑기방", 14, Color("#a9b0b8"), 1)
+	# files
+	cv.draw_rect(Rect2(0, 28, 196, 520), Color("#25272b"))
+	_s(cv, ui, Vector2(16, 54), "파일", 14, Color("#7f8790"))
+	var files := [["▾ scripts", 0], ["main.gd", 1], ["floors.gd", 1], ["machine.gd", 1], ["plush.gd", 1], ["shelf.gd", 1], ["restroom.gd", 1],
+		["▾ assets", 0], ["fonts", 1], ["sounds", 1], ["▸ docs", 0]]
+	for i in files.size():
+		var y := 82.0 + i * 25.0
+		if files[i][0] == "plush.gd":
+			cv.draw_rect(Rect2(0, y - 17, 196, 24), Color("#34373d"))
+		_s(cv, mono, Vector2(16 + int(files[i][1]) * 16, y), str(files[i][0]), 16, Color("#d0d5db") if files[i][0] == "plush.gd" else Color("#aab1b9"))
+	# tabs
+	cv.draw_rect(Rect2(196, 28, 828, 32), Color("#2a2c30"))
+	cv.draw_rect(Rect2(196, 28, 132, 32), bg)
+	cv.draw_rect(Rect2(196, 28, 132, 2), Color("#e8a33d"))
+	_s(cv, mono, Vector2(212, 50), "plush.gd  ×", 15, Color("#d8dde3"))
+	_s(cv, mono, Vector2(344, 50), "floors.gd", 15, Color("#7f8790"))
+	# code
+	const KW := Color("#d08ad6")
+	const FN := Color("#e3d18a")
+	const TY := Color("#6fc8b5")
+	const NU := Color("#b9d6a3")
+	const CM := Color("#7b8f74")
+	const TX := Color("#d6dbe0")
+	var lines := [
+		[[CM, "## 곰: 동그란 귀 두 개, 짧은 팔"]],
+		[[KW, "static func "], [FN, "_bear"], [TX, "(r: "], [TY, "Node3D"], [TX, ", s: "], [TY, "float"], [TX, ", c: "], [TY, "Color"], [TX, ") -> "], [TY, "void"], [TX, ":"]],
+		[[TX, "    "], [KW, "var "], [TX, "body := Mk.sph(r, "], [NU, "0.11"], [TX, " * s, "], [TY, "Vector3"], [TX, "("], [NU, "0"], [TX, ", "], [NU, "0.1"], [TX, ", "], [NU, "0"], [TX, "), mat(c))"]],
+		[[TX, "    "], [KW, "var "], [TX, "head := Mk.sph(r, "], [NU, "0.09"], [TX, " * s, "], [TY, "Vector3"], [TX, "("], [NU, "0"], [TX, ", "], [NU, "0.24"], [TX, ", "], [NU, "0"], [TX, "), mat(c))"]],
+		[[TX, "    "], [CM, "# 귀를 더 동그랗게 (벽에 붙인 메모)"]],
+		[[TX, "    "], [KW, "for "], [TX, "sx "], [KW, "in "], [TX, "["], [NU, "-1.0"], [TX, ", "], [NU, "1.0"], [TX, "]:"]],
+		[[TX, "        "], [KW, "var "], [TX, "ear := Mk.sph(r, "], [NU, "0.04"], [TX, " * s, "], [TY, "Vector3"], [TX, "(sx * "], [NU, "0.07"], [TX, ", "], [NU, "0.31"], [TX, ", "], [NU, "0"], [TX, "))"]],
+		[[TX, "        "], [TX, "ear.scale = "], [TY, "Vector3"], [TX, "("], [NU, "1"], [TX, ", "], [NU, "1"], [TX, ", "], [NU, "0.7"], [TX, ")"]],
+		[[TX, "    "], [FN, "_face"], [TX, "(r, s, "], [TY, "Vector3"], [TX, "("], [NU, "0"], [TX, ", "], [NU, "0.24"], [TX, ", "], [NU, "0.085"], [TX, "))"]],
+		[],
+		[[CM, "## 고래: 더 크게, 꼬리는 위로"]],
+		[[KW, "static func "], [FN, "_whale"], [TX, "(r: "], [TY, "Node3D"], [TX, ", s: "], [TY, "float"], [TX, ", c: "], [TY, "Color"], [TX, ") -> "], [TY, "void"], [TX, ":"]],
+		[[TX, "    "], [KW, "var "], [TX, "w := "], [NU, "1.4"], [TX, " * s  "], [CM, "# 1.2 → 1.4"]],
+		[[TX, "    "], [TX, "Mk.sph(r, "], [NU, "0.16"], [TX, " * w, "], [TY, "Vector3"], [TX, "("], [NU, "0"], [TX, ", "], [NU, "0.12"], [TX, ", "], [NU, "0"], [TX, "), mat(c))"]],
+		[[TX, "    "], [FN, "_tail"], [TX, "(r, w, c)"]],
+	]
+	for i in lines.size():
+		var y := 88.0 + i * 22.0
+		_s(cv, mono, Vector2(244, y), str(120 + i), 15, Color("#5d646c"), 2)
+		var x := 262.0
+		for seg in lines[i]:
+			_s(cv, mono, Vector2(x, y), str(seg[1]), 16, seg[0])
+			x += mono.get_string_size(str(seg[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		if i == 4:
+			cv.draw_rect(Rect2(x + 2, y - 15, 2, 19), Color("#e8e8e8"))
+	cv.draw_rect(Rect2(196, 88 + 4 * 22 - 17, 828, 22), Color(1, 1, 1, 0.04))
+	# output
+	cv.draw_rect(Rect2(196, 432, 828, 1), Color("#3a3d43"))
+	cv.draw_rect(Rect2(196, 433, 828, 115), Color("#1a1c1f"))
+	_s(cv, ui, Vector2(212, 456), "출력", 14, Color("#d8dde3"))
+	_s(cv, ui, Vector2(262, 456), "문제 0", 14, Color("#7f8790"))
+	var out := [["인형 302종을 불러왔어요", Color("#9fd29a")], ["곰 귀 모양을 바꿨어요 · 다시 그리는 중…", Color("#c9ced4")], ["집게 시험 5대 모두 통과", Color("#9fd29a")]]
+	for i in out.size():
+		_s(cv, mono, Vector2(212, 486 + i * 22), str(out[i][0]), 15, out[i][1])
+	# status bar
+	cv.draw_rect(Rect2(0, 548, 1024, 28), Color("#2a2c30"))
+	_s(cv, ui, Vector2(14, 567), "main", 13, Color("#a9b0b8"))
+	_s(cv, ui, Vector2(1010, 567), "줄 124 · 칸 21   UTF-8   탭 4", 13, Color("#a9b0b8"), 2)
+
+
+static func _s(cv: Control, f: Font, at: Vector2, t: String, px: int, c: Color, al := 0) -> void:
+	var w := 0.0 if al == 0 else f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	cv.draw_string(f, at - Vector2(w if al == 2 else w / 2.0, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)

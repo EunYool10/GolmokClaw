@@ -111,7 +111,10 @@ func _stop(i: int) -> void:
 		Mk.box(s, Vector3(0.02, 2.14, 0.11), Vector3(sx * 0.8, 1.07, -0.156), dark)
 	Mk.box(s, Vector3(0.94, 0.09, 0.13), Vector3(0, 2.045, -0.037), steel)
 	Mk.box(s, Vector3(1.62, 0.02, 0.11), Vector3(0, 2.13, -0.156), dark)
-	Mk.box(s, Vector3(1.62, 0.012, 0.25), Vector3(0, -0.0035, -0.1), Mk.mat(Color("#9da1a6"), 0.4, 0.8))
+	# 1.22: 문턱은 문 폭만큼만 벽 앞으로 나온다 (문이 미끄러져 들어가는 넓은 쪽은 벽 속에만 있다)
+	var sill := Mk.mat(Color("#9da1a6"), 0.4, 0.8)
+	Mk.box(s, Vector3(0.86, 0.012, 0.25), Vector3(0, -0.0035, -0.1), sill)
+	Mk.box(s, Vector3(1.62, 0.012, 0.2), Vector3(0, -0.0036, -0.125), sill)
 	for z in [-0.06, -0.125, -0.17]:
 		Mk.box(s, Vector3(0.8, 0.002, 0.012), Vector3(0, 0.003, z), dark)
 	# 칸: 바닥, 벽, 천장
@@ -154,8 +157,8 @@ func _stop(i: int) -> void:
 	for j in 8:
 		Mk.cyl(s, 0.0255, 0.006, _pb(j), Mk.chrome(), Vector3(90, 0, 0), -1.0, 24)
 	# 들어가서 오른쪽 벽, 손잡이 위: 낮은 단추판
-	Mk.box(s, Vector3(0.008, 0.152, 0.272), Vector3(0.601, 1.085, -0.5), Mk.chrome())
-	Mk.box(s, Vector3(0.008, 0.14, 0.26), Vector3(0.5985, 1.085, -0.5), wood)
+	Mk.box(s, Vector3(0.008, 0.152, 0.352), Vector3(0.601, 1.085, -0.5), Mk.chrome())
+	Mk.box(s, Vector3(0.008, 0.14, 0.34), Vector3(0.5985, 1.085, -0.5), wood)
 	for j in 8:
 		Mk.cyl(s, 0.0245, 0.006, _sb(j), Mk.chrome(), Vector3(0, 0, 90), -1.0, 24)
 	# 왼쪽 벽: 층 안내
@@ -189,7 +192,7 @@ func _stop(i: int) -> void:
 			var out := Vector3(0, 0, -1) if side == 0 else Vector3(-1, 0, 0)
 			Mk.cyl(n, 0.021 if side == 0 else 0.0205, 0.005, bp + out * 0.003, m, Vector3(90, 0, 0) if side == 0 else Vector3(0, 0, 90), -1.0, 24)
 			fl._text(n, num[j], bp + out * 0.0062, px, Color("#20242a"), Mk.font_b, 0.0005, 180.0 if side == 0 else -90.0, false).visibility_range_end = 2.6
-			_use(id + ("" if side == 0 else ":s"), Vector3(0.062, 0.072, 0.03) if side == 0 else Vector3(0.03, 0.064, 0.062), X * (bp + out * 0.004), rot)
+			_use(id + ("" if side == 0 else ":s"), Vector3(0.062, 0.072, 0.03) if side == 0 else Vector3(0.03, 0.058, 0.054), X * (bp + out * 0.004), rot)
 	fl._text(n, "정원 6명 · 450kg", Vector3(PX, 0.968, -0.2312), 22, Color("#d9cfc2"), Mk.font_b, 0.0005, 180.0, false).visibility_range_end = 2.6
 	_face(n, Vector3(0, 2.113, -0.2308), 170, 0.0005, 180.0, 0.6, Color("#f5f8fb"), Mk.font_b)
 	# 문 양옆 화면: 오른쪽은 시계와 날씨, 왼쪽은 지금 층
@@ -245,9 +248,11 @@ static func _pb(j: int) -> Vector3:
 	return Vector3(PX + [0.032, -0.032, 0.032, -0.032, 0.0, 0.032, -0.032, 0.0][j], [1.262, 1.262, 1.342, 1.342, 1.422, 1.142, 1.142, 1.048][j], -0.2325)
 
 
-## 낮은 단추판: 2 · 3 · 3.5 · 열림 / 지하 · 1 · 비상 · 닫힘
+## 낮은 단추판 (1.22): 위 줄은 지하 · 1 · 2 · 3 · 3.5 차례로, 아래 줄은 열림 · 닫힘과 오른쪽 끝의 비상
+## (벽을 보고 서면 +z가 오른쪽)
 static func _sb(j: int) -> Vector3:
-	return Vector3(0.5935, 1.085 + [-0.033, -0.033, 0.033, 0.033, 0.033, 0.033, -0.033, -0.033][j], -0.5 + ([0, 1, 0, 1, 2, 3, 3, 2][j] - 1.5) * 0.062)
+	var col: float = [0, 1, 2, 3, 4, 0, 1, 4][j]
+	return Vector3(0.5935, 1.085 + (0.033 if j < 5 else -0.033), -0.5 + (col - 2.0) * 0.058)
 
 
 ## 안쪽 벽이 지나는 길: 문 오른쪽 끝에서 뒤로, 둥근 모서리 둘을 돌아 문 왼쪽 끝까지. [자리(x, z), 안쪽을 보는 방향]

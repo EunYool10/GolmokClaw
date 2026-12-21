@@ -120,7 +120,8 @@ static func _tile() -> StandardMaterial3D:
 
 
 static func _stone() -> StandardMaterial3D:
-	return Floors._surf("terrazzo", 1.5, 0.28, "", 1.0, "", Color.WHITE, 0.2)
+	# 1.22: finer chips (the big ones looked like spots)
+	return Floors._surf("terrazzo", 3.4, 0.28, "", 1.0, "", Color.WHITE, 0.2)
 
 
 static func _white() -> StandardMaterial3D:
@@ -255,7 +256,8 @@ func _foyer(b: Node3D, short: bool) -> void:
 	for q: float in [-0.415, 0.415]:
 		Mk.box(e, Vector3(0.03, 2.13, 0.145), Vector3(q, 1.065, -0.0525), black)
 	Mk.box(e, Vector3(0.8, 0.03, 0.145), Vector3(0, 2.115, -0.0525), black)
-	Mk.box(e, Vector3(0.8, 0.02, 0.1), Vector3(0, -0.0095, -0.05), _marble())
+	# 1.22: 문턱 돌은 바깥 바닥보다 3 mm 높다 (0.5 mm였을 때 매장 바닥과 번갈아 깜빡였다)
+	Mk.box(e, Vector3(0.8, 0.02, 0.1), Vector3(0, -0.007, -0.05), _marble())
 	# 손 소독제 거치대
 	var c := Vector3(0.2, 0, -1.48)
 	Mk.cyl(b, 0.11, 0.015, c + Vector3(0, 0.0075, 0), black, Vector3.ZERO, -1.0, 28)
@@ -285,27 +287,45 @@ func _signs(n: Node3D, short: bool) -> void:
 		o.rotation_degrees.y = -90.0
 	n.add_child(o)
 	Mk.box(o, Vector3(0.74, 0.2, 0.03), Vector3.ZERO, Mk.mat(Color("#26292d"), 0.5))
-	person(o, 0, Vector3(-0.285, 0.004, 0.0165), 0.14, Mk.glow(Color("#8fb6e6"), 1.0))
+	# 1.22: 안에서 보는 순서와 같게 여자가 왼쪽, 남자가 오른쪽
+	person(o, 1, Vector3(-0.285, 0.004, 0.0165), 0.14, Mk.glow(Color("#f0a0ac"), 1.0))
 	Mk.box(o, Vector3(0.004, 0.13, 0.002), Vector3(-0.225, 0, 0.0155), lit)
-	person(o, 1, Vector3(-0.165, 0.004, 0.0165), 0.14, Mk.glow(Color("#f0a0ac"), 1.0))
+	person(o, 0, Vector3(-0.165, 0.004, 0.0165), 0.14, Mk.glow(Color("#8fb6e6"), 1.0))
 	fl._text(o, "화장실", Vector3(0.1, 0.002, 0.0165), 150, Color("#fdfbf4"), Mk.font_b, 0.0006, 0.0, false)
 
 
-## 사람 그림: 동그란 머리와 몸 (여자는 치마). h: 키.
+## 사람 그림: 동그란 머리, 어깨가 둥근 몸, 몸에서 조금 떨어진 두 팔, 두 다리 (여자는 치마).
+## 공공 안내 그림처럼 조각 사이에 가는 틈을 둔다. h: 키.
 func person(p: Node3D, g: int, at: Vector3, h: float, m: Material) -> void:
 	var r := Node3D.new()
 	r.position = at
 	r.scale = Vector3(h, h, 0.004)
 	p.add_child(r)
-	Mk.cyl(r, 0.115, 0.5, Vector3(0, 0.385, 0), m, Vector3(90, 0, 0), -1.0, 24)
+	Mk.cyl(r, 0.105, 0.5, Vector3(0, 0.395, 0), m, Vector3(90, 0, 0), -1.0, 28)
 	if g == 0:
-		Mk.part(r, Goods.extrude(Hvac._rounded(0.34, 0.42, 0.07), 0.5), Vector3(0, 0.04, 0), m)
-		for x in [-0.083, 0.083]:
-			Mk.part(r, Goods.extrude(Hvac._rounded(0.145, 0.44, 0.05), 0.5), Vector3(x, -0.28, 0), m)
+		Mk.part(r, Goods.extrude(Hvac._rounded(0.27, 0.36, 0.06), 0.5), Vector3(0, 0.085, 0), m)
+		for x in [-0.187, 0.187]:
+			Mk.part(r, Goods.extrude(Hvac._rounded(0.068, 0.31, 0.034), 0.5), Vector3(x, 0.09, 0), m)
+		for x in [-0.068, 0.068]:
+			Mk.part(r, Goods.extrude(Hvac._rounded(0.12, 0.42, 0.04), 0.5), Vector3(x, -0.315, 0), m)
 	else:
-		Mk.part(r, Goods.extrude(PackedVector2Array([Vector2(-0.12, 0.25), Vector2(-0.26, -0.2), Vector2(0.26, -0.2), Vector2(0.12, 0.25)]), 0.5), Vector3.ZERO, m)
-		for x in [-0.075, 0.075]:
-			Mk.part(r, Goods.extrude(Hvac._rounded(0.11, 0.34, 0.04), 0.5), Vector3(x, -0.33, 0), m)
+		var top := 0.265
+		var bot := -0.17
+		Mk.part(r, Goods.extrude(PackedVector2Array([Vector2(-0.1, top), Vector2(-0.24, bot), Vector2(0.24, bot), Vector2(0.1, top)]), 0.5), Vector3.ZERO, m)
+		# 팔: 치마 옆선과 나란히, 가는 틈을 두고
+		for sx: float in [-1.0, 1.0]:
+			var d := Vector2(0.14, bot - top).normalized()
+			var nrm := Vector2(-d.y, d.x)
+			var a := Vector2(0.1, top - 0.012) + nrm * 0.016
+			var b := a + d * 0.27
+			var arm := PackedVector2Array([a, b, b + nrm * 0.062, a + nrm * 0.062 + Vector2(0, -0.01)])
+			for i in arm.size():
+				arm[i].x *= sx
+			if sx < 0.0:
+				arm.reverse()
+			Mk.part(r, Goods.extrude(arm, 0.5), Vector3.ZERO, m)
+		for x in [-0.068, 0.068]:
+			Mk.part(r, Goods.extrude(Hvac._rounded(0.095, 0.33, 0.04), 0.5), Vector3(x, -0.345, 0), m)
 
 
 # --- 화장실 하나 --------------------------------------------------------------------------------------
@@ -384,11 +404,11 @@ func _room(f: int, g: int, n: Node3D) -> void:
 	if g == 0:
 		_solid(f, 1.4, 2.6, s * 2.72, s * 3.05, 1.3)
 		for x: float in [2.0, 2.56]:
-			_solid(f, x - 0.02, x + 0.02, s * 2.6, s * 3.05, 1.5)
+			_solid(f, x - 0.02, x + 0.02, s * 2.6, s * 2.72, 1.5)
 	_solid(f, 4.7, 5.0, s * 0.95, s * 1.29, 0.7)
 	# 천장의 새 환풍기
 	var was := fl.hvac.get_child_count()
-	fl.hvac._vent(4 + i, xf(f) * Vector3(3.2, 2.499, s * 1.28), float(AT[f][1]), -4.0)
+	fl.hvac._vent(4 + i, xf(f) * Vector3(3.2, 2.499, s * 1.28), float(AT[f][1]), -13.0)
 	R.vent = fl.hvac.get_child(was)
 	fl._set_layer(R.vent, Floors.SU_LAYER)
 	var snd := AudioStreamPlayer3D.new()
@@ -509,6 +529,26 @@ func _vanity(b: Node3D, s: float, wood: Material, dark: Material, black: Materia
 		Mk.cyl(b, 0.016, 0.008, Vector3(x + 0.17, 0.884, s * 0.115), chrome, Vector3.ZERO, -1.0, 18)
 		Mk.tube(b, [Vector3(x + 0.17, 0.88, s * 0.115), Vector3(x + 0.17, 0.95, s * 0.115), Vector3(x + 0.17, 0.968, s * 0.13), Vector3(x + 0.17, 0.968, s * 0.19)], 0.0075, chrome)
 	_bx(b, edge, X1, 0.84, 0.88, 0.17, 0.49, s, stone)
+	# 1.22: 판 아래 따뜻한 줄 조명, 판 위의 작은 화분 · 비누 · 휴지 상자
+	_bx(b, 1.41, X1, 0.694, 0.699, 0.515, 0.555, s, Mk.glow(Color("#ffe2b8"), 1.4))
+	var pot := Vector3(1.75, 0.88, s * 0.32)
+	Mk.cyl(b, 0.05, 0.085, pot + Vector3(0, 0.0425, 0), Mk.mat(Color("#e9e5dc"), 0.5), Vector3.ZERO, 0.042, 20)
+	Mk.cyl(b, 0.045, 0.006, pot + Vector3(0, 0.083, 0), Mk.mat(Color("#3b2a1f"), 1.0), Vector3.ZERO, -1.0, 16)
+	var leafm := Mk.mat(Color("#6f9a6a"), 0.5)
+	for k in 7:
+		var a := k * TAU / 7.0
+		var lf := Mk.sph(b, 0.028, pot + Vector3(cos(a) * 0.025, 0.1 + (k % 2) * 0.012, sin(a) * 0.025), leafm, Vector3(0.55, 1.0, 0.35), 10)
+		lf.rotation = Vector3(sin(a) * 0.5, -a, cos(a) * 0.5)
+	Mk.sph(b, 0.022, pot + Vector3(0, 0.12, 0), leafm, Vector3(0.6, 1.0, 0.6), 10)
+	var bott := Vector3(4.6, 0.88, s * 0.3)
+	for q in 2:
+		var bp := bott + Vector3(q * 0.075, 0, q * s * 0.03)
+		Mk.cyl(b, 0.027, 0.13, bp + Vector3(0, 0.065, 0), Mk.mat([Color("#b8763a"), Color("#f1eee8")][q], 0.25), Vector3.ZERO, -1.0, 18)
+		Mk.cyl(b, 0.01, 0.03, bp + Vector3(0, 0.145, 0), black, Vector3.ZERO, -1.0, 10)
+		Mk.box(b, Vector3(0.012, 0.008, 0.04), bp + Vector3(0, 0.162, s * 0.012), black)
+	Mk.soft(b, Vector3(0.13, 0.075, 0.12), Vector3(3.0, 0.9175, s * 0.33), Mk.mat(Color("#f4f2ec"), 0.6), 0.008)
+	Mk.box(b, Vector3(0.06, 0.002, 0.012), Vector3(3.0, 0.956, s * 0.33), Mk.mat(Color("#2b2723"), 0.8))
+	Mk.box(b, Vector3(0.05, 0.03, 0.002), Vector3(3.0, 0.97, s * 0.33), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(80, 0, 0))
 	# 판 아래: 호두나무 문짝, 안으로 들어간 검은 굽
 	_bx(b, 1.41, X1, 0.1, 0.7, 0.05, 0.5, s, dark)
 	_bx(b, 1.41, X1, 0.0, 0.1, 0.05, 0.43, s, black)

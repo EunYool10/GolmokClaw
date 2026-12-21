@@ -1612,7 +1612,7 @@ func _room() -> void:
 	for x in [-3.485, -2.515]:
 		Mk.box(self, Vector3(0.07, 2.17, 0.02), P(Vector3(x, 1.085, 3.49)), trim)
 	Mk.box(self, Vector3(1.04, 0.07, 0.02), P(Vector3(-3.0, 2.135, 3.49)), trim)
-	for p in [[Vector3(0.02, 0.1, 5.75), Vector3(-3.99, 0.05, -0.625)], [Vector3(0.02, 0.1, 0.35), Vector3(-3.99, 0.05, 3.325)], [Vector3(0.02, 0.1, 2.5), Vector3(3.99, 0.05, -2.2)], [Vector3(0.47, 0.1, 0.02), Vector3(-3.765, 0.05, 3.49)], [Vector3(6.43, 0.1, 0.02), Vector3(0.735, 0.05, 3.49)]]:
+	for p in [[Vector3(0.02, 0.1, 5.75), Vector3(-3.99, 0.05, -0.625)], [Vector3(0.02, 0.1, 0.35), Vector3(-3.99, 0.05, 3.325)], [Vector3(0.47, 0.1, 0.02), Vector3(-3.765, 0.05, 3.49)], [Vector3(6.43, 0.1, 0.02), Vector3(0.735, 0.05, 3.49)]]:
 		Mk.box(self, p[0], P(p[1]), base)
 	# ceiling: slab, a dropped grid with downlights, and a lower band over the wall with a green cove
 	Mk.box(self, Vector3(8.08, 0.06, 7.2), P(Vector3(-0.05, 3.23, 0)), Mk.mat(Color("#1b1e24"), 0.9))
@@ -1620,6 +1620,7 @@ func _room() -> void:
 	Mk.box(self, Vector3(8.0, 0.02, 6.12), P(Vector3(0, 3.0, 0.44)), ct)
 	Mk.box(self, Vector3(8.0, 0.02, 0.75), P(Vector3(0, 2.86, -3.125)), white)
 	Mk.box(self, Vector3(8.0, 0.16, 0.02), P(Vector3(0, 2.93, -2.75)), white)
+	Mk.box(self, Vector3(0.02, 0.16, 0.75), P(Vector3(3.99, 2.93, -3.125)), white)
 	Mk.box(self, Vector3(7.8, 0.02, 0.04), P(Vector3(0, 3.06, -2.69)), Mk.glow(Color("#5fe08e"), 2.2))
 	for x in [-2.4, 0.0, 2.4]:
 		var g := OmniLight3D.new()
@@ -1665,7 +1666,7 @@ func _room() -> void:
 	var ink := Color("#1d2a6b")
 	fl._text(self, "근무 일지", P(Vector3(-3.972, 1.84, 1.4)), 72, ink, Mk.font_hand, 0.0011, 90.0)
 	fl._text(self, "주간  1조   ·   야간  2조\n카메라 %d대 녹화 확인\n매월 첫째 주 정기 점검\n이상 있으면 바로 무전" % CAMS.size(), P(Vector3(-3.972, 1.48, 1.4)), 52, ink, Mk.font_hand, 0.0011, 90.0)
-	_map_board(frame, Vector3(4.112, 1.72, -2.45), 90.0)
+	_map_board(frame, Vector3(3.4, 1.72, -3.486), 0.0)
 	_rockers = fl._plate(P(Vector3(-3.75, 1.25, 3.5)), "switch1", 0.0)
 	fl._usable("sw_f3", Vector3(0.1, 0.14, 0.06), P(Vector3(-3.75, 1.25, 3.47)))
 	fl._extinguisher(P(Vector3(-3.8, 0, 3.32)), P(Vector3(-3.8, 1.75, 3.444)), 180.0)
@@ -1886,9 +1887,10 @@ const HALL_CCTV := Vector3(5.95, 0, -1.85)
 
 func _consoles() -> void:
 	# 1.21.1: 작동하는 네 자리는 홀의 큰 화면을 보고 두 줄로 (앞줄 관제 콘솔 · 방재 제어반, 뒷줄 곰 · 토끼), 하나는 영상 벽 앞 줄에
+	# 1.22: 오른쪽 줄을 10 cm 옮겼다 (두 책상 사이에서 옆 모니터끼리 8 cm 겹쳤다)
 	for c in [[Vector3(5.95, 0, 0.2), 0.0, [3, 4, 5], false], [HALL_CCTV, 0.0, [0, -1, 1], true],
-			[Vector3(7.5, 0, 0.2), 0.0, [7, 8, 9], false], [Vector3(0.5, 0, 0.3), 2.0, [10, 2, 6], false],
-			[Vector3(7.5, 0, -1.85), 0.0, [-5, -6, -7], false, true]]:
+			[Vector3(7.6, 0, 0.2), 0.0, [7, 8, 9], false], [Vector3(0.5, 0, 0.3), 2.0, [10, 2, 6], false],
+			[Vector3(7.6, 0, -1.85), 0.0, [-5, -6, -7], false, true]]:
 		_console(c[0], c[1], c[2], c[3], c.size() > 4)
 	fl._usable("cctv", Vector3(1.0, 0.5, 0.4), P(HALL_CCTV + Vector3(0, 1.12, -0.26)))
 
@@ -1982,17 +1984,18 @@ func _console(pos: Vector3, rot: float, mons: Array, main_desk: bool, bms := fal
 	# monitors on one arm bar
 	Mk.cyl(n, 0.022, 0.42, Vector3(0, 0.97, -0.33), alu, Vector3.ZERO, -1.0, 16)
 	Mk.box(n, Vector3(0.14, 0.012, 0.1), Vector3(0, 0.766, -0.33), alu)
-	Mk.box(n, Vector3(1.24, 0.035, 0.035), Vector3(0, 1.17, -0.33), alu)
+	Mk.box(n, Vector3(1.14, 0.035, 0.035), Vector3(0, 1.17, -0.33), alu)
+	# (1.22: 조금 작게, 옆 둘은 더 안으로 돌려서 책상 폭 안에 든다. 전에는 책상 밖으로 7 cm 나갔다)
 	for k in 3:
-		var mx: float = [-0.56, 0.0, 0.56][k]
+		var mx: float = [-0.52, 0.0, 0.52][k]
 		var m := Node3D.new()
-		m.position = Vector3(mx, 1.17, -0.29 + absf(mx) * 0.2)
-		m.rotation_degrees.y = -signf(mx) * 20.0
+		m.position = Vector3(mx, 1.17, -0.29 + absf(mx) * 0.21)
+		m.rotation_degrees.y = -signf(mx) * 22.0
 		n.add_child(m)
-		Mk.box(m, Vector3(0.54, 0.33, 0.028), Vector3.ZERO, blk)
+		Mk.box(m, Vector3(0.5, 0.306, 0.028), Vector3.ZERO, blk)
 		Mk.box(m, Vector3(0.1, 0.1, 0.03), Vector3(0, 0, -0.028), blk)
-		_screen(m, Vector2(0.522, 0.302), Vector3(0, 0.005, 0.0145), _mat_for(mons[k]))
-		Mk.sph(m, 0.003, Vector3(0.24, -0.158, 0.015), Mk.glow(Color("#4aa3ff"), 2.0), Vector3.ONE, 6)
+		_screen(m, Vector2(0.484, 0.28), Vector3(0, 0.005, 0.0145), _mat_for(mons[k]))
+		Mk.sph(m, 0.003, Vector3(0.22, -0.146, 0.015), Mk.glow(Color("#4aa3ff"), 2.0), Vector3.ONE, 6)
 	# keyboard, mouse, the rest
 	var keys := Mk.tex_mat(Mk.tiles(Color("#2a2b2f"), Color("#26272b"), Color("#0e0f11"), 128), 0.7, Vector3(16, 5, 1))
 	Mk.box(n, Vector3(0.44, 0.02, 0.15), Vector3(0, 0.77, 0.14), blk)
@@ -2192,7 +2195,7 @@ func _rack_build(n: Node3D, units: Array) -> void:
 
 ## 1.14.2: the rest of the new equipment. Left wall: the 비상 방송 rack, a low cabinet with the printer
 ## and the radio charger; the stand air conditioner at the end of the right wall by the monitor wing, the
-## water purifier and the alley's map on that wall's other side (1.20.0).
+## water purifier and the alley's map on the wall behind that wing (1.22.0).
 func _machines() -> void:
 	_rack_at(-0.6, "비상 방송", [[1.8, 0.088, "amp"], [1.69, 0.088, "amp"], [1.58, 0.044, "zone"], [1.51, 0.044, "zone"], [1.4, 0.088, "player"], [1.2, 0.04, "drawer"], [0.34, 0.26, "ups"]], -3.55, 90.0)
 	# the low cabinet
@@ -2235,9 +2238,10 @@ func _machines() -> void:
 	fl._block(Vector3(0.56, 1.0, 0.9), P(Vector3(-3.74, 0.5, 0.2)))
 	fl._usable("radio", Vector3(0.36, 0.42, 0.44), P(Vector3(-3.6, 1.0, 0.44)))
 	fl._usable("pa", Vector3(0.06, 0.7, 0.56), P(Vector3(-3.12, 1.5, -0.6)))
-	fl.purifier(self, P(Vector3(4.31, 0, -1.36)), 90.0)
-	fl._block(Vector3(0.4, 1.2, 0.32), P(Vector3(4.31, 0.6, -1.36)))
-	fl._usable("water", Vector3(0.12, 0.6, 0.3), P(Vector3(4.53, 0.85, -1.36)))
+	# 1.22.0: with the wall to the hall gone, the purifier and the map stand on the wall behind the right wing
+	fl.purifier(self, P(Vector3(3.82, 0, -3.31)), 0.0)
+	fl._block(Vector3(0.32, 1.2, 0.4), P(Vector3(3.82, 0.6, -3.31)))
+	fl._usable("water", Vector3(0.3, 0.6, 0.12), P(Vector3(3.82, 0.85, -3.09)))
 	# the stand air conditioner: a slim white tower, louvres over the outlet, the set temperature, the intake
 	var an := Node3D.new()
 	an.position = P(Vector3(3.84, 0, -1.27))

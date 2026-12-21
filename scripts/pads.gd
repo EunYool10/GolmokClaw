@@ -591,26 +591,28 @@ func _draw_tel() -> void:
 	var t := _tel()
 	var mob := Save.mobile()
 	_frame()
-	# the body on the wall
-	_rr(Rect2(250, 92, 690, 720), Color("#bdb8ab"), 40, 0, Color.BLACK, 30)
-	_rr(Rect2(250, 86, 690, 718), Color("#dedace"), 40, 2, Color("#c8c3b5"))
-	draw_line(Vector2(292, 92), Vector2(898, 92), Color(1, 1, 1, 0.65), 3.0)
-	# the empty cradle on the left, its hook up
-	_rr(Rect2(286, 130, 148, 626), Color("#c4bfb1"), 26, 2, Color("#aaa598"))
-	for y: float in [226.0, 660.0]:
-		draw_circle(Vector2(360, y), 56.0, Color("#a9a497"))
-		draw_circle(Vector2(360, y + 3), 50.0, Color("#33363a"))
-		draw_circle(Vector2(360, y + 3), 34.0, Color("#26292c"))
-	_rr(Rect2(338, 302, 44, 34), Color("#2a2d30"), 6)
-	_rr(Rect2(342, 298, 36, 26), Color("#4a4e53"), 5)
+	# 1.22: 다시 그림 — a slimmer body, a soft handset rest (not two black holes), smaller keys, the
+	# handset fully on the screen, its cord coiled back to the body
+	var body := Rect2(312, 112, 600, 680)
+	_rr(Rect2(body.position + Vector2(0, 8), body.size), Color("#b3aea0"), 44, 0, Color.BLACK, 28)
+	_rr(body, Color("#e2ded3"), 44, 2, Color("#cbc6b8"))
+	draw_line(Vector2(body.position.x + 44, body.position.y + 5), Vector2(body.end.x - 44, body.position.y + 5), Color(1, 1, 1, 0.7), 3.0)
+	# the rest for the handset: a raised strip with two shallow cups and the hook switch between them
+	var rest := Rect2(340, 146, 122, 612)
+	_rr(rest, Color("#d3cec1"), 30, 2, Color("#bdb8aa"))
+	for y: float in [236.0, 668.0]:
+		_rr(Rect2(352, y - 62, 98, 124), Color("#c8c3b5"), 40, 1, Color("#b2ad9f"))
+		_rr(Rect2(360, y - 50, 82, 100), Color("#bfbaac"), 34)
+	_rr(Rect2(381, 434, 40, 54), Color("#b2ad9f"), 8)
+	_rr(Rect2(385, 428, 32, 46), Color("#f1eee5"), 7, 1, Color("#c5c0b2"))
 	# display
-	_rr(Rect2(466, 130, 440, 156), Color("#2d3034"), 10)
-	var lcd := Rect2(478, 142, 416, 132)
-	_rr(lcd, Color("#c5d1c6"), 4)
+	_rr(Rect2(486, 146, 400, 146), Color("#2d3034"), 12)
+	var lcd := Rect2(498, 158, 376, 122)
+	_rr(lcd, Color("#c5d1c6"), 5)
 	var ink := Color("#1a251e")
-	_tx(Vector2(492, 162), "내선 %s" % (Tel.EXT[t.me][0] if t.me >= 0 else "---"), Mk.dot_b, 19, ink)
-	_tx(Vector2(880, 162), Tel.EXT[t.me][1] if t.me >= 0 else "", Mk.dot, 19, Color(ink, 0.8), 2)
-	draw_line(Vector2(488, 178), Vector2(884, 178), Color(ink, 0.4), 1.5)
+	_tx(Vector2(512, 178), "내선 %s" % (Tel.EXT[t.me][0] if t.me >= 0 else "---"), Mk.dot_b, 19, ink)
+	_tx(Vector2(860, 178), Tel.EXT[t.me][1] if t.me >= 0 else "", Mk.dot, 19, Color(ink, 0.8), 2)
+	draw_line(Vector2(508, 194), Vector2(864, 194), Color(ink, 0.4), 1.5)
 	var big := ""
 	var small := ""
 	match t.st:
@@ -640,47 +642,54 @@ func _draw_tel() -> void:
 			big = "통화가 끝났어요"
 			small = "통화 시간  %d:%02d" % [int(t.talk_len) / 60, int(t.talk_len) % 60]
 	var px := 34
-	while px > 20 and Mk.dot_b.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 390.0:
+	while px > 20 and Mk.dot_b.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 350.0:
 		px -= 1
-	_tx(Vector2(686, 212), big, Mk.dot_b, px, ink, 1)
-	_tx(Vector2(686, 252), small, Mk.dot, 20, Color(ink, 0.85), 1)
+	_tx(Vector2(686, 226), big, Mk.dot_b, px, ink, 1)
+	_tx(Vector2(686, 262), small, Mk.dot, 20, Color(ink, 0.85), 1)
 	# keys
 	var names := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
 	for i in 12:
-		var r := Rect2(466 + (i % 3) * 151, 312 + floorf(i / 3.0) * 88.0, 138, 74)
+		var r := Rect2(486 + (i % 3) * 138, 318 + floorf(i / 3.0) * 82.0, 124, 68)
 		var id := "k:" + str(names[i])
-		_rr(Rect2(r.position + Vector2(0, 5), r.size), Color("#a39e90"), 14)
+		_rr(Rect2(r.position + Vector2(0, 5), r.size), Color("#a8a395"), 16)
 		if _is_down(id):
 			r.position.y += 4
-		_rr(r, Color("#fbfaf6") if _hover == id else Color("#f1eee5"), 14, 1, Color("#cbc6b8"))
-		_tx(r.get_center(), str(names[i]), Mk.font_b, 34, Color("#22262a"), 1)
+		_rr(r, Color("#fbfaf6") if _hover == id else Color("#f3f0e8"), 16, 1, Color("#cfcabc"))
+		_tx(r.get_center(), str(names[i]), Mk.font_b, 32, Color("#22262a"), 1)
 		_hit(id, Rect2(r.position - Vector2(6, 6), r.size + Vector2(12, 14)))
-	# hang up
-	var hr := Rect2(466, 672, 440, 78)
-	_rr(Rect2(hr.position + Vector2(0, 5), hr.size), Color("#7c241d"), 14)
+	# hang up: one red key with a handset on it
+	var hr := Rect2(486, 660, 400, 72)
+	_rr(Rect2(hr.position + Vector2(0, 5), hr.size), Color("#7c241d"), 16)
 	if _is_down("close"):
 		hr.position.y += 4
-	_rr(hr, Color("#cf4436") if _hover == "close" else Color("#bd382c"), 14)
-	_tx(hr.get_center(), "수화기 내려놓기", Mk.font_b, 26, Color.WHITE, 1)
+	_rr(hr, Color("#cf4436") if _hover == "close" else Color("#bd382c"), 16)
+	var hc := hr.get_center() + Vector2(-58, 0)
+	draw_line(hc + Vector2(-16, 4), hc + Vector2(16, 4), Color.WHITE, 7.0, true)
+	draw_circle(hc + Vector2(-16, 6), 6.0, Color.WHITE)
+	draw_circle(hc + Vector2(16, 6), 6.0, Color.WHITE)
+	_tx(hr.get_center() + Vector2(14, 0), "끊기", Mk.font_b, 28, Color.WHITE, 1)
 	_hit("close", hr)
-	# the handset in your hand, its cord back to the body
+	# the handset in your hand, tipped a little, and its coiled cord back to the bottom of the body
+	var hp := Vector2(168, 452)
+	var ha := -0.12
+	var bottom := hp + Vector2(0, 268).rotated(ha)
 	var cord := PackedVector2Array()
-	for i in 260:
-		var u := i / 259.0
-		var c := Vector2(340, 800).lerp(Vector2(96, 760), u) + Vector2(0, sin(u * PI) * 150.0)
-		var a := u * TAU * 24.0
-		cord.append(c + Vector2(cos(a) * 11.0, sin(a) * 15.0))
-	draw_polyline(cord, Color("#8f8a7c"), 7.0, true)
-	draw_polyline(cord, Color("#cdc8ba"), 4.0, true)
-	_frame(Vector2(112, 480), 0.1)
-	_rr(Rect2(-44, -270, 88, 560), Color("#bdb8aa"), 40, 0, Color.BLACK, 18)
-	_rr(Rect2(-42, -274, 78, 556), Color("#e9e5da"), 38)
-	for y: float in [-226.0, 232.0]:
-		_rr(Rect2(-62, y - 62, 124, 124), Color("#e9e5da"), 44, 2, Color("#cfcabd"))
-		draw_circle(Vector2(0, y), 40.0, Color("#34373b"))
+	for i in 240:
+		var u := i / 239.0
+		var cc := bottom.lerp(Vector2(352, 770), u) + Vector2(0, sin(u * PI) * 70.0)
+		var a := u * TAU * 20.0
+		cord.append(cc + Vector2(cos(a) * 9.0, sin(a) * 12.0))
+	draw_polyline(cord, Color("#9a9587"), 6.0, true)
+	draw_polyline(cord, Color("#d4cfc1"), 3.0, true)
+	_frame(hp, ha)
+	_rr(Rect2(-40, -262, 80, 524), Color("#b8b3a5"), 38, 0, Color.BLACK, 16)
+	_rr(Rect2(-38, -266, 72, 520), Color("#ebe7dc"), 36)
+	for y: float in [-212.0, 216.0]:
+		_rr(Rect2(-58, y - 58, 116, 116), Color("#ebe7dc"), 42, 2, Color("#d2cdc0"))
+		draw_circle(Vector2(0, y), 36.0, Color("#d8d3c6"))
 		for q in 7:
-			var d := Vector2.ZERO if q == 0 else Vector2.from_angle(q * PI / 3.0) * 20.0
-			draw_circle(Vector2(0, y) + d, 5.0, Color("#15171a"))
+			var dd := Vector2.ZERO if q == 0 else Vector2.from_angle(q * PI / 3.0) * 17.0
+			draw_circle(Vector2(0, y) + dd, 4.5, Color("#5a5e63"))
 	if t.st == "talk":
 		_memo(t, mob)
 	else:

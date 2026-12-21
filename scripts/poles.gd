@@ -236,16 +236,16 @@ static func build(p: Node3D) -> void:
 		var o2: Vector3 = r[2]
 		# crossing from one side of the street to the other, the lines swap order so that they do not touch
 		var same := absf(float(r[1]) - float(r[3])) < 90.0
+		# 1.22: 전선 정리 — three high lines, two low ones (the third was spare), and the telephone lines
+		# lashed into one bundle with a single cable beside it (four loose cables hung everywhere before)
 		for k in 3:
-			Mk.tube(p, sag(at_pole(o1, r[1], "hv", k), at_pole(o2, r[3], "hv", k if same else 2 - k), 0.3 if same else 0.2), 0.011, w)
-			Mk.tube(p, sag(at_pole(o1, r[1], "lv", k), at_pole(o2, r[3], "lv", k), 0.26 if same else 0.18), 0.0095, w)
-		# telephone and internet: a thick lashed bundle and three loose cables, each with its own sag
+			Mk.tube(p, sag(at_pole(o1, r[1], "hv", k), at_pole(o2, r[3], "hv", k if same else 2 - k), 0.22 if same else 0.16), 0.011, w)
+		for k in 2:
+			Mk.tube(p, sag(at_pole(o1, r[1], "lv", k), at_pole(o2, r[3], "lv", k), 0.2 if same else 0.14), 0.0095, w)
 		var t1 := at_pole(o1, r[1], "tel")
 		var t2 := at_pole(o2, r[3], "tel")
-		Mk.tube(p, sag(t1, t2, 0.2 if same else 0.14), 0.019, w)
-		for k in 3:
-			var off := Vector3(0, [-0.05, 0.05, -0.09][k], [0.03, 0.02, -0.02][k])
-			Mk.tube(p, sag(t1 + off, t2 + off, [0.34, 0.26, 0.45][k] if same else [0.24, 0.18, 0.33][k]), [0.009, 0.007, 0.008][k], w)
+		Mk.tube(p, sag(t1, t2, 0.16 if same else 0.12), 0.021, w)
+		Mk.tube(p, sag(t1 + Vector3(0, -0.045, 0.02), t2 + Vector3(0, -0.045, 0.02), 0.19 if same else 0.14), 0.008, w)
 		# a splice case hanging in the bundle near its first pole
 		var pts := sag(t1, t2, 0.2 if same else 0.14, 20)
 		var a: Vector3 = pts[3]
@@ -253,12 +253,10 @@ static func build(p: Node3D) -> void:
 		var sc := Mk.cyl(p, 0.045, 0.34, (a + b) / 2.0 + Vector3(0, -0.06, 0), Mk.mat(Color("#26282c"), 0.7), Vector3.ZERO, -1.0, 16)
 		Mk.aim_y(sc, b - a)
 	# into the houses
+	# (1.22: 여섯 집 → 세 집. the shop, the 슈퍼, the house across from the pole by the 슈퍼)
 	drop(p, at_pole(A, 18.0, "lv", 1), Vector3(-0.6, 5.35, 4.805), 1.0, at_pole(A, 18.0, "tel"), 0.06)
-	drop(p, at_pole(A, 18.0, "lv", 1), Vector3(-5.35, 5.0, 4.85), 1.0, at_pole(A, 18.0, "tel"), 0.2)
-	drop(p, at_pole(A, 18.0, "lv", 1), Vector3(-4.05, 5.3, 9.6), -1.0, Vector3.ZERO, 0.2)
 	drop(p, at_pole(B, 198.0, "lv", 1), Vector3(5.555, 5.3, 9.6), -1.0, at_pole(B, 198.0, "tel"), 0.06)
-	drop(p, at_pole(B, 198.0, "lv", 1), Vector3(-0.265, 5.32, 9.6), -1.0, at_pole(B, 198.0, "tel"), 0.2)
-	drop(p, at_pole(B, 198.0, "lv", 1), Vector3(5.6, 5.0, 4.85), 1.0, Vector3.ZERO, 0.22)
+	drop(p, at_pole(B, 198.0, "lv", 1), Vector3(5.6, 5.0, 4.85), 1.0, Vector3.ZERO, 0.16)
 	# the feed to the street lamp's pole
 	var top := Vector3(0.0, 3.36, 5.6)
 	Mk.cyl(p, 0.05, 0.1, Vector3(0.0, 3.33, 5.6), Mk.mat(Color("#2c2f36"), 0.5, 0.4), Vector3.ZERO, -1.0, 14)
@@ -276,32 +274,45 @@ static func street_end(fl: Floors, p: Node3D, x: float, s: float, seed_n: int) -
 	n.position = Vector3(x, 0, 6.0)
 	n.rotation_degrees.y = 90.0 * s
 	p.add_child(n)
-	var stone := Mk.mat(Color("#55524d"), 0.75)
-	var conc := Mk.mat(Color("#8d8880"), 0.85)
 	var pave := Mk.mat(Color("#4a4c52"), 0.8)
 	Mk.box(n, Vector3(12.0, 0.08, 1.1), Vector3(0, 0.04, 0.55), pave)
 	Mk.box(n, Vector3(12.0, 0.1, 0.08), Vector3(0, 0.05, 1.14), Mk.mat(Color("#6a6c70"), 0.7))
 	Mk.box(n, Vector3(12.0, 0.003, 0.1), Vector3(0, 0.0025, 1.5), Mk.mat(Color("#d9b43a"), 0.75))
 	var walls := [["tile", 5.9, 3, -3.05], ["brick_b", 6.1, 4, 2.95]]
 	for b in walls:
-		var bw: float = b[1]
-		var nf: int = b[2]
-		var bx: float = b[3]
-		var h := 2.9 + nf * 2.7 + 0.6
-		var sc := Vector3(bw / 0.45, (h - 2.9) / 0.45, 1) if str(b[0]) == "tile" else Vector3(bw, h - 2.9, 1)
-		Mk.box(n, Vector3(bw, h - 2.9, 0.2), Vector3(bx, 2.9 + (h - 2.9) / 2.0, -0.1), Mk.tex_mat(fl._wall_tex(b[0]), 0.8, sc))
-		Mk.box(n, Vector3(bw, 2.9, 0.2), Vector3(bx, 1.45, -0.1), stone)
-		Mk.box(n, Vector3(bw + 0.04, 0.3, 0.3), Vector3(bx, 2.9, 0.03), conc)
-		Mk.box(n, Vector3(bw + 0.04, 0.1, 0.34), Vector3(bx, h + 0.04, 0.0), conc)
-		Mk.cyl(n, 0.045, h - 0.2, Vector3(bx + bw / 2.0 - 0.16, (h - 0.2) / 2.0, 0.07), Mk.mat(Color("#9a958d"), 0.6), Vector3.ZERO, -1.0, 10)
-		for f in nf:
-			for c in 3:
-				var roll := rng.randf()
-				fl._win(n, Vector3(bx - bw / 2.0 + 0.4 + (c + 0.5) * (bw - 0.8) / 3.0, 4.25 + f * 2.7, 0.0), 1.15, 1.25, 1.0, {
-					"lit": 1 if roll < 0.4 else (2 if roll < 0.5 else 0), "curtain": rng.randf() < 0.6, "grille": f == 0 and c == 0,
-					"ac": f > 0 and c == 1, "ac_dx": 0.0, "trim": Mk.mat(Color("#cfc8b8"), 0.7), "seed": seed_n + f * 10 + c})
-		for c in 2:
-			fl._shutter(n, Vector3(bx - bw / 4.0 + c * bw / 2.0, 0.0, 0.0), 2.3, 2.0, 1.0)
+		_front(fl, n, str(b[0]), float(b[1]), int(b[2]), float(b[3]), rng, seed_n)
+	# 1.22: the cross street's own two ends: a house across each (with its pavement and kerb), so the
+	# street no longer runs out into the sky
+	for e in [-1.0, 1.0]:
+		var m := Node3D.new()
+		m.position = Vector3(e * 5.85, 0, 2.9)
+		m.rotation_degrees.y = -90.0 * e
+		n.add_child(m)
+		Mk.box(m, Vector3(5.1, 0.08, 1.1), Vector3(0.75 * e, 0.04, 0.55), pave)
+		Mk.box(m, Vector3(5.1, 0.1, 0.08), Vector3(0.75 * e, 0.05, 1.14), Mk.mat(Color("#6a6c70"), 0.7))
+		_front(fl, m, "brick_b" if (e > 0.0) == (s > 0.0) else "tile", 6.6, 3 if e > 0.0 else 2, 0.0, rng, seed_n + 50 + int(e))
+
+
+## One house front in n (local +z out of the front, x0 its middle): a stone ground floor with two shutters,
+## upper floors of tex with three windows each, the cornices, a down pipe.
+static func _front(fl: Floors, n: Node3D, tex: String, bw: float, nf: int, bx: float, rng: RandomNumberGenerator, seed_n: int) -> void:
+	var stone := Mk.mat(Color("#55524d"), 0.75)
+	var conc := Mk.mat(Color("#8d8880"), 0.85)
+	var h := 2.9 + nf * 2.7 + 0.6
+	var sc := Vector3(bw / 0.45, (h - 2.9) / 0.45, 1) if tex == "tile" else Vector3(bw, h - 2.9, 1)
+	Mk.box(n, Vector3(bw, h - 2.9, 0.2), Vector3(bx, 2.9 + (h - 2.9) / 2.0, -0.1), Mk.tex_mat(fl._wall_tex(tex), 0.8, sc))
+	Mk.box(n, Vector3(bw, 2.9, 0.2), Vector3(bx, 1.45, -0.1), stone)
+	Mk.box(n, Vector3(bw + 0.04, 0.3, 0.3), Vector3(bx, 2.9, 0.03), conc)
+	Mk.box(n, Vector3(bw + 0.04, 0.1, 0.34), Vector3(bx, h + 0.04, 0.0), conc)
+	Mk.cyl(n, 0.045, h - 0.2, Vector3(bx + bw / 2.0 - 0.16, (h - 0.2) / 2.0, 0.07), Mk.mat(Color("#9a958d"), 0.6), Vector3.ZERO, -1.0, 10)
+	for f in nf:
+		for c in 3:
+			var roll := rng.randf()
+			fl._win(n, Vector3(bx - bw / 2.0 + 0.4 + (c + 0.5) * (bw - 0.8) / 3.0, 4.25 + f * 2.7, 0.0), 1.15, 1.25, 1.0, {
+				"lit": 1 if roll < 0.4 else (2 if roll < 0.5 else 0), "curtain": rng.randf() < 0.6, "grille": f == 0 and c == 0,
+				"ac": f > 0 and c == 1, "ac_dx": 0.0, "trim": Mk.mat(Color("#cfc8b8"), 0.7), "seed": seed_n + f * 10 + c})
+	for c in 2:
+		fl._shutter(n, Vector3(bx - bw / 4.0 + c * bw / 2.0, 0.0, 0.0), 2.3, 2.0, 1.0)
 
 
 ## The road and the pavements of the two cross streets, and the houses across them.

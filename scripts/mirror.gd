@@ -39,9 +39,10 @@ func _ready() -> void:
 	mesh = q
 	layers = LAYER_MIRROR
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 1.22: 눈이 움직인 다음에 거울 카메라를 옮긴다 (먼저 옮기면 한 박자 늦어 가까이서 흔들려 보였다)
+	process_priority = 1000
 	vp = SubViewport.new()
-	var h := 256 if Save.mobile() else 448
-	vp.size = Vector2i(maxi(16, int(round(h * size.x / size.y))), h)
+	_size_for(false)
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp)
 	mcam = Camera3D.new()
@@ -57,6 +58,16 @@ func _ready() -> void:
 	_live = mat
 	_idle = Mk.mat(Color("#c3cacf"), 0.08, 1.0)
 	material_override = _idle
+
+
+## 가까이 다가가면 더 촘촘하게 그린다 (멀리서 쓰던 크기로는 가까이서 뭉개져 보였다).
+func _size_for(near: bool) -> void:
+	var h := 256 if Save.mobile() else 448
+	if near:
+		h = 448 if Save.mobile() else 900
+	var want := Vector2i(maxi(16, int(round(h * size.x / size.y))), h)
+	if vp.size != want:
+		vp.size = want
 
 
 func _process(_dt: float) -> void:
@@ -76,6 +87,7 @@ func _process(_dt: float) -> void:
 			mcam.global_transform = Transform3D(Basis(-r, u, -n), pp)
 			var rel := c - pp
 			mcam.set_frustum(size.y, Vector2(rel.dot(-r), rel.dot(u)), d + 0.004, 80.0)
+			_size_for(p.distance_to(c) < 1.4 + maxf(size.x, size.y) * 0.5)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	_warm = mini(_warm + 1, 3) if on else 0
 	var want := _live if _warm >= 3 else _idle

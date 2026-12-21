@@ -8,6 +8,12 @@ signal act(name: String)
 const AMBER := Color("#ffb54a")
 const AMBER_DIM := Color("#9a6a2e")
 const RED := Color("#ff6a4a")
+## 1.22: 메뉴는 종이 카드 (주황 점 글씨 화면을 그만 쓴다)
+const M_INK := Color("#2b2723")
+const M_SOFT := Color("#766c5e")
+const M_PAPER := Color("#f7f3ea")
+const M_EDGE := Color("#dcd3c2")
+const M_RED := Color("#c8323d")
 const SCREEN := Color("#0b0e0c")
 const BEZEL := Color("#1c1e22")
 const KEY_BG := Color("#ecebe6")
@@ -253,12 +259,25 @@ func _ready() -> void:
 	toast.anchor_right = 0.5
 	toast.offset_top = 28
 	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	toast.add_theme_stylebox_override("panel", _lcd_box(2, 22, 10))
+	# 1.22: 알림은 휴대폰 알림처럼 밝은 카드에 진한 글씨 (전에는 검은 화면에 주황 점 글씨라 읽기 힘들었다)
+	var tb := StyleBoxFlat.new()
+	tb.bg_color = Color("#fbfaf6")
+	tb.border_color = Color("#d6d0c3")
+	tb.set_border_width_all(1)
+	tb.set_corner_radius_all(12)
+	tb.shadow_color = Color(0, 0, 0, 0.28)
+	tb.shadow_size = 8
+	tb.shadow_offset = Vector2(0, 3)
+	tb.content_margin_left = 24
+	tb.content_margin_right = 24
+	tb.content_margin_top = 12
+	tb.content_margin_bottom = 13
+	toast.add_theme_stylebox_override("panel", tb)
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.visible = false
 	root.add_child(toast)
 	toast_l = Label.new()
-	_style(toast_l, Mk.ui, 22, AMBER)
+	_style(toast_l, Mk.font_b, 23, Color("#24272c"))
 	toast_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.add_child(toast_l)
@@ -479,7 +498,8 @@ func show_layer(mode: String) -> void:
 
 func toast_msg(text: String, dur := 3.0) -> void:
 	toast_l.text = _keep_words(text)
-	toast_l.custom_minimum_size = Vector2(minf(780.0, 22.0 * text.length() + 10.0), 0)
+	var tw := Mk.font_b.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x if Mk.font_b != null else 23.0 * text.length()
+	toast_l.custom_minimum_size = Vector2(minf(760.0, tw + 6.0), 0)
 	toast.visible = true
 	toast.reset_size()
 	toast.call_deferred("reset_size")
@@ -526,6 +546,9 @@ func _process(delta: float) -> void:
 
 # --- service-menu screen -------------------------------------------------------------
 
+var menu_foot: Label
+
+
 func _build_menu() -> void:
 	menu = Control.new()
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -556,44 +579,40 @@ func _build_menu() -> void:
 	sheet = MenuSheet.new()
 	sheet.hud = self
 	menu.add_child(sheet)
-	var frame := PanelContainer.new()
-	var fsb := StyleBoxFlat.new()
-	fsb.bg_color = BEZEL
-	fsb.border_color = Color("#3a3d44")
-	fsb.set_border_width_all(1)
-	fsb.set_corner_radius_all(4)
-	fsb.content_margin_left = 16
-	fsb.content_margin_right = 16
-	fsb.content_margin_top = 16
-	fsb.content_margin_bottom = 16
-	frame.add_theme_stylebox_override("panel", fsb)
-	center.add_child(frame)
+	# 1.22: 밝은 종이 카드 한 장 (전에는 검은 화면에 주황 점 글씨)
 	var screen := PanelContainer.new()
-	var ssb := _lcd_box(1, 36, 26)
-	ssb.border_color = Color("#27302a")
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = M_PAPER
+	ssb.border_color = M_EDGE
+	ssb.set_border_width_all(1)
+	ssb.set_corner_radius_all(16)
+	ssb.shadow_color = Color(0, 0, 0, 0.35)
+	ssb.shadow_size = 18
+	ssb.shadow_offset = Vector2(0, 6)
+	ssb.content_margin_left = 34
+	ssb.content_margin_right = 34
+	ssb.content_margin_top = 26
+	ssb.content_margin_bottom = 22
 	screen.add_theme_stylebox_override("panel", ssb)
-	screen.custom_minimum_size = Vector2(620, 0)
-	frame.add_child(screen)
+	screen.custom_minimum_size = Vector2(640, 0)
+	center.add_child(screen)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 12)
 	screen.add_child(vb)
-	var scan := Scan.new()
-	scan.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen.add_child(scan)
 	var head := HBoxContainer.new()
 	vb.add_child(head)
 	var h1 := Label.new()
 	title_l = h1
 	h1.text = "메뉴"
-	_style(h1, Mk.ui_b, 33, AMBER)
+	_style(h1, Mk.font_b, 32, M_INK)
 	head.add_child(h1)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
 	menu_sub = Label.new()
 	menu_sub.text = "골목 뽑기방"
-	menu_sub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_style(menu_sub, Mk.ui, 22, AMBER_DIM)
+	menu_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style(menu_sub, Mk.font_r, 19, M_SOFT)
 	head.add_child(menu_sub)
 	vb.add_child(_rule())
 	list = VBoxContainer.new()
@@ -601,15 +620,16 @@ func _build_menu() -> void:
 	vb.add_child(list)
 	vb.add_child(_rule())
 	var foot := Label.new()
+	menu_foot = foot
 	foot.text = "눌러서 고르기" if Save.mobile() else "↑↓ 고르기    ←→ 바꾸기    Enter 확인    Esc 닫기"
-	_style(foot, Mk.ui, 22, AMBER_DIM)
+	_style(foot, Mk.font_r, 18, M_SOFT)
 	vb.add_child(foot)
 
 
 func _rule() -> ColorRect:
 	var r := ColorRect.new()
-	r.color = Color(AMBER_DIM, 0.55)
-	r.custom_minimum_size = Vector2(0, 2)
+	r.color = M_EDGE
+	r.custom_minimum_size = Vector2(0, 1)
 	return r
 
 
@@ -723,33 +743,38 @@ func show_menu(p: String, context := "", keep := "") -> void:
 		p = "tg_mem"
 	if title_l != null:
 		title_l.text = str(TITLES.get(p, "메뉴"))
+	if menu_foot != null and not mob:
+		menu_foot.text = "↑↓←→ 고르기    Enter 확인    Esc 닫기" if p == "main" else "↑↓ 고르기    ←→ 바꾸기    Enter 확인    Esc 닫기"
 	match p:
 		"main":
-			first = _row("계속하기", "resume")
-			if ctx == "machine":
-				_row("기계에서 물러나기", "leave")
+			# 1.22: 긴 목록 대신 두 줄로 놓은 큰 버튼. 이름 밑에 지금 상태가 적혀 있어서 열지 않고도 보인다
 			var tg: Together = get_parent().together
-			_section("놀이")
-			_row(_pair("같이 놀기", ("방 %s · %d/%d명" % [tg.code, tg.head_count(), Together.MAX_PLAYERS]) if tg.in_room() else ("연결하는 중" if tg.state != "off" else "친구와 방 코드로")), "together")
-			_row(_pair("전체 도감", "%d종" % Save.kinds()), "dex")
-			_row(_pair("오늘의 할 일", "다 했어요" if Save.todo_left() == 0 else "%d개 남았어요" % Save.todo_left()), "todo")
-			_row(_pair("내 캐릭터", Together.look_name(tg.look()) if tg.look() != "" else "고르기"), "my_look")
+			var gr := GridContainer.new()
+			gr.columns = 2
+			gr.add_theme_constant_override("h_separation", 10)
+			gr.add_theme_constant_override("v_separation", 10)
+			list.add_child(gr)
+			first = _tile(gr, "계속하기", "기계에서 하던 것 이어서" if ctx == "machine" else "가게로 돌아가기", "resume", true)
+			if ctx == "machine":
+				_tile(gr, "기계에서 물러나기", "가게 안을 걸어요", "leave")
+			_tile(gr, "같이 놀기", ("방 %s · %d/%d명" % [tg.code, tg.head_count(), Together.MAX_PLAYERS]) if tg.in_room() else ("연결하는 중" if tg.state != "off" else "친구와 방 코드로"), "together")
+			_tile(gr, "전체 도감", "%d종 모았어요" % Save.kinds(), "dex")
+			_tile(gr, "오늘의 할 일", "다 했어요" if Save.todo_left() == 0 else "%d개 남았어요" % Save.todo_left(), "todo")
+			_tile(gr, "내 캐릭터", Together.look_name(tg.look()) if tg.look() != "" else "고르기", "my_look")
 			var cm: Comms = get_parent().comms
 			if cm != null and cm.has_radio:
-				_row(_pair("무전기", "들고 있어요" if mob else "B"), "radio")
+				_tile(gr, "무전기", "들고 있어요" if mob else "B 키로도 열어요", "radio")
 			if get_parent().may_tablet() and get_parent().mode == "walk":
-				_row(_pair("운영진 태블릿", "열기" if mob else "G"), "tablet")
-			_section("내 것")
-			_row(_pair("사진첩", "%d장" % album_count()), "album")
-			_row("선물", "gift")
-			_section("게임")
-			_row("설정", "settings")
+				_tile(gr, "운영진 태블릿", "열기" if mob else "G 키로도 열어요", "tablet")
+			_tile(gr, "사진첩", "%d장" % album_count(), "album")
+			_tile(gr, "선물", "코인 · 인형 코드 주고받기", "gift")
+			_tile(gr, "설정", "소리 · 화면 · 조작", "settings")
 			var acc := str(Save.data.account)
-			_row(_pair("계정 · 기록", "로그인 안 함" if acc == "" else acc.get_slice("@", 0)), "records")
+			_tile(gr, "계정 · 기록", "로그인 안 함" if acc == "" else acc.get_slice("@", 0), "records")
 			if update_ver != "":
-				_row(_pair("새 버전 받기", update_ver), "update_page")
+				_tile(gr, "새 버전 받기", update_ver, "update_page")
 			if not OS.has_feature("web") and not mob:
-				_row("게임 끝내기", "quit")
+				_tile(gr, "게임 끝내기", "기록은 저장돼 있어요", "quit")
 		"records":
 			var acc2 := str(Save.data.account)
 			first = _row(_pair("계정", ("로그인 안 함" if acc2 == "" else (acc2.get_slice("@", 0) + (" · 운영진" if Save.is_admin() else "")))), "account")
@@ -832,11 +857,11 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			for pair in rows:
 				var a := Label.new()
 				a.text = pair[0]
-				_style(a, Mk.ui, 22, AMBER)
+				_style(a, Mk.font_r, 22, M_INK)
 				g.add_child(a)
 				var b := Label.new()
 				b.text = pair[1]
-				_style(b, Mk.ui, 22, AMBER_DIM)
+				_style(b, Mk.font_r, 22, M_SOFT)
 				g.add_child(b)
 			list.add_child(g)
 			_note("코인은 20초마다 1개씩 생기고 15개까지 모여요. 동전 교환기에서 한 시간마다 코인 5개를 받을 수 있고, 가게 바닥에 떨어진 코인을 주울 수도 있어요. 기계마다 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요. 한 기계의 인형을 다 모으면 코인 10개를 선물로 받아요. 날마다 처음 오면 코인 5개를 드려요. 도감을 모을수록 STAFF 문 너머로 갈 수 있어요.")
@@ -857,7 +882,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					im.resize(maxi(1, int(im.get_width() * k2)), maxi(1, int(im.get_height() * k2)), Image.INTERPOLATE_BILINEAR)
 					var fr := PanelContainer.new()
 					var fsb2 := StyleBoxFlat.new()
-					fsb2.bg_color = Color(AMBER_DIM, 0.25)
+					fsb2.bg_color = Color(M_SOFT, 0.25)
 					fsb2.set_content_margin_all(2)
 					fr.add_theme_stylebox_override("panel", fsb2)
 					fr.z_index = 1
@@ -912,7 +937,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if tg2.in_room():
 				var cl := Label.new()
 				cl.text = "방 코드  " + tg2.code
-				_style(cl, Mk.ui_b, 46, AMBER)
+				_style(cl, Mk.font_b, 46, M_INK)
 				list.add_child(cl)
 				_note("%d/%d명%s%s · %s" % [tg2.head_count(), Together.MAX_PLAYERS, " · 잠김" if tg2.closed else "", " · 내가 반장" if tg2.is_leader() else (" · 출입 권한 받음" if tg2.has_pass() else ""),
 					"채팅 · 인사 · 마이크는 오른쪽 [말] 버튼" if mob else "채팅 Enter · 인사 T · 마이크 M"])
@@ -978,7 +1003,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			mic_meter = null
 			if tgv.mic_test:
 				mic_meter = Label.new()
-				_style(mic_meter, Mk.ui, 28, AMBER)
+				_style(mic_meter, Mk.font_r, 28, M_INK)
 				mic_meter.text = "들어오는 소리  " + _bar(0)
 				list.add_child(mic_meter)
 			_section("스피커")
@@ -1096,8 +1121,9 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			gift_edit = LineEdit.new()
 			gift_edit.placeholder_text = "예: CN-10-ABCDEF-1A2B3C"
 			gift_edit.custom_minimum_size = Vector2(0, 56)
-			gift_edit.add_theme_font_override("font", Mk.ui)
+			gift_edit.add_theme_font_override("font", Mk.font_r)
 			gift_edit.add_theme_font_size_override("font_size", 26)
+			_paper_edit(gift_edit)
 			gift_edit.text_submitted.connect(func(_t: String) -> void: act.emit("gift_redeem"))
 			list.add_child(gift_edit)
 			first = _row("넣은 코드로 받기", "gift_redeem")
@@ -1116,7 +1142,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				"downloading":
 					_note("새 버전 %s 받는 중이에요. 메뉴를 닫아도 계속 받아요." % up.ver)
 					update_bar = Label.new()
-					_style(update_bar, Mk.ui, 33, AMBER)
+					_style(update_bar, Mk.font_r, 33, M_INK)
 					list.add_child(update_bar)
 					_update_bar()
 					first = _row("그만두기", "update_cancel")
@@ -1155,13 +1181,13 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			for pair in DEVNOTE:
 				var a3 := Label.new()
 				a3.text = pair[0]
-				_style(a3, Mk.ui, 22, AMBER)
+				_style(a3, Mk.font_r, 22, M_INK)
 				g3.add_child(a3)
 				var b3 := Label.new()
 				b3.text = _keep_words(pair[1])
 				b3.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				b3.custom_minimum_size = Vector2(440, 0)
-				_style(b3, Mk.ui, 22, AMBER_DIM)
+				_style(b3, Mk.font_r, 22, M_SOFT)
 				g3.add_child(b3)
 			list.add_child(g3)
 			first = _row("닫기", "resume")
@@ -1481,7 +1507,7 @@ func _note(t: String) -> void:
 	l.text = _keep_words(t)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(548, 0)
-	_style(l, Mk.ui, 22, AMBER_DIM)
+	_style(l, Mk.font_r, 22, M_SOFT)
 	list.add_child(l)
 	_gap(6)
 
@@ -1529,15 +1555,15 @@ func _start_card(title: String, tag: String, desc: String, ids: Array, action: S
 	b.set_meta("action", action)
 	b.custom_minimum_size = Vector2(288, 330)
 	var base := StyleBoxFlat.new()
-	base.bg_color = Color(AMBER, 0.04)
-	base.border_color = Color(AMBER_DIM, 0.45)
+	base.bg_color = Color(M_INK, 0.04)
+	base.border_color = Color(M_SOFT, 0.45)
 	base.set_border_width_all(2)
 	base.set_corner_radius_all(4)
 	var lit := base.duplicate() as StyleBoxFlat
-	lit.bg_color = Color(AMBER, 0.1)
+	lit.bg_color = Color(M_INK, 0.1)
 	var ring := StyleBoxFlat.new()
-	ring.bg_color = Color(AMBER, 0.13)
-	ring.border_color = AMBER
+	ring.bg_color = Color(M_INK, 0.13)
+	ring.border_color = M_INK
 	ring.set_border_width_all(4)
 	ring.set_corner_radius_all(4)
 	b.add_theme_stylebox_override("normal", base)
@@ -1574,13 +1600,13 @@ func _start_card(title: String, tag: String, desc: String, ids: Array, action: S
 	tl.text = title
 	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_style(tl, Mk.ui_b, 42, AMBER)
+	_style(tl, Mk.font_b, 42, M_INK)
 	vb.add_child(tl)
 	var gl := Label.new()
 	gl.text = tag
 	gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_style(gl, Mk.ui, 24, AMBER_DIM)
+	_style(gl, Mk.font_r, 24, M_SOFT)
 	vb.add_child(gl)
 	var dl := Label.new()
 	dl.text = _keep_words(desc)
@@ -1588,7 +1614,7 @@ func _start_card(title: String, tag: String, desc: String, ids: Array, action: S
 	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dl.custom_minimum_size = Vector2(250, 0)
 	dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_style(dl, Mk.ui, 20, AMBER)
+	_style(dl, Mk.font_r, 20, M_INK)
 	vb.add_child(dl)
 	b.focus_entered.connect(func() -> void: vb.modulate = Color.WHITE)
 	b.focus_exited.connect(func() -> void: vb.modulate = Color(1, 1, 1, 0.6))
@@ -1605,15 +1631,15 @@ func _look_card(id: String, now: bool, px: int) -> Button:
 	b.set_meta("action", "tg_look:" + id)
 	b.custom_minimum_size = Vector2(px + 64, px + 74)
 	var base := StyleBoxFlat.new()
-	base.bg_color = Color(AMBER, 0.1 if now else 0.03)
-	base.border_color = Color(AMBER, 0.75) if now else Color(AMBER_DIM, 0.35)
+	base.bg_color = Color(M_INK, 0.1 if now else 0.03)
+	base.border_color = Color(M_INK, 0.75) if now else Color(M_SOFT, 0.35)
 	base.set_border_width_all(1)
 	base.set_corner_radius_all(3)
 	var lit := base.duplicate() as StyleBoxFlat
-	lit.bg_color = Color(AMBER, 0.14)
+	lit.bg_color = Color(M_INK, 0.14)
 	var ring := StyleBoxFlat.new()
 	ring.draw_center = false
-	ring.border_color = AMBER
+	ring.border_color = M_INK
 	ring.set_border_width_all(3)
 	ring.set_corner_radius_all(3)
 	b.add_theme_stylebox_override("normal", base)
@@ -1644,18 +1670,64 @@ func _look_card(id: String, now: bool, px: int) -> Button:
 	nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nl.clip_text = true
 	nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_style(nl, Mk.ui_b if px > 120 else Mk.ui, 26 if px > 120 else 21, AMBER)
+	_style(nl, Mk.font_b if px > 120 else Mk.font_r, 26 if px > 120 else 21, M_INK)
 	vb.add_child(nl)
 	var ml := Label.new()
 	ml.text = "지금 모습" if now else ("운영진" if Plush.is_staff(id) else " ")
 	ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ml.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_style(ml, Mk.ui, 17, AMBER_DIM)
+	_style(ml, Mk.font_r, 17, M_SOFT)
 	vb.add_child(ml)
 	b.mouse_entered.connect(b.grab_focus)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
 		act.emit("tg_look:" + id))
+	return b
+
+
+## 1.22: 메뉴 첫 쪽의 큰 버튼: 이름과 그 밑의 지금 상태. main: 진하게 칠한 첫 버튼.
+func _tile(par: Control, title: String, sub: String, action: String, main := false) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(282, 66 if not Save.mobile() else 80)
+	b.set_meta("action", action)
+	var base := StyleBoxFlat.new()
+	base.bg_color = M_INK if main else Color("#fffdf8")
+	base.border_color = M_INK if main else M_EDGE
+	base.set_border_width_all(1)
+	base.set_corner_radius_all(10)
+	var lit := base.duplicate() as StyleBoxFlat
+	lit.bg_color = Color("#3a3530") if main else Color("#fbf3e3")
+	lit.border_color = M_RED
+	lit.set_border_width_all(2)
+	for sbn in ["normal", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(sbn, base)
+	for sbn in ["hover", "hover_pressed", "focus"]:
+		b.add_theme_stylebox_override(sbn, lit)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 16
+	vb.offset_right = -12
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 0)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(vb)
+	var tl := Label.new()
+	tl.text = title
+	_style(tl, Mk.font_b, 22, M_PAPER if main else M_INK)
+	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(tl)
+	var sl := Label.new()
+	sl.text = sub
+	sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sl.clip_text = true
+	_style(sl, Mk.font_r, 17, Color("#d9d1c2") if main else M_SOFT)
+	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(sl)
+	b.mouse_entered.connect(b.grab_focus)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		act.emit(action))
+	par.add_child(b)
 	return b
 
 
@@ -1671,18 +1743,20 @@ func _row(text: String, action: String, danger := false, adjust := false) -> But
 	if text.contains("\t"):
 		value = text.get_slice("\t", 1)
 		text = text.get_slice("\t", 0)
-	var col := RED if danger else AMBER
+	var col := M_RED if danger else M_INK
 	var row := PanelContainer.new()
 	var off := StyleBoxEmpty.new()
-	off.content_margin_left = 10
-	off.content_margin_right = 8
+	off.content_margin_left = 12
+	off.content_margin_right = 10
+	off.content_margin_top = 3
+	off.content_margin_bottom = 3
 	var on := StyleBoxFlat.new()
-	on.bg_color = Color(col, 0.12)
-	on.border_color = col
-	on.border_width_left = 4
-	on.set_corner_radius_all(2)
-	on.content_margin_left = 10
-	on.content_margin_right = 8
+	on.bg_color = Color("#ebe3d2")
+	on.set_corner_radius_all(8)
+	on.content_margin_left = 12
+	on.content_margin_right = 10
+	on.content_margin_top = 3
+	on.content_margin_bottom = 3
 	row.add_theme_stylebox_override("panel", off)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
@@ -1694,7 +1768,7 @@ func _row(text: String, action: String, danger := false, adjust := false) -> But
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.set_meta("action", action)
-	_style(b, Mk.ui, 29, Color(col, 0.66))
+	_style(b, Mk.font_b, 24, Color(col, 0.86))
 	for st in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(st, col)
 	for sbn in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
@@ -1706,12 +1780,12 @@ func _row(text: String, action: String, danger := false, adjust := false) -> But
 		ab.text = sym
 		ab.focus_mode = Control.FOCUS_NONE
 		ab.custom_minimum_size = Vector2(40, 0)
-		_style(ab, Mk.ui_b, 24, AMBER_DIM)
-		ab.add_theme_color_override("font_hover_color", AMBER)
-		ab.add_theme_color_override("font_pressed_color", AMBER)
+		_style(ab, Mk.font_b, 20, M_SOFT)
+		ab.add_theme_color_override("font_hover_color", M_INK)
+		ab.add_theme_color_override("font_pressed_color", M_INK)
 		var abox := StyleBoxFlat.new()
-		abox.bg_color = Color(AMBER_DIM, 0.12)
-		abox.border_color = Color(AMBER_DIM, 0.6)
+		abox.bg_color = Color(M_SOFT, 0.12)
+		abox.border_color = Color(M_SOFT, 0.6)
 		abox.set_border_width_all(1)
 		abox.set_corner_radius_all(3)
 		for sbn in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
@@ -1731,7 +1805,7 @@ func _row(text: String, action: String, danger := false, adjust := false) -> But
 		vl.text = value
 		vl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_style(vl, Mk.ui, 25, Color(AMBER, 0.9) if not danger else RED)
+		_style(vl, Mk.font_r, 21, M_SOFT if not danger else M_RED)
 		vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_child(vl)
 	if adjust:
@@ -1819,19 +1893,40 @@ func _edit(hint: String, n: int) -> LineEdit:
 	le.placeholder_text = hint
 	le.max_length = n
 	le.custom_minimum_size = Vector2(0, 56)
-	le.add_theme_font_override("font", Mk.ui)
+	le.add_theme_font_override("font", Mk.font_r)
 	le.add_theme_font_size_override("font_size", 26)
+	_paper_edit(le)
 	list.add_child(le)
 	return le
+
+
+## 1.22: 종이 카드 위의 글 쓰는 칸: 흰 칸, 옅은 테두리, 진한 글씨.
+func _paper_edit(le: LineEdit) -> void:
+	var a := StyleBoxFlat.new()
+	a.bg_color = Color.WHITE
+	a.border_color = M_EDGE
+	a.set_border_width_all(1)
+	a.set_corner_radius_all(8)
+	a.content_margin_left = 14
+	a.content_margin_right = 14
+	var f := a.duplicate() as StyleBoxFlat
+	f.border_color = M_RED
+	f.set_border_width_all(2)
+	le.add_theme_stylebox_override("normal", a)
+	le.add_theme_stylebox_override("focus", f)
+	le.add_theme_color_override("font_color", M_INK)
+	le.add_theme_color_override("font_placeholder_color", Color("#a99e8c"))
+	le.add_theme_color_override("caret_color", M_RED)
+	le.add_theme_color_override("selection_color", Color("#e9d7b8"))
 
 
 ## A small heading between groups of rows.
 func _section(t: String) -> void:
 	var l := Label.new()
 	l.text = t
-	_style(l, Mk.ui_b, 22, Color(AMBER_DIM, 0.9))
+	_style(l, Mk.font_b, 18, Color("#a0937f"))
 	if list.get_child_count() > 0:
-		_gap(4)
+		_gap(6)
 	list.add_child(l)
 
 

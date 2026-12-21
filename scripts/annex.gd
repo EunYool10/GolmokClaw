@@ -93,12 +93,12 @@ func _shell() -> void:
 	var trim := Mk.mat(Color("#2b2e33"), 0.55, 0.3)
 	var white := Mk.mat(Color("#f0efea"), 0.7)
 	Mk.box(s, Vector3(9.1, 0.02, 7.0), Vector3(8.55, -0.01, 0), Mk.tex_mat(Mk.tiles(Color("#3d434b"), Color("#383d45"), Color("#2c3036")), 0.95, Vector3(9.1, 7, 1)))
-	# the wall that stays behind the right monitor wing, its end, and the beam where the rest of it was
-	Mk.box(s, Vector3(0.1, 3.0, 2.6), Vector3(4.05, 1.5, -2.25), wall)
-	Mk.box(s, Vector3(0.14, 3.0, 0.05), Vector3(4.05, 1.5, -0.925), trim)
+	# 1.22.0: the old room is open to the hall all the way to the video wall now: only the beam where its wall was,
+	# the end post by the front wall, and the dark wall behind the screens running on from one room into the other
 	Mk.box(s, Vector3(0.14, 3.0, 0.05), Vector3(4.05, 1.5, 3.475), trim)
 	Mk.box(s, Vector3(0.1, 1.72, 7.1), Vector3(4.05, 3.86, 0), dark)
-	Mk.box(s, Vector3(0.14, 0.06, 4.4), Vector3(4.05, 3.0, 1.275), trim)
+	Mk.box(s, Vector3(0.14, 0.06, 7.1), Vector3(4.05, 3.0, 0), trim)
+	Mk.box(s, Vector3(1.17, 2.3, 0.02), Vector3(3.585, 1.55, -3.49), dark)
 	# 1.21.0: the front wall has the elevator's two doorways in it (x 9.52..10.38), one above the other
 	Mk.box(s, Vector3(5.42, 4.72, 0.1), Vector3(6.81, 2.36, 3.55), wall)
 	Mk.box(s, Vector3(2.72, 4.72, 0.1), Vector3(11.74, 2.36, 3.55), wall)
@@ -107,7 +107,7 @@ func _shell() -> void:
 	Mk.box(s, Vector3(9.0, 4.72, 0.1), Vector3(8.6, 2.36, -3.55), back)
 	Mk.box(s, Vector3(0.1, 4.72, 7.0), Vector3(13.05, 2.36, 0), wall)
 	Mk.box(s, Vector3(4.5, 3.9, 0.02), Vector3(6.42, 2.35, -3.49), dark)
-	for b in [[Vector3(0.02, 0.1, 2.55), Vector3(4.11, 0.05, -2.2)], [Vector3(1.4, 0.1, 0.02), Vector3(4.8, 0.05, 3.49)], [Vector3(4.6, 0.1, 0.02), Vector3(6.4, 0.05, -3.478)]]:
+	for b in [[Vector3(1.4, 0.1, 0.02), Vector3(4.8, 0.05, 3.49)], [Vector3(4.6, 0.1, 0.02), Vector3(6.4, 0.05, -3.478)]]:
 		Mk.box(s, b[0], b[1], base)
 	# the high ceiling: tiles, three long lamps on wires, a slot of light along the display wall
 	Mk.box(s, Vector3(9.0, 0.06, 7.2), Vector3(8.6, 4.76, 0), Mk.mat(Color("#1b1e24"), 0.9))
@@ -129,7 +129,7 @@ func _shell() -> void:
 		fl._sprinkler(P(p), brass)
 	Mk.probe(self, P(Vector3(6.4, 2.3, 0)), Vector3(4.7, 4.6, 7.0))
 	Mk.probe(self, P(Vector3(10.9, 3.4, 0)), Vector3(4.3, 2.3, 7.0))
-	for b in [[Vector3(0.2, 3.2, 2.65), Vector3(4.05, 1.6, -2.27)], [Vector3(0.12, 1.7, 7.0), Vector3(4.05, 3.87, 0)], [Vector3(5.54, 4.8, 0.2), Vector3(6.76, 2.4, 3.55)], [Vector3(2.84, 4.8, 0.2), Vector3(11.79, 2.4, 3.55)],
+	for b in [[Vector3(0.12, 1.7, 7.0), Vector3(4.05, 3.87, 0)], [Vector3(5.54, 4.8, 0.2), Vector3(6.76, 2.4, 3.55)], [Vector3(2.84, 4.8, 0.2), Vector3(11.79, 2.4, 3.55)],
 			[Vector3(0.84, 0.16, 0.2), Vector3(9.95, 2.2, 3.55)], [Vector3(0.84, 0.4, 0.2), Vector3(9.95, 4.6, 3.55)],
 			[Vector3(9.2, 4.8, 0.2), Vector3(8.6, 2.4, -3.55)], [Vector3(0.2, 4.8, 7.2), Vector3(13.05, 2.4, 0)]]:
 		fl._block(b[0], P(b[1]))
@@ -430,10 +430,12 @@ func _screens() -> void:
 		Mk.sph(self, 0.004, P(at + Vector3(0.36, -0.67, 0.031)), lamp, Vector3.ONE, 6)
 		Mk.box(self, Vector3(0.4, 0.07, 0.004), P(at + Vector3(0, -0.76, 0.0)), Mk.mat(Color("#2a2d33"), 0.5))
 		Mk.label(self, names[k], P(at + Vector3(0, -0.76, 0.0035)), 44, Color("#eef2f6"), Mk.font_b, 0.0007)
+		fl._usable("hall_s%d" % k, Vector3(0.79, 1.36, 0.06), P(at + Vector3(0, 0, 0.03)))
 	# 3.5층: the building in section, on the right wall
 	var d := Vector3(12.99, LOFT + 1.4, -1.0)
 	Mk.box(self, Vector3(0.05, 1.5, 2.62), P(d + Vector3(-0.02, 0, 0)), bez)
 	cr._screen(self, Vector2(2.56, 1.44), P(d + Vector3(-0.0465, 0, 0)), _tile(Vector2i(1280, 720), _draw_section), Vector3(0, -90, 0))
+	fl._usable("section", Vector3(0.06, 1.5, 2.62), P(d + Vector3(-0.04, 0, 0)))
 
 
 func _crew() -> Crew:
@@ -457,34 +459,42 @@ const RED := Color("#c8323d")
 
 func _sheet(cv: Control, title: String) -> void:
 	cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color("#fbfbf9"))
-	_t(cv, Vector2(26, 54), title, 32, INK)
-	_t(cv, Vector2(474, 53), ControlRoom._now().substr(11, 5), 24, MUTED, 2)
-	cv.draw_line(Vector2(26, 76), Vector2(474, 76), INK, 3.0)
+	_t(cv, Vector2(24, 58), title, 38, INK)
+	_t(cv, Vector2(476, 56), ControlRoom._now().substr(11, 5), 28, MUTED, 2)
+	cv.draw_line(Vector2(24, 80), Vector2(476, 80), INK, 3.0)
 
 
+## 1.22: 글이 너비를 넘으면 뒤를 줄인다.
+func _fit(s: String, px: int, w: float) -> String:
+	while s.length() > 2 and Mk.font_r != null and Mk.font_r.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > w:
+		s = s.left(-2) + "…"
+	return s
+
+
+# (1.22: 글씨를 키웠다. 멀리서는 제목과 색만, 가까이 와서 E를 누르면 화면 하나를 크게 본다)
 func _draw_wc(cv: Control) -> void:
 	_sheet(cv, "화장실 현황")
 	if fl.wc == null or fl.wc.rooms.is_empty():
 		return
 	for i in 8:
-		var y := 80.0 + i * 99.0
+		var y := 84.0 + i * 99.0
 		var R: Dictionary = fl.wc.rooms[i]
 		var ring: bool = (R.bells as Array).has(true)
 		if ring:
-			cv.draw_rect(Rect2(14, y + 4, 472, 92), Color("#f6d3d3") if fl.wc.bell_on() else Color("#fbeaea"))
-		_t(cv, Vector2(26, y + 40), "%s %s" % [Restroom.FLOORS[i / 2], Restroom.KIND[i % 2]], 26, INK)
+			cv.draw_rect(Rect2(12, y + 3, 476, 93), Color("#f6d3d3") if fl.wc.bell_on() else Color("#fbeaea"))
+		_t(cv, Vector2(24, y + 40), "%s %s" % [Restroom.FLOORS[i / 2], Restroom.KIND[i % 2]], 30, INK)
 		if ring:
-			_t(cv, Vector2(474, y + 40), "비상벨", 26, RED, 2)
+			_t(cv, Vector2(476, y + 40), "비상벨", 30, RED, 2)
 		else:
 			var v := int(fl.wc.vacant(i))
-			_t(cv, Vector2(474, y + 40), ("빈칸 %d" % v) if v > 0 else "모두 사용 중", 24, GREEN if v > 0 else AMBER, 2)
+			_t(cv, Vector2(476, y + 40), ("빈칸 %d" % v) if v > 0 else "모두 사용 중", 27, GREEN if v > 0 else AMBER, 2)
 		for q in 3:
 			var val := int(R[["paper", "soap", "towel"][q]])
-			var x := 26.0 + q * 152.0
+			var x := 24.0 + q * 154.0
 			var c := GREEN if val >= 50 else (AMBER if val >= 20 else RED)
-			_t(cv, Vector2(x, y + 78), ["휴지", "비누", "타월"][q], 19, MUTED, 0, false)
-			_t(cv, Vector2(x + 46, y + 78), "%d%%" % val, 21, c)
-		cv.draw_line(Vector2(26, y + 98), Vector2(474, y + 98), LINE, 2.0)
+			_t(cv, Vector2(x, y + 80), ["휴지", "비누", "타월"][q], 22, MUTED, 0, false)
+			_t(cv, Vector2(x + 52, y + 80), "%d%%" % val, 25, c)
+		cv.draw_line(Vector2(24, y + 98), Vector2(476, y + 98), LINE, 2.0)
 
 
 func _draw_crew(cv: Control) -> void:
@@ -493,17 +503,17 @@ func _draw_crew(cv: Control) -> void:
 	if w == null or w.c.is_empty():
 		return
 	for k in Crew.G0:
-		var y := 80.0 + k * 78.0
-		_t(cv, Vector2(26, y + 34), str(Crew.NAMES[k]).get_slice(" ", 1), 26, INK)
-		_t(cv, Vector2(474, y + 34), w.place_of(k), 22, BLUE, 2)
-		_t(cv, Vector2(26, y + 64), w.doing_of(k), 18, MUTED, 0, false)
-		cv.draw_line(Vector2(26, y + 77), Vector2(474, y + 77), LINE, 2.0)
+		var y := 84.0 + k * 80.0
+		_t(cv, Vector2(24, y + 34), str(Crew.NAMES[k]).get_slice(" ", 1), 30, INK)
+		_t(cv, Vector2(476, y + 34), w.place_of(k), 25, BLUE, 2)
+		_t(cv, Vector2(24, y + 67), _fit(w.doing_of(k), 21, 452.0), 21, MUTED, 0, false)
+		cv.draw_line(Vector2(24, y + 79), Vector2(476, y + 79), LINE, 2.0)
 	var n := 0
 	for k in range(Crew.G0, w.c.size()):
 		if (w.c[k].n as Node3D).visible:
 			n += 1
-	_t(cv, Vector2(26, 840), "지금 건물 안 손님", 24, INK)
-	_t(cv, Vector2(474, 840), "%d명" % n, 28, BLUE, 2)
+	_t(cv, Vector2(24, 850), "지금 건물 안 손님", 26, INK)
+	_t(cv, Vector2(476, 850), "%d명" % n, 30, BLUE, 2)
 
 
 func _draw_air(cv: Control) -> void:
@@ -511,25 +521,25 @@ func _draw_air(cv: Control) -> void:
 	if fl.hvac == null:
 		return
 	for z in Hvac.ZN.size():
-		var y := 80.0 + z * 82.0
+		var y := 84.0 + z * 84.0
 		var d: Dictionary = fl.hvac.info(z)
-		_t(cv, Vector2(26, y + 36), Hvac.ZN[z], 24, INK)
-		_t(cv, Vector2(474, y + 38), "%.1f°" % snappedf(float(d.room), 0.5), 30, INK, 2)
+		_t(cv, Vector2(24, y + 36), Hvac.ZN[z], 27, INK)
+		_t(cv, Vector2(476, y + 40), "%.1f°" % snappedf(float(d.room), 0.5), 34, INK, 2)
 		var on := bool(d.on)
-		_t(cv, Vector2(26, y + 66), ("%s %d°  ·  바람 %s" % [Floors.AC_MODES[int(d.mode)], int(d.set), Hvac.BLOW[int(d.fan)]]) if on else ("꺼짐" if bool(d.pw) else "차단기 내려감"), 19, BLUE if on else (MUTED if bool(d.pw) else RED), 0, false)
-		_t(cv, Vector2(474, y + 66), "습도 %d%%" % roundi(float(d.hum)), 18, MUTED, 2, false)
-		cv.draw_line(Vector2(26, y + 81), Vector2(474, y + 81), LINE, 2.0)
-	_t(cv, Vector2(26, 612), "공기", 24, INK)
-	_t(cv, Vector2(474, 612), "이산화탄소 ppm", 18, MUTED, 2, false)
+		_t(cv, Vector2(24, y + 70), ("%s %d°  ·  바람 %s" % [Floors.AC_MODES[int(d.mode)], int(d.set), Hvac.BLOW[int(d.fan)]]) if on else ("꺼짐" if bool(d.pw) else "차단기 내려감"), 22, BLUE if on else (MUTED if bool(d.pw) else RED), 0, false)
+		_t(cv, Vector2(476, y + 70), "습도 %d%%" % roundi(float(d.hum)), 21, MUTED, 2, false)
+		cv.draw_line(Vector2(24, y + 83), Vector2(476, y + 83), LINE, 2.0)
+	_t(cv, Vector2(24, 628), "공기", 27, INK)
+	_t(cv, Vector2(476, 628), "이산화탄소 ppm", 21, MUTED, 2, false)
 	for k in 4:
-		var y := 628.0 + k * 58.0
+		var y := 640.0 + k * 58.0
 		var ppm := float(fl.hvac.co2[k])
 		var wd := Hvac.air_word(ppm)
 		var c: Color = {"좋음": GREEN, "보통": AMBER, "나쁨": RED}[wd]
-		_t(cv, Vector2(26, y + 30), Hvac.VN[k], 20, INK, 0, false)
-		cv.draw_rect(Rect2(190, y + 16, 150, 14), LINE)
-		cv.draw_rect(Rect2(190, y + 16, 150.0 * clampf((ppm - 400.0) / 1000.0, 0.02, 1.0), 14), c)
-		_t(cv, Vector2(474, y + 31), "%s %d" % [wd, roundi(ppm)], 20, c, 2)
+		_t(cv, Vector2(24, y + 32), Hvac.VN[k], 22, INK, 0, false)
+		cv.draw_rect(Rect2(196, y + 17, 130, 16), LINE)
+		cv.draw_rect(Rect2(196, y + 17, 130.0 * clampf((ppm - 400.0) / 1000.0, 0.02, 1.0), 16), c)
+		_t(cv, Vector2(476, y + 33), "%s %d" % [wd, roundi(ppm)], 22, c, 2)
 
 
 func _draw_power(cv: Control) -> void:
@@ -537,32 +547,35 @@ func _draw_power(cv: Control) -> void:
 	if fl.eps == null or fl.eps.on.is_empty():
 		return
 	for k in EpsRoom.CIRCUITS.size():
-		var y := 82.0 + k * 42.0
+		var y := 84.0 + k * 42.0
 		var up := bool(fl.eps.on[k])
-		cv.draw_rect(Rect2(28, y + 12, 16, 22), LINE)
-		cv.draw_rect(Rect2(28, y + (12 if up else 23), 16, 11), GREEN if up else RED)
-		_t(cv, Vector2(58, y + 31), EpsRoom.CIRCUITS[k], 20, INK, 0, false)
-		_t(cv, Vector2(474, y + 31), "올라감" if up else "내려감", 19, GREEN if up else RED, 2)
-	var y1 := 92.0 + EpsRoom.CIRCUITS.size() * 42.0
-	cv.draw_line(Vector2(26, y1), Vector2(474, y1), INK, 2.0)
+		cv.draw_rect(Rect2(26, y + 10, 18, 26), LINE)
+		cv.draw_rect(Rect2(26, y + (10 if up else 23), 18, 13), GREEN if up else RED)
+		_t(cv, Vector2(56, y + 32), EpsRoom.CIRCUITS[k], 23, INK, 0, false)
+		_t(cv, Vector2(476, y + 32), "올라감" if up else "내려감", 22, GREEN if up else RED, 2)
+	var y1 := 94.0 + EpsRoom.CIRCUITS.size() * 42.0
+	cv.draw_line(Vector2(24, y1), Vector2(476, y1), INK, 2.0)
 	var i := 0
 	for id in ControlRoom.DOOR_NAMES:
 		var y := y1 + 4.0 + i * 42.0
 		var open := fl.is_open(id)
-		_t(cv, Vector2(26, y + 30), str(ControlRoom.DOOR_NAMES[id]), 20, INK, 0, false)
-		_t(cv, Vector2(474, y + 30), "열림" if open else "닫힘", 19, AMBER if open else GREEN, 2)
+		_t(cv, Vector2(24, y + 31), str(ControlRoom.DOOR_NAMES[id]), 23, INK, 0, false)
+		_t(cv, Vector2(476, y + 31), "열림" if open else "닫힘", 22, AMBER if open else GREEN, 2)
 		i += 1
 	var ring := bool(fl.eps.alarm_btn)
-	cv.draw_rect(Rect2(26, 812, 448, 48), RED if ring else Color("#e6f1ea"))
-	_t(cv, Vector2(250, 845), "화재 경보 울림" if ring else "화재 경보 없음", 24, Color.WHITE if ring else GREEN, 1)
+	cv.draw_rect(Rect2(24, 810, 452, 54), RED if ring else Color("#e6f1ea"))
+	_t(cv, Vector2(250, 847), "화재 경보 울림" if ring else "화재 경보 없음", 27, Color.WHITE if ring else GREEN, 1)
 
 
 ## 건물을 옆에서 자른 그림: 층마다 불이 켜졌는지, 누가 있는지, 몇 도인지.
+## 1.22: 층 상자를 같은 간격 · 같은 왼쪽 끝으로 맞추고 (3.5층만 상황실 위 오른쪽 반), 1층 옆에 골목,
+## 땅 밑에 지하. 글씨를 키웠다.
 func _draw_section(cv: Control) -> void:
 	cv.draw_rect(Rect2(0, 0, 1280, 720), Color("#101a24"))
-	var pale := Color("#dfe8f0")
-	var dim := Color("#7f93a6")
-	_t(cv, Vector2(40, 58), "건물 한눈에 보기", 34, pale)
+	var pale := Color("#e6eef5")
+	var dim := Color("#8ea2b4")
+	var edge := Color("#5a7187")
+	_t(cv, Vector2(40, 60), "건물 한눈에 보기", 38, pale)
 	var w := _crew()
 	var main := fl.get_parent()
 	var by := {"f1": [], "f2": [], "f3": [], "f35": [], "b1": [], "st": []}
@@ -573,50 +586,60 @@ func _draw_section(cv: Control) -> void:
 				by[w.region_of(n.position)].append([str(Crew.NAMES[k]).get_slice(" ", 1) if k < Crew.G0 else "손님", Color("#5ec98a") if k < Crew.G0 else Color("#e0b84a")])
 		if main.get("player") != null:
 			by[w.region_of((main.player as Node3D).global_position)].append(["나", Color("#ff8a5c")])
-	var rows := [["f35", "3.5층", "f3", 470.0, 2], ["f3", "3층", "f3", 250.0, 2], ["f2", "2층", "f2", 250.0, 1], ["f1", "1층", "ceil", 250.0, 0], ["b1", "지하", "b1", 250.0, -1]]
-	for i in rows.size():
-		var r: Array = rows[i]
-		var y := 92.0 + i * 118.0
-		var x: float = r[3]
+	# [곳, 이름, 불, 위쪽 y, 왼쪽 x, 냉난방 구역]
+	const X0 := 200.0
+	const X1 := 820.0
+	const H := 112.0
+	var rows := [["f35", "3.5층", "f3", 86.0, 520.0, 2], ["f3", "3층 상황실", "f3", 204.0, X0, 2], ["f2", "2층 놀이방", "f2", 322.0, X0, 1],
+		["f1", "1층 매장", "ceil", 440.0, X0, 0], ["b1", "지하 창고", "b1", 572.0, X0, -1]]
+	for r: Array in rows:
+		var y: float = r[3]
+		var x: float = r[4]
 		var lit: bool = main.has_method("lamp_on") and bool(main.call("lamp_on", r[2]))
-		cv.draw_rect(Rect2(x, y, 800.0 - x, 112), Color("#2b3844") if lit else Color("#18222c"))
-		cv.draw_rect(Rect2(x, y, 800.0 - x, 112), Color("#51677b"), false, 3.0)
-		_t(cv, Vector2(x + 16, y + 34), r[1], 24, pale)
-		if int(r[4]) >= 0 and fl.hvac != null:
-			_t(cv, Vector2(784, y + 32), "%.0f°" % float(fl.hvac.info(int(r[4])).room), 22, dim, 2)
-		_people(cv, by[r[0]], x + 24, y + 78, 776.0)
-	# 1층 옆 골목
-	var gy := 92.0 + 3 * 118.0 + 112.0
-	cv.draw_line(Vector2(40, gy), Vector2(250, gy), Color("#51677b"), 3.0)
-	_t(cv, Vector2(44, gy - 84), "골목", 24, pale)
-	_people(cv, by.st, 48.0, gy - 34, 246.0)
+		cv.draw_rect(Rect2(x, y, X1 - x, H), Color("#2d3c49") if lit else Color("#17212b"))
+		cv.draw_rect(Rect2(x, y, X1 - x, H), edge, false, 2.0)
+		_t(cv, Vector2(x + 18, y + 40), r[1], 30, pale)
+		var right := ""
+		if int(r[5]) >= 0 and fl.hvac != null:
+			right = "%.0f°" % float(fl.hvac.info(int(r[5])).room)
+		_t(cv, Vector2(X1 - 18, y + 40), right, 28, pale, 2)
+		_t(cv, Vector2(X1 - 18 - (60.0 if right != "" else 0.0), y + 38), "불 켜짐" if lit else "불 꺼짐", 21, Color("#f2cf6a") if lit else dim, 2, false)
+		_people(cv, by[r[0]], x + 22, y + 84, X1 - 16)
+	# 땅: 1층 바닥 높이의 선, 그 왼쪽이 골목
+	var gy := 440.0 + H + 10.0
+	cv.draw_line(Vector2(40, gy), Vector2(X1 + 10, gy), Color("#9aa9b6"), 3.0)
+	cv.draw_rect(Rect2(40, 440.0, X0 - 52.0, H), Color("#1b2732"))
+	_t(cv, Vector2(56, 480), "골목", 30, pale)
+	_people(cv, by.st, 56.0, 524.0, X0 - 16.0)
 	# 오른쪽: 시각, 날씨, 최근 기록
-	_t(cv, Vector2(840, 108), ControlRoom._now().substr(11, 5), 76, pale)
-	_t(cv, Vector2(1240, 78), ControlRoom._now().substr(0, 10).replace("-", "."), 22, dim, 2)
-	_t(cv, Vector2(1240, 110), "골목 %s  %d°" % [Wx.title(fl.weather), roundi(fl.temp)], 24, pale, 2)
-	cv.draw_line(Vector2(840, 142), Vector2(1240, 142), Color("#51677b"), 2.0)
-	_t(cv, Vector2(840, 182), "최근 기록", 24, pale)
-	for i in cr._log.size():
-		var y := 226.0 + i * 56.0
-		_t(cv, Vector2(840, y), str(cr._log[i][0]), 21, dim, 0, false)
-		var s := str(cr._log[i][1])
-		while s.length() > 4 and Mk.font_b.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x > 318.0:
-			s = s.left(-1)
-		_t(cv, Vector2(922, y), s, 21, pale if i == 0 else Color("#b4c3d0"))
-		cv.draw_line(Vector2(840, y + 18), Vector2(1240, y + 18), Color("#223140"), 2.0)
+	var now := ControlRoom._now()
+	_t(cv, Vector2(868, 112), now.substr(11, 5), 76, pale)
+	_t(cv, Vector2(1244, 74), now.substr(0, 10).replace("-", "."), 24, dim, 2)
+	_t(cv, Vector2(1244, 110), "골목 %s  %d°" % [Wx.title(fl.weather), roundi(fl.temp)], 26, pale, 2)
+	cv.draw_line(Vector2(868, 140), Vector2(1244, 140), edge, 2.0)
+	_t(cv, Vector2(868, 182), "최근 기록", 28, pale)
+	for i in mini(cr._log.size(), 8):
+		var y := 226.0 + i * 60.0
+		_t(cv, Vector2(868, y), str(cr._log[i][0]), 22, dim, 0, false)
+		var ln := str(cr._log[i][1])
+		while ln.length() > 4 and Mk.font_b.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x > 296.0:
+			ln = ln.left(-1)
+		_t(cv, Vector2(948, y), ln, 23, pale if i == 0 else Color("#bccbd8"))
+		cv.draw_line(Vector2(868, y + 22), Vector2(1244, y + 22), Color("#223140"), 2.0)
 
 
 ## 사람마다 점 하나와 이름. 자리가 모자라면 남은 수만 적는다.
 func _people(cv: Control, list: Array, x0: float, y: float, x1: float) -> void:
 	var x := x0
+	var x_end := x1
 	for i in list.size():
 		var s := str(list[i][0])
-		var tw := Mk.font_b.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 30.0
-		if x + tw > x1 - (50.0 if i < list.size() - 1 else 0.0):
-			_t(cv, Vector2(x, y + 7), "+%d" % (list.size() - i), 20, Color("#b4c3d0"))
+		var tw := Mk.font_b.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 34.0
+		if x + tw > x_end - (54.0 if i < list.size() - 1 else 0.0):
+			_t(cv, Vector2(x, y + 8), "+%d" % (list.size() - i), 23, Color("#bccbd8"))
 			return
-		cv.draw_circle(Vector2(x + 7, y), 7.0, list[i][1])
-		_t(cv, Vector2(x + 19, y + 7), s, 20, Color("#dfe8f0"))
+		cv.draw_circle(Vector2(x + 8, y), 8.0, list[i][1])
+		_t(cv, Vector2(x + 22, y + 8), s, 23, Color("#e6eef5"))
 		x += tw
 
 

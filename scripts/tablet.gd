@@ -5,6 +5,9 @@ extends Pads
 ## 어디에 있는지 지도로 보고 그 자리로 바로 간다. 켜 놓은 동안에도 가게는 멈추지 않는다.
 
 const NAMES := ["지도 · 이동", "운영진", "손님", "뽑기 기계", "조명", "에어컨", "환풍기", "문 · 전기", "CCTV", "무전기", "방송 · 날씨"]
+## 1.22.0: 왼쪽 목록은 여섯 묶음이다. 묶음 안에 화면이 여럿이면 위 띠에서 고른다. [이름, 안에 든 것, 화면들]
+const GROUPS := [["지도 · 이동", "누가 어디에 · 바로 가기", [0]], ["사람", "운영진 · 손님", [1, 2]], ["뽑기 기계", "켜고 끄기 · 가 보기", [3]],
+	["건물", "조명 · 공기 · 문 · 전기", [4, 5, 6, 7]], ["CCTV", "카메라 화면", [8]], ["무전 · 방송", "무전기 · 방송 · 날씨", [9, 10]]]
 const INK2 := Color("#1b242c")
 const MUTED := Color("#6d7780")
 const LINE := Color("#dfe3e6")
@@ -33,7 +36,7 @@ const WALL := Color("#4d5b67")
 ## 작은 자리 이름 (확대하면 보인다): [이름, 지도, 자리]
 const SPOTS := [["계산대 쪽 의자", 0, Vector3(1.9, 0, 3.9)], ["도감 · 진열장", 0, Vector3(-4.1, 0, 2.6)], ["지하 계단", 0, Vector3(-3.3, 0, -2.0)], ["2층 계단", 0, Vector3(-2.6, 0, -3.2)],
 	["골목 네컷", 1, Vector3(38.12, 0, -7.7)], ["경품 교환소", 1, Vector3(40.05, 0, -7.7)], ["펀치 머신", 1, Vector3(42.2, 0, -3.45)], ["박자 맞추기", 1, Vector3(42.2, 0, -4.85)], ["캡슐 뽑기", 1, Vector3(37.7, 0, -3.9)],
-	["사물함 방", 1, Vector3(34.6, 0, -5.4)], ["영상 벽", 2, Vector3(80.0, 0, -2.6)], ["관제 콘솔", 2, Vector3(85.95, 0, -2.75)], ["방재 제어반", 2, Vector3(87.5, 0, -2.75)], ["서버 랙", 2, Vector3(91.0, 0, -1.6)], ["주 차단기", 3, Vector3(-36.1, 0, 1.2)]]
+	["사물함 방", 1, Vector3(34.6, 0, -5.4)], ["영상 벽", 2, Vector3(80.0, 0, -2.6)], ["관제 콘솔", 2, Vector3(85.95, 0, -2.75)], ["방재 제어반", 2, Vector3(87.6, 0, -2.75)], ["서버 랙", 2, Vector3(91.0, 0, -1.6)], ["주 차단기", 3, Vector3(-36.1, 0, 1.2)]]
 static var _maps := {}
 static var _busy := {}
 
@@ -47,6 +50,7 @@ var _ctr := Vector2.ZERO  # 지도 가운데 (x, z)
 var _grab := Vector2.INF  # 지도를 누르고 있는 자리
 var _dragged := false
 var _taken: Array = []  # 이번에 그린 이름표 자리 (겹치지 않게)
+var _last := {}  # 묶음마다 마지막으로 본 화면
 
 
 ## 도면 위에 벽을 칠한다: 사람을 막는 높은 막이를 그대로 위에서 본 모양
@@ -82,7 +86,15 @@ func close() -> void:
 		main().comms.tab_on(false)
 
 
+func _group_of(t: int) -> int:
+	for g in GROUPS.size():
+		if t in GROUPS[g][2]:
+			return g
+	return 0
+
+
 func _on_tab() -> void:
+	_last[_group_of(tab)] = tab
 	_cams(tab == 8)
 	if main().get("comms") != null:
 		main().comms.tab_on(visible)
@@ -182,8 +194,8 @@ func _input(e: InputEvent) -> void:
 		_press("tab:%d" % posmod(tab + (-1 if key == KEY_TAB and (e as InputEventKey).shift_pressed else 1), NAMES.size()))
 	elif key == KEY_PAGEUP or e.is_action_pressed("page_prev"):
 		_press("tab:%d" % posmod(tab - 1, NAMES.size()))
-	elif key >= KEY_1 and key <= KEY_9 and not e.is_echo():
-		_press("tab:%d" % (key - KEY_1))
+	elif key >= KEY_1 and key < KEY_1 + GROUPS.size() and not e.is_echo():
+		_press("grp:%d" % (key - KEY_1))
 	elif key == KEY_T and _edit != null and _edit.visible and not e.is_echo():
 		_edit.focus()
 	elif tab == 8 and key in [KEY_A, KEY_D, KEY_W, KEY_S]:
@@ -219,6 +231,12 @@ func _press(id: String) -> void:
 			hud.act.emit("resume")
 		"tab":
 			tab = int(p[1])
+			_pick = ""
+			Sfx.play("click")
+			_on_tab()
+		"grp":
+			var gs: Array = GROUPS[int(p[1])][2]
+			tab = int(_last.get(int(p[1]), gs[0]))
 			_pick = ""
 			Sfx.play("click")
 			_on_tab()
@@ -328,7 +346,7 @@ func _draw() -> void:
 	draw_circle(Vector2(248, 421), 2.2, Color("#34435c"))
 	_screen()
 	if not Save.mobile():
-		var tip := "1~9 · Tab 화면 바꾸기    방향키 고르기    Enter 누르기    G 닫기"
+		var tip := "1~6 묶음 고르기    Tab 다음 화면    방향키 고르기    Enter 누르기    G 닫기"
 		if tab == 8:
 			tip = "A D W S 카메라 돌리기    " + tip
 		elif tab in [9, 10]:
@@ -343,7 +361,24 @@ func _screen() -> void:
 	var y0 := SCR.position.y
 	draw_rect(Rect2(SCR.position, Vector2(SCR.size.x, 46)), Color("#24384a"))
 	_tx(Vector2(x0 + 20, y0 + 24), "운영진 태블릿", Mk.font_b, 20, Color("#eef3f6"))
-	_tx(Vector2(X0, y0 + 24), NAMES[tab], Mk.font_b, 18, Color("#b9c6d0"))
+	var g := _group_of(tab)
+	var gs: Array = GROUPS[g][2]
+	if gs.size() == 1:
+		_tx(Vector2(X0, y0 + 24), NAMES[tab], Mk.font_b, 18, Color("#b9c6d0"))
+	else:
+		# 묶음 안의 화면: 위 띠의 글자 단추
+		var sx := X0 - 12.0
+		for t: int in gs:
+			var w := Mk.font_b.get_string_size(NAMES[t], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 28.0
+			var r := Rect2(sx, y0 + 8, w, 30)
+			var tid := "tab:%d" % t
+			if t == tab:
+				_rr(r, Color("#3a5368"), 5)
+			elif _hover == tid:
+				_rr(r, Color("#30475a"), 5)
+			_tx(r.get_center(), NAMES[t], Mk.font_b, 17, Color.WHITE if t == tab else Color("#9fb0bd"), 1)
+			_hit(tid, r)
+			sx += w + 6.0
 	var fl2 := _floors()
 	if fl2.eps != null and (bool(fl2.eps.alarm_btn) or bool(fl2.eps.alarm_valve)):
 		_tx(Vector2(SCR.end.x - 200, y0 + 24), "화재 경보가 울리고 있어요", Mk.font_b, 17, Color("#ff9d92"), 2)
@@ -354,15 +389,16 @@ func _screen() -> void:
 	_tx(cb.get_center(), "닫기", Mk.font_b, 16, Color.WHITE, 1)
 	_hit("close", cb)
 	draw_rect(Rect2(x0, y0 + 46, 168, SCR.size.y - 46), Color("#e9edf0"))
-	for i in NAMES.size():
-		var r := Rect2(x0, y0 + 50 + i * 50.5, 168, 48)
-		var id := "tab:%d" % i
-		if i == tab:
+	for i in GROUPS.size():
+		var r := Rect2(x0, y0 + 52 + i * 92.0, 168, 88)
+		var id := "grp:%d" % i
+		if i == g:
 			draw_rect(r, Color.WHITE)
-			draw_rect(Rect2(r.position, Vector2(5, 48)), BLUE)
+			draw_rect(Rect2(r.position, Vector2(5, 88)), BLUE)
 		elif _hover == id:
 			draw_rect(r, Color("#dfe6eb"))
-		_tx(r.position + Vector2(22, 24), NAMES[i], Mk.font_b, 19, INK2 if i == tab else MUTED)
+		_tx(r.position + Vector2(22, 34), GROUPS[i][0], Mk.font_b, 20, INK2 if i == g else Color("#4a545c"))
+		_tx(r.position + Vector2(22, 62), GROUPS[i][1], Mk.font_b, 13, MUTED)
 		_hit(id, r)
 	if m.get("crew") == null:
 		return

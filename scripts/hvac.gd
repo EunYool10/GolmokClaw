@@ -51,7 +51,7 @@ func build() -> void:
 	fl.shop_air()
 	fl.ac_zone_set(0)
 	# 1.17.0: the ones from 1.16 hang on the walls now, high up; the flush ones are in 상황실 and in the restrooms
-	_wall_fan(0, Vector3(4.85, 2.42, 2.95), 0.5, Vector3(0, 0, -90), Vector3.LEFT, 3.0)
+	_wall_fan(0, Vector3(4.85, 2.45, 2.24), 0.5, Vector3(0, 0, -90), Vector3.LEFT, 3.0)
 	_wall_fan(1, Floors.O2 + Vector3(-1.62, 2.28, 2.4), 0.44, Vector3(90, 0, 0), Vector3.FORWARD, 2.8)
 	_wall_fan(1, Floors.O2 + Vector3(1.4, 2.28, -2.5), 0.44, Vector3(90, 0, 0), Vector3.FORWARD, 2.8)
 	_vent(2, o3 + Vector3(0, 2.99, -1.0), 0.0, -3.0)
@@ -130,8 +130,9 @@ func _sound(k: int, n: Node3D, quieter := 0.0) -> void:
 	var p := AudioStreamPlayer3D.new()
 	p.stream = Sfx.streams["fan"]
 	p.bus = "Sfx"
-	p.unit_size = 3.0
-	p.max_distance = 11.0
+	# 1.22: 소리가 덜 멀리 간다. 화장실 환풍기는 그 화장실 안에서만 들린다 (2층 골목 네컷까지 들렸다)
+	p.unit_size = 1.2 if k >= 4 else 2.2
+	p.max_distance = 4.5 if k >= 4 else 8.0
 	p.volume_db = -60.0
 	n.add_child(p)
 	_snds.append([k, p, quieter])

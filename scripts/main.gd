@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.21.1"
+const VERSION := "1.22.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -46,21 +46,27 @@ const VIEWS := {
 	"cctv": [Vector3(85.95, 1.24, -1.13), Vector3(85.95, 1.16, -2.1)],
 	# the other four desks in 상황실 (chair eye → their monitors)
 	"seat_a": [Vector3(85.95, 1.24, 0.92), Vector3(85.95, 1.12, -0.05)],
-	"seat_b": [Vector3(87.5, 1.24, 0.92), Vector3(87.5, 1.12, -0.05)],
+	"seat_b": [Vector3(87.6, 1.24, 0.92), Vector3(87.6, 1.12, -0.05)],
 	"seat_c": [Vector3(80.525, 1.24, 1.02), Vector3(80.491, 1.12, 0.05)],
-	"bms": [Vector3(87.5, 1.28, -0.98), Vector3(87.5, 1.13, -2.1)],
+	"bms": [Vector3(87.6, 1.28, -0.98), Vector3(87.6, 1.13, -2.1)],
 	# EPS실 lighting and power panel, at its top row of breakers
 	"eps_panel": [Vector3(-35.5, 1.62, 1.22), Vector3(-34.9, 1.62, 1.22)],
+	# 1.22: 상황실 홀 큰 화면 밑 세로 화면 넷 (화장실 · 운영진 · 냉난방 · 전기), 앞줄 책상 뒤에서 본다
+	"hall_s0": [Vector3(84.83, 1.62, -2.32), Vector3(84.83, 1.62, -3.47)],
+	"hall_s1": [Vector3(85.89, 1.62, -2.32), Vector3(85.89, 1.62, -3.47)],
+	"hall_s2": [Vector3(86.95, 1.62, -2.32), Vector3(86.95, 1.62, -3.47)],
+	"hall_s3": [Vector3(88.01, 1.62, -2.32), Vector3(88.01, 1.62, -3.47)],
+	"section": [Vector3(91.5, 3.7, -1.0), Vector3(92.99, 3.7, -1.0)],
 }
 ## Field of view for the close looks that need more than the default 50°.
-const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "ac3": 32.0, "ac4": 32.0, "ac5": 32.0, "ac6": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "sofa": 64.0}
+const VIEW_FOV := {"shelf": 74.0, "ltdshelf": 62.0, "room": 64.0, "ac": 32.0, "ac2": 32.0, "ac3": 32.0, "ac4": 32.0, "ac5": 32.0, "ac6": 32.0, "cctv": 30.0, "seat_a": 56.0, "seat_b": 56.0, "seat_c": 56.0, "eps_panel": 45.0, "bms": 64.0, "punch": 62.0, "rhythm": 44.0, "sofa": 64.0, "hall_s0": 62.0, "hall_s1": 62.0, "hall_s2": 62.0, "hall_s3": 62.0, "section": 58.0}
 const MILE_MSG := "도감 %d종을 넘었어요! 선물로 코인 %d개를 드려요"
 ## Where each machine stands: position and turn (3번 기계 stands on the right wall, facing the room).
 ## 5번 is the limited machine upstairs (2층 is built at x = 40).
 ## Machines in a row share the back wall, so 3번 and 4번 look from their left side (where the gap is).
 ## 1.21.0: 1 · 2 · 3번은 뒷벽에 같은 간격으로, 4번은 오른쪽 벽에 (뒷벽 오른쪽 끝은 엘리베이터)
 const MSIDE := {1: Vector3(-1.12, 1.62, 0.14), 2: Vector3(0.0, 2.12, 1.02), 3: Vector3(1.12, 1.62, 0.14), 4: Vector3(-1.12, 1.62, 0.14)}
-const MPOS := {1: [Vector3(0, 0, -0.52), 0.0], 2: [Vector3(1.3, 0, -0.52), 0.0], 3: [Vector3(2.6, 0, -0.52), 0.0], 4: [Vector3(4.3, 0, 2.85), -90.0], 5: [Vector3(40.8, 0, 1.85), 180.0]}
+const MPOS := {1: [Vector3(0, 0, -0.52), 0.0], 2: [Vector3(1.3, 0, -0.52), 0.0], 3: [Vector3(2.6, 0, -0.52), 0.0], 4: [Vector3(4.3, 0, 3.2), -90.0], 5: [Vector3(40.8, 0, 1.85), 180.0]}
 const AC_IDS := ["ac", "ac2", "ac3", "ac4", "ac5", "ac6"]
 const PROMPTS := {
 	"machine": [["E"], "뽑기 하기"],
@@ -93,6 +99,11 @@ const PROMPTS := {
 	"enter": [["E"], "가게로 들어가기"],
 	"eps_panel": [["E"], "분전반 차단기 보기"],
 	"bms": [["E"], "방재 · 전기 원격 제어반 앉기"],
+	"hall_s0": [["E"], "화장실 현황 화면 보기"],
+	"hall_s1": [["E"], "운영진 화면 보기"],
+	"hall_s2": [["E"], "냉난방 · 공기 화면 보기"],
+	"hall_s3": [["E"], "전기 · 문 화면 보기"],
+	"section": [["E"], "건물 한눈에 보기"],
 	"shut": [["E"], "문 닫기"],
 	"eps_alarm": [["E"], "발신기 누르기"],
 	"eps_hydrant": [["E"], "소화전 문 열고 닫기"],
@@ -1920,6 +1931,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				return
 			if inspect in AC_IDS and _ac_key(e):
 				return
+			if inspect in AC_IDS and _tap_at(e) != Vector2.INF and floors.ac_click(inspect, cam, _tap_at(e)):
+				return
 			if inspect == "cctv" and floors.ctrl.input(e):
 				return
 			if inspect == "eps_panel" and floors.eps.input(e):
@@ -2150,7 +2163,7 @@ func _use(id: String) -> void:
 				hud.toast_msg("스위치를 켰지만 차단기가 내려가 있어요", 1.6)
 		"cctv":
 			_enter_inspect("cctv")
-		"seat_a", "seat_b", "seat_c", "eps_panel", "bms":
+		"seat_a", "seat_b", "seat_c", "eps_panel", "bms", "hall_s0", "hall_s1", "hall_s2", "hall_s3", "section":
 			_enter_inspect(kind)
 		"shut":
 			var did := id.substr(5)
@@ -3540,6 +3553,15 @@ func _apply_light(i: int) -> void:
 	m.albedo_color = (Color("#f4f7ff") if i == 0 else Color("#fff2dc")) if on else Color("#5d6066")
 	for om in (ceil_omni if i == 0 else spot_omni):
 		(om as OmniLight3D).visible = on
+
+
+## Where a left click or a finger went down on the screen; Vector2.INF for anything else.
+func _tap_at(e: InputEvent) -> Vector2:
+	if e is InputEventMouseButton and not touch_mode and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		return (e as InputEventMouseButton).position
+	if e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed:
+		return (e as InputEventScreenTouch).position
+	return Vector2.INF
 
 
 ## Keys while looking at the air conditioner's controller.

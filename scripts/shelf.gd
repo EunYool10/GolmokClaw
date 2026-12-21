@@ -12,7 +12,7 @@ var slots: Node3D
 var stats: Label3D
 ## [type, world position] for each plush, in shelf order (for the cursor and the close-up).
 var items: Array = []
-## 도감 완성 트로피, on top of the shelf once every plush is collected.
+## 도감 완성 트로피, in the top row beside 계란이 once every plush is collected.
 var trophy: Node3D
 
 
@@ -39,9 +39,12 @@ func build() -> void:
 		Mk.box(self, Vector3(0.06, 0.02, 0.001), Vector3(sx * 0.24, TOP + 0.218, 0.035), Mk.glass(Color(0.95, 0.92, 0.8, 0.75)), Vector3(0, 0, sx * -25))
 	slots = Node3D.new()
 	add_child(slots)
+	# 1.22: 맨 윗칸 오른쪽, 눈높이에 (전에는 선반 지붕 위 2.3 m라 컵 끝만 보이고 화장실 표지판에 붙어 있었다).
+	# 그 칸에는 계란이 하나뿐이라 가운데가 비어 있지 않다
 	trophy = Node3D.new()
-	trophy.position = Vector3(0.52, TOP + 0.03, 0.13)
-	trophy.scale = Vector3.ONE * 1.4
+	trophy.position = Vector3(0.5, ROWS[3] + 0.0125, 0.12)
+	trophy.rotation_degrees.y = -14.0
+	trophy.scale = Vector3.ONE * 1.35
 	add_child(trophy)
 	var gold := Mk.mat(Color("#e2b84a"), 0.22, 0.95)
 	Mk.box(trophy, Vector3(0.1, 0.03, 0.08), Vector3(0, 0.015, 0), Mk.mat(Color("#3a2c1e"), 0.5))
