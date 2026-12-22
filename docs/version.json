@@ -1,17 +1,17 @@
 {
-  "version": "1.23.0",
+  "version": "1.24.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "골목이 큰길로 이어지고, 운영진이 더 자연스럽게 이야기해요. 메뉴와 화장실도 새로 꾸몄어요.",
+  "notes": "길 건너에 골목 문화회관이 생기고, 큰길 가게 안과 자동차를 새로 만들었어요. 상황실과 3.5층도 넓혔어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.23.0/GolmokClaw-1.23.0-windows.zip",
-      "sha256": "aaa862e48598a713fd84dd68b660e844c804b84f0f34999f29dac877eed5a709",
-      "size": 75081053
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.0/GolmokClaw-1.24.0-windows.zip",
+      "sha256": "ba17cfe25cc1dc267330b23c87861117c28aa296c0569d32ab572e6833ff5856",
+      "size": 75086260
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.23.0/GolmokClaw-1.23.0.apk",
-      "sha256": "2019969f64ced5d4db01dcd1712b3773193dbddac9b00dd93e3168b3dd3943c7",
-      "size": 64813613
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.0/GolmokClaw-1.24.0.apk",
+      "sha256": "1c6c48146d50ae4425f67b08c85cee7d439edd2b1bb3806bb285401407a2629c",
+      "size": 64817689
     }
   }
 }
