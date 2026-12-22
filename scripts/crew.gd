@@ -14,8 +14,11 @@ const LOOK := ["staff_bear", "staff_rabbit", "staff_penguin", "staff_cat", "staf
 const FEM := [false, true, false, true, false, true, false, false, true]
 const JOB := ["desk", "desk", "desk", "f1", "f2", "b1", "store", "cart", "wc3"]
 ## 한 사람이 맡은 곳들과 그곳에 가는 정도
-const AREAS := {"f1": [["shop", 6], ["wc1", 2], ["super", 1], ["laundry", 1], ["street", 1]],
-	"f2": [["hall2", 3], ["lounge", 2], ["play", 3], ["wc2", 1]], "b1": [["eps", 3], ["wcb", 2]], "store": [["store", 3]],
+## (1.23.0: 한 층에만 있지 않고 다른 층 · 골목 · 큰길까지 돈다. 병아리는 모든 층의 화장실을 돌고, 상황실은 가끔 순찰을 나간다)
+const AREAS := {"desk": [["desk", 5], ["shop", 1], ["play", 1], ["street", 2], ["eps", 1], ["store", 1]],
+	"f1": [["shop", 5], ["wc1", 2], ["super", 2], ["laundry", 2], ["street", 4]],
+	"f2": [["hall2", 3], ["lounge", 2], ["play", 3], ["wc2", 2], ["shop", 1], ["street", 1]], "b1": [["eps", 3], ["wcb", 2], ["store", 2], ["street", 1]],
+	"store": [["store", 3], ["super", 2], ["lounge", 1], ["shop", 1]], "wc3": [["wc3", 3], ["wc2", 2], ["wc1", 2], ["wcb", 2]],
 	"guest1": [], "guest2": [["g2", 1]]}
 const HOME := {"desk": "3층 상황실", "f1": "1층", "f2": "2층", "b1": "지하", "store": "지하 창고", "cart": "포장마차", "wc3": "3층 화장실"}
 ## 부르는 이름 (한글은 띄어쓰기를 뺀 글에서, 영어는 그대로)
@@ -43,21 +46,10 @@ const SPOTS := {
 	"eps": [["@eps_panel", Vector3(-36.1, 0, 0.75), "check"], ["@eps_valve", Vector3(-36.0, 0, 0.9), "check"], ["@eps_hydrant", Vector3(-36.1, 0, 0.6), "check"]],
 	"super": [[Vector3(8.45, 0, 3.9), Vector3(7.9, 1.0, 3.9), "type", 3], ["@su_fridge", Vector3(6.9, 0, 1.6), "stock"],
 		["@su_snack", Vector3(6.7, 0, 2.1), "stock"], ["@su_case", Vector3(7.1, 0, 2.2), "stock"]],
-	"cart": [[Vector3(0.4, 0, 9.24), Vector3(0.4, 1.0, 8.5), "stir", 2], [Vector3(-0.15, 0, 9.24), Vector3(-0.15, 1.0, 8.5), "stir"],
-		[Vector3(0.85, 0, 9.24), Vector3(0.85, 1.0, 8.5), "stir"]],
+	"cart": [[Vector3(0.4, 0, 11.04), Vector3(0.4, 1.0, 10.3), "stir", 2], [Vector3(-0.15, 0, 11.04), Vector3(-0.15, 1.0, 10.3), "stir"],
+		[Vector3(0.85, 0, 11.04), Vector3(0.85, 1.0, 10.3), "stir"]],
 	"laundry": [["@lw_wash", Vector3(-6.3, 0, 3.3), "fold", 2], [Vector3(-5.6, 0, 2.5), Vector3(-5.0, 0.9, 2.5), "fold"],
 		[Vector3(-7.4, 0, 3.3), Vector3(-7.4, 0, 4.3), "mop"]],
-	"wc1": [[Vector3(-5.45, 0, -2.6), Vector3(-6.0, 1.0, -2.6), "wipe"], [Vector3(-5.2, 0, -3.9), Vector3(-5.2, 0, -4.9), "mop"],
-		[Vector3(-7.25, 0, -2.6), Vector3(-6.7, 1.0, -2.6), "wipe"], [Vector3(-7.4, 0, -3.9), Vector3(-7.4, 0, -4.9), "mop"],
-		[Vector3(-6.35, 0, -0.62), Vector3(-5.35, 0, -0.62), "mop"]],
-	"wc2": [[Vector3(34.05, 0, -2.35), Vector3(34.05, 1.0, -1.76), "wipe"], [Vector3(33.0, 0, -2.5), Vector3(32.0, 0, -2.5), "mop"],
-		[Vector3(34.05, 0, -0.45), Vector3(34.05, 1.0, -1.04), "wipe"], [Vector3(33.0, 0, -0.35), Vector3(32.0, 0, -0.35), "mop"],
-		[Vector3(36.6, 0, -1.4), Vector3(35.6, 0, -1.4), "mop"]],
-	"wc3": [[Vector3(72.65, 0, 1.75), Vector3(72.65, 1.0, 2.34), "wipe"], [Vector3(71.6, 0, 1.65), Vector3(70.6, 0, 1.65), "mop"],
-		[Vector3(72.65, 0, 3.65), Vector3(72.65, 1.0, 3.06), "wipe"], [Vector3(71.6, 0, 3.75), Vector3(70.6, 0, 3.75), "mop"],
-		[Vector3(75.2, 0, 2.7), Vector3(74.2, 0, 2.7), "mop"]],
-	"wcb": [[Vector3(-37.7, 0, -4.98), Vector3(-37.7, 1.0, -5.6), "wipe"], [Vector3(-37.45, 0, -6.28), Vector3(-37.45, 0, -7.28), "mop"],
-		[Vector3(-38.6, 0, -3.0), Vector3(-37.6, 0, -3.0), "mop"]],
 	# 2층 손님이 구경하고 노는 곳
 	"g2": [["@punch", Vector3(40, 0, -5.2), "look"], ["@rhythm", Vector3(40, 0, -5.2), "look"], ["@booth", Vector3(40, 0, -5.2), "look"],
 		["@prize", Vector3(40, 0, -5.2), "look"], ["@figures", Vector3(40, 0, -5.2), "look"], ["@cap:1", Vector3(40, 0, -5.2), "look"],
@@ -67,7 +59,10 @@ const SPOTS := {
 		[Vector3(-41.4, 0, -0.4), Vector3(-42.4, 1.0, -0.4), "check"], [Vector3(-38.6, 0, 1.0), Vector3(-38.6, 0, 2.0), "mop"]],
 	"street": [[Vector3(-5.5, 0, 6.3), Vector3(-5.5, 1.0, 7.6), "check"], [Vector3(-1.6, 0, 6.5), Vector3(-1.6, 1.0, 7.6), "check"],
 		[Vector3(3.3, 0, 6.5), Vector3(3.3, 1.0, 7.6), "check"], [Vector3(7.3, 0, 6.3), Vector3(8.4, 1.0, 6.3), "check"],
-		[Vector3(-3.6, 0, 8.3), Vector3(-3.6, 1.0, 9.4), "check"]],
+		[Vector3(-5.6, 0, 10.3), Vector3(-5.6, 1.0, 11.4), "check"], [Vector3(5.6, 0, 10.2), Vector3(5.6, 1.0, 11.4), "check"],
+		[Vector3(-3.4, 0, 10.2), Vector3(-1.9, 1.0, 10.2), "check"], [Vector3(-11.1, 0, 3.6), Vector3(-14.0, 1.0, 3.0), "check"],
+		[Vector3(-11.0, 0, 10.7), Vector3(-14.0, 1.0, 11.4), "check"], [Vector3(-11.1, 0, 0.6), Vector3(-10.35, 0.6, 1.4), "check"],
+		[Vector3(-8.7, 0, 5.3), Vector3(-9.1, 1.4, 4.6), "check"]],
 }
 ## 일마다 머무는 시간 (초)
 const DUR := {"type": [30.0, 70.0], "wipe": [8.0, 14.0], "mop": [10.0, 16.0], "stock": [8.0, 14.0], "check": [6.0, 11.0],
@@ -96,8 +91,11 @@ const CLIP := {"f1": Rect2(-12, -7, 24, 11.6), "st": Rect2(-16, -1.6, 34, 17.1),
 ## 층마다 누구나 지나다니는 자리. 여기서 걸어서 닿지 않는 칸은 길로 치지 않는다.
 const HUB := {"f1": Vector3(1.0, 0, 2.6), "st": Vector3(1.0, 0, 6.5), "f2": Vector3(40.0, 0, 0.3), "f3": Vector3(77.0, 0, 2.9), "f35": Vector3(90.2, 2.3, 2.2),
 	"b1": Vector3(-39.0, 0, -0.6)}
-## 골목 양끝 (보이지 않는 벽). 손님은 이 바깥에서 걸어 들어오고 나간다.
-const ENDS := Vector2(-7.0, 7.8)
+## 큰길 인도에서 걸어 다닐 수 있는 끝 (z). 손님은 이 바깥, 큰길 저쪽에서 걸어 들어오고 나간다 (1.23.0).
+const ENDS := Vector2(-1.0, 13.1)
+const WAY_X := -11.1
+const FAR_N := Vector3(WAY_X, 0, -24.0)
+const FAR_S := Vector3(WAY_X, 0, 34.0)
 ## 화면에 띄우는 말 (assets/voice의 녹음과 같은 순서: 키 + SUF[j] + _m / _f)
 const SAY := {
 	"cr_here": ["저 왔어요. 무슨 일이에요?", "도착했어요. 뭘 도와드릴까요?", "많이 기다리셨죠? 저 왔어요."],
@@ -178,6 +176,7 @@ var _drill_in := false
 var _drill_me := false
 var _drill_end := 0.0
 var _more: TalkMore
+var _mind: Mind
 var _bar_k := -1
 var _bar_said := ""
 var _bar_log: VBoxContainer
@@ -359,7 +358,9 @@ func _props(body: Node3D, acts: Array, front: float) -> Dictionary:
 func _spots(job: String) -> Array:
 	var out: Array = []
 	for ar: Array in AREAS.get(job, [[job, 1]]):
-		for s in SPOTS.get(ar[0], []):
+		# 화장실은 층마다 배치가 달라서 일하는 자리를 Restroom에서 받는다 (1.23.0)
+		var wc: int = ["wc1", "wc2", "wc3", "wcb"].find(str(ar[0]))
+		for s in (Restroom.jobs(wc) if wc >= 0 else SPOTS.get(ar[0], [])):
 			var e: Array = s
 			var w: int = e[3] if e.size() > 3 else 1
 			if e[0] is String:
@@ -378,7 +379,7 @@ func _spots(job: String) -> Array:
 ## 지금 맡고 있는 곳 (일하는 자리의 이름)
 func tag_of(k: int) -> String:
 	var C: Dictionary = c[k]
-	if str(C.job) in ["desk", "guest"]:
+	if str(C.job) == "guest" or str(C.job) == "desk" and (str(C.st) != "work" or int(C.si) < 0):
 		return str(C.job)
 	return str(C.spots[C.si][4]) if int(C.si) >= 0 else str(AREAS.get(C.job, [[C.job]])[0][0])
 
@@ -766,15 +767,30 @@ func _step_y(p: Vector3) -> float:
 	if p.x > 84.0:
 		return Annex.ground(p)
 	if _in_cart(p) and p.x < 1.7:
-		return 0.55
+		return 0.55 + Street.UP
 	if p.z > 3.4 and p.z < 4.4 and p.x > 8.1 and p.x < 8.8:
 		return 0.3
-	return 0.0
+	return Street.ground(p)
 
 
 ## 포장마차 안쪽 (수레와 벽 사이)은 격자에 없는 좁은 곳이라 정해 둔 길로 드나든다
 func _in_cart(p: Vector3) -> bool:
-	return p.z > 9.13 and p.x > -2.6 and p.x < 3.0
+	return p.z > 10.93 and p.x > -2.6 and p.x < 3.0
+
+
+## 큰길 저쪽 (격자 바깥)에 있으면 걸어 들어오는 곳, 아니면 INF
+func _way_in(p: Vector3) -> Vector3:
+	if p.x > -9.8 or p.z > ENDS.x - 0.5 and p.z < ENDS.y + 0.5:
+		return Vector3.INF
+	return Vector3(WAY_X, 0, clampf(p.z, ENDS.x, ENDS.y))
+
+
+## 손님이 나타나고 사라지는 곳: 내가 큰길에 있으면 먼 쪽
+func _far_off() -> Vector3:
+	var me: Vector3 = (main.player as Node3D).global_position
+	if me.x < -9.0 and me.x > -20.0:
+		return FAR_S if me.z < 5.0 else FAR_N
+	return FAR_S if randf() < 0.5 else FAR_N
 
 
 ## 지금 바로 필요한 격자 (다 만들 때까지 기다린다)
@@ -830,15 +846,15 @@ func _path(from: Vector3, to: Vector3, avoid := Vector3.INF) -> Array:
 		if _in_cart(from) and _in_cart(to):
 			return [to]
 		if _in_cart(from):
-			out2 = [Vector3(2.85, 0, 9.4), Vector3(2.85, 0, 8.7)]
-		elif from.x < ENDS.x - 0.45 or from.x > ENDS.y + 0.45:
-			out2 = [Vector3(clampf(from.x, ENDS.x, ENDS.y), 0, 6.6)]
+			out2 = [Vector3(2.85, 0, 11.2), Vector3(2.85, 0, 10.5)]
+		elif _way_in(from) != Vector3.INF:
+			out2 = [_way_in(from)]
 		if _in_cart(to):
-			tail = [Vector3(2.85, 0, 9.4), to]
-			to = Vector3(2.85, 0, 8.7)
-		elif (to.x < ENDS.x - 0.45 or to.x > ENDS.y + 0.45) and to.z > 4.6:
+			tail = [Vector3(2.85, 0, 11.2), to]
+			to = Vector3(2.85, 0, 10.5)
+		elif _way_in(to) != Vector3.INF:
 			tail = [to]
-			to = Vector3(clampf(to.x, ENDS.x, ENDS.y), 0, 6.6)
+			to = _way_in(to)
 		if not out2.is_empty() or not tail.is_empty():
 			return out2 + _path(from if out2.is_empty() else out2[-1], to, avoid) + tail
 	var G := _grid(r)
@@ -924,8 +940,10 @@ func _props_off(k: int) -> void:
 func _next_spot(k: int) -> void:
 	var C: Dictionary = c[k]
 	if str(C.job) == "desk":
-		go_back(k)
-		return
+		if int(C.get("tour", 0)) <= 0:
+			go_back(k)
+			return
+		C.tour = int(C.tour) - 1
 	var sp: Array = C.spots
 	var me: Vector3 = (main.player as Node3D).global_position
 	# 먼저 맡은 곳 가운데 하나를, 그다음 그곳의 자리를 고른다. 한곳에 한동안 있다가 옮긴다.
@@ -946,7 +964,7 @@ func _next_spot(k: int) -> void:
 	var here_tag := str(sp[C.si][4]) if int(C.si) >= 0 else ""
 	var tags: Array = []
 	for t: String in by:
-		for j in int(sp[by[t][0]][5]) * (4 if t == here_tag else 1):
+		for j in int(sp[by[t][0]][5]) * (2 if t == here_tag else 1):
 			tags.append(t)
 	var cand: Array = by[tags[randi() % tags.size()]]
 	_walk_to(k, cand[randi() % cand.size()])
@@ -977,10 +995,13 @@ func _errand(k: int) -> void:
 	var cand: Array = []
 	for i in sp.size():
 		if not _taken(sp[i][0], k):
-			cand.append(i)
+			for j in int(sp[i][5]):
+				cand.append(i)
 	if cand.is_empty():
 		C.wait = 30.0
 		return
+	# 1.23.0: 한 바퀴에 두세 곳을 들러 온다
+	C.tour = 1 + randi() % 2
 	_stand(k)
 	_walk_to(k, cand[randi() % cand.size()])
 
@@ -1385,9 +1406,6 @@ func _gate(k: int, dt: float, me: Vector3) -> void:
 						C.gt = 9.0
 					return
 			if float(C.gt) > (1.3 if P.size() > 7 else minf(0.55, pass_t)):
-				if bool(C.guest) and str(C.get("st_was", "")) == "out":
-					_guest_gone(k)  # 2층 손님은 계단으로 내려가며 돌아간다
-					return
 				n.visible = false
 				(C.col as CollisionObject3D).collision_layer = 0
 				n.position = P[3]
@@ -1555,8 +1573,8 @@ func _relayer_node(nd: Node, su: bool) -> void:
 	for ch in nd.get_children():
 		if ch is GeometryInstance3D and not (ch is Label3D):
 			var g := ch as GeometryInstance3D
-			if g.layers == 1 or g.layers == Floors.SU_LIT:
-				g.layers = Floors.SU_LIT if su else 1
+			if (g.layers & ~RoadMirror.PEOPLE) in [1, Floors.SU_LIT]:
+				g.layers = (Floors.SU_LIT if su else 1) | RoadMirror.PEOPLE
 		_relayer_node(ch, su)
 
 
@@ -1771,6 +1789,9 @@ func hear(text: String, force := -1) -> String:
 		C.bad = 0
 	if str(C.st) == "stay":
 		C.wait = maxf(float(C.wait), STAY)
+	# 1.23: 놀이를 하는 중의 말이나 요즘 말 ("럭키비키"의 "비키")은 시키는 말이 아니다
+	if what != "" and mind().claims(k, text):
+		what = ""
 	if bool(C.guest):
 		return _guest_hear(k, what, ch, named, far, text)
 	if ch in Chat.BAD:
@@ -1904,6 +1925,20 @@ func more() -> TalkMore:
 	return _more
 
 
+## 요즘 말 · 놀이 · 찾아보기 (1.23)
+func mind() -> Mind:
+	if _mind == null:
+		_mind = Mind.new(self)
+	return _mind
+
+
+## 찾아본 대답이 나중에 왔을 때: 말풍선과 대화창에
+func later(k: int) -> Callable:
+	return func(t: String) -> void:
+		if k < c.size() and t != "":
+			_reply(k, _bubble(k, t, _read_sec(t)))
+
+
 ## 긴 말은 오래 띄운다
 static func _read_sec(t: String) -> float:
 	return clampf(2.5 + t.length() * 0.09, 4.5, 9.0)
@@ -2023,6 +2058,9 @@ func open_bar(k := -1) -> void:
 	_bar_k = k
 	_bar_text = ""
 	_bar_title.text = nm(k) if k >= 0 else ""
+	_bar_dev(Save.is_dev() and k >= 0 and k < G0)
+	if Save.is_dev() and k >= 0 and k < G0:
+		_bar_line(nm(k), mind().dev_hello(k))
 	_bar_head.visible = k >= 0
 	_bar_log.visible = k >= 0
 	_bar_foot.visible = not Save.mobile()
@@ -2087,6 +2125,25 @@ func _make_bar() -> void:
 		_bar.offset_bottom = 0
 		_bar.offset_top = 96
 	main.hud.add_child(_bar)
+
+
+## 1.23: 개발자 계정과 운영진의 대화 칸은 짙은 색 칸에 "개발자 전용 대화"라고 따로 보인다
+func _bar_dev(on: bool) -> void:
+	if not _bar.has_meta("plain"):
+		_bar.set_meta("plain", _bar.get_theme_stylebox("panel"))
+	var sb: StyleBox = _bar.get_meta("plain")
+	if on:
+		var d := TalkUI.flat(Color("#232a32"), 10, 16, 14)
+		d.border_width_top = 4
+		d.border_color = Color("#c4504c")
+		d.shadow_color = Color(0, 0, 0, 0.4)
+		d.shadow_size = 14
+		d.shadow_offset = Vector2(0, 5)
+		sb = d
+		_bar_title.text = "%s  ·  개발자 전용 대화" % nm(_bar_k)
+	_bar.add_theme_stylebox_override("panel", sb)
+	_bar_title.add_theme_color_override("font_color", Color("#eef0f2") if on else TalkUI.INK)
+	_bar_foot.add_theme_color_override("font_color", Color("#9aa4ae") if on else TalkUI.MUTED)
 
 
 ## 이야기한 말 (마지막 다섯 줄)
@@ -2277,7 +2334,8 @@ func guest2_come(now := false) -> int:
 		n.position = _g_at(k)
 		_guest_play(k)
 	else:
-		n.position = PORT[3][3]
+		# 1.23.0: 2층 손님도 큰길에서 걸어와 1층으로 들어와서 계단으로 올라간다
+		n.position = _far_off()
 		C.st = "gwalk"
 		_route(k, _g_at(k))
 	return k
@@ -2342,7 +2400,7 @@ func guest_come(g := -1) -> int:
 	C.asked = 0
 	C.task = -1
 	n.visible = true
-	n.position = Vector3(16.5 if randf() < 0.5 else -15.0, 0, 6.6)
+	n.position = _far_off()
 	(C.col as CollisionObject3D).collision_layer = 64
 	(C.use as CollisionObject3D).collision_layer = 16
 	C.st = "gwalk"
@@ -2524,14 +2582,7 @@ func _guest_leave(k: int) -> void:
 	C.prev = "out"
 	C.mac = -1
 	C.gs = -1
-	var n: Node3D = C.n
-	if region_of(n.position) == "f2":
-		# 계단으로 내려간다 (내려가는 길에 사라진다: _gate)
-		C.goal = PORT[2][3]
-		C.legs = [2]
-		_next(k)
-		return
-	_route(k, Vector3(16.5 if n.position.x > 0 else -15.0, 0, 6.6))
+	_route(k, _far_off())
 
 
 func _guest_gone(k: int) -> void:

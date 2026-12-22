@@ -146,6 +146,9 @@ func run(m: Node3D, args: Dictionary) -> void:
 	if args.has("looks"):
 		await looks(str(args.looks), str(args.get("only", "")))
 		return
+	if args.has("v123"):
+		await v123(str(args.get("only", "")))
+		return
 	if args.has("v122"):
 		await v122(str(args.get("only", "")))
 		return
@@ -198,6 +201,10 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await _top_shot(Vector3(0, 0, 1.6), 10.5, "top_1f")
 	if args.has("ovlwc"):
 		ovl_wc()
+	if args.has("ovlb"):
+		# 1.23: 지하 개발자 방, 그리고 창고 선반
+		ovl_report(Floors.OB + Vector3(-6.65, -0.1, -1.9), Floors.OB + Vector3(-3.05, 3.0, 1.9))
+		ovl_report(Floors.OB + Vector3(-2.95, -0.1, -2.6), Floors.OB + Vector3(0.95, 3.0, -1.4))
 	if args.has("ovl3"):
 		ovl_report(ControlRoom.O3 + Vector3(-4.1, -0.1, -3.6), ControlRoom.O3 + Vector3(4.1, 3.3, 3.6))
 	if args.has("f3"):
@@ -975,9 +982,11 @@ func v16() -> void:
 	main._on_act("bgm+")
 	main._on_act("bgm+")
 	main._on_act("bgm+")
-	_check(int(Save.data.bgm) == 10, "배경음은 10에서 멈춤 (0으로 돌아가지 않음)")
+	main.set_volume("bgm", 98)
+	main._on_act("bgm+")
+	_check(int(Save.data.bgm) == 100, "배경음은 100에서 멈춤 (0으로 돌아가지 않음)")
 	main._on_act("settings_reset")
-	_check(int(Save.data.bgm) == 6, "처음 설정으로 되돌리기")
+	_check(int(Save.data.bgm) == 60, "처음 설정으로 되돌리기")
 	main.hud.show_menu("changer")
 	await _wait(0.3)
 	await _shot("changer")
@@ -2245,7 +2254,7 @@ func v1120() -> void:
 	_check(main.hud.page == "voice", "설정에서 마이크 · 스피커 화면")
 	var v0 := int(Save.data.voice_vol)
 	main._on_act("tg_vc_vol-")
-	_check(int(Save.data.voice_vol) == maxi(0, v0 - 1), "친구 목소리 크기 바꾸기")
+	_check(int(Save.data.voice_vol) == maxi(0, v0 - 5), "친구 목소리 크기 바꾸기")
 	main._on_act("tg_vc_test")
 	await _wait(0.8)
 	_check(main.together.mic_test, "마이크 시험 켜짐")
@@ -2991,13 +3000,14 @@ func ovl_wc() -> void:
 	_check(n == 0, "화장실에 들어온 다른 것 %d개" % n)
 	# the restroom's own parts against each other: its shared rooms built again on their own, then what each floor adds
 	var wc: Restroom = fl.wc
-	for job in [["inside_m", 0], ["inside_w", 1], ["foyer_side", 2], ["foyer_front", 3]]:
+	for q in 12:
+		var job := ["%s_%s" % ["foyer" if q > 7 else ["inside_m", "inside_w"][q % 2], Restroom.FLOORS[q - 8 if q > 7 else q / 2]]]
 		var at := Mk.rec.size()
 		var nb := Node3D.new()
-		if int(job[1]) < 2:
-			wc._inside(nb, int(job[1]), 1.0 if int(job[1]) == 0 else -1.0)
+		if q < 8:
+			wc._inside(nb, q / 2, q % 2)
 		else:
-			wc._foyer(nb, int(job[1]) == 2)
+			wc._foyer(nb, q - 8)
 		Mk.merge(nb)
 		nb.free()
 		var own := Mk.rec.slice(at)
@@ -4764,7 +4774,7 @@ func v1143b() -> void:
 func v1143_voice() -> void:
 	var cm: Comms = main.comms
 	main._start_walk()
-	Save.data["sfx"] = 1
+	Save.data["sfx"] = 10
 	Sfx.apply_sound()
 	main.player.global_position = ControlRoom.O3 + Vector3(-2.6, 0.1, -0.6)
 	await _wait(3.0)
@@ -5430,6 +5440,165 @@ func v122(only := "") -> void:
 	main.get_tree().quit()
 
 
+## 1.23: Shift+P 관전, 큰길에서 걸어오는 손님, 여러 곳을 도는 운영진
+func v123(only := "") -> void:
+	main._start_walk()
+	await _wait(1.5)
+	main.hud.hide_menu()
+	if only in ["", "ghost"]:
+		await _ghost123()
+	if only in ["", "guest"]:
+		await _guest123()
+	if only in ["", "route"]:
+		await _route123()
+	if only == "fps":
+		await _fps123()
+	if only == "mirror":
+		var cr: Crew = main.crew
+		for k in [0, 3]:
+			(cr.c[k].n as Node3D).visible = true
+			(cr.c[k].n as Node3D).global_position = Vector3(-6.2 + k * 0.5, 0, 7.4 - k * 0.6)
+			cr.c[k].st = "wait"
+			cr.c[k].wait = 200.0
+		main.player.global_position = Vector3(-7.2, 0, 7.6)
+		main.yaw = deg_to_rad(110.0)
+		main.pitch = 0.32
+		main.fov_to = 30.0
+		await _wait(1.5)
+		await _shot("rm_people")
+		var lay := {}
+		for g in (cr.c[0].n as Node).find_children("*", "GeometryInstance3D", true, false):
+			if not (g is Label3D):
+				lay[(g as GeometryInstance3D).layers] = true
+		_check(lay.size() > 0 and lay.keys().all(func(v: int) -> bool: return v & RoadMirror.PEOPLE != 0), "운영진 몸은 반사경에 비침 %s" % str(lay.keys()))
+		main.fov_to = 70.0
+		main.player.global_position = Floors.OB + Vector3(-4.3, 0, 0.5)
+		main.yaw = PI * 0.5 + 0.25
+		main.pitch = -0.05
+		await _wait(1.5)
+		await _shot("dev_mirror")
+	print("V123 done, fails: ", fails)
+	main.get_tree().quit()
+
+
+## 자리마다 3초 동안의 화면 수와 그리는 횟수
+func _fps123() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for q: Array in [["골목", Vector3(-3.0, 0, 7.0), PI * 0.5], ["큰길 인도", Vector3(-10.4, 0, 6.0), 0.0], ["큰길 보고", Vector3(-9.0, 0, 3.0), PI * 0.5], ["1층 가게", Vector3(1.0, 0, 2.6), 0.0],
+			["2층", Floors.O2 + Vector3(0, 0, 1.0), 0.0], ["개발자 방", Floors.OB + Vector3(-4.0, 0, 0.6), PI * 0.6]]:
+		main.player.global_position = q[1]
+		main.yaw = float(q[2])
+		main.pitch = 0.0
+		await _wait(1.5)
+		var f0 := Engine.get_frames_drawn()
+		var t0 := Time.get_ticks_msec()
+		await _wait(3.0)
+		var fps := (Engine.get_frames_drawn() - f0) * 1000.0 / maxf(1.0, Time.get_ticks_msec() - t0)
+		print("FPS %s %.0f  draw %d  prims %dk" % [q[0], fps, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000)])
+		await _shot("fps_" + str(q[0]).replace(" ", "_"))
+
+
+func _shift_p() -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_P
+	ev.physical_keycode = KEY_P
+	ev.shift_pressed = true
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _wait(0.05)
+	var up := ev.duplicate() as InputEventKey
+	up.pressed = false
+	Input.parse_input_event(up)
+	await _wait(0.3)
+
+
+func _ghost123() -> void:
+	Save.dev_view = true
+	main.player.global_position = Vector3(1.0, 0, 2.6)
+	main.yaw = PI * 0.5
+	await _wait(0.6)
+	var at: Vector3 = main.player.global_position
+	await _shift_p()
+	_check(main.ghost, "Shift+P: 관전 시작")
+	main._gh_speed = 6.0
+	main._gh_yaw = PI * 0.5
+	main._gh_pitch = -0.1
+	var g0: Vector3 = main._gh_at
+	Input.action_press("fwd")
+	await _wait(2.0)
+	Input.action_release("fwd")
+	await _wait(0.6)
+	var moved: float = (main._gh_at - g0).length()
+	_check(moved > 8.0, "관전 눈이 벽을 지나 %.1f m 날아감" % moved)
+	_check(main.player.global_position.distance_to(at) < 0.05, "내 캐릭터는 제자리 (%.2f m)" % main.player.global_position.distance_to(at))
+	_check(main.cam.global_position.distance_to(main._gh_at) < 0.05, "화면은 관전 눈에서 보임")
+	await _shot("ghost_far")
+	# turn back and look at my own character from outside
+	main._gh_at = at + Vector3(0, 1.4, 2.2)
+	main._gh_yaw = 0.0
+	main._gh_pitch = -0.35
+	await _wait(0.5)
+	await _shot("ghost_me")
+	await _shift_p()
+	_check(not main.ghost, "Shift+P 다시: 관전 끝")
+	await _wait(1.0)
+	_check(main.cam.global_position.distance_to(main.player.global_position) < 2.5, "화면이 내 캐릭터로 돌아옴")
+	Save.dev_view = false
+	await _shift_p()
+	_check(not main.ghost, "운영진이 아니면 Shift+P로 관전 안 됨")
+
+
+func _guest123() -> void:
+	var cr: Crew = main.crew
+	cr.g_test = true
+	main.player.global_position = Vector3(1.0, 0, 2.6)
+	await _wait(0.3)
+	for two in [false, true]:
+		var k: int = cr.guest2_come(false) if two else cr.guest_come(-1)
+		_check(k >= 0, ("2층" if two else "1층") + " 손님 부르기")
+		if k < 0:
+			continue
+		var p0: Vector3 = (cr.c[k].n as Node3D).global_position
+		_check(p0.x < -10.0 and (p0.z < -20.0 or p0.z > 30.0), "손님은 큰길 저쪽에서 나타남 " + str(p0.snapped(Vector3.ONE * 0.1)))
+		Engine.time_scale = 4.0
+		var seen: Array = []
+		var t := 0.0
+		while str(cr.c[k].st) in ["gwalk", "gate"] and t < 150.0:
+			await _wait(2.0)
+			t += 2.0
+			var a: String = main.floors.area_of((cr.c[k].n as Node3D).global_position)
+			if seen.is_empty() or seen[-1] != a:
+				seen.append(a)
+		Engine.time_scale = 1.0
+		var p1: Vector3 = (cr.c[k].n as Node3D).global_position
+		print("GUEST ", Crew.NAMES[k] if k < Crew.NAMES.size() else str(k), " ", seen, " -> ", str(cr.c[k].st), " at ", p1.snapped(Vector3.ONE * 0.1), " in ", t, " s")
+		_check(not (str(cr.c[k].st) in ["gwalk", "gate"]) and main.floors.area_of(p1) == ("f2" if two else "shop"), ("2층" if two else "1층") + " 손님이 큰길에서 걸어 들어옴 (%s)" % str(seen))
+	cr.g_test = false
+
+
+func _route123() -> void:
+	var cr: Crew = main.crew
+	var areas: Array = []
+	for k in Crew.G0:
+		areas.append([])
+	Engine.time_scale = 5.0
+	for step in 40:
+		await _wait(5.0)
+		for k in Crew.G0:
+			if not (cr.c[k].n as Node3D).visible:
+				continue
+			var a: String = main.floors.area_of((cr.c[k].n as Node3D).global_position)
+			if not (areas[k] as Array).has(a):
+				(areas[k] as Array).append(a)
+	Engine.time_scale = 1.0
+	var many := 0
+	for k in Crew.G0:
+		print("ROUTE ", Crew.NAMES[k], " ", areas[k])
+		if (areas[k] as Array).size() >= 3:
+			many += 1
+	_check(many >= Crew.G0 / 3, "운영진 %d명 중 %d명이 200초 동안 세 곳 넘게 돎" % [Crew.G0, many])
+
+
 ## 1.21.1: 구체적인 이야기. 이어지는 말까지 차례로 적어 보고 대답을 적는다.
 func _say123() -> void:
 	var cr: Crew = main.crew
@@ -5541,6 +5710,32 @@ func _write123() -> void:
 	_check(not cr._bar.visible, "빈 칸에서 Enter: 닫힘")
 
 
+## 1.23: 운영진과 글로 놀기 · 요즘 말 · 계산, 그리고 개발자 계정의 대화 칸
+func _mind123() -> void:
+	var cr: Crew = main.crew
+	main.player.global_position = Vector3(1.0, 0, 2.6)
+	(cr.c[4].n as Node3D).global_position = Vector3(0.2, 0, 1.0)
+	cr.c[4].st = "wait"
+	cr.c[4].wait = 120.0
+	main.yaw = 0.3
+	for dev in [false, true]:
+		Save.dev_view = dev
+		cr.close_bar()
+		cr.talk(4)
+		await _wait(0.4)
+		for q in (["안녕하세요", "끝말잇기 하자", "그만", "넌센스 퀴즈 내줘", "정답 알려줘", "럭키비키", "12 곱하기 34는?", "크리스마스까지 며칠 남았어?", "점메추 해줘", "나 ENFP야", "ㅋㅋㅋㅋ"] if not dev else ["가게 상황 보고해 줘", "다음 업데이트에 뭐 넣어 줄까?"]):
+			if not cr._bar.visible:
+				cr.talk(4)
+				await _wait(0.2)
+			cr._bar_edit.text = q
+			cr._bar_send()
+			await _wait(1.1)
+			print("MIND ", q, " -> ", cr._bar_said)
+		await _shot("mind_dev" if dev else "mind")
+	Save.dev_view = false
+	cr.close_bar()
+
+
 ## 인트로를 실제 시간으로 흘려 보내며 장면마다 한 장씩, 이어서 제목 화면
 func _intro122() -> void:
 	main._intro()
@@ -5620,6 +5815,8 @@ func v121(only := "") -> void:
 		await _play121()
 	if "write" in toks:
 		await _write123()
+	if "mind" in toks:
+		await _mind123()
 	if "desk" in toks:
 		await _desk123()
 	if "say" in toks:
@@ -5848,6 +6045,13 @@ func looks(path: String, only := "") -> void:
 					if gb.intersects(box) and gb.size.length() < 30.0:
 						print("near %s: %s %s c=%s s=%s" % [q.n, nd.get_path(), nd.get_class(), gb.get_center(), gb.size])
 			continue
+		if q.has("own"):
+			for tt in Plush.TYPES:
+				Save.data.owned[tt.id] = 1
+			main.shelf.refresh()
+			main.floors.up.refresh()
+			main.floors.refresh()
+			q.erase("own")
 		if q.has("complete"):
 			Save.data["complete"] = bool(q.complete)
 			main.shelf.refresh()
@@ -5925,6 +6129,10 @@ func looks(path: String, only := "") -> void:
 		var to: Array = q.to
 		var p := Vector3(float(at[0]), float(at[1]), float(at[2]))
 		main.player.global_position = Vector3(p.x, float(q.get("y", 0.0)), p.z)
+		if q.has("pre"):
+			await _frames(20)
+			main._use(str(q.pre))
+			await _wait(float(q.get("wait", 1.0)))
 		await _frames(int(q.get("frames", 50 if p.x > 60.0 else 24)))
 		await _cam_shot(p, Vector3(float(to[0]), float(to[1]), float(to[2])), str(q.n), float(q.get("fov", 70.0)), 0, float(q.get("away", 0.6)))
 	print("looks done")

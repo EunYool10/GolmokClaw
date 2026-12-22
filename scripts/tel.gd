@@ -683,8 +683,7 @@ func bell_come(at: Array, fem: bool) -> void:
 	var to := Restroom.xf(f) * Vector3(0.7, 0, 0.0)
 	var me: Array = Restroom.spot((main.player as Node3D).global_position)
 	if not me.is_empty() and int(me[2]) == f and int(me[0]) >= 0:
-		var s := 1.0 if i % 2 == 0 else -1.0
-		to = Restroom.xf(f) * Vector3(float(Restroom.STALLS[i % 2][int(at[1])]) + 0.5, 0, s * 1.1)
+		to = Restroom.door_front(i, int(at[1]))
 	if cr.send(to, 1 if fem else 0, -1, "bell") < 0:
 		for j in [3, 4, 8]:
 			if cr.send(to, j, -1, "bell") >= 0:

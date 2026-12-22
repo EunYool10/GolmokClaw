@@ -107,6 +107,9 @@ func answer(k: int, ch: String, text: String) -> String:
 	if str(w[1]) == "?" or ch in Chat.BAD or ch == "fire":
 		return ""
 	var s: String = w[0]
+	var mi := cr.mind().first(k, text, "chat")
+	if mi != "":
+		return mi
 	var asks := Chat.asks(text) or _has(s, "알려|가르쳐|말해줘|궁금")
 	var live := _now() - float(_mem(k).t) < KEEP
 	if not live:
@@ -132,6 +135,10 @@ func answer(k: int, ch: String, text: String) -> String:
 	for t: Array in TalkTopics.TOPICS:
 		if _has(s, t[1]):
 			return _topic(k, t, s)
+	if ch == "" or ch in ["what", "wow", "laugh", "sad", "tired", "bored", "love", "night"]:
+		mi = cr.mind().late(k, text, "chat", cr.later(k))
+		if mi != "":
+			return mi
 	if (ch == "" and s.length() >= 3 or ch == "what" and s.length() >= 6) and not Chat.jamo(text):
 		return _echo(k, text, asks)
 	if you != "" and ch == "hi":
@@ -722,6 +729,9 @@ func guest(k: int, ch: String, text: String) -> String:
 	if str(w[1]) == "?":
 		return ""
 	var s: String = w[0]
+	var mi := cr.mind().first(k, text, "guest")
+	if mi != "":
+		return mi
 	for e: Array in GUEST:
 		if _has(s, e[0]):
 			return Chat.pick("g_" + str(e[0]).left(4), e[1])
@@ -735,6 +745,9 @@ func guest(k: int, ch: String, text: String) -> String:
 	for t: Array in TalkTopics.TOPICS:
 		if _has(s, t[1]):
 			return _topic(k, t, s)
+	mi = cr.mind().late(k, text, "guest", Callable())
+	if mi != "":
+		return mi
 	if ch == "" and not Chat.jamo(text) and not Chat.asks(text) and s.length() >= 3:
 		return _echo(k, text, false)
 	return ""

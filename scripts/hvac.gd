@@ -129,7 +129,7 @@ func _wall_fan(k: int, at: Vector3, w: float, rot: Vector3, out: Vector3, top: f
 func _sound(k: int, n: Node3D, quieter := 0.0) -> void:
 	var p := AudioStreamPlayer3D.new()
 	p.stream = Sfx.streams["fan"]
-	p.bus = "Sfx"
+	p.bus = "Env"
 	# 1.22: 소리가 덜 멀리 간다. 화장실 환풍기는 그 화장실 안에서만 들린다 (2층 골목 네컷까지 들렸다)
 	p.unit_size = 1.2 if k >= 4 else 2.2
 	p.max_distance = 4.5 if k >= 4 else 8.0
@@ -436,8 +436,9 @@ func _process(dt: float) -> void:
 			if p.playing:
 				p.stop()
 			continue
-		p.volume_db = -4.0 + 18.0 * log(f) / log(10.0) + float(e[2])
-		p.pitch_scale = 0.6 + 0.4 * f
+		# 1.23: 강으로 돌려도 말소리를 덮지 않게 한참 낮췄다. 화장실처럼 좁은 곳의 것은 더 낮다
+		p.volume_db = (-19.0 if int(e[0]) >= 4 else -15.0) + 12.0 * log(f) / log(10.0) + float(e[2])
+		p.pitch_scale = 0.58 + 0.28 * f
 		if not p.playing:
 			p.play(randf() * 2.5)
 	if get_tree().paused:

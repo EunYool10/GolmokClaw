@@ -25,8 +25,8 @@ const MAP_W := 1600
 const MAP_H := 1108
 ## The map's drawing area (pixels) and scale: world x, z → map, 46 px a metre, north (−z) up.
 const MAP_R := Rect2(40, 140, 960, 920)
-const MAP_PX := 46.0
-const MAP_O := Vector2(520, 140 + 6.0 * 46.0)
+const MAP_PX := 44.0
+const MAP_O := Vector2(604, 140 + 6.0 * 44.0)
 const CAM_KIND := {"bullet": "고정형", "dome": "돔형", "turret": "터렛형", "pinhole": "핀홀형", "housing": "하우징"}
 
 
@@ -210,29 +210,34 @@ func _draw_map(cv: Control) -> void:
 	cv.draw_rect(_mr(x0, -5.6, x1, -4.75), walk)
 	cv.draw_string(fr, _mp(-9.6, -5.0), "뒷길 (보행자 전용)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, muted)
 	cv.draw_rect(_mr(x0, 4.55, x1, 5.86), walk)
-	cv.draw_rect(_mr(x0, 5.86, x1, 9.6), road)
-	cv.draw_line(_mp(x0, 5.86), _mp(x1, 5.86), Color("#b9b8b0"), 2.0)
-	cv.draw_line(_mp(x0, 9.6), _mp(x1, 9.6), Color("#b9b8b0"), 2.0)
+	cv.draw_rect(_mr(x0, Street.FAR_K, x1, Street.WALL), walk)
+	cv.draw_rect(_mr(x0, Street.NEAR_K, x1, Street.FAR_K), road)
+	# 1.23: the main road in the west with its pavement
+	var zt := (R.position.y - MAP_O.y) / MAP_PX
+	var zb := (R.end.y - MAP_O.y) / MAP_PX
+	for q: Array in [[zt, Street.NEAR_K], [Street.FAR_K, zb]]:
+		cv.draw_rect(_mr(Street.KERB, q[0], Street.CORNER, q[1]), walk)
+		cv.draw_line(_mp(Street.KERB, q[0]), _mp(Street.KERB, q[1]), Color("#b9b8b0"), 2.0)
+	cv.draw_rect(_mr(x0, zt, Street.KERB, zb), road)
+	for z: float in [Street.NEAR_K, Street.FAR_K]:
+		cv.draw_line(_mp(Street.KERB, z), _mp(x1, z), Color("#b9b8b0"), 2.0)
 	cv.draw_line(_mp(0.5, 6.2), _mp(8.5, 6.2), Color("#cfcdc4"), 3.0)
-	cv.draw_string(fb, _mp(3.4, 9.1), "골  목  길", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#a7a69f"))
-	cv.draw_string(fr, _mp(x0 + 0.3, 8.0), "← 큰길 방향", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)
-	cv.draw_string(fr, _mp(x1 - 3.4, 8.0), "주택가 방향 →", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)
+	cv.draw_string(fb, _mp(4.0, 8.4), "골  목  길", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#a7a69f"))
+	cv.draw_string(fr, _mp(-9.7, 7.5), "← 큰길", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, muted)
+	cv.draw_string(fr, _mp(x1 - 3.0, 7.3), "주택가 방향 →", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, muted)
+	cv.draw_string(fr, _mp(-12.1, 12.9), "큰길 인도", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
 	var blocks := [
-		[-11.0, -4.6, -8.3, 4.5, "주택", false], [-8.25, -4.6, -4.7, 4.5, "골목 세탁소", false],
+		[-10.0, -4.6, -8.3, 4.5, "주택", false], [-8.25, -4.6, -4.7, 4.5, "골목 세탁소", false],
 		[5.0, -4.6, 8.95, 4.5, "골목 슈퍼", false], [9.0, -4.6, 11.0, 4.5, "주택", false],
-		[-11.0, 9.75, -4.2, 13.6, "맞은편 상가", false], [-4.1, 9.75, 4.6, 13.6, "맞은편 상가 (철물점)", false], [4.7, 9.75, 11.0, 13.6, "주차장", false],
+		[-10.0, 11.4, -2.45, 14.4, "골목 문구", false], [-2.35, 11.4, 3.3, 14.4, "골목 철물", false], [3.4, 11.4, 9.3, 14.4, "빈 상가", false],
 	]
 	for b in blocks:
 		var r := _mr(float(b[0]), float(b[1]), float(b[2]), float(b[3])).intersection(R)
 		if r.size.x <= 2.0 or r.size.y <= 2.0:
 			continue
-		cv.draw_rect(r, Color("#e6e8de") if str(b[4]) == "주차장" else bld)
+		cv.draw_rect(r, bld)
 		cv.draw_rect(r, bld_l, false, 2.0)
 		cv.draw_string(fr, Vector2(r.position.x, r.get_center().y + 8), str(b[4]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, muted)
-	for k in 9:
-		var px := _mp(5.2 + k * 0.62, 0).x
-		if px < R.end.x - 4.0:
-			cv.draw_line(Vector2(px, _mp(0, 9.85).y), Vector2(px, _mp(0, 11.0).y), Color("#c4c6bc"), 2.0)
 	# our building: the shop floor plan inside it
 	var shop := _mr(-4.65, -4.6, 4.95, 4.5)
 	cv.draw_rect(shop, Color("#f3dcae"))
@@ -259,23 +264,24 @@ func _draw_map(cv: Control) -> void:
 	cv.draw_colored_polygon(PackedVector2Array([door + Vector2(-10, 30), door + Vector2(10, 30), door + Vector2(0, 14)]), Color("#2f7d3a"))
 	cv.draw_string(fr, door + Vector2(16, 34), "출입구", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#2f7d3a"))
 	# things in the alley: speed bump, manhole, drain, mirror, the pole, rubbish point
-	for k in 7:
+	for k in 5:
 		var c := _mp(-3.6, 6.2 + k * 0.56)
 		cv.draw_rect(Rect2(c - Vector2(0.2, 0.14) * MAP_PX, Vector2(0.4, 0.28) * MAP_PX), Color("#e8b923") if k % 2 == 0 else Color("#3a3b3e"))
-	cv.draw_string(fr, _mp(-3.35, 9.35), "과속 방지턱", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	cv.draw_string(fr, _mp(-3.3, 8.6), "과속 방지턱", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
 	cv.draw_circle(_mp(2.6, 7.5), 0.34 * MAP_PX, Color("#8d8e90"))
 	cv.draw_arc(_mp(2.6, 7.5), 0.34 * MAP_PX, 0, TAU, 28, Color("#5a5b5e"), 2.0)
 	cv.draw_string(fr, _mp(3.05, 7.6), "맨홀", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
 	cv.draw_rect(_mr(-2.5, 5.91, -1.9, 6.17), Color("#55565a"))
 	cv.draw_string(fr, _mp(-2.45, 6.65), "빗물받이", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
-	cv.draw_circle(_mp(-4.4, 5.7), 7, Color("#e8731c"))
-	cv.draw_string(fr, _mp(-6.9, 5.4), "반사경", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
-	cv.draw_circle(_mp(0.0, 5.6), 9, Color("#2c2f36"))
-	cv.draw_string(fr, _mp(0.25, 5.45), "전봇대", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
-	cv.draw_rect(_mr(-5.8, 5.15, -4.95, 5.75), Color("#efe39a"))
-	cv.draw_string(fr, _mp(-6.4, 6.35), "쓰레기 배출", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	cv.draw_circle(_mp(-9.4, 9.4), 7, Color("#e8731c"))
+	cv.draw_string(fr, _mp(-9.1, 9.55), "반사경", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
+	for q: Array in [[Poles.A, "전봇대", 0.25], [Poles.B, "전봇대", 0.25], [Vector3(0.0, 0, 5.6), "가로등", 0.2]]:
+		cv.draw_circle(_mp(q[0].x, q[0].z), 8, Color("#2c2f36"))
+		cv.draw_string(fr, _mp(q[0].x + float(q[2]), q[0].z + 0.12), str(q[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, muted)
+	cv.draw_rect(_mr(-7.6, 4.8, -5.9, 5.7), Color("#efe39a"))
+	cv.draw_string(fr, _mp(-7.7, 6.35), "쓰레기 배출", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, muted)
 	# 1.13: the 포장마차 across the alley, the drinks machine by the door
-	var cart := _mr(-0.85, 8.08, 1.65, 9.3)
+	var cart := _mr(-0.85, 9.85, 1.65, 11.05)
 	cv.draw_rect(cart, Color("#f2b48a"))
 	cv.draw_rect(cart, Color("#c4521f"), false, 2.0)
 	cv.draw_string(fb, Vector2(cart.position.x, cart.get_center().y + 7), "포장마차", HORIZONTAL_ALIGNMENT_CENTER, cart.size.x, 18, Color("#8a3410"))

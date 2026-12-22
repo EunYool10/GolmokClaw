@@ -279,25 +279,33 @@ func _cabinet(i: int, pos: Vector3, rot: float) -> void:
 		var a := k * TAU / 3.0 + 0.5
 		Mk.box(n, Vector3(0.006, 0.042, 0.006), Vector3(0.2 + cos(a) * 0.021, 0.62 + sin(a) * 0.021, -0.055), red, Vector3(0, 0, rad_to_deg(a) - 90.0))
 	Mk.cyl(n, 0.012, 0.014, Vector3(0.2, 0.62, -0.055), red, Vector3(90, 0, 0), -1.0, 12)
+	# 1.23: 소화전 글씨가 있는 윗판은 붙박이고, 그 아래 유리문만 열린다 (전에는 윗판까지 함께 열렸다)
+	var up := Node3D.new()
+	up.position = Vector3(-0.35, 0, -0.0905)
+	n.add_child(up)
+	Mk.box(up, Vector3(0.7, 0.413, 0.015), Vector3(0.35, 1.2935, 0.0075), red)
+	Mk.box(n, Vector3(0.66, 0.012, 0.14), Vector3(0, 1.093, -0.002), red)
+	fl._text(up, "소화전", Vector3(0.35, 1.31, -0.0015), 190, white, Mk.dot_b, 0.0006, 180.0)
+	fl._text(up, "옥내 소화전 · 사용 시 아래 문을 여세요", Vector3(0.35, 1.19, -0.0015), 34, white, Mk.dot, 0.0006, 180.0)
+	Mk.box(up, Vector3(0.6, 0.003, 0.002), Vector3(0.35, 1.225, -0.001), Mk.mat(white, 0.6))
 	# the door
 	var d := Node3D.new()
 	d.position = Vector3(-0.35, 0, -0.0905)
 	n.add_child(d)
-	Mk.box(d, Vector3(0.7, 0.17, 0.015), Vector3(0.35, 0.485, 0.0075), red)
-	Mk.box(d, Vector3(0.7, 0.43, 0.015), Vector3(0.35, 1.285, 0.0075), red)
+	Mk.box(d, Vector3(0.7, 0.15, 0.015), Vector3(0.35, 0.475, 0.0075), red)
+	Mk.box(d, Vector3(0.7, 0.012, 0.015), Vector3(0.35, 1.076, 0.0075), red)
 	for sx in [0.035, 0.665]:
-		Mk.box(d, Vector3(0.07, 0.5, 0.015), Vector3(sx, 0.82, 0.0075), red)
-	Mk.box(d, Vector3(0.56, 0.5, 0.004), Vector3(0.35, 0.82, 0.006), Mk.glass(Color(0.8, 0.85, 0.9, 0.22))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fl._text(d, "소화전", Vector3(0.35, 1.22, -0.0015), 120, white, Mk.dot_b, 0.0006, 180.0)
-	fl._text(d, "옥내 소화전 · 사용 시 문을 여세요", Vector3(0.35, 1.15, -0.0015), 30, white, Mk.dot, 0.0006, 180.0)
-	Mk.box(d, Vector3(0.66, 0.003, 0.002), Vector3(0.35, 1.1, -0.001), Mk.mat(white, 0.6))
+		Mk.box(d, Vector3(0.07, 0.52, 0.015), Vector3(sx, 0.81, 0.0075), red)
+	for hy in [0.46, 1.02]:
+		Mk.cyl(d, 0.006, 0.06, Vector3(0.004, hy, -0.001), Mk.chrome(), Vector3.ZERO, -1.0, 10)
+	Mk.box(d, Vector3(0.56, 0.52, 0.004), Vector3(0.35, 0.81, 0.006), Mk.glass(Color(0.8, 0.85, 0.9, 0.22))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Mk.box(d, Vector3(0.02, 0.12, 0.02), Vector3(0.64, 0.82, -0.012), Mk.chrome())
 	_doors.append(d)
 	cab_open.append(false)
 	_btns.append(alarm_top(fl, n, _lamp, _answer))
 	var tf := n.transform
 	fl._usable("fire_btn:%d" % i, Vector3(0.12, 0.12, 0.06), tf * BTN_AT, rot)
-	fl._usable("fire_cab:%d" % i, Vector3(0.7, 1.08, 0.05), tf * Vector3(0, 0.95, -0.12), rot)
+	fl._usable("fire_cab:%d" % i, Vector3(0.7, 0.68, 0.05), tf * Vector3(0, 0.74, -0.12), rot)
 	fl._block(Vector3(0.76, 1.9, 0.2), tf * Vector3(0, 0.95, 0.0), rot)
 
 

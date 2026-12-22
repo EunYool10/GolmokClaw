@@ -154,7 +154,7 @@ function freeColor(room) {
 function profile(peer, m) {
   peer.name = cleanName(m.n, 12, "손님");
   peer.look = look(m.a);
-  peer.tf = int(m.tf, 0, 7, 0);
+  peer.tf = int(m.tf, 0, 31, 0);
   peer.tc = int(m.tc, 0, 15, 0);
 }
 
@@ -216,7 +216,7 @@ async function handle(peer, m) {
   switch (m.t) {
     case "me":
       peer.look = look(m.a);
-      peer.tf = int(m.tf, 0, 7, 0);
+      peer.tf = int(m.tf, 0, 31, 0);
       peer.tc = int(m.tc, 0, 15, 0);
       cast(room, { t: "pf", id: peer.id, a: peer.look, tf: peer.tf, tc: peer.tc }, peer);
       return;

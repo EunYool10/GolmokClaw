@@ -19,7 +19,7 @@ var wind: AudioStreamPlayer
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = 11
-	for b in ["Music", "Sfx"]:
+	for b in ["Music", "Sfx", "Env"]:
 		if AudioServer.get_bus_index(b) < 0:
 			AudioServer.add_bus()
 			var i := AudioServer.bus_count - 1
@@ -39,9 +39,10 @@ func _ready() -> void:
 		add_child(lp)
 		loops[k] = lp
 	bgm = _music("res://assets/audio/bgm.wav", -4.0)
-	room = _music("res://assets/audio/room.wav", -14.0)
-	rain = _music("res://assets/audio/rain.wav", -9.0)
-	wind = _music("res://assets/audio/wind.wav", -12.0)
+	# 1.23.0: 방 안의 잔잔한 소리 · 비 · 바람은 환경 소리로 (배경음을 줄여도 비 소리는 남는다)
+	room = _music("res://assets/audio/room.wav", -16.5, "Env")
+	rain = _music("res://assets/audio/rain.wav", -11.5, "Env")
+	wind = _music("res://assets/audio/wind.wav", -14.5, "Env")
 	for k in 4:
 		streams["thunder_%d" % k] = load("res://assets/audio/thunder_%d.wav" % k)
 	# 무전기: the talk button, a call coming in, the end of talk (and radio_hiss, which Comms lays under a call)
@@ -50,7 +51,7 @@ func _ready() -> void:
 	apply_sound()
 
 
-func _music(path: String, db: float) -> AudioStreamPlayer:
+func _music(path: String, db: float, to := "Music") -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	var s: AudioStreamWAV = load(path)
 	if s.loop_mode == AudioStreamWAV.LOOP_DISABLED:
@@ -59,7 +60,7 @@ func _music(path: String, db: float) -> AudioStreamPlayer:
 		s.loop_end = int(s.get_length() * s.mix_rate)
 	p.stream = s
 	p.volume_db = db
-	p.bus = "Music"
+	p.bus = to
 	add_child(p)
 	return p
 
@@ -93,13 +94,13 @@ func _outside(p: AudioStreamPlayer, on: bool, db: float) -> void:
 		p.play()
 
 
-## Volumes are 0–10 steps; 0 mutes the bus.
+## Volumes are 0–100 (1.23.0); 0 mutes the bus. Env: 비 · 바람 · 환풍기 · 냉난방 · 물 · 큰길의 차.
 func apply_sound() -> void:
-	for pair in [["Music", int(Save.data.get("bgm", 6))], ["Sfx", int(Save.data.get("sfx", 8))]]:
+	for pair in [["Music", int(Save.data.get("bgm", 60))], ["Sfx", int(Save.data.get("sfx", 80))], ["Env", int(Save.data.get("env", 80))]]:
 		var i := AudioServer.get_bus_index(pair[0])
 		var v: int = pair[1]
 		AudioServer.set_bus_mute(i, v <= 0)
-		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 1) / 10.0))
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 1) / 100.0))
 
 
 func play(sname: String, db := 0.0, pitch := 1.0) -> void:

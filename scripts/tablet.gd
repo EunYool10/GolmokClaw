@@ -16,14 +16,14 @@ const X0 := 458.0
 const Y0 := 178.0
 const X1 := 1310.0
 ## 지도: [이름, 길 지도의 층들, 보이는 범위 (x, z)]
-const MAPS := [["1층 · 골목", ["f1", "st"], Rect2(-8.7, -5.3, 17.6, 15.4)], ["2층", ["f2"], Rect2(32.0, -8.7, 12.4, 11.5)],
+const MAPS := [["1층 · 골목", ["f1", "st"], Rect2(-12.3, -5.3, 21.2, 16.9)], ["2층", ["f2"], Rect2(32.0, -8.7, 12.4, 11.5)],
 	["3층", ["f3"], Rect2(70.6, -3.9, 22.8, 9.0)], ["지하", ["b1"], Rect2(-46.2, -7.6, 11.8, 11.6)],
 	["3.5층", ["f35"], Rect2(86.9, -3.9, 6.5, 9.2)]]
 const MAP_R := Rect2(458, 222, 560, 494)
 ## 바로 가는 곳: [이름, 지도, 서는 곳, 바라보는 방향]
 const GO := [["매장", 0, Vector3(1.0, 0, 2.6), 0.0], ["엘리베이터", 0, Vector3(4.0, 0, 0.4), 0.0], ["직원 통로", 0, Vector3(-1.4, 0, -1.62), 1.57], ["내 방", 0, Vector3(1.5, 0, -2.0), 0.0],
 	["화장실", 0, Vector3(-6.35, 0, -0.62), 1.57], ["골목", 0, Vector3(1.9, 0, 6.2), PI], ["골목 슈퍼", 0, Vector3(6.9, 0, 3.6), 0.0],
-	["세탁소", 0, Vector3(-6.2, 0, 3.3), 0.0], ["포장마차", 0, Vector3(0.4, 0, 7.2), PI],
+	["세탁소", 0, Vector3(-6.2, 0, 3.3), 0.0], ["포장마차", 0, Vector3(0.4, 0, 9.2), PI], ["큰길", 0, Vector3(-11.0, 0, 7.4), PI / 2.0],
 	["홀", 1, Vector3(41.3, 0, 0.2), 1.57], ["엘리베이터", 1, Vector3(41.7, 0, 1.68), -PI / 2.0], ["쉼터", 1, Vector3(39.4, 0, 0.5), 0.0], ["놀이방", 1, Vector3(40.0, 0, -4.6), 0.0], ["화장실", 1, Vector3(36.6, 0, -1.4), 1.57],
 	["상황실", 2, Vector3(77.0, 0, 2.7), -0.5], ["홀", 2, Vector3(84.9, 0, 1.75), -0.3], ["서버실", 2, Vector3(89.2, 0, 0.7), 0.0], ["엘리베이터", 2, Vector3(89.9, 0, 2.1), PI],
 	["3.5층", 4, Vector3(90.2, 2.3, 2.2), 0.6], ["엘리베이터", 4, Vector3(89.95, 2.3, 2.6), PI], ["화장실", 2, Vector3(75.2, 0, 2.7), 1.57],
@@ -660,13 +660,13 @@ func people() -> Array:
 		var n: Node3D = cr.c[k].n
 		if str(cr.c[k].st) == "gone" or _hidden(n.position):
 			continue
-		out.append(["c:%d" % k, cr.nm(k), n.position, "guest" if k >= Crew.G0 else "staff", cr.doing_of(k), n.visible])
+		out.append(["c:%d" % k, cr.nm(k), n.position, "guest" if k >= Crew.G0 else "staff", cr.doing_of(k), n.visible, str(Crew.LOOK[k]) if k < Crew.G0 else str(Plush.GUESTS[k - Crew.G0].id)])
 	var tg: Together = main().together
 	if tg.in_room():
 		for id in tg.members():
 			if tg.avatars.has(id):
 				var a: Node3D = tg.avatars[id]
-				out.append(["f:%d" % int(id), tg.who(id), a.position, "friend", "같이 놀기 중", true])
+				out.append(["f:%d" % int(id), tg.who(id), a.position, "friend", "같이 놀기 중", true, str(tg.peers[id].a)])
 	return out
 
 
@@ -746,9 +746,11 @@ func _map_side(all: Array) -> void:
 	for p: Array in all:
 		if str(p[0]) != _pick:
 			continue
-		_tx(Vector2(x, y), str(p[1]), Mk.font_b, 21, INK2)
-		_tx(Vector2(x, y + 28), "%s%s" % [MAPS[floor_of(p[2])][0], "" if bool(p[5]) else " · 계단"], Mk.font_b, 16, MUTED)
-		_tx(Vector2(x, y + 50), str(p[4]), Mk.font_b, 16, MUTED)
+		_face(Rect2(x, y - 14, 84, 94), str(p[6]))
+		_tx(Vector2(x + 98, y), str(p[1]).replace("운영진 ", ""), Mk.font_b, 21, INK2)
+		_tx(Vector2(x + 98, y + 28), "%s%s" % [MAPS[floor_of(p[2])][0], "" if bool(p[5]) else " · 계단"], Mk.font_b, 16, MUTED)
+		_tx(Vector2(x + 98, y + 50), str(p[4]), Mk.font_b, 16, MUTED)
+		y += 24.0
 		_hb("goto", Rect2(x, y + 76, w, 46), "이 사람에게 가기", true, bool(p[5]), 18)
 		var yy := y + 130.0
 		if p[3] == "staff":
@@ -769,7 +771,11 @@ func _map_side(all: Array) -> void:
 		if int(GO[i][1]) != _map_i:
 			continue
 		draw_line(Vector2(x, y + 22), Vector2(X1, y + 22), LINE, 1.5)
-		_tx(Vector2(x, y), str(GO[i][0]), Mk.font_b, 18, INK2)
+		var gp := MenuKit.pic("place/g%02d" % i)
+		if gp != null:
+			draw_texture_rect(gp, Rect2(x, y - 17, 56, 35), false)
+			draw_rect(Rect2(x, y - 17, 56, 35), Color(0, 0, 0, 0.12), false, 1.0)
+		_tx(Vector2(x + (66.0 if gp != null else 0.0), y), str(GO[i][0]), Mk.font_b, 18, INK2)
 		_hb("go:%d" % i, Rect2(X1 - 78, y - 16, 78, 33), "이동", false, true, 16)
 		y += 44.0
 	var lx := x
@@ -845,9 +851,16 @@ func _machines_tab() -> void:
 		var mc: Machine = ms[i]
 		var y := Y0 + 84.0 + i * 84.0
 		draw_line(Vector2(X0, y + 42), Vector2(X1, y + 42), LINE, 1.5)
-		_tx(Vector2(X0, y - 12), "%d번" % int(mc.th.no), Mk.font_b, 22, INK2)
-		_tx(Vector2(X0 + 62, y - 12), str(mc.th.title), Mk.font_b, 22, INK2)
-		_tx(Vector2(X0 + 62, y + 14), "%s · %s" % [MAPS[floor_of(mc.global_position)][0].get_slice(" ", 0), m.machine_state(i)], Mk.font_b, 16, RED if mc.off else MUTED)
+		var mp := MenuKit.pic("m%d" % int(mc.th.no))
+		var tx := X0
+		if mp != null:
+			var r := Rect2(X0, y - 32, 112, 63)
+			draw_texture_rect(mp, r, false, Color(1, 1, 1, 0.55) if mc.off else Color.WHITE)
+			draw_rect(r, Color(0, 0, 0, 0.14), false, 1.0)
+			tx += 126.0
+		_tx(Vector2(tx, y - 12), "%d번" % int(mc.th.no), Mk.font_b, 22, INK2)
+		_tx(Vector2(tx + 62, y - 12), str(mc.th.title), Mk.font_b, 22, INK2)
+		_tx(Vector2(tx + 62, y + 14), "%s · %s" % [MAPS[floor_of(mc.global_position)][0].get_slice(" ", 0), m.machine_state(i)], Mk.font_b, 16, RED if mc.off else MUTED)
 		_hb("mc:go:%d" % i, Rect2(X1 - 310, y - 20, 92, 40), "가 보기", false, true, 16)
 		_hb("mc:%d:1" % i, Rect2(X1 - 198, y - 20, 96, 40), "작동", not mc.off, true, 17)
 		_hb("mc:%d:0" % i, Rect2(X1 - 96, y - 20, 96, 40), "중지", mc.off, true, 17)

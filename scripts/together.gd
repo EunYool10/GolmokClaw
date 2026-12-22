@@ -9,7 +9,10 @@ extends Node
 const DEFAULT_URL := "https://golmok-claw-net.onrender.com"
 const MAX_PLAYERS := 4
 const EMOTES := ["안녕하세요!", "잘했어요!", "아깝다!", "같이 해요", "고마워요", "이쪽이에요"]
-const TAG_FONTS := [["도트 굵게", "ui_b"], ["도트", "ui"], ["고딕 굵게", "font_b"], ["손글씨", "font_hand"], ["둥근 글씨", "font_pen"]]
+const TAG_FONTS := [["도트 굵게", "ui_b"], ["도트", "ui"], ["고딕 굵게", "font_b"], ["손글씨", "font_hand"], ["둥근 글씨", "font_pen"],
+	["간판 글씨", "font_sign"], ["아주 굵게", "font_heavy"], ["붓 간판", "font_paint"], ["네모 로고", "Gugi"], ["명조", "SongMyung"], ["삐뚤빼뚤", "KirangHaerang"],
+	["가는 손글씨", "HiMelody"], ["멋글씨", "Stylish"], ["붓글씨", "EastSeaDokdo"], ["귀여운 글씨", "CuteFont"], ["크레용", "SingleDay"]]
+static var _tag_fonts := {}
 const TAG_COLORS := [["빨강", Color("#ff5a4e")], ["주황", Color("#ff9b3d")], ["노랑", Color("#ffd84a")], ["초록", Color("#5fd068")],
 	["하늘", Color("#55c3ff")], ["파랑", Color("#5b86ff")], ["보라", Color("#b583ff")], ["분홍", Color("#ff7ab8")], ["흰색", Color("#ffffff")],
 	["무지개", Color("#fffffe")]]
@@ -126,17 +129,40 @@ func members() -> Array:
 
 
 static func font_of(i: int) -> Font:
+	var key := str(TAG_FONTS[clampi(i, 0, TAG_FONTS.size() - 1)][1])
 	var f: Font = null
-	match str(TAG_FONTS[clampi(i, 0, TAG_FONTS.size() - 1)][1]):
+	match key:
 		"ui":
 			f = Mk.ui
+		"ui_b":
+			f = Mk.ui_b
 		"font_b":
 			f = Mk.font_b
 		"font_hand":
 			f = Mk.font_hand
 		"font_pen":
 			f = Mk.font_pen
+		"font_sign":
+			f = Mk.font_sign
+		"font_heavy":
+			f = Mk.font_heavy
+		"font_paint":
+			f = Mk.font_paint
+		_:
+			# 태그에 쓰는 글자만 담은 글씨체
+			if not _tag_fonts.has(key):
+				_tag_fonts[key] = load("res://assets/fonts/tag/%s.ttf" % key)
+			f = _tag_fonts[key]
 	return f if f != null else Mk.ui_b
+
+
+## 1.23: 서버에 보내는 태그 글씨체 번호. 개발자 계정은 16을 더해 [개발자]로 보이게 한다 (서버는 0–31을 받는다).
+static func my_tf() -> int:
+	return int(Save.data.get("tag_font", 0)) % 16 + (16 if Save.is_dev() else 0)
+
+
+static func tag_word(tf: int) -> String:
+	return "[개발자]" if tf >= 16 else "[운영자]"
 
 
 static func color_of(i: int) -> Color:
@@ -182,7 +208,7 @@ func start(msg: Dictionary) -> void:
 		Save.data["look"] = "cat"
 		Save.save()
 	msg.a = look()
-	msg.tf = int(Save.data.get("tag_font", 0))
+	msg.tf = my_tf()
 	msg.tc = int(Save.data.get("tag_col", 0))
 	_pending = msg
 	state = "waking"
@@ -390,9 +416,9 @@ func act(a: String) -> void:
 					var cur := AudioServer.input_device if k == "in" else AudioServer.output_device
 					Save.data["mic_dev" if k == "in" else "out_dev"] = lst[posmod(lst.find(cur) + d, lst.size())]
 			"gain":
-				Save.data.mic_gain = clampi(int(Save.data.mic_gain) + d, 0, 10)
+				Save.data.mic_gain = clampi(int(Save.data.mic_gain) + d * 5, 0, 100)
 			"vol":
-				Save.data.voice_vol = clampi(int(Save.data.voice_vol) + d, 0, 10)
+				Save.data.voice_vol = clampi(int(Save.data.voice_vol) + d * 5, 0, 100)
 		Save.save()
 		apply_audio()
 		Sfx.play("click")
@@ -401,12 +427,12 @@ func act(a: String) -> void:
 	if a.begins_with("tg_font") or a.begins_with("tg_col"):
 		var key := "tag_font" if a.begins_with("tg_font") else "tag_col"
 		var n := TAG_FONTS.size() if key == "tag_font" else TAG_COLORS.size()
-		Save.data[key] = posmod(int(Save.data.get(key, 0)) + (-1 if a.ends_with("-") else 1), n)
+		Save.data[key] = posmod(int(a.get_slice("=", 1)) if a.contains("=") else int(Save.data.get(key, 0)) + (-1 if a.ends_with("-") else 1), n)
 		Save.save()
 		Sfx.play("click")
 		if in_room():
 			_send_me()
-		hud.show_menu("settings", "", a.trim_suffix("+").trim_suffix("-"))
+		hud.show_menu("tag", "", a if a.contains("=") else "")
 		return
 	match a:
 		"tg_vc_page":
@@ -495,7 +521,7 @@ func _nick() -> String:
 
 
 func _send_me() -> void:
-	_send({"t": "me", "a": look(), "tf": int(Save.data.get("tag_font", 0)), "tc": int(Save.data.get("tag_col", 0))})
+	_send({"t": "me", "a": look(), "tf": my_tf(), "tc": int(Save.data.get("tag_col", 0))})
 
 
 # --- 매 프레임 ----------------------------------------------------------------------
@@ -687,7 +713,7 @@ func _msg(d: Dictionary) -> void:
 				return
 			var nm := "나" if cid == my_id else who(cid)
 			if cid != my_id and peers.has(cid) and bool(peers[cid].adm):
-				nm = "[운영자] " + nm
+				nm = tag_word(int(peers[cid].tf)) + " " + nm
 			_log_line(nm, s, cid == my_id)
 			if cid != my_id:
 				_bubble(cid, s, clampf(3.0 + s.length() * 0.12, 3.5, 9.0))
@@ -868,6 +894,7 @@ func _build(id: int) -> void:
 	spk.visible = false
 	a.add_child(spk)
 	avatars[id] = a
+	_relayer(a, false)  # 반사경에도 비치게 (RoadMirror.PEOPLE)
 	_tags(id)
 
 
@@ -881,7 +908,7 @@ func _tags(id: int) -> void:
 	var p: Dictionary = peers[id]
 	var parts: Array = []
 	if bool(p.adm):
-		parts.append(["[운영자]", font_of(int(p.tf)), color_of(int(p.tc))])
+		parts.append([tag_word(int(p.tf)), font_of(int(p.tf) % 16), color_of(int(p.tc))])
 	if id == leader:
 		parts.append(["[반장]", Mk.ui_b, LEADER_COL])
 	parts.append([str(p.n), Mk.ui_b, Color(1, 1, 1)])
@@ -1044,8 +1071,8 @@ func _relayer(nd: Node, su: bool) -> void:
 	for c in nd.get_children():
 		if c is GeometryInstance3D and not (c is Label3D):
 			var g := c as GeometryInstance3D
-			if g.layers == 1 or g.layers == Floors.SU_LIT:
-				g.layers = Floors.SU_LIT if su else 1
+			if (g.layers & ~RoadMirror.PEOPLE) in [1, Floors.SU_LIT]:
+				g.layers = (Floors.SU_LIT if su else 1) | RoadMirror.PEOPLE
 		_relayer(c, su)
 
 
@@ -1285,12 +1312,12 @@ static func _far_db(ty: int) -> float:
 
 
 func _gain_db() -> float:
-	return (int(Save.data.get("mic_gain", 5)) - 5) * 2.4
+	return (int(Save.data.get("mic_gain", 50)) - 50) * 0.24
 
 
 func _vol_db() -> float:
-	var v := int(Save.data.get("voice_vol", 7))
-	return -80.0 if v <= 0 else (v - 7) * 2.5
+	var v := int(Save.data.get("voice_vol", 70))
+	return -80.0 if v <= 0 else (v - 70) * 0.25
 
 
 ## 마이크 시험: 방에 없어도 마이크를 켜서 소리 크기만 보여 준다 (아무 데도 보내지 않는다).
@@ -1574,7 +1601,7 @@ func _move_me(dt: float) -> void:
 func _my_tags() -> void:
 	var row: Node3D = _me.get_node("tags")
 	var adm := my_adm if in_room() else Save.is_admin()
-	var tf := int(Save.data.get("tag_font", 0))
+	var tf := my_tf()
 	var tc := int(Save.data.get("tag_col", 0))
 	var lead := in_room() and leader == my_id
 	var nm := str(Save.data.nick)
@@ -1585,7 +1612,7 @@ func _my_tags() -> void:
 			c.queue_free()
 		var parts: Array = []
 		if adm:
-			parts.append(["[운영자]", font_of(tf), color_of(tc)])
+			parts.append([tag_word(tf), font_of(tf % 16), color_of(tc)])
 		if lead:
 			parts.append(["[반장]", Mk.ui_b, LEADER_COL])
 		if nm != "":

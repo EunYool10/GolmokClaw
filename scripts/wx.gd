@@ -98,7 +98,7 @@ varying float seen;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	bool under = o.z < wall
-		|| (o.x > -0.9 && o.x < 1.7 && o.z > 7.95 && o.z < 9.37 && o.y < 2.3)
+		|| (o.x > -0.9 && o.x < 1.7 && o.z > 9.75 && o.z < 11.17 && o.y < 2.4)
 		|| (o.x > 5.2 && o.x < 8.7 && o.z < 5.5 && o.y < 2.1);
 	seen = smoothstep(0.35, 1.6, length((VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz));
 	if (under) {
@@ -243,7 +243,7 @@ func build() -> void:
 	_leaf_mi.visible = false
 	add_child(_leaf_mi)
 	# fog seen through the shop's glass and the 2층 window: thin sheets one behind the other
-	for s in [[Vector3(0.3, 3.4, 6.1), Vector2(18.0, 7.2), 0.26], [Vector3(0.3, 3.4, 7.6), Vector2(18.0, 7.2), 0.34], [Vector3(0.3, 3.4, 9.0), Vector2(18.0, 7.2), 0.42],
+	for s in [[Vector3(0.3, 3.4, 6.1), Vector2(18.0, 7.2), 0.26], [Vector3(0.3, 3.4, 7.6), Vector2(18.0, 7.2), 0.34], [Vector3(0.3, 3.4, 10.6), Vector2(18.0, 7.2), 0.42],
 			[Floors.O2 + Vector3(-0.6, 1.0, 4.4), Vector2(14.0, 9.0), 0.4], [Floors.O2 + Vector3(-0.6, 1.0, 7.0), Vector2(16.0, 9.0), 0.55]]:
 		var q := QuadMesh.new()
 		q.size = s[1]
@@ -270,7 +270,7 @@ func build() -> void:
 ## A leaf starts somewhere upwind (or anywhere, when the wind has just begun).
 func _drop(i: int, anywhere := false) -> void:
 	var l: Array = _lp[i]
-	l[0] = Vector3(_rng.randf_range(-12.0, 12.0) if anywhere else _rng.randf_range(-14.0, -10.0), _rng.randf_range(0.05, 3.4), _rng.randf_range(5.4, 9.4))
+	l[0] = Vector3(_rng.randf_range(-12.0, 12.0) if anywhere else _rng.randf_range(-14.0, -10.0), _rng.randf_range(0.05, 3.4), _rng.randf_range(5.4, 11.0))
 	l[1] = Vector3(_rng.randf_range(2.4, 4.6), _rng.randf_range(-0.4, 0.5), _rng.randf_range(-0.3, 0.3))
 	l[2] = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)).normalized()
 	l[3] = _rng.randf() * TAU
@@ -401,7 +401,7 @@ func _blow(dt: float, w: float) -> void:
 		if p.y < 0.03:
 			p.y = 0.03
 			v.y = _rng.randf_range(0.1, 1.2) if _rng.randf() < 0.1 else 0.0
-		p.z = clampf(p.z, 5.2, 9.7)
+		p.z = clampf(p.z, 5.2, 11.3)
 		l[0] = p
 		l[1] = v
 		l[3] = float(l[3]) + float(l[4]) * gust * dt * (0.35 if p.y < 0.05 else 1.0)

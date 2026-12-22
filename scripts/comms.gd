@@ -139,8 +139,8 @@ static func clip(nm: String) -> AudioStream:
 
 ## Voices follow the 효과음 volume of the settings.
 static func sfx_db() -> float:
-	var v := clampi(int(Save.data.get("sfx", 8)), 0, 10)
-	return -80.0 if v <= 0 else linear_to_db(v / 8.0)
+	var v := clampi(int(Save.data.get("sfx", 80)), 0, 100)
+	return -80.0 if v <= 0 else linear_to_db(v / 80.0)
 
 
 ## How a voice sounds over a radio (narrow and a little rough), from the ceiling speakers (clear and
@@ -688,7 +688,7 @@ func rd_type(text: String) -> bool:
 			get_tree().create_timer(2.0).timeout.connect(_send_staff.bind(pk))
 			return true
 	# 1.21.1: 코인 · 도감 · 가는 길 · 다른 운영진이 있는 곳 같은 것은 보고 대답한다
-	if cr != null and alone and not Talk._has(w, "도와|도움|살려|불이|화재|다쳤|와주|와줘"):
+	if cr != null and alone and not Talk._has(w, "도와|도움|살려|불이|화재|다쳤|와주|와줘") and not cr.mind().playing(0) and not cr.mind().playing(1):
 		var kk := _rd_pick()
 		var fact := cr.more().facts(kk, w, text, Chat.asks(text))
 		if fact != "":

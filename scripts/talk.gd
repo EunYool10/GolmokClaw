@@ -636,6 +636,11 @@ func understand(text: String) -> void:
 	if _has(s, "다쳤|아파|아프|피가나|구급|넘어졌"):
 		_chat("hurt")
 		return
+	# 1.23: 하던 놀이 · 개발자 · 놀이 · 계산 · 남은 날 · 메뉴 · 운세 · MBTI
+	var mi := _mind_say(text, true)
+	if mi != "":
+		t.answer("", mi)
+		return
 	if _has(s, "경보|사이렌|발신기|스프링클러|스프링쿨러") and _has(s, "꺼|끄|멈|복구|실수|잘못|시끄"):
 		if not _eps().alarm_btn:
 			line(0)
@@ -660,6 +665,11 @@ func understand(text: String) -> void:
 		return
 	if _has(s, "몇시|시간|시계|며칠|날짜|요일|계량기|전력|몇키로|몇킬로"):
 		_read_out(s)
+		return
+	# 1.23: 요즘 말 · 마음 · 요즘 화제 · 찾아보기
+	mi = _mind_say(text, false)
+	if mi != "":
+		t.answer("", mi)
 		return
 	for e in [["fav", "좋아하는|최애|제일좋|가장좋"], ["sorry", "미안|죄송|쏘리|잘못했"], ["praise", "잘했|최고|멋지|멋있|대단|짱|훌륭|천재"],
 			["congrats", "축하|생일|합격"], ["night", "잘자|굿나잇|좋은밤|주무세요|자러"], ["morning", "좋은아침|굿모닝|일어났"], ["sad", "슬퍼|슬프|우울|속상|눈물|울고|울었"],
@@ -709,6 +719,22 @@ func understand(text: String) -> void:
 		_chat("q" if _rng.randf() < 0.5 else "q_b")
 	else:
 		_chat("aha" if _rng.randf() < 0.5 else "aha_b")
+
+
+## 1.23: Mind에게 묻는다. early면 게임 안의 일보다 먼저 볼 것만. 찾아본 대답은 나중에 같은 사람이 전한다.
+func _mind_say(text: String, early: bool) -> String:
+	var cr: Crew = t.main.get("crew")
+	if cr == null:
+		return ""
+	var k := 1 if fem else 0
+	var via := "radio" if t is RadioTalk else "tel"
+	if early:
+		return cr.mind().first(k, text, via)
+	var who = t
+	return cr.mind().late(k, text, via, func(x: String) -> void:
+		if who is Tel and str(who.st) == "off":
+			return
+		who.answer("", x))
 
 
 ## 자모만 늘어놓은 말 (ㅁㄴㅇㄹ)

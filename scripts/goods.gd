@@ -571,7 +571,6 @@ static func _dosirak(n: Node3D, c1: Color, back: bool) -> void:
 
 ## Called with every base just before its products are baked into one mesh (the tests measure them here).
 static var before_bake := Callable()
-static var _tint: Dictionary = {}
 static var _vc: Dictionary = {}
 
 
@@ -587,27 +586,27 @@ static func bake_into(base: Node3D) -> MeshInstance3D:
 	if items.is_empty():
 		return null
 	var groups := {}
-	var mats := {}
 	for it in items:
 		var mi: MeshInstance3D = it[0]
 		var xf: Transform3D = it[1]
 		var sm := mi.material_override as StandardMaterial3D
-		var mesh: Mesh = mi.mesh
+		var arr := Mk.arrays_of(mi.mesh)
 		var key := ""
 		var m: Material = mi.material_override
 		if sm != null and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.albedo_texture == null:
 			key = "metal" if sm.metallic >= 0.3 else "plain"
 			m = _vc_mat(key)
-			mesh = _tinted(mesh, sm.albedo_color)
+			var cs := PackedColorArray()
+			cs.resize((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+			cs.fill(sm.albedo_color)
+			arr = arr.duplicate()
+			arr[Mesh.ARRAY_COLOR] = cs
 		else:
 			key = "own%d" % mi.material_override.get_instance_id()
-		key += ":%d" % mesh.surface_get_format(0)
+		key += ":%d" % Mk.Batch.kind(arr, m)
 		if not groups.has(key):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			groups[key] = st
-			mats[key] = m
-		(groups[key] as SurfaceTool).append_from(mesh, 0, xf)
+			groups[key] = Mk.Batch.new(m)
+		(groups[key] as Mk.Batch).add(arr, xf)
 	if Mk.recording:
 		var w := Mk.world_of(base)
 		var boxes := {}
@@ -630,8 +629,7 @@ static func bake_into(base: Node3D) -> MeshInstance3D:
 		(nd as Node).free()
 	var am := ArrayMesh.new()
 	for key in groups:
-		(groups[key] as SurfaceTool).commit(am)
-		am.surface_set_material(am.get_surface_count() - 1, mats[key])
+		(groups[key] as Mk.Batch).put(am)
 	var out := MeshInstance3D.new()
 	out.mesh = am
 	out.name = "Goods"
@@ -650,28 +648,6 @@ static func _find(nd: Node, xf: Transform3D, items: Array, done: Array, inside: 
 		_find(c, cx, items, done, g)
 		if g and not inside:
 			done.append(c)
-
-
-## A copy of the mesh with every vertex painted c (cached per mesh and colour).
-static func _tinted(mesh: Mesh, c: Color) -> ArrayMesh:
-	var key := "%d:%s" % [mesh.get_instance_id(), c.to_html()]
-	if _tint.has(key):
-		return _tint[key]
-	var arr := mesh.surface_get_arrays(0)
-	var cs := PackedColorArray()
-	cs.resize((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
-	cs.fill(c)
-	arr[Mesh.ARRAY_COLOR] = cs
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	if mesh is ArrayMesh and _cacheable(mesh):
-		_tint[key] = am
-	return am
-
-
-## Only the shared, cached shapes are worth remembering; one-off boxes and spheres are not.
-static func _cacheable(mesh: Mesh) -> bool:
-	return _mesh.values().has(mesh) or Mk._bev.values().has(mesh)
 
 
 static func _vc_mat(kind: String) -> StandardMaterial3D:

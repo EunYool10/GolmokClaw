@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.22.0"
+const VERSION := "1.23.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -42,7 +42,7 @@ const VIEWS := {
 	# 1.20.0: 골목 슈퍼, 골목 세탁소, 분식 포장마차
 	"ac4": [Vector3(5.53, 1.5, 3.86), Vector3(5.18, 1.5, 3.86)],
 	"ac5": [Vector3(-7.73, 1.5, 4.12), Vector3(-8.08, 1.5, 4.12)],
-	"ac6": [Vector3(-0.8, 1.42, 7.31), Vector3(-0.8, 1.42, 7.66)],
+	"ac6": [Vector3(-0.8, 1.5, 9.11), Vector3(-0.8, 1.5, 9.46)],
 	"cctv": [Vector3(85.95, 1.24, -1.13), Vector3(85.95, 1.16, -2.1)],
 	# the other four desks in 상황실 (chair eye → their monitors)
 	"seat_a": [Vector3(85.95, 1.24, 0.92), Vector3(85.95, 1.12, -0.05)],
@@ -241,7 +241,8 @@ const INTRO_PLUSH := [[Vector3(3.1, 1.18, 0.82), Vector3(2.3, 1.08, -0.6), 44.0]
 const TITLE_SHOTS := [
 	[[Vector3(-7.2, 1.7, 7.3), Vector3(2.0, 1.9, 5.6), 48.0], [Vector3(-5.6, 1.6, 7.2), Vector3(2.0, 1.9, 5.4), 48.0]],
 	[[Vector3(3.4, 1.35, 2.7), Vector3(0.9, 1.2, -0.5), 50.0], [Vector3(2.2, 1.3, 2.5), Vector3(0.4, 1.2, -0.5), 50.0]],
-	[[Vector3(1.2, 1.5, 5.4), Vector3(1.9, 1.35, 8.8), 56.0], [Vector3(0.4, 1.42, 5.3), Vector3(1.4, 1.3, 8.8), 56.0]],
+	[[Vector3(1.4, 1.6, 6.6), Vector3(1.7, 1.45, 10.6), 56.0], [Vector3(0.5, 1.5, 6.5), Vector3(1.3, 1.4, 10.6), 56.0]],
+	[[Vector3(-5.2, 1.7, 7.5), Vector3(-15.0, 1.9, 9.5), 52.0], [Vector3(-7.0, 1.65, 7.4), Vector3(-16.5, 1.9, 9.0), 52.0]],
 ]
 const TITLE_DUR := 11.0
 var intro_lock := false
@@ -354,6 +355,7 @@ func _ready() -> void:
 	floors.eps.note.connect(func(m: String) -> void: hud.toast_msg(m, 2.5))
 	floors.eps.power.connect(func(k: int, _on: bool) -> void: _apply_light(k - 1))
 	floors.eps.pulled.connect(_on_pulled)
+	floors.wc.said_bell.connect(func(ring: bool, where: String, stall: int) -> void: hud.alert.show_bell(ring, where, stall))
 	_frame_load()
 	_build_player()
 	_build_blockers()
@@ -438,6 +440,7 @@ func _ready() -> void:
 	wt.timeout.connect(_fetch_weather)
 	add_child(wt)
 	floors._lights_skip_super(self)
+	Mk.drop_arrays()
 	if testing:
 		var at: Node = load("res://scripts/autotest.gd").new()
 		add_child(at)
@@ -522,10 +525,11 @@ func _build_room() -> void:
 	# the shop floor only (the staff corridor behind the back wall has its own, with a stairwell)
 	var floor_mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(9.7, 5.7)
+	# (1.23: 왼쪽 끝은 화장실 문턱 밑에서 멈춘다. 5 cm 더 나가서 화장실 바닥과 한 면으로 겹쳤다)
+	pm.size = Vector2(9.6, 5.7)
 	floor_mi.mesh = pm
-	floor_mi.position = Vector3(0.15, 0, 1.69)
-	var fm := Mk.tex_mat(Mk.tiles(Color("#bab5aa"), Color("#918c82"), Color("#6f6b63")), 0.4, Vector3(19.4, 11.4, 1))
+	floor_mi.position = Vector3(0.2, 0, 1.69)
+	var fm := Mk.tex_mat(Mk.tiles(Color("#bab5aa"), Color("#918c82"), Color("#6f6b63")), 0.4, Vector3(19.2, 11.4, 1))
 	fm.clearcoat_enabled = true
 	fm.clearcoat = 0.6
 	fm.clearcoat_roughness = 0.12
@@ -807,6 +811,17 @@ func _apply_window() -> void:
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(Save.data.full) else DisplayServer.WINDOW_MODE_MAXIMIZED
 	if DisplayServer.window_get_mode() != want:
 		DisplayServer.window_set_mode(want)
+
+
+## 1.23.0: 소리 크기 0–100 (설정의 미끄럼 막대). key: bgm, sfx, env, voice_vol, mic_gain
+func set_volume(key: String, v: int, keep := true) -> void:
+	Save.data[key] = clampi(v, 0, 100)
+	if keep:
+		Save.save()
+	if key in ["voice_vol", "mic_gain"]:
+		together.apply_audio()
+	else:
+		Sfx.apply_sound()
 
 
 func _step(key: String, d: int, lo: int, hi: int, wrap := false) -> void:
@@ -1487,8 +1502,85 @@ func _target_xf() -> Transform3D:
 	return cam.global_transform
 
 
+# --- 관전 (1.23.0, 운영진) ---------------------------------------------------------------------
+# Shift + P: 내 캐릭터는 그 자리에 가만히 있고, 보는 눈만 벽을 지나 자유롭게 날아다닌다.
+
+var ghost := false
+var _gh_at := Vector3.ZERO
+var _gh_yaw := 0.0
+var _gh_pitch := 0.0
+var _gh_v := Vector3.ZERO
+var _gh_speed := 3.0
+
+
+func set_ghost(on: bool) -> void:
+	if on == ghost or on and (mode != "walk" or not (Save.is_admin() or testing)):
+		return
+	ghost = on
+	var own := Mirror.LAYER_SELF | Mirror.LAYER_SELF_TAG
+	cam.cull_mask = (cam.cull_mask | own) & ~Mirror.LAYER_FP if on else (cam.cull_mask & ~own) | Mirror.LAYER_FP
+	Sfx.play("click", -6.0, 1.5 if on else 0.9)
+	if on:
+		player.velocity = Vector3.ZERO
+		_gh_yaw = yaw
+		_gh_pitch = pitch
+		_gh_v = Vector3.ZERO
+		# 내 캐릭터가 보이게 조금 뒤에서 시작한다
+		_gh_at = cam.global_position + Basis(Vector3.UP, yaw) * Vector3(0, 0.25, 1.1)
+		focus = ""
+		hud.set_prompt([], "")
+		cam_from = cam.global_transform
+		cam_k = 0.0
+		hud.toast_msg("관전을 시작했어요. 내 캐릭터는 이 자리에 있어요", 3.0)
+	else:
+		cam_from = cam.global_transform
+		cam_k = 0.6 if cam.global_position.distance_to(player.global_position) > 6.0 else 0.0
+		hud.toast_msg("관전을 끝냈어요", 2.0)
+	hud.show_layer("walk")
+
+
+func _ghost_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var s := _sens(false)
+		_gh_yaw -= (e as InputEventMouseMotion).relative.x * s
+		_gh_pitch = clampf(_gh_pitch - (e as InputEventMouseMotion).relative.y * s, -1.5, 1.5)
+	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		match (e as InputEventMouseButton).button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				_gh_speed = minf(_gh_speed * 1.25, 18.0)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				_gh_speed = maxf(_gh_speed / 1.25, 0.6)
+			MOUSE_BUTTON_LEFT:
+				if not testing:
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif e.is_action_pressed("menu") or e.is_action_pressed("leave"):
+		set_ghost(false)
+
+
+func _ghost_step(dt: float) -> void:
+	var v := Input.get_vector("left", "right", "fwd", "back")
+	var up := (1.0 if Input.is_physical_key_pressed(KEY_SPACE) else 0.0) - (1.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 0.0)
+	var b := Basis(Vector3.UP, _gh_yaw) * Basis(Vector3.RIGHT, _gh_pitch)
+	_gh_v = _gh_v.lerp((b * Vector3(v.x, 0, v.y) + Vector3.UP * up).limit_length(1.0) * _gh_speed, 1.0 - exp(-10.0 * dt))
+	_gh_at += _gh_v * dt
+	_gh_at.y = clampf(_gh_at.y, -4.0, 24.0)
+	var lk := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	_gh_yaw -= lk.x * 2.4 * dt
+	_gh_pitch = clampf(_gh_pitch - lk.y * 1.8 * dt, -1.5, 1.5)
+
+
 func _update_cam(dt: float) -> void:
 	if mode == "intro":
+		return
+	if ghost and mode != "walk":
+		set_ghost(false)
+	if ghost:
+		if not hud.menu_open() and not together.typing():
+			_ghost_step(dt)
+		var gx := Transform3D(Basis(Vector3.UP, _gh_yaw) * Basis(Vector3.RIGHT, _gh_pitch), _gh_at)
+		cam_k = minf(1.0, cam_k + dt / 0.35)
+		cam.global_transform = cam_from.interpolate_with(gx, smoothstep(0.0, 1.0, cam_k)) if cam_k < 1.0 else gx
+		cam.fov = lerpf(cam.fov, 70.0, minf(1.0, dt * 5.0))
 		return
 	if mode == "title":
 		_title_cam(dt)
@@ -1505,7 +1597,7 @@ func _update_cam(dt: float) -> void:
 # --- frame -----------------------------------------------------------------------
 
 func _physics_process(dt: float) -> void:
-	if mode != "walk" or _moving or hud.menu_open() or together.typing():
+	if mode != "walk" or _moving or ghost or hud.menu_open() or together.typing():
 		player.velocity = Vector3.ZERO
 		return
 	var v := Input.get_vector("left", "right", "fwd", "back")
@@ -1532,6 +1624,12 @@ func _physics_process(dt: float) -> void:
 		_fly_step(dt)
 	else:
 		player.move_and_slide()
+	# 1.23: 큰길 인도의 끝이나 찻길 쪽으로 계속 걸으면 알려 준다
+	if v.length() > 0.5 and _time - _edge_at > 8.0:
+		var ew := Street.edge_word(player.global_position + dir * 0.2)
+		if ew != "":
+			_edge_at = _time
+			hud.toast_msg(ew, 2.5)
 	var lk := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	yaw -= lk.x * 2.4 * dt
 	pitch = clampf(pitch - lk.y * 1.8 * dt, -1.35, 1.35)
@@ -1619,6 +1717,9 @@ func _btn_held(id: String) -> bool:
 	return false
 
 
+var _edge_at := -9.0
+
+
 func _fly_step(dt: float) -> void:
 	if flying and not _can_fly():
 		flying = false
@@ -1635,8 +1736,14 @@ func _fly_step(dt: float) -> void:
 	var out := floors.area_of(p) == "street"
 	if out and p.y > 0.3:
 		# clear of the shop fronts, the lines' brackets and the far houses; never past the alley's ends
-		p.z = clampf(p.z, lerpf(4.9, 5.45, clampf((p.y - 0.3) / 1.2, 0.0, 1.0)), 9.0)
-		p.x = clampf(p.x, -7.2, 8.0)
+		# (1.23: the far pavement and the main road's pavement as well)
+		p.x = clampf(p.x, -11.9, 8.0)
+		var near := lerpf(4.9, 5.45, clampf((p.y - 0.3) / 1.2, 0.0, 1.0))
+		if was.x < Street.CORNER - 0.1 and (p.z < near or p.z > 10.95):
+			p.x = minf(p.x, Street.CORNER - 0.2)
+			p.z = clampf(p.z, -1.4, 13.4)
+		else:
+			p.z = clampf(p.z, near, 10.95)
 	var top := _fly_top(p)
 	if p.y > top + 0.02 and floors.area_of(was) != floors.area_of(p):
 		# too high for the doorway: stay this side of it
@@ -1663,7 +1770,7 @@ func _process(dt: float) -> void:
 	_time += dt
 	_update_cam(dt)
 	_watch_fps(dt)
-	if mode == "walk" and not _moving:
+	if mode == "walk" and not _moving and not ghost:
 		_update_focus()
 	if mode == "walk" and not _moving:
 		var got := floors.pick_floor_coin(player.global_position)
@@ -1801,6 +1908,8 @@ func _update_focus() -> void:
 func _keys() -> Array:
 	match mode:
 		"walk":
+			if ghost:
+				return [[["W", "A", "S", "D"], "날아다니기", ""], [["Space"], "위로", ""], [["Shift"], "아래로", ""], [["휠"], "빠르기", ""], [["P"], "사진", "photo"], [["Esc"], "관전 끝내기", ""]]
 			if seat >= 0 and not pad_mode:
 				return [[["W", "A", "S", "D"], "일어나기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
 			if pad_mode:
@@ -1914,6 +2023,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if hud.menu_open() or _moving:
 		return
+	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).physical_keycode == KEY_P and (e as InputEventKey).shift_pressed and mode == "walk" and Save.is_admin():
+		set_ghost(not ghost)
+		return
 	if e.is_action_pressed("photo") and (mode == "walk" or mode == "machine" or mode == "inspect"):
 		_photo()
 		return
@@ -1925,7 +2037,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			if _is_press(e):
 				_title_go()
 		"walk":
-			_walk_input(e)
+			if ghost:
+				_ghost_input(e)
+			else:
+				_walk_input(e)
 		"inspect":
 			if arcade.input(e):
 				return
@@ -3349,15 +3464,10 @@ func _on_act(a: String) -> void:
 			_set_board()
 			_fetch_weather()
 			hud.show_menu("settings", "", "region")
-		"bgm+", "bgm-":
-			_step("bgm", 1 if a.ends_with("+") else -1, 0, 10)
-			Sfx.apply_sound()
-			hud.show_menu("settings", "", "bgm")
-		"sfx+", "sfx-":
-			_step("sfx", 1 if a.ends_with("+") else -1, 0, 10)
-			Sfx.apply_sound()
-			Sfx.play("click")
-			hud.show_menu("settings", "", "sfx")
+		"bgm+", "bgm-", "sfx+", "sfx-", "env+", "env-":
+			var vn := a.left(-1)
+			set_volume(vn, int(Save.data[vn]) + (5 if a.ends_with("+") else -5))
+			hud.show_menu("settings", "", vn)
 		"full+", "full-":
 			Save.data.full = not bool(Save.data.full)
 			Save.save()
@@ -3489,6 +3599,12 @@ func _on_act(a: String) -> void:
 			hud.toast_msg("기록을 가져왔어요. 도감 %d종이에요" % Save.kinds(), 4.0)
 		"help":
 			hud.show_menu("help")
+		"tag_page":
+			hud.show_menu("tag")
+		"web_look+", "web_look-":
+			Save.data.web_look = not Mind.wanted()
+			Save.save()
+			hud.show_menu("settings", "", "web_look")
 		"album":
 			hud.show_album(_photo_list(), _photo_where())
 		"photos_open":

@@ -43,102 +43,97 @@ static func _ring(hx: float, hz: float, r: float, y: float) -> Array:
 
 # --- 침구 -------------------------------------------------------------------------------------------
 
-## 바닥에 놓은 두툼한 매트리스, 개어 놓은 이불, 베개, 긴 베개, 발치에 걸쳐 둔 담요
+## 1.23: 창 아래의 침대. 호두나무 받침에 초록 벨벳 헤드보드, 흰 침구와 발치의 울 담요,
+## 머리맡에 협탁 (무선 충전기 위의 휴대폰, 책 두 권, 작은 꽃병)과 황동 벽등.
 static func bed(f: Floors, o: Vector3) -> void:
 	var n := Node3D.new()
-	n.position = o + Vector3(-5.575, 0, -1.3)
+	n.position = o + Vector3(-5.475, 0, -1.18)  # 길이 2.05 (x, 머리는 -x 벽), 폭 1.2 (z)
 	f.add_child(n)
-	Mk.soft(n, Vector3(1.95, 0.2, 0.95), Vector3(0, 0.1, 0), Floors._tri_mat(Floors._zigzag_tex(), 3.0), 0.045, Vector3.ZERO, 0.012)
-	var pipe := Mk.fabric(Color("#4c8a59"))
-	for y in [0.026, 0.176]:
-		Mk.tube(n, _ring(0.973, 0.473, 0.05, y), 0.0065, pipe, true)
-	f._blob(n.position, 0.975, 0.475, 0.07, 0.5)
-	# 개어 놓은 이불: 접힌 쪽이 둥글고 겹마다 조금씩 어긋난다
-	var q := Node3D.new()
-	q.position = Vector3(-0.69, 0.208, 0.0)
-	n.add_child(q)
-	var tones := [Color("#7d8fa3"), Color("#8d9cb0"), Color("#8696aa")]
-	for k in 3:
-		Mk.soft(q, Vector3(0.46 - k * 0.012, 0.052, 0.82 - k * 0.02), Vector3(k * 0.006, 0.026 + k * 0.05, (k % 2) * 0.012), Mk.fabric(tones[k]), 0.025, Vector3(0, [0.0, 1.6, -1.2][k], 0), 0.006)
-	# 베개: 가운데가 눌리고 둘레에 솔기가 있다
-	var pl := Node3D.new()
-	pl.position = Vector3(-0.7, 0.43, 0.0)
-	pl.rotation_degrees = Vector3(-90, 94, 0)
-	n.add_child(pl)
-	var navy := Mk.fabric(Color("#2c3a5c"))
-	Mk.part(pl, Mk.pillow_mesh(0.64, 0.42, 0.17), Vector3.ZERO, navy)
-	var seam: Array = []
-	for k in 12:
-		seam.append(Mk.pillow_pt(0.64, 0.42, 0.17, -1.0 + k / 6.0, -1.0))
-	for k in 8:
-		seam.append(Mk.pillow_pt(0.64, 0.42, 0.17, 1.0, -1.0 + k / 4.0))
-	for k in 12:
-		seam.append(Mk.pillow_pt(0.64, 0.42, 0.17, 1.0 - k / 6.0, 1.0))
-	for k in 8:
-		seam.append(Mk.pillow_pt(0.64, 0.42, 0.17, -1.0, 1.0 - k / 4.0))
-	Mk.tube(pl, seam, 0.004, Mk.fabric(Color("#1f2a45")), true)
-	# 긴 베개: 양 끝이 오므라지고 단추가 달렸다
-	var lb := Node3D.new()
-	lb.position = Vector3(0.475, 0.308, -0.3)
-	lb.rotation_degrees = Vector3(0, 5, 90)
-	lb.scale = Vector3(0.93, 1.0, 1.03)
-	n.add_child(lb)
-	var green := Mk.fabric(Color("#5fae6e"))
-	Upstairs._lathe(lb, [[0.004, -0.582], [0.03, -0.594], [0.07, -0.598], [0.1, -0.58], [0.112, -0.54], [0.115, -0.3], [0.112, 0.0], [0.115, 0.3], [0.112, 0.54], [0.1, 0.58], [0.07, 0.598], [0.03, 0.594], [0.004, 0.582]], green, 32)
+	var walnut := Floors._surf("wood", 0.9, 0.42, "wood_n", 0.35, "", Color("#8a5a3c"), 0.25)
+	var velvet := Mk.fabric(Color("#2f4b40"))
+	var brass := Mk.mat(Color("#c8a964"), 0.28, 0.85)
+	var linen := Mk.fabric(Color("#f6f3ec"))
+	var white := Mk.fabric(Color("#fbfaf7"))
+	# 받침: 바닥에서 살짝 뜬 그림자 줄, 둥근 모서리의 호두나무 틀
+	Mk.box(n, Vector3(1.9, 0.08, 1.06), Vector3(0.03, 0.04, 0), Mk.mat(Color("#1f1b18"), 0.8))
+	Mk.soft(n, Vector3(2.03, 0.22, 1.2), Vector3(0.01, 0.19, 0), walnut, 0.025)
+	# 헤드보드: 벽에 붙인 호두나무 판에 벨벳 골 일곱 줄, 위를 덮는 얇은 나무 띠
+	var hb := o + Vector3(-6.555, 0, -1.155)
+	Mk.box(f, Vector3(0.05, 1.18, 1.3), hb + Vector3(0, 0.59, 0), walnut)
+	for k in 7:
+		var z := -0.555 + k * 0.185
+		Mk.soft(f, Vector3(0.07, 0.86, 0.178), hb + Vector3(0.055, 0.69, z), velvet, 0.034, Vector3.ZERO, 0.01)
+	Mk.soft(f, Vector3(0.11, 0.035, 1.32), hb + Vector3(0.03, 1.195, 0), walnut, 0.012)
+	Mk.box(f, Vector3(0.006, 0.006, 1.29), hb + Vector3(0.088, 1.176, 0), brass)
+	# 매트리스와 이불: 이불은 매트리스보다 조금 넓어 옆과 발치로 늘어지고, 머리 쪽은 접어 내렸다
+	Mk.soft(n, Vector3(1.98, 0.2, 1.14), Vector3(0.02, 0.4, 0), linen, 0.05)
+	var top := 0.5
+	Mk.soft(n, Vector3(1.52, 0.07, 1.22), Vector3(0.27, top + 0.03, 0), white, 0.03, Vector3.ZERO, 0.012)
 	for s in [-1.0, 1.0]:
-		var rim: Array = []
-		for k in 24:
-			rim.append(Vector3(cos(TAU * k / 24.0) * 0.107, s * 0.566, sin(TAU * k / 24.0) * 0.107))
-		Mk.tube(lb, rim, 0.0045, Mk.fabric(Color("#3f8a52")), true)
-		Mk.sph(lb, 0.012, Vector3(0, s * 0.59, 0), Mk.fabric(Color("#3f8a52")), Vector3(1, 0.5, 1), 12)
-	# 담요: 구김이 있고 앞쪽으로 늘어진다
-	var wr := _noise(7, 1.9)
-	var fine := _noise(21, 6.0)
-	var top := 0.212
-	var sheet := func(u: float, v: float) -> Vector3:
-		var s := v * 0.79
-		var x := 0.1 + u * 0.83 + 0.022 * sin(v * 5.0 + 0.6) + 0.012 * wr.get_noise_2d(u * 2.0, v * 2.0)
-		var edge := smoothstep(0.0, 0.07, u) * smoothstep(0.0, 0.07, 1.0 - u) * smoothstep(0.0, 0.08, v)
-		var h := 0.006 + edge * (0.016 + 0.034 * maxf(0.0, wr.get_noise_2d(u * 1.6 + 3.0, v * 1.2)) + 0.008 * absf(fine.get_noise_2d(u, v * 0.6)) + 0.006 * sin(u * 17.0 + v * 5.0))
-		var flat := 0.585
-		var r := 0.055
-		var arc := r * PI / 2.0
-		if s < flat:
-			return Vector3(x, top + h, -0.13 + s)
-		if s < flat + arc:
-			var a := (s - flat) / r
-			return Vector3(x, top - r + cos(a) * (r + h), -0.13 + flat + sin(a) * (r + h))
-		var d := s - flat - arc
-		return Vector3(x, top - r - d, -0.13 + flat + r + h + 0.012 * sin(u * 21.0 + 1.0) * d / 0.12)
-	var wool := Mk.fabric(Color("#d9ccb3"))
-	cloth(n, 46, 34, sheet, wool, Vector2(1.4, 1.2))
-	var hem: Array = []
-	var hem2: Array = []
-	for k in 25:
-		hem.append((sheet.call(k / 24.0, 0.0) as Vector3) + Vector3(0, 0.004, 0))
-		hem2.append(sheet.call(k / 24.0, 1.0))
-	Mk.tube(n, hem, 0.0075, wool)
-	Mk.tube(n, hem2, 0.004, wool)
-	for v0 in [0.1, 0.14, 0.2]:
-		var band: Array = []
-		for k in 33:
-			band.append((sheet.call(k / 32.0, v0) as Vector3) + Vector3(0, 0.0012, 0))
-		Mk.tube(n, band, 0.0028, Mk.fabric(Color("#8c6f55")))
-	f._husky(o + Vector3(-5.86, 0.2, -1.1), 70.0)
-	f._hedgehog(o + Vector3(-5.9, 0.2, -1.5), 50.0)
-	# 충전 중인 휴대폰과 벽 콘센트
-	f._plate(o + Vector3(-4.42, 0.3, -1.797), "outlet", 180.0)
-	var white := Mk.mat(Color("#f2f1ed"), 0.4)
-	Mk.soft(f, Vector3(0.036, 0.036, 0.04), o + Vector3(-4.42, 0.3, -1.765), white, 0.006)
-	var ph := o + Vector3(-5.66, 0.222, -1.02)
-	f._cable(f, [o + Vector3(-4.42, 0.29, -1.745), o + Vector3(-4.43, 0.12, -1.73), o + Vector3(-4.5, 0.012, -1.6), o + Vector3(-4.55, 0.012, -1.5), o + Vector3(-4.585, 0.14, -1.44), o + Vector3(-4.7, 0.228, -1.46),
-			o + Vector3(-5.1, 0.222, -1.46), o + Vector3(-5.5, 0.218, -1.36), o + Vector3(-5.62, 0.218, -1.2), ph + Vector3(0, 0, -0.07)], 0.0019, Floors._cable_mat(Color("#f0efeb")))
-	var p := Node3D.new()
-	p.position = ph
-	p.rotation_degrees.y = -4.0
-	f.add_child(p)
-	Mk.soft(p, Vector3(0.072, 0.0085, 0.15), Vector3.ZERO, Mk.mat(Color("#3a3d45"), 0.35, 0.4), 0.004)
-	Mk.box(p, Vector3(0.067, 0.0008, 0.145), Vector3(0, 0.0045, 0), Mk.mat(Color("#0b0c0f"), 0.08))
+		Mk.soft(n, Vector3(1.52, 0.24, 0.035), Vector3(0.27, top - 0.07, s * 0.61), white, 0.015)
+	Mk.soft(n, Vector3(0.035, 0.24, 1.22), Vector3(1.03, top - 0.07, 0), white, 0.015)
+	Mk.soft(n, Vector3(0.3, 0.045, 1.23), Vector3(-0.43, top + 0.07, 0), white, 0.02, Vector3(0, 0, -3), 0.01)
+	Mk.box(n, Vector3(0.006, 0.004, 1.2), Vector3(-0.29, top + 0.094, 0), Mk.fabric(Color("#9fb3a8")))
+	# 발치의 울 담요: 양 끝에 흰 줄, 양옆으로 내려온다
+	var knit := Mk.fabric(Color("#c4a582"))
+	Mk.soft(n, Vector3(0.48, 0.035, 1.26), Vector3(0.66, top + 0.085, 0), knit, 0.016)
+	for s in [-1.0, 1.0]:
+		Mk.soft(n, Vector3(0.48, 0.2, 0.025), Vector3(0.66, top - 0.02, s * 0.63), knit, 0.01)
+	for s in [-1.0, 1.0]:
+		Mk.box(n, Vector3(0.012, 0.004, 1.27), Vector3(0.66 + s * 0.2, top + 0.104, 0), Mk.fabric(Color("#f1e9dc")))
+	# 베개: 헤드보드에 기댄 큰 베개 둘, 그 앞에 누운 베개 둘, 가운데 벨벳 쿠션
+	for s in [-1.0, 1.0]:
+		Mk.part(n, Mk.pillow_mesh(0.6, 0.56, 0.2), Vector3(-0.86, top + 0.3, s * 0.29), linen, Vector3(-14, 90, 0))
+		Mk.part(n, Mk.pillow_mesh(0.56, 0.38, 0.15), Vector3(-0.66, top + 0.08, s * 0.28), white, Vector3(-80, 90, 0))
+	Mk.part(n, Mk.pillow_mesh(0.42, 0.26, 0.13), Vector3(-0.6, top + 0.17, 0.0), velvet, Vector3(-28, 90, 0))
+	f._blob(n.position, 1.04, 0.62, 0.05, 0.55)
+	f._husky(o + Vector3(-5.92, top + 0.06, -0.72), 70.0)
+	f._hedgehog(o + Vector3(-5.86, top + 0.06, -1.6), 50.0)
+	# 협탁: 서랍 둘, 황동 손잡이, 위에는 무선 충전기에 놓인 휴대폰, 책 두 권, 작은 꽃병
+	var ns := o + Vector3(-6.36, 0, -0.3)
+	Mk.soft(f, Vector3(0.44, 0.5, 0.42), ns + Vector3(0, 0.29, 0), walnut, 0.012)
+	for k in 2:
+		Mk.box(f, Vector3(0.004, 0.003, 0.38), ns + Vector3(0.222, 0.29 + k * 0.17 - 0.06, 0), Mk.mat(Color("#3d2a1e"), 0.7))
+		Mk.cyl(f, 0.006, 0.08, ns + Vector3(0.232, 0.36 + k * 0.17 - 0.06 - 0.085, 0), brass, Vector3(90, 0, 0), -1.0, 10)
+	for s in [-1.0, 1.0]:
+		for t in [-1.0, 1.0]:
+			Mk.cyl(f, 0.012, 0.04, ns + Vector3(s * 0.18, 0.02, t * 0.17), brass, Vector3.ZERO, 0.008, 10)
+	var tp := ns + Vector3(0, 0.54, 0)
+	Mk.cyl(f, 0.045, 0.008, tp + Vector3(0.05, 0.004, 0.08), Mk.mat(Color("#2b2d31"), 0.5), Vector3.ZERO, -1.0, 24)
+	var ph := Node3D.new()
+	ph.position = tp + Vector3(0.05, 0.013, 0.08)
+	ph.rotation_degrees.y = 12.0
+	f.add_child(ph)
+	Mk.soft(ph, Vector3(0.072, 0.0085, 0.15), Vector3.ZERO, Mk.mat(Color("#3a3d45"), 0.35, 0.4), 0.004)
+	Mk.box(ph, Vector3(0.067, 0.0008, 0.145), Vector3(0, 0.0045, 0), Mk.mat(Color("#0b0c0f"), 0.08))
+	for b in [[Color("#2f4b40"), 0.03, 0.0], [Color("#e9e1d0"), 0.026, 6.0]]:
+		var bk := Node3D.new()
+		bk.position = tp + Vector3(-0.07, 0.0, -0.08) + Vector3(0, float(b[1]) / 2.0 + (0.03 if float(b[2]) > 0.0 else 0.0), 0)
+		bk.rotation_degrees.y = float(b[2])
+		f.add_child(bk)
+		Mk.box(bk, Vector3(0.21, float(b[1]), 0.15), Vector3.ZERO, Mk.mat(b[0], 0.7))
+		Mk.box(bk, Vector3(0.2, float(b[1]) - 0.006, 0.004), Vector3(0, 0, 0.074), Mk.mat(Color("#f5f1e6"), 0.9))
+	var vase := Node3D.new()
+	vase.position = tp + Vector3(-0.12, 0.058, 0.12)
+	f.add_child(vase)
+	Upstairs._lathe(vase, [[0.003, 0.0], [0.03, 0.003], [0.038, 0.04], [0.032, 0.08], [0.014, 0.11], [0.016, 0.125], [0.003, 0.125]], Mk.mat(Color("#e8e4da"), 0.3), 24)
+	for k in 3:
+		var a := k * 2.1
+		Mk.cyl(vase, 0.0025, 0.2, Vector3(cos(a) * 0.01, 0.2, sin(a) * 0.01), Mk.mat(Color("#5d7a4a"), 0.7), Vector3(cos(a) * 8.0, 0, sin(a) * 8.0), -1.0, 6)
+		Mk.sph(vase, 0.018, Vector3(cos(a) * 0.022, 0.3 + k * 0.012, sin(a) * 0.022), Mk.fabric(Color("#f3efe6")), Vector3(1, 0.8, 1), 12)
+	f._blob(ns, 0.24, 0.23, 0.04, 0.55)
+	f._block(Vector3(0.46, 0.6, 0.44), ns + Vector3(0, 0.3, 0))
+	# 황동 벽등: 둥근 받침, 꺾인 팔, 천 갓. 방 스위치를 따른다.
+	var sc := o + Vector3(-6.6, 1.28, -0.3)
+	Mk.cyl(f, 0.045, 0.012, sc + Vector3(0.006, 0, 0), brass, Vector3(0, 0, 90), -1.0, 24)
+	Mk.cyl(f, 0.007, 0.12, sc + Vector3(0.06, 0.0, 0), brass, Vector3(0, 0, 90), -1.0, 10)
+	Mk.cyl(f, 0.007, 0.08, sc + Vector3(0.12, 0.04, 0), brass, Vector3.ZERO, -1.0, 10)
+	Mk.cyl(f, 0.075, 0.13, sc + Vector3(0.12, 0.13, 0), Mk.fabric(Color("#efe6d2")), Vector3.ZERO, 0.055, 28)
+	Mk.box(f, Vector3(0.09, 0.004, 0.09), sc + Vector3(0.12, 0.068, 0), f.lamp_glow("dev", Color("#ffe2b0"), 1.6))
+	var l := f._light(sc + Vector3(0.2, 0.05, 0), 1.9, 0.55, Color(1.0, 0.84, 0.62))
+	l.light_specular = 0.2
+	f.lamp_add("dev", l)
+	f._block(Vector3(2.12, 0.62, 1.24), n.position + Vector3(-0.02, 0.31, 0))
 
 
 # --- 창 ---------------------------------------------------------------------------------------------
@@ -274,8 +269,9 @@ static func _back_z(x: float, y: float) -> float:
 
 ## 사무용 의자: 허리가 나온 그물 등받이, 머리 받침, 도톰한 앉는 자리, 높이 조절 손잡이, 바퀴 다섯 개. 앞은 -z.
 static func chair(ch: Node3D) -> void:
-	var wf := Mk.mat(Color("#eeeeea"), 0.42)
-	var pad := Mk.fabric(Color("#1c1d21"))
+	# 1.23: 흰 틀 대신 짙은 회색 틀과 방의 짙은 초록 방석
+	var wf := Mk.mat(Color("#3a3c41"), 0.36, 0.45)
+	var pad := Mk.fabric(Color("#2f4b40"))
 	var dark := Mk.mat(Color("#26272b"), 0.5, 0.4)
 	var rub := Mk.mat(Color("#121314"), 0.6)
 	# 앉는 자리
@@ -354,65 +350,6 @@ static func chair(ch: Node3D) -> void:
 			Mk.cyl(ch, 0.01, 0.0145, dir * 0.3 + side * (float(sw) * 0.0125) + Vector3(0, 0.025, 0), Mk.mat(Color("#8d9196"), 0.4, 0.4), Vector3(90, yaw, 0), -1.0, 12)
 
 
-# --- 벽 ---------------------------------------------------------------------------------------------
-
-## 벽지가 찢어진 자리: 들쭉날쭉한 가장자리, 안쪽의 누런 초배지, 아래로 말려 내려온 조각
-static func peel(f: Floors, o: Vector3) -> void:
-	var torn := Mk.mat(Color("#f3eee1"), 0.95)
-	var base := Floors._surf("", 1.4, 0.95, "paper_n", 0.8, "", Color("#d8ccb3"))
-	var glue := Mk.mat(Color("#c9bb9d"), 0.95)
-	var back := Mk.mat(Color("#f0ead9"), 0.9)
-	var i := 0
-	for pp in [[Vector3(-6.599, 1.98, -1.25), Vector2(0.36, 0.2), 90.0], [Vector3(-6.599, 1.42, -0.8), Vector2(0.2, 0.3), 90.0],
-			[Vector3(-6.599, 2.2, -0.3), Vector2(0.26, 0.13), 90.0], [Vector3(-6.599, 0.72, -1.5), Vector2(0.2, 0.15), 90.0],
-			[Vector3(-5.5, 2.14, 1.799), Vector2(0.2, 0.11), 180.0], [Vector3(-3.111, 1.95, -1.4), Vector2(0.16, 0.12), -90.0]]:
-		i += 1
-		var n := Node3D.new()
-		n.position = o + (pp[0] as Vector3)
-		n.rotation_degrees.y = float(pp[2])
-		f.add_child(n)
-		var sz: Vector2 = pp[1]
-		var big := _noise(30 + i, 0.9)
-		var small := _noise(60 + i, 5.0)
-		var out: Array = [[], [], []]
-		var cnt := 46
-		for k in cnt:
-			var a := TAU * k / cnt
-			var d := Vector2(cos(a), sin(a))
-			var r := 0.5 * (0.86 + 0.5 * big.get_noise_2d(d.x * 1.3, d.y * 1.3) + 0.2 * small.get_noise_2d(d.x * 1.5, d.y * 1.5))
-			var jag := 0.012 + 0.012 * absf(small.get_noise_2d(d.x * 4.0 + 9.0, d.y * 4.0))
-			out[0].append(d * r * sz + d * jag)
-			out[1].append(d * r * sz)
-			out[2].append(Vector2(0.08, -0.06) * sz + d * sz * 0.17 * (1.0 + 0.9 * small.get_noise_2d(d.x * 1.2 + 4.0, d.y * 1.2)))
-		_flat(n, out[0], 0.0006, torn)
-		_flat(n, out[1], 0.0012, base)
-		_flat(n, out[2], 0.0018, glue)
-		# 아래 가장자리에서 앞으로 말린 조각
-		var low := -0.38 * sz.y
-		var wide := 0.55 * sz.x
-		var rr := 0.013 + 0.02 * sz.y
-		cloth(n, 10, 12, func(u: float, v: float) -> Vector3:
-			var th := v * deg_to_rad(235.0)
-			var rad := rr * (1.0 - 0.45 * v) * (0.85 + 0.3 * u)
-			return Vector3((u - 0.5) * wide * (1.0 - 0.18 * v) - 0.06 * sz.x, low + 0.01 * sin(u * 8.0) - sin(th) * rad * 0.4 + (1.0 - cos(th)) * rad * 0.5, 0.002 + (1.0 - cos(th)) * rad * 0.7 + sin(th) * rad * 0.4), back)
-
-
-static func _flat(n: Node3D, pts: Array, z: float, m: Material) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var c := Vector2.ZERO
-	for p: Vector2 in pts:
-		c += p / pts.size()
-	for k in pts.size():
-		for p: Vector2 in [c, pts[(k + 1) % pts.size()], pts[k]]:
-			st.set_normal(Vector3.BACK)
-			st.set_uv(p)
-			st.add_vertex(Vector3(p.x, p.y, z))
-	st.generate_tangents()
-	var mi := Mk.part(n, st.commit(), Vector3.ZERO, m)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
 ## 방 안쪽에서 보이는 문: 두 칸 몰딩과 손잡이 받침, 경첩. pv는 문짝의 축.
 static func door(pv: Node3D) -> void:
 	var wood := Mk.mat(Color("#7d5034"), 0.55)
@@ -437,24 +374,17 @@ static func door(pv: Node3D) -> void:
 # --- 바닥에 놓인 것 ---------------------------------------------------------------------------------
 
 static func things(f: Floors, o: Vector3) -> void:
-	# 러그: 짜임이 보이는 두꺼운 천, 줄무늬와 술
+	# 1.23: 두툼한 울 러그: 아이보리 바탕에 안쪽으로 초록 띠 한 줄
 	var rg := Node3D.new()
-	rg.position = o + Vector3(-4.98, 0.0, -0.12)
-	rg.rotation_degrees.y = 2.0
+	rg.position = o + Vector3(-4.95, 0.0, -0.03)
 	f.add_child(rg)
-	Mk.soft(rg, Vector3(1.5, 0.012, 0.92), Vector3(0, 0.007, 0), Mk.fabric(Color("#cfc5ae")), 0.0055)
-	for x in [-0.66, -0.62, -0.5, 0.5, 0.62, 0.66]:
-		Mk.box(rg, Vector3(0.016 if absf(x) != 0.5 else 0.05, 0.002, 0.915), Vector3(x, 0.0135, 0), Mk.fabric(Color("#7c8f86") if absf(x) != 0.5 else Color("#a9b3a0")))
-	var fr := Node3D.new()
-	rg.add_child(fr)
-	var yarn := Mk.fabric(Color("#ddd4bf"))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
+	Mk.soft(rg, Vector3(1.8, 0.016, 1.04), Vector3(0, 0.008, 0), Mk.fabric(Color("#ece4d4")), 0.007)
+	var band := Mk.fabric(Color("#2f4b40"))
 	for s in [-1.0, 1.0]:
-		for k in 44:
-			Mk.box(fr, Vector3(0.052, 0.005, 0.008), Vector3(s * 0.774, 0.005, -0.45 + k * 0.0209), yarn, Vector3(0, rng.randf_range(-14, 14), 0))
-	Mk.merge(fr)
-	f._blob(rg.position, 0.75, 0.46, 0.02, 0.8, 2.0)
+		Mk.box(rg, Vector3(1.56, 0.002, 0.022), Vector3(0, 0.0165, s * 0.4), band)
+		Mk.box(rg, Vector3(0.022, 0.002, 0.822), Vector3(s * 0.77, 0.0165, 0), band)
+	Mk.merge(rg)
+	f._blob(rg.position, 0.9, 0.52, 0.02, 0.8)
 	# 슬리퍼
 	for k in 2:
 		var s2 := Node3D.new()
@@ -482,40 +412,48 @@ static func things(f: Floors, o: Vector3) -> void:
 			var a := PI * j / 12.0
 			lip.append(Vector3(-cos(a) * 0.0525, 0.012 + sin(a) * 0.059, 0.022))
 		Mk.tube(s2, lip, 0.004, Mk.fabric(Color("#454c57")))
-	# 휴지통과 구긴 종이
+	# 1.23: 가죽 휴지통: 위가 조금 넓고, 입구에 바느질 자국
 	var b := o + Vector3(-4.2, 0, -1.6)
 	var tin := Node3D.new()
 	tin.position = b
 	f.add_child(tin)
-	Upstairs._lathe(tin, [[0.004, 0.004], [0.088, 0.004], [0.094, 0.012], [0.117, 0.268], [0.121, 0.272], [0.117, 0.276], [0.112, 0.268], [0.09, 0.016], [0.004, 0.014]], Mk.mat(Color("#8f9aa0"), 0.45, 0.35), 34)
-	var paper := Mk.mat(Color("#f1eee4"), 0.95)
-	for q in [[Vector3(-0.03, 0.17, 0.02), 0.045], [Vector3(0.045, 0.18, -0.02), 0.04], [Vector3(0.0, 0.21, 0.04), 0.036], [Vector3(-0.02, 0.2, -0.05), 0.038]]:
-		_crumple(tin, q[0], q[1], paper, int((q[0] as Vector3).x * 1000.0))
-	_crumple(f, b + Vector3(0.2, 0.026, 0.12), 0.03, paper, 77)
+	Upstairs._lathe(tin, [[0.004, 0.004], [0.095, 0.004], [0.1, 0.012], [0.112, 0.26], [0.116, 0.268], [0.11, 0.268], [0.096, 0.016], [0.004, 0.014]], Mk.mat(Color("#6b4128"), 0.55), 34)
+	var rim: Array = []
+	for k in 33:
+		var a := TAU * k / 32.0
+		rim.append(Vector3(cos(a) * 0.1145, 0.245, sin(a) * 0.1145))
+	Mk.tube(tin, rim, 0.0018, Mk.fabric(Color("#e8dcc4")), true)
 	f._blob(b, 0.07, 0.07, 0.06, 0.62)
 	f._block(Vector3(0.24, 0.8, 0.24), b + Vector3(0, 0.4, 0))
-	# 포스터 네 귀퉁이의 종이테이프
-	for q in [[-0.145, 1.725, 42.0], [0.145, 1.72, -40.0], [-0.142, 1.318, -38.0], [0.146, 1.316, 44.0]]:
-		Mk.box(f, Vector3(0.062, 0.017, 0.0012), o + Vector3(-3.45 + float(q[0]), float(q[1]), -1.7935), Mk.mat(Color("#e7d6a6"), 0.8), Vector3(0, 0, float(q[2])))
 
 
-## 구긴 종이 뭉치
-static func _crumple(parent: Node3D, at: Vector3, r: float, m: Material, sd: int) -> void:
-	var n := _noise(sd + 100, 3.0)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var pt := func(i: int, j: int) -> Vector3:
-		var a := TAU * (i % 9) / 9.0
-		var b := PI * j / 6.0
-		var d := Vector3(cos(a) * sin(b), cos(b), sin(a) * sin(b))
-		return d * r * (1.0 + 0.75 * n.get_noise_3dv(d * 1.4))
-	for j in 6:
-		for i in 9:
-			for c in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]:
-				st.add_vertex(pt.call(c[0], c[1]))
-	st.generate_normals()
-	Mk.part(parent, st.commit(), at, Upstairs._two_sided(m))
+
+## 1.23: 벽에 바른 리넨 벽지: 가로세로 실이 보이는 따뜻한 회베이지
+static var _linen: StandardMaterial3D
+static func linen_wall() -> StandardMaterial3D:
+	if _linen != null:
+		return _linen
+	var px := 128
+	var img := Image.create(px, px, false, Image.FORMAT_RGB8)
+	var nz := _noise(4, 9.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var rows: Array = []
+	var cols: Array = []
+	for i in px:
+		rows.append(rng.randf_range(-0.016, 0.016))
+		cols.append(rng.randf_range(-0.013, 0.013))
+	for y in px:
+		for x in px:
+			var v := 0.95 + float(rows[y]) + float(cols[x]) + 0.025 * nz.get_noise_2d(x, y)
+			v += 0.006 * (1.0 if (x + y) % 2 == 0 else -1.0)
+			img.set_pixel(x, y, Color(v, v, v))
+	img.generate_mipmaps()
+	_linen = Floors._surf("", 1.0, 0.9, "paper_n", 0.3, "", Color("#e2d9c9")).duplicate()
+	_linen.albedo_texture = ImageTexture.create_from_image(img)
+	_linen.uv1_triplanar = true
+	_linen.uv1_scale = Vector3(2.5, 2.5, 2.5)
+	return _linen
 
 
 # --- 1.22: 모니터에 띄운 코드 편집기 -----------------------------------------------------------------

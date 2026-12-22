@@ -9,11 +9,11 @@ const AMBER := Color("#ffb54a")
 const AMBER_DIM := Color("#9a6a2e")
 const RED := Color("#ff6a4a")
 ## 1.22: 메뉴는 종이 카드 (주황 점 글씨 화면을 그만 쓴다)
-const M_INK := Color("#2b2723")
-const M_SOFT := Color("#766c5e")
-const M_PAPER := Color("#f7f3ea")
-const M_EDGE := Color("#dcd3c2")
-const M_RED := Color("#c8323d")
+const M_INK := MenuKit.INK
+const M_SOFT := MenuKit.SOFT
+const M_PAPER := MenuKit.PAPER
+const M_EDGE := MenuKit.EDGE
+const M_RED := MenuKit.RED
 const SCREEN := Color("#0b0e0c")
 const BEZEL := Color("#1c1e22")
 const KEY_BG := Color("#ecebe6")
@@ -82,7 +82,7 @@ var code_edit: LineEdit
 var voice_back := "settings"
 var mic_meter: Label
 var looks_back := "together"  # 내 캐릭터 고르기를 연 곳: together, main, close(처음 고르기)
-const TITLES := {"voice": "마이크 · 스피커", "start": "시작하기", "together": "같이 놀기", "tg_looks": "내 캐릭터", "tg_mem": "같이 있는 사람", "main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
+const TITLES := {"voice": "마이크 · 스피커", "tag": "운영자 태그", "start": "시작하기", "together": "같이 놀기", "tg_looks": "내 캐릭터", "tg_mem": "같이 있는 사람", "main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
 	"changer": "동전 교환기", "shop": "꾸미기 가게", "gift": "선물", "coin_gift": "코인 선물", "giftbox": "선물함",
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
 	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "간식 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
@@ -554,10 +554,14 @@ func _build_menu() -> void:
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.visible = false
 	add_child(menu)
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.025, 0.03, 0.6)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	menu.add_child(dim)
+	menu_dim = ColorRect.new()
+	menu_dim.color = Color(0.02, 0.025, 0.03, 0.6)
+	menu_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu.add_child(menu_dim)
+	var bsh := Shader.new()
+	bsh.code = BLUR
+	menu_blur = ShaderMaterial.new()
+	menu_blur.shader = bsh
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.add_child(center)
@@ -579,32 +583,44 @@ func _build_menu() -> void:
 	sheet = MenuSheet.new()
 	sheet.hud = self
 	menu.add_child(sheet)
-	# 1.22: 밝은 종이 카드 한 장 (전에는 검은 화면에 주황 점 글씨)
-	var screen := PanelContainer.new()
+	# 1.23: 넓은 종이 한 장. 왼쪽에 가게 사진과 내 모습, 오른쪽에 목록
+	menu_card = PanelContainer.new()
 	var ssb := StyleBoxFlat.new()
 	ssb.bg_color = M_PAPER
-	ssb.border_color = M_EDGE
-	ssb.set_border_width_all(1)
-	ssb.set_corner_radius_all(16)
-	ssb.shadow_color = Color(0, 0, 0, 0.35)
-	ssb.shadow_size = 18
-	ssb.shadow_offset = Vector2(0, 6)
-	ssb.content_margin_left = 34
-	ssb.content_margin_right = 34
-	ssb.content_margin_top = 26
-	ssb.content_margin_bottom = 22
-	screen.add_theme_stylebox_override("panel", ssb)
-	screen.custom_minimum_size = Vector2(640, 0)
-	center.add_child(screen)
+	ssb.set_corner_radius_all(4)
+	ssb.shadow_color = Color(0, 0, 0, 0.4)
+	ssb.shadow_size = 30
+	ssb.shadow_offset = Vector2(0, 10)
+	ssb.set_content_margin_all(24)
+	menu_card.add_theme_stylebox_override("panel", ssb)
+	center.add_child(menu_card)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 34)
+	menu_card.add_child(hb)
+	menu_side = VBoxContainer.new()
+	menu_side.custom_minimum_size = Vector2(344, 0)
+	menu_side.add_theme_constant_override("separation", 16)
+	hb.add_child(menu_side)
+	side_pic = TextureRect.new()
+	side_pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	side_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	side_pic.clip_contents = true
+	side_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_side.add_child(side_pic)
+	side_me = MenuKit.Me.new()
+	menu_side.add_child(side_me)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
-	screen.add_child(vb)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 0)
+	hb.add_child(vb)
 	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
 	vb.add_child(head)
 	var h1 := Label.new()
 	title_l = h1
 	h1.text = "메뉴"
-	_style(h1, Mk.font_b, 32, M_INK)
+	_style(h1, MenuKit.serif(), 38, M_INK)
 	head.add_child(h1)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -612,18 +628,110 @@ func _build_menu() -> void:
 	menu_sub = Label.new()
 	menu_sub.text = "골목 뽑기방"
 	menu_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style(menu_sub, Mk.font_r, 19, M_SOFT)
+	_style(menu_sub, Mk.font_r, 18, M_SOFT)
 	head.add_child(menu_sub)
+	menu_x = MenuKit.Shut.new()
+	menu_x.pressed.connect(func() -> void:
+		Sfx.play("click")
+		act.emit("resume"))
+	head.add_child(menu_x)
+	var pad1 := Control.new()
+	pad1.custom_minimum_size = Vector2(0, 12)
+	vb.add_child(pad1)
 	vb.add_child(_rule())
+	menu_scroll = ScrollContainer.new()
+	menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_scroll.follow_focus = true
+	menu_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(menu_scroll)
+	_thin_bar(menu_scroll)
 	list = VBoxContainer.new()
-	list.add_theme_constant_override("separation", 2)
-	vb.add_child(list)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 0)
+	menu_scroll.add_child(list)
+	list.minimum_size_changed.connect(_fit_menu)
 	vb.add_child(_rule())
+	var fh := HBoxContainer.new()
+	fh.custom_minimum_size = Vector2(0, 50)
+	fh.add_theme_constant_override("separation", 20)
+	vb.add_child(fh)
+	menu_back = Button.new()
+	menu_back.flat = true
+	menu_back.custom_minimum_size = Vector2(0, 44)
+	menu_back.size_flags_vertical = Control.SIZE_SHRINK_END
+	_style(menu_back, Mk.font_b, 20, M_INK)
+	for st in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		menu_back.add_theme_color_override(st, M_RED)
+	for sbn in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		menu_back.add_theme_stylebox_override(sbn, StyleBoxEmpty.new())
+	menu_back.mouse_entered.connect(menu_back.grab_focus)
+	menu_back.pressed.connect(func() -> void:
+		Sfx.play("click")
+		act.emit(str(menu_back.get_meta("action", "back"))))
+	fh.add_child(menu_back)
+	var fs := Control.new()
+	fs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fh.add_child(fs)
 	var foot := Label.new()
 	menu_foot = foot
-	foot.text = "눌러서 고르기" if Save.mobile() else "↑↓ 고르기    ←→ 바꾸기    Enter 확인    Esc 닫기"
-	_style(foot, Mk.font_r, 18, M_SOFT)
-	vb.add_child(foot)
+	foot.size_flags_vertical = Control.SIZE_SHRINK_END
+	foot.custom_minimum_size = Vector2(0, 44)
+	foot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style(foot, Mk.font_r, 16, M_SOFT)
+	fh.add_child(foot)
+
+
+var menu_dim: ColorRect
+var menu_blur: ShaderMaterial
+var menu_card: PanelContainer
+var menu_side: VBoxContainer
+var side_pic: TextureRect
+var side_me: MenuKit.Me
+var menu_x: Button
+var menu_scroll: ScrollContainer
+var menu_back: Button
+## 목록 안에서 줄을 넣는 곳 (두 줄로 나란히 놓을 때는 그 칸)
+var _into: Container
+const BLUR := """
+shader_type canvas_item;
+uniform sampler2D st : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+void fragment() {
+	vec2 p = SCREEN_PIXEL_SIZE * 9.0;
+	vec3 c = textureLod(st, SCREEN_UV, 3.0).rgb * 2.0;
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.7854;
+		c += textureLod(st, SCREEN_UV + vec2(cos(a), sin(a)) * p, 3.0).rgb;
+	}
+	c /= 10.0;
+	COLOR = vec4(mix(c, vec3(0.05, 0.055, 0.065), 0.5), 1.0);
+}
+"""
+## 쪽마다 왼쪽에 두는 가게 사진 (assets/ui)
+const SIDE := {"main": "front", "records": "lift", "transfer": "lift", "transfer_check": "lift", "reset": "lift", "settings": "desk", "voice": "desk", "tag": "desk",
+	"help": "claw", "album": "booth", "together": "lounge", "tg_mem": "lounge", "tg_looks": "mirror", "gift": "prize", "coin_gift": "prize", "giftbox": "prize",
+	"prize": "prize", "update": "road", "todo": "cart", "changer": "changer", "shop": "changer", "devnote": "road", "note": "road"}
+
+
+## 목록 길이에 맞춰 종이의 높이를 정한다 (너무 짧지도, 화면보다 길지도 않게).
+func _fit_menu() -> void:
+	if menu_scroll == null:
+		return
+	var h := list.get_combined_minimum_size().y
+	menu_scroll.custom_minimum_size.y = clampf(h, 420.0 if menu_side.visible else 120.0, 640.0)
+
+
+func _thin_bar(sc: ScrollContainer) -> void:
+	var b := sc.get_v_scroll_bar()
+	b.custom_minimum_size = Vector2(5, 0)
+	var tr := StyleBoxFlat.new()
+	tr.bg_color = Color(M_EDGE, 0.6)
+	tr.content_margin_left = 5
+	var gr := StyleBoxFlat.new()
+	gr.bg_color = Color("#b9b5ab")
+	gr.content_margin_left = 5
+	b.add_theme_stylebox_override("scroll", tr)
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		b.add_theme_stylebox_override(k, gr)
 
 
 func _rule() -> ColorRect:
@@ -727,7 +835,10 @@ func hide_menu() -> void:
 func show_menu(p: String, context := "", keep := "") -> void:
 	if p != "voice":
 		_stop_mic_test()
+	var stay := page == p and menu.visible
 	page = p
+	_into = list
+	menu_back.visible = false
 	if title_sub != null:
 		title_sub.visible = p != "start"
 	if context != "":
@@ -744,37 +855,47 @@ func show_menu(p: String, context := "", keep := "") -> void:
 	if title_l != null:
 		title_l.text = str(TITLES.get(p, "메뉴"))
 	if menu_foot != null and not mob:
-		menu_foot.text = "↑↓←→ 고르기    Enter 확인    Esc 닫기" if p == "main" else "↑↓ 고르기    ←→ 바꾸기    Enter 확인    Esc 닫기"
+		menu_foot.text = "방향키로 고르기  ·  Enter 확인  ·  Esc 닫기" if p in ["main", "start"] else "방향키로 고르고 바꾸기  ·  Enter 확인  ·  Esc 뒤로"
+	_dress_menu(p, stay)
 	match p:
 		"main":
-			# 1.22: 긴 목록 대신 두 줄로 놓은 큰 버튼. 이름 밑에 지금 상태가 적혀 있어서 열지 않고도 보인다
+			# 1.23: 맨 위에 계속하기, 자주 쓰는 여섯은 사진으로, 나머지는 두 줄 목록
 			var tg: Together = get_parent().together
-			var gr := GridContainer.new()
-			gr.columns = 2
-			gr.add_theme_constant_override("h_separation", 10)
-			gr.add_theme_constant_override("v_separation", 10)
-			list.add_child(gr)
-			first = _tile(gr, "계속하기", "기계에서 하던 것 이어서" if ctx == "machine" else "가게로 돌아가기", "resume", true)
+			_gap(16)
+			var top := HBoxContainer.new()
+			top.add_theme_constant_override("separation", 14)
+			list.add_child(top)
+			first = _big(top, "계속하기", "기계에서 하던 것 이어서" if ctx == "machine" else "가게로 돌아가기", "resume", true)
 			if ctx == "machine":
-				_tile(gr, "기계에서 물러나기", "가게 안을 걸어요", "leave")
-			_tile(gr, "같이 놀기", ("방 %s · %d/%d명" % [tg.code, tg.head_count(), Together.MAX_PLAYERS]) if tg.in_room() else ("연결하는 중" if tg.state != "off" else "친구와 방 코드로"), "together")
-			_tile(gr, "전체 도감", "%d종 모았어요" % Save.kinds(), "dex")
-			_tile(gr, "오늘의 할 일", "다 했어요" if Save.todo_left() == 0 else "%d개 남았어요" % Save.todo_left(), "todo")
-			_tile(gr, "내 캐릭터", Together.look_name(tg.look()) if tg.look() != "" else "고르기", "my_look")
+				_big(top, "기계에서 물러나기", "", "leave", false)
+			_gap(18)
+			var gr := GridContainer.new()
+			gr.columns = 3
+			gr.add_theme_constant_override("h_separation", 18)
+			gr.add_theme_constant_override("v_separation", 14)
+			list.add_child(gr)
+			_tile(gr, "같이 놀기", ("방 %s · %d/%d명" % [tg.code, tg.head_count(), Together.MAX_PLAYERS]) if tg.in_room() else ("연결하는 중" if tg.state != "off" else "친구와 방 코드로"), "together", "t_together")
+			_tile(gr, "전체 도감", "%d종 모았어요" % Save.kinds(), "dex", "t_dex")
+			_tile(gr, "오늘의 할 일", "다 했어요" if Save.todo_left() == 0 else "%d개 남았어요" % Save.todo_left(), "todo", "t_todo")
+			_tile(gr, "내 캐릭터", Together.look_name(tg.look()) if tg.look() != "" else "고르기", "my_look", "")
+			_tile(gr, "사진첩", "%d장" % album_count(), "album", "t_album")
+			_tile(gr, "선물", "코인 · 인형 코드 주고받기", "gift", "t_gift")
+			_gap(6)
+			_two()
+			_row(_pair("설정", "소리 · 화면 · 조작"), "settings")
+			var acc := str(Save.data.account)
+			_row(_pair("계정 · 기록", "로그인 안 함" if acc == "" else acc.get_slice("@", 0)), "records")
 			var cm: Comms = get_parent().comms
 			if cm != null and cm.has_radio:
-				_tile(gr, "무전기", "들고 있어요" if mob else "B 키로도 열어요", "radio")
+				_row(_pair("무전기", "" if mob else "B"), "radio")
 			if get_parent().may_tablet() and get_parent().mode == "walk":
-				_tile(gr, "운영진 태블릿", "열기" if mob else "G 키로도 열어요", "tablet")
-			_tile(gr, "사진첩", "%d장" % album_count(), "album")
-			_tile(gr, "선물", "코인 · 인형 코드 주고받기", "gift")
-			_tile(gr, "설정", "소리 · 화면 · 조작", "settings")
-			var acc := str(Save.data.account)
-			_tile(gr, "계정 · 기록", "로그인 안 함" if acc == "" else acc.get_slice("@", 0), "records")
+				_row(_pair("운영진 태블릿", "" if mob else "G"), "tablet")
 			if update_ver != "":
-				_tile(gr, "새 버전 받기", update_ver, "update_page")
+				_row(_pair("새 버전 받기", update_ver), "update_page")
 			if not OS.has_feature("web") and not mob:
-				_tile(gr, "게임 끝내기", "기록은 저장돼 있어요", "quit")
+				_row(_pair("게임 끝내기", "기록은 저장돼 있어요"), "quit")
+			_into = list
+			_gap(10)
 		"records":
 			var acc2 := str(Save.data.account)
 			first = _row(_pair("계정", ("로그인 안 함" if acc2 == "" else (acc2.get_slice("@", 0) + (" · 운영진" if Save.is_admin() else "")))), "account")
@@ -783,18 +904,21 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_row("돌아가기", "back")
 		"settings":
 			_section("놀이")
-			first = _row(_pair("연습 모드", "켜짐" if bool(Save.data.practice) else "꺼짐"), "practice", false, true)
+			first = _switch("연습 모드", bool(Save.data.practice), "practice")
 			_row(_pair("날씨 지역", str(Save.data.region) if str(Save.data.region) != "" else "자동 (지금 위치)"), "region", false, true)
+			_switch("운영진이 모르는 말 찾아보기", Mind.wanted(), "web_look")
 			_section("소리")
-			_row(_pair("배경음", _bar(int(Save.data.bgm)) + " %2d" % int(Save.data.bgm)), "bgm", false, true)
-			_row(_pair("효과음", _bar(int(Save.data.sfx)) + " %2d" % int(Save.data.sfx)), "sfx", false, true)
+			_volume("배경음", "bgm", "bgm")
+			_volume("효과음", "sfx", "sfx")
+			_volume("환경 소리", "env", "env")
+			_volume("목소리", "voice_vol", "tg_vc_vol")
 			_row(_pair("마이크 · 스피커", Together.dev_name(AudioServer.input_device)), "tg_vc_page")
 			_section("화면")
 			if not mob:
-				_row(_pair("화면", "전체 화면" if bool(Save.data.full) else "창"), "full", false, true)
+				_switch("전체 화면", bool(Save.data.full), "full")
 			_row(_pair("그래픽", ["낮음", "보통", "높음"][int(Save.data.quality)] + ("  (자동으로 맞춤)" if bool(Save.data.q_auto) and not bool(Save.data.q_user) else "")), "quality", false, true)
 			_section("조작")
-			_row(_pair("화면 끌기 감도" if mob else "마우스 감도", _bar(int(Save.data.sens10)) + " %2d" % int(Save.data.sens10)), "sens", false, true)
+			_volume("화면 끌기 감도" if mob else "마우스 감도", "sens10", "sens")
 			_section("사진")
 			_row(_pair("사진 테두리", FRAMES[int(Save.data.frame)]), "frame", false, true)
 			if page_note != "":
@@ -802,28 +926,61 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				page_note = ""
 			if Save.is_admin():
 				_section("관리")
-				var tf := int(Save.data.get("tag_font", 0))
-				var tc := int(Save.data.get("tag_col", 0))
-				_row(_pair("운영자 태그 글씨체", Together.TAG_FONTS[tf][0]), "tg_font", false, true)
-				_row(_pair("운영자 태그 색", Together.TAG_COLORS[tc][0]), "tg_col", false, true)
-				var pv := Label.new()
-				pv.text = "[운영자] " + (str(Save.data.get("nick", "")) if str(Save.data.get("nick", "")) != "" else "이름")
-				_style(pv, Together.font_of(tf), 30, Together.color_of(tc))
-				pv.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-				pv.add_theme_constant_override("outline_size", 6)
-				list.add_child(pv)
-				if tc == Together.TAG_COLORS.size() - 1:
-					var ptw := pv.create_tween().set_loops()
-					ptw.tween_method(func(h: float) -> void: pv.add_theme_color_override("font_color", Color.from_hsv(h, 0.62, 1.0)), 0.0, 1.0, 6.0)
-				_note("같이 놀기에서 운영자 이름 앞에 붙는 태그예요.")
+				_row(_pair("운영자 태그", "%s · %s" % [Together.TAG_FONTS[int(Save.data.get("tag_font", 0))][0], Together.TAG_COLORS[int(Save.data.get("tag_col", 0))][0]]), "tag_page")
+			_section("그 밖에")
 			_row("조작 방법", "help")
 			_row("처음 설정으로 되돌리기", "settings_reset")
 			_row("돌아가기", "back")
+		"tag":
+			var tf := int(Save.data.get("tag_font", 0))
+			var tc := int(Save.data.get("tag_col", 0))
+			var who_ := str(Save.data.get("nick", "")) if str(Save.data.get("nick", "")) != "" else "이름"
+			_gap(14)
+			var pb := PanelContainer.new()
+			var pbs := StyleBoxFlat.new()
+			pbs.bg_color = Color("#2a3038")
+			pbs.set_content_margin_all(16)
+			pb.add_theme_stylebox_override("panel", pbs)
+			list.add_child(pb)
+			var pv := Label.new()
+			pv.text = Together.tag_word(Together.my_tf()) + " " + who_
+			pv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_style(pv, Together.font_of(tf), 40, Together.color_of(tc))
+			pb.add_child(pv)
+			if tc == Together.TAG_COLORS.size() - 1:
+				var ptw := pv.create_tween().set_loops()
+				ptw.tween_method(func(h: float) -> void: pv.add_theme_color_override("font_color", Color.from_hsv(h, 0.62, 1.0)), 0.0, 1.0, 6.0)
+			_section("글씨체")
+			_gap(8)
+			var fg := GridContainer.new()
+			fg.columns = 4
+			fg.add_theme_constant_override("h_separation", 12)
+			fg.add_theme_constant_override("v_separation", 12)
+			list.add_child(fg)
+			for i in Together.TAG_FONTS.size():
+				var lb := _letter(fg, "tg_font=%d" % i, str(Together.TAG_FONTS[i][0]), i == tf)
+				lb.font = Together.font_of(i)
+				lb.word = "운영자"
+				if i == tf:
+					first = lb
+			_section("색")
+			_gap(8)
+			var cg := GridContainer.new()
+			cg.columns = 5
+			cg.add_theme_constant_override("h_separation", 12)
+			cg.add_theme_constant_override("v_separation", 12)
+			list.add_child(cg)
+			for i in Together.TAG_COLORS.size():
+				var lc := _letter(cg, "tg_col=%d" % i, str(Together.TAG_COLORS[i][0]), i == tc)
+				lc.col = Together.color_of(i)
+			_note("같이 놀기에서 운영자 이름 앞에 붙는 태그예요.")
+			_row("돌아가기", "back")
 		"help":
+			_gap(12)
 			var g := GridContainer.new()
 			g.columns = 2
-			g.add_theme_constant_override("h_separation", 30)
-			g.add_theme_constant_override("v_separation", 8)
+			g.add_theme_constant_override("h_separation", 34)
+			g.add_theme_constant_override("v_separation", 9)
 			var rows: Array
 			if mob:
 				rows = [
@@ -854,14 +1011,16 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				]
 			if Save.is_admin():
 				rows.append(["날기 (운영자)", "[날기] · [위로] · [아래로]" if mob else "Space 두 번 · Space 위로 · Shift 아래로"])
+				if not mob:
+					rows.append(["관전 (운영자)", "Shift + P · 벽을 지나 자유롭게 둘러보기 · 휠로 빠르기"])
 			for pair in rows:
 				var a := Label.new()
 				a.text = pair[0]
-				_style(a, Mk.font_r, 22, M_INK)
+				_style(a, Mk.font_b, 19, M_INK)
 				g.add_child(a)
 				var b := Label.new()
 				b.text = pair[1]
-				_style(b, Mk.font_r, 22, M_SOFT)
+				_style(b, Mk.font_r, 19, M_SOFT)
 				g.add_child(b)
 			list.add_child(g)
 			_note("코인은 20초마다 1개씩 생기고 15개까지 모여요. 동전 교환기에서 한 시간마다 코인 5개를 받을 수 있고, 가게 바닥에 떨어진 코인을 주울 수도 있어요. 기계마다 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요. 한 기계의 인형을 다 모으면 코인 10개를 선물로 받아요. 날마다 처음 오면 코인 5개를 드려요. 도감을 모을수록 STAFF 문 너머로 갈 수 있어요.")
@@ -872,24 +1031,28 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			else:
 				var g2 := GridContainer.new()
 				g2.columns = 3
-				g2.add_theme_constant_override("h_separation", 10)
-				g2.add_theme_constant_override("v_separation", 10)
+				g2.add_theme_constant_override("h_separation", 16)
+				g2.add_theme_constant_override("v_separation", 16)
+				_gap(16)
 				for path in album_list:
 					var im := Image.load_from_file(path)
 					if im == null or im.is_empty():
 						continue
-					var k2 := minf(180.0 / im.get_width(), 101.0 / im.get_height())
+					var k2 := minf(456.0 / im.get_width(), 256.0 / im.get_height())
 					im.resize(maxi(1, int(im.get_width() * k2)), maxi(1, int(im.get_height() * k2)), Image.INTERPOLATE_BILINEAR)
 					var fr := PanelContainer.new()
 					var fsb2 := StyleBoxFlat.new()
-					fsb2.bg_color = Color(M_SOFT, 0.25)
-					fsb2.set_content_margin_all(2)
+					fsb2.bg_color = Color.WHITE
+					fsb2.border_color = M_EDGE
+					fsb2.set_border_width_all(1)
+					fsb2.set_content_margin_all(7)
 					fr.add_theme_stylebox_override("panel", fsb2)
 					fr.z_index = 1
 					var tr := TextureRect.new()
 					tr.texture = ImageTexture.create_from_image(im)
-					tr.custom_minimum_size = Vector2(180, 101)
-					tr.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+					tr.custom_minimum_size = Vector2(212, 119)
+					tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 					fr.add_child(tr)
 					if not mob:
 						var pth: String = path
@@ -927,8 +1090,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			for item in Save.SHOP:
 				var it: Array = Save.SHOP[item]
 				var state := "쓰는 중" if Save.data.style[it[0]] == item else ("쓰기" if Save.owns(item) else "코인 %d" % int(it[2]))
-				var b4 := _row("%s · %s    %s" % [Save.SHOP_KIND[it[0]], it[1], state], "buy:" + item)
-				b4.add_theme_font_size_override("font_size", 26)
+				var b4 := _row(_pair("%s · %s" % [Save.SHOP_KIND[it[0]], it[1]], state), "buy:" + item)
 				if first == null:
 					first = b4
 			_row("돌아가기", "changer")
@@ -937,7 +1099,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			if tg2.in_room():
 				var cl := Label.new()
 				cl.text = "방 코드  " + tg2.code
-				_style(cl, Mk.font_b, 46, M_INK)
+				_gap(12)
+				_style(cl, Mk.font_b, 40, M_INK)
 				list.add_child(cl)
 				_note("%d/%d명%s%s · %s" % [tg2.head_count(), Together.MAX_PLAYERS, " · 잠김" if tg2.closed else "", " · 내가 반장" if tg2.is_leader() else (" · 출입 권한 받음" if tg2.has_pass() else ""),
 					"채팅 · 인사 · 마이크는 오른쪽 [말] 버튼" if mob else "채팅 Enter · 인사 T · 마이크 M"])
@@ -948,7 +1111,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				_section("나")
 				_row(_pair("내 캐릭터", Together.look_name(tg2.look())), "tg_looks")
 				if tg2.voice_ok:
-					_row(_pair("마이크", "켜짐" if tg2.mic else "꺼짐"), "tg_mic")
+					_switch("마이크", tg2.mic, "tg_mic", false)
 				_row("마이크 · 스피커 설정", "tg_vc_page")
 				_section("같이 있는 사람" + ("  · 고르면 권한 · 반장 · 내보내기" if tg2.is_leader() else ""))
 				var mems: Array = tg2.members()
@@ -965,10 +1128,12 @@ func show_menu(p: String, context := "", keep := "") -> void:
 						tags.append("권한 받음")
 					if tg2.blocked.has(id):
 						tags.append("차단함")
-					_row(_pair(str(pm.n), " · ".join(tags)), "tg_mem:%d" % id)
+					var mr := _row(_pair(str(pm.n), " · ".join(tags)), "tg_mem:%d" % id) as MenuKit.Row
+					mr.face = str(pm.a)
+					mr.custom_minimum_size.y = 58
 				_section("방")
 				if tg2.is_leader():
-					_row(_pair("방 잠그기", "잠김" if tg2.closed else "열림"), "tg_close")
+					_switch("방 잠그기", tg2.closed, "tg_close", false, "잠김", "열림")
 				_row("방 나가기", "tg_leave", true)
 			elif tg2.state != "off":
 				_note("서버에 연결하는 중이에요. 한동안 쉬던 서버는 깨어나는 데 1분쯤 걸려요. 메뉴를 닫고 놀고 있어도 돼요.")
@@ -992,24 +1157,24 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			_row("돌아가기", "back")
 		"voice":
 			var tgv: Together = get_parent().together
-			_note("같이 놀기에서 쓰는 마이크와 친구 목소리를 맞춰요. ← → 로 바꿔요.")
+			_note("같이 놀기에서 쓰는 마이크와 친구 목소리를 맞춰요.")
 			if page_note != "":
 				_note(page_note)
 				page_note = ""
 			_section("마이크")
 			first = _row(_pair("마이크", Together.dev_name(AudioServer.input_device)), "tg_vc_in", false, true)
-			_row(_pair("마이크 크기", _bar(int(Save.data.mic_gain)) + " %2d" % int(Save.data.mic_gain)), "tg_vc_gain", false, true)
-			_row(_pair("마이크 시험", "소리 보는 중 (다시 누르면 끄기)" if tgv.mic_test else "꺼짐"), "tg_vc_test")
+			_volume("마이크 크기", "mic_gain", "tg_vc_gain")
+			_switch("마이크 시험", tgv.mic_test, "tg_vc_test", false, "소리 보는 중", "꺼짐")
 			mic_meter = null
 			if tgv.mic_test:
 				mic_meter = Label.new()
-				_style(mic_meter, Mk.font_r, 28, M_INK)
+				_style(mic_meter, Mk.font_r, 22, M_INK)
 				mic_meter.text = "들어오는 소리  " + _bar(0)
 				list.add_child(mic_meter)
 			_section("스피커")
 			_row(_pair("소리 나오는 곳", Together.dev_name(AudioServer.output_device)), "tg_vc_out", false, true)
-			_row(_pair("친구 목소리 크기", _bar(int(Save.data.voice_vol)) + " %2d" % int(Save.data.voice_vol)), "tg_vc_vol", false, true)
-			_row(_pair("친구 목소리 듣기", "켜짐" if bool(Save.data.get("voice_listen", true)) else "꺼짐"), "tg_vc_listen")
+			_volume("친구 목소리 크기", "voice_vol", "tg_vc_vol")
+			_switch("친구 목소리 듣기", bool(Save.data.get("voice_listen", true)), "tg_vc_listen", false)
 			_row("돌아가기", "back")
 		"start":
 			var multi := bool(Save.data.get("start_multi", false))
@@ -1045,12 +1210,12 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			var cur := tg4.look()
 			var ids := tg4.look_choices()
 			var big := ids.size() <= 3
-			var px := 168 if big else 100
-			var cols := mini(ids.size(), 3)
+			var px := 168 if big else 104
+			var cols := mini(ids.size(), 3 if big else 4)
 			var grid := GridContainer.new()
 			grid.columns = cols
-			grid.add_theme_constant_override("h_separation", 10)
-			grid.add_theme_constant_override("v_separation", 10)
+			grid.add_theme_constant_override("h_separation", 12)
+			grid.add_theme_constant_override("v_separation", 12)
 			for id in ids:
 				var card := _look_card(str(id), str(id) == cur, px)
 				grid.add_child(card)
@@ -1059,22 +1224,20 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			var cc := CenterContainer.new()
 			cc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			cc.add_child(grid)
-			var sc := ScrollContainer.new()
-			sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-			sc.follow_focus = true
-			var rows := ceili(ids.size() / float(cols))
-			var ch := px + 74
-			sc.custom_minimum_size = Vector2(0, mini(rows, 2) * (ch + 10) - 10 + (ch / 3 if rows > 2 else 0))
-			sc.add_child(cc)
-			_gap(4)
-			list.add_child(sc)
 			_gap(6)
-			_row(("이대로 할게요" if cur != "" else "나중에 고르기") if looks_back == "close" else "돌아가기", "tg_back")
+			list.add_child(cc)
+			_gap(14)
+			_leave(("이대로 할게요" if cur != "" else "나중에 고르기") if looks_back == "close" else "돌아가기", "tg_back")
 		"tg_mem":
 			var tg3: Together = get_parent().together
 			var pm3: Dictionary = tg3.peers.get(mem, {})
-			_note(("[운영자] " if bool(pm3.get("adm", false)) else "") + ("[반장] " if mem == tg3.leader else "") + str(pm3.get("n", "")))
-			_note("캐릭터  " + Together.look_name(str(pm3.get("a", "cat"))))
+			_gap(16)
+			var who3 := MenuKit.Me.new()
+			who3.face = str(pm3.get("a", "cat"))
+			who3.title = ((Together.tag_word(int(pm3.get("tf", 0))) + " ") if bool(pm3.get("adm", false)) else "") + ("[반장] " if mem == tg3.leader else "") + str(pm3.get("n", ""))
+			who3.sub = Together.look_name(who3.face)
+			list.add_child(who3)
+			_gap(10)
 			if page_note != "":
 				_note(page_note)
 				page_note = ""
@@ -1084,7 +1247,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 					first = _row("반장 넘기기", "tg_give:%d" % mem)
 			else:
 				if tg3.is_leader():
-					first = _row(_pair("잠긴 곳 출입 권한", "줬어요" if bool(pm3.get("pass", false)) else "안 줬어요"), "tg_perm:%d" % mem)
+					first = _switch("잠긴 곳 출입 권한", bool(pm3.get("pass", false)), "tg_perm:%d" % mem, false, "줬어요", "안 줬어요")
 					_row("반장 넘기기", "tg_give:%d" % mem)
 					_row("방에서 내보내기", "tg_kick:%d" % mem, true)
 				var bl := _row(_pair("차단 풀기", "차단함") if tg3.blocked.has(mem) else _pair("차단하기", "채팅 · 인사 · 목소리 안 보기"), "tg_block:%d" % mem)
@@ -1120,9 +1283,9 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				_note(page_note)
 			gift_edit = LineEdit.new()
 			gift_edit.placeholder_text = "예: CN-10-ABCDEF-1A2B3C"
-			gift_edit.custom_minimum_size = Vector2(0, 56)
+			gift_edit.custom_minimum_size = Vector2(0, 52)
 			gift_edit.add_theme_font_override("font", Mk.font_r)
-			gift_edit.add_theme_font_size_override("font_size", 26)
+			gift_edit.add_theme_font_size_override("font_size", 22)
 			_paper_edit(gift_edit)
 			gift_edit.text_submitted.connect(func(_t: String) -> void: act.emit("gift_redeem"))
 			list.add_child(gift_edit)
@@ -1142,7 +1305,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 				"downloading":
 					_note("새 버전 %s 받는 중이에요. 메뉴를 닫아도 계속 받아요." % up.ver)
 					update_bar = Label.new()
-					_style(update_bar, Mk.font_r, 33, M_INK)
+					_style(update_bar, Mk.font_r, 26, M_INK)
 					list.add_child(update_bar)
 					_update_bar()
 					first = _row("그만두기", "update_cancel")
@@ -1181,13 +1344,13 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			for pair in DEVNOTE:
 				var a3 := Label.new()
 				a3.text = pair[0]
-				_style(a3, Mk.font_r, 22, M_INK)
+				_style(a3, Mk.font_b, 19, M_INK)
 				g3.add_child(a3)
 				var b3 := Label.new()
 				b3.text = _keep_words(pair[1])
 				b3.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				b3.custom_minimum_size = Vector2(440, 0)
-				_style(b3, Mk.font_r, 22, M_SOFT)
+				b3.custom_minimum_size = Vector2(600, 0)
+				_style(b3, Mk.font_r, 19, M_SOFT)
 				g3.add_child(b3)
 			list.add_child(g3)
 			first = _row("닫기", "resume")
@@ -1222,6 +1385,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			first = _row("그대로 두기", "back")
 			_row("모두 지우기", "reset_yes", true)
 	menu.visible = true
+	_fit_menu()
 	# 무전기 · 비상 방송 are drawn as the equipment itself (1.14.3)
 	var dev := p == "radio" or p == "pa"
 	var pad := p in ["tel", "wxctl", "hvac", "ops"]
@@ -1229,6 +1393,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 	var food := p == "vend" or p in FOOD_PAGES
 	var tb := p == "tablet" or p == "booth"
 	menu_frame.visible = not dev and not food and not pad and not tb
+	menu_dim.material = menu_blur if menu_frame.visible and not mob and int(Save.data.quality) > 0 else null
 	if p == "tablet":
 		tablet.open(p)
 	elif tablet.visible:
@@ -1254,6 +1419,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 		for bc in list.find_children("*", "Button", true, false):
 			if bc.get_meta("action", "") == keep:
 				first = bc
+	if first == null and menu_back.visible:
+		first = menu_back
 	if first != null:
 		var fb := first
 		(func() -> void:
@@ -1502,14 +1669,16 @@ func _keep_words(t: String) -> String:
 
 
 func _note(t: String) -> void:
-	_gap(6)
+	_gap(12)
 	var l := Label.new()
 	l.text = _keep_words(t)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(548, 0)
-	_style(l, Mk.font_r, 22, M_SOFT)
+	l.custom_minimum_size = Vector2(620, 0)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_constant_override("line_spacing", 5)
+	_style(l, Mk.font_r, 19, M_SOFT)
 	list.add_child(l)
-	_gap(6)
+	_gap(10)
 
 
 var _shot: LookShot
@@ -1685,152 +1854,178 @@ func _look_card(id: String, now: bool, px: int) -> Button:
 	return b
 
 
-## 1.22: 메뉴 첫 쪽의 큰 버튼: 이름과 그 밑의 지금 상태. main: 진하게 칠한 첫 버튼.
-func _tile(par: Control, title: String, sub: String, action: String, main := false) -> Button:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(282, 66 if not Save.mobile() else 80)
+func _wire(b: Button, action: String) -> void:
 	b.set_meta("action", action)
-	var base := StyleBoxFlat.new()
-	base.bg_color = M_INK if main else Color("#fffdf8")
-	base.border_color = M_INK if main else M_EDGE
-	base.set_border_width_all(1)
-	base.set_corner_radius_all(10)
-	var lit := base.duplicate() as StyleBoxFlat
-	lit.bg_color = Color("#3a3530") if main else Color("#fbf3e3")
-	lit.border_color = M_RED
-	lit.set_border_width_all(2)
-	for sbn in ["normal", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(sbn, base)
-	for sbn in ["hover", "hover_pressed", "focus"]:
-		b.add_theme_stylebox_override(sbn, lit)
-	var vb := VBoxContainer.new()
-	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vb.offset_left = 16
-	vb.offset_right = -12
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 0)
-	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(vb)
-	var tl := Label.new()
-	tl.text = title
-	_style(tl, Mk.font_b, 22, M_PAPER if main else M_INK)
-	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_child(tl)
-	var sl := Label.new()
-	sl.text = sub
-	sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	sl.clip_text = true
-	_style(sl, Mk.font_r, 17, Color("#d9d1c2") if main else M_SOFT)
-	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_child(sl)
-	b.mouse_entered.connect(b.grab_focus)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
 		act.emit(action))
+
+
+## 1.23: 메뉴 첫 쪽의 사진 버튼. pic이 비면 지금 내 캐릭터의 사진.
+func _tile(par: Control, title: String, sub: String, action: String, pic: String) -> Button:
+	var b := MenuKit.Tile.new()
+	b.custom_minimum_size = Vector2(216, 166)
+	b.title = title
+	b.sub = sub
+	if pic == "":
+		b.face = _my_face()
+	elif pic == "t_album" and album_newest() != null:
+		b.tex = _newest
+	else:
+		b.tex = MenuKit.pic(pic)
+	_wire(b, action)
 	par.add_child(b)
+	return b
+
+
+func _big(par: Control, title: String, sub: String, action: String, dark: bool) -> Button:
+	var b := MenuKit.Big.new()
+	b.custom_minimum_size = Vector2(0, 62)
+	b.title = title
+	b.sub = sub
+	b.dark = dark
+	if not dark:
+		b.size_flags_stretch_ratio = 0.62
+	_wire(b, action)
+	par.add_child(b)
+	return b
+
+
+func _letter(par: Control, action: String, title: String, now: bool) -> MenuKit.Letter:
+	var b := MenuKit.Letter.new()
+	b.custom_minimum_size = Vector2(120, 84)
+	b.title = title
+	b.now = now
+	_wire(b, action)
+	par.add_child(b)
+	return b
+
+
+func _my_face() -> String:
+	var id := str(Save.data.get("look", ""))
+	return "cat" if id == "" or (Plush.is_staff(id) and not Save.staff_has(id)) else id
+
+
+var _newest: Texture2D
+var _newest_path := ""
+
+## 가장 최근에 찍은 사진 (사진첩 버튼에 쓴다). 없으면 null.
+func album_newest() -> Texture2D:
+	var dir: String = get_parent()._photo_dir()
+	var d := DirAccess.open(dir)
+	if d == null:
+		return null
+	var best := ""
+	for f in d.get_files():
+		if f.ends_with(".png") and f > best:
+			best = f
+	if best == "":
+		return null
+	if best != _newest_path:
+		_newest_path = best
+		_newest = null
+		var im := Image.load_from_file(dir.path_join(best))
+		if im != null and not im.is_empty():
+			im.resize(480, maxi(1, int(480.0 * im.get_height() / im.get_width())), Image.INTERPOLATE_BILINEAR)
+			_newest = ImageTexture.create_from_image(im)
+	return _newest
+
+
+## 왼쪽 사진과 내 모습, 닫기 버튼, 종이의 너비
+func _dress_menu(p: String, stay: bool) -> void:
+	var plain := p == "start" or (p == "tg_looks" and looks_back == "close")
+	menu_side.visible = not plain
+	menu_card.custom_minimum_size.x = 0.0 if p == "start" else (820.0 if plain else 1190.0)
+	menu_x.visible = p != "start"
+	menu_sub.visible = p == "main" or p == "start"
+	if not stay:
+		menu_scroll.scroll_vertical = 0
+	if plain:
+		return
+	side_pic.texture = MenuKit.pic(str(SIDE.get(p, "front")))
+	side_me.face = _my_face()
+	var nk := str(Save.data.get("nick", ""))
+	side_me.title = nk if nk != "" else Together.look_name(side_me.face)
+	side_me.sub = "코인 %d개 · 도감 %d종" % [int(Save.data.coins), Save.kinds()]
+	side_me.queue_redraw()
+
+
+## 두 줄로 나란히 놓는 목록을 시작한다.
+func _two() -> void:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 28)
+	g.add_theme_constant_override("v_separation", 0)
+	list.add_child(g)
+	_into = g
+
+
+## 아래 왼쪽의 돌아가기 · 닫기
+func _leave(text: String, action: String) -> Button:
+	menu_back.text = text
+	menu_back.set_meta("action", action)
+	menu_back.visible = true
+	return menu_back
+
+
+## 켜고 끄는 줄. adj: ←→ 로도 바꾸는 줄 ("이름+" · "이름-"), 아니면 누를 때마다 "이름".
+func _switch(text: String, on: bool, action: String, adj := true, yes := "켜짐", no := "꺼짐") -> Button:
+	var b := _row(_pair(text, yes if on else no), action, false, adj) as MenuKit.Row
+	b.kind = "switch"
+	b.on = on
+	b.both = adj
+	return b
+
+
+## 0–100 눈금. key: 저장하는 이름, action: 줄의 이름 (←→ 는 5씩, 끌면 1씩)
+func _volume(text: String, key: String, action: String) -> Button:
+	var b := _row(text, action) as MenuKit.Row
+	b.kind = "slide"
+	var main := get_parent()
+	if key == "sens10":
+		b.lo = 10.0
+		b.step = 10.0
+		b.v = int(Save.data.sens10) * 10.0
+		b.on_set = func(v: float) -> void:
+			Save.data.sens10 = clampi(roundi(v / 10.0), 1, 10)
+		b.on_end = Save.save
+	else:
+		b.v = float(Save.data[key])
+		b.on_set = func(v: float) -> void:
+			main.set_volume(key, int(v), false)
+		b.on_end = func() -> void:
+			Save.save()
+			if key != "bgm":
+				Sfx.play("click")
 	return b
 
 
 func _gap(h: int) -> void:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(0, h)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	list.add_child(c)
 
 
 ## adjust: Enter/click/→ sends "<action>+", ← sends "<action>-".
 func _row(text: String, action: String, danger := false, adjust := false) -> Button:
-	var value := ""
-	if text.contains("\t"):
-		value = text.get_slice("\t", 1)
-		text = text.get_slice("\t", 0)
-	var col := M_RED if danger else M_INK
-	var row := PanelContainer.new()
-	var off := StyleBoxEmpty.new()
-	off.content_margin_left = 12
-	off.content_margin_right = 10
-	off.content_margin_top = 3
-	off.content_margin_bottom = 3
-	var on := StyleBoxFlat.new()
-	on.bg_color = Color("#ebe3d2")
-	on.set_corner_radius_all(8)
-	on.content_margin_left = 12
-	on.content_margin_right = 10
-	on.content_margin_top = 3
-	on.content_margin_bottom = 3
-	row.add_theme_stylebox_override("panel", off)
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 8)
-	row.add_child(hb)
-	var b := Button.new()
-	b.name = "RowButton"
-	b.text = text
-	b.flat = true
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if text == "돌아가기" or text == "닫기":
+		return _leave(text, action)
+	var b := MenuKit.Row.new()
+	b.hud = self
+	b.action = action
+	b.label = text.get_slice("\t", 0)
+	b.value = text.get_slice("\t", 1) if text.contains("\t") else ""
+	b.danger = danger
+	b.kind = "pick" if adjust else "go"
+	b.custom_minimum_size = Vector2(0, 58 if Save.mobile() else 48)
 	b.set_meta("action", action)
-	_style(b, Mk.font_b, 24, Color(col, 0.86))
-	for st in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(st, col)
-	for sbn in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-		b.add_theme_stylebox_override(sbn, StyleBoxEmpty.new())
-	hb.add_child(b)
-	var arrows: Array = []
-	var make_arrow := func(sym: String, sign: String) -> void:
-		var ab := Button.new()
-		ab.text = sym
-		ab.focus_mode = Control.FOCUS_NONE
-		ab.custom_minimum_size = Vector2(40, 0)
-		_style(ab, Mk.font_b, 20, M_SOFT)
-		ab.add_theme_color_override("font_hover_color", M_INK)
-		ab.add_theme_color_override("font_pressed_color", M_INK)
-		var abox := StyleBoxFlat.new()
-		abox.bg_color = Color(M_SOFT, 0.12)
-		abox.border_color = Color(M_SOFT, 0.6)
-		abox.set_border_width_all(1)
-		abox.set_corner_radius_all(3)
-		for sbn in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-			ab.add_theme_stylebox_override(sbn, abox)
-		ab.pressed.connect(func() -> void:
-			Sfx.play("click")
-			act.emit(action + sign))
-		# shown only on the chosen row
-		ab.modulate.a = 0.0
-		ab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hb.add_child(ab)
-		arrows.append(ab)
-	if adjust:
-		make_arrow.call("◀", "-")
-	if value != "":
-		var vl := Label.new()
-		vl.text = value
-		vl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_style(vl, Mk.font_r, 21, M_SOFT if not danger else M_RED)
-		vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hb.add_child(vl)
-	if adjust:
-		make_arrow.call("▶", "+")
-	b.mouse_entered.connect(b.grab_focus)
-	b.focus_entered.connect(func() -> void:
-		row.add_theme_stylebox_override("panel", on)
-		for ab in arrows:
-			(ab as Control).modulate.a = 1.0
-			(ab as Control).mouse_filter = Control.MOUSE_FILTER_STOP)
-	b.focus_exited.connect(func() -> void:
-		row.add_theme_stylebox_override("panel", off)
-		for ab in arrows:
-			(ab as Control).modulate.a = 0.0
-			(ab as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE)
 	b.pressed.connect(func() -> void:
+		if b.kind == "slide":
+			return
 		Sfx.play("click")
 		act.emit(action + "+" if adjust else action))
-	if adjust:
-		b.gui_input.connect(func(e: InputEvent) -> void:
-			if e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"):
-				b.accept_event()
-				Sfx.play("click")
-				act.emit(action + ("-" if e.is_action_pressed("ui_left") else "+")))
-	list.add_child(row)
+	_into.add_child(b)
 	return b
 
 
@@ -1873,7 +2068,7 @@ func back_page() -> String:
 	match page:
 		"transfer", "reset":
 			return "records"
-		"help":
+		"help", "tag":
 			return "settings"
 		"transfer_check":
 			return "transfer"
@@ -1892,9 +2087,9 @@ func _edit(hint: String, n: int) -> LineEdit:
 	var le := LineEdit.new()
 	le.placeholder_text = hint
 	le.max_length = n
-	le.custom_minimum_size = Vector2(0, 56)
+	le.custom_minimum_size = Vector2(0, 52)
 	le.add_theme_font_override("font", Mk.font_r)
-	le.add_theme_font_size_override("font_size", 26)
+	le.add_theme_font_size_override("font_size", 22)
 	_paper_edit(le)
 	list.add_child(le)
 	return le
@@ -1906,7 +2101,7 @@ func _paper_edit(le: LineEdit) -> void:
 	a.bg_color = Color.WHITE
 	a.border_color = M_EDGE
 	a.set_border_width_all(1)
-	a.set_corner_radius_all(8)
+	a.set_corner_radius_all(2)
 	a.content_margin_left = 14
 	a.content_margin_right = 14
 	var f := a.duplicate() as StyleBoxFlat
@@ -1924,10 +2119,10 @@ func _paper_edit(le: LineEdit) -> void:
 func _section(t: String) -> void:
 	var l := Label.new()
 	l.text = t
-	_style(l, Mk.font_b, 18, Color("#a0937f"))
-	if list.get_child_count() > 0:
-		_gap(6)
+	_style(l, Mk.font_b, 16, MenuKit.FAINT)
+	_gap(18)
 	list.add_child(l)
+	_gap(4)
 
 
 # --- 로그인 -------------------------------------------------------------------------------------

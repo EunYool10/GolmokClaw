@@ -42,6 +42,8 @@ static func P(v: Vector3) -> Vector3:
 ## 발 디디는 높이. 계단은 비탈로 치고, 3.5층은 이미 올라가 있을 때만 바닥이다 (밑은 서버실).
 static func ground(p: Vector3) -> float:
 	var x := p.x - ControlRoom.O3.x
+	if p.x < 20.0:
+		return Street.ground(p)  # 1.23: 골목과 큰길의 인도
 	if x < S0:
 		return 0.0
 	if x < EDGE:

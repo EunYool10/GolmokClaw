@@ -201,6 +201,69 @@ static func bevel_box(size: Vector3, bv: float) -> ArrayMesh:
 	var key := "b%.4f,%.4f,%.4f,%.4f" % [size.x, size.y, size.z, bv]
 	if _bev.has(key):
 		return _bev[key]
+	if _bev_ref.is_empty():
+		_bevel_ref()
+	# every bevelled box is the same pattern of corners: h (the outer size) or i (inside the bevel) on each axis
+	var h := size / 2.0
+	var i := h - Vector3(bv, bv, bv)
+	var s := size.max(Vector3(0.001, 0.001, 0.001))
+	var outer: PackedVector3Array = _bev_ref[1]
+	var inner: PackedVector3Array = _bev_ref[2]
+	var ax: PackedByteArray = _bev_ref[3]
+	var n := outer.size()
+	var vs := PackedVector3Array()
+	var uv := PackedVector2Array()
+	vs.resize(n)
+	uv.resize(n)
+	for k in n:
+		var p := outer[k] * h + inner[k] * i
+		vs[k] = p
+		var a := ax[k]
+		uv[k] = Vector2(p.z / s.z + 0.5, 0.5 - p.y / s.y) if a == 0 else (Vector2(p.x / s.x + 0.5, p.z / s.z + 0.5) if a == 1 else Vector2(p.x / s.x + 0.5, 0.5 - p.y / s.y))
+	var arr: Array = (_bev_ref[0] as Array).duplicate()
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	_bev[key] = from_arrays(arr)
+	return _bev[key]
+
+
+## 1.23.0: a mesh from ready arrays; they are kept for Mk.merge (reading them back from the graphics card was
+## what made the game slow to start).
+static func from_arrays(arr: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_arr[mesh] = arr
+	return mesh
+
+
+static var _arr := {}
+## [배열, 바깥 크기를 따르는 부호, 안쪽 크기를 따르는 부호, 그림 좌표의 축]
+static var _bev_ref: Array = []
+
+
+static var _unit: Array = []
+
+static func arrays_of(mesh: Mesh) -> Array:
+	if mesh is BoxMesh:
+		# every sharp box is the unit box stretched
+		if _unit.is_empty():
+			_unit = BoxMesh.new().get_mesh_arrays()
+		var arr := _unit.duplicate()
+		arr[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale((mesh as BoxMesh).size), Vector3.ZERO) * (_unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		return arr
+	if not _arr.has(mesh):
+		_arr[mesh] = (mesh as PrimitiveMesh).get_mesh_arrays() if mesh is PrimitiveMesh else mesh.surface_get_arrays(0)
+	return _arr[mesh]
+
+
+## After the shop is built: the kept arrays are not needed any more.
+static func drop_arrays() -> void:
+	_arr.clear()
+
+
+static func _bevel_ref() -> void:
+	const bv := 0.1
+	const size := Vector3.ONE
 	var h := size / 2.0
 	var i := h - Vector3(bv, bv, bv)
 	var st := SurfaceTool.new()
@@ -246,9 +309,24 @@ static func bevel_box(size: Vector3, bv: float) -> ArrayMesh:
 			for sz in [-1.0, 1.0]:
 				_tri(st, Vector3(sx * h.x, sy * i.y, sz * i.z), Vector3(sx * i.x, sy * h.y, sz * i.z), Vector3(sx * i.x, sy * i.y, sz * h.z), Vector3(sx, sy, sz).normalized(), size)
 	st.generate_tangents()
-	var mesh := st.commit()
-	_bev[key] = mesh
-	return mesh
+	var arr := st.commit_to_arrays()
+	var outer := PackedVector3Array()
+	var inner := PackedVector3Array()
+	var axs := PackedByteArray()
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	for p: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+		var o := Vector3.ZERO
+		var q := Vector3.ZERO
+		for k in 3:
+			if absf(p[k]) > 0.45:
+				o[k] = signf(p[k])
+			else:
+				q[k] = signf(p[k])
+		var an := ns[outer.size()].abs()
+		axs.append(0 if an.x >= an.y - 0.001 and an.x >= an.z - 0.001 else (1 if an.y >= an.z - 0.001 else 2))
+		outer.append(o)
+		inner.append(q)
+	_bev_ref = [arr, outer, inner, axs]
 
 
 ## A soft box: edges rounded with radius r, faces that can puff out a little (cushions, moulded
@@ -315,9 +393,8 @@ static func soft_mesh(size: Vector3, r: float, puff := 0.0) -> ArrayMesh:
 						st.add_index(t[2] if sg > 0.0 else t[1])
 						st.add_index(t[1] if sg > 0.0 else t[2])
 	st.generate_tangents()
-	var mesh := st.commit()
-	_bev[key] = mesh
-	return mesh
+	_bev[key] = from_arrays(st.commit_to_arrays())
+	return _bev[key]
 
 
 static func soft(parent: Node3D, size: Vector3, pos: Vector3, m: Material, r := 0.02, rot := Vector3.ZERO, puff := 0.0) -> MeshInstance3D:
@@ -351,9 +428,8 @@ static func pillow_mesh(w: float, h: float, t: float) -> ArrayMesh:
 					st.add_index(tr[1] if s > 0.0 else tr[2])
 	st.generate_normals()
 	st.generate_tangents()
-	var mesh := st.commit()
-	_bev[key] = mesh
-	return mesh
+	_bev[key] = from_arrays(st.commit_to_arrays())
+	return _bev[key]
 
 
 static func pillow_pt(w: float, h: float, t: float, u: float, v: float, s := 1.0) -> Vector3:
@@ -396,13 +472,23 @@ static func tube(parent: Node3D, pts: Array, r: float, m: Material, closed := fa
 			st.add_index(d)
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	var mm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D if m is StandardMaterial3D else m
-	if mm is StandardMaterial3D:
-		(mm as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = mm
+	mi.mesh = from_arrays(st.commit_to_arrays())
+	mi.material_override = both_sides(m) if m is StandardMaterial3D else m
 	parent.add_child(mi)
 	return mi
+
+
+static var _both := {}
+
+## The same material seen from both sides: one copy for each material (1.23.0; every tube had a copy of its
+## own, so a merged thing full of wires was drawn in hundreds of pieces).
+static func both_sides(m: StandardMaterial3D) -> StandardMaterial3D:
+	var id := m.get_instance_id()
+	if not _both.has(id):
+		var t := m.duplicate() as StandardMaterial3D
+		t.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_both[id] = [m, t]
+	return _both[id][1]
 
 
 static func _quad(st: SurfaceTool, q: Array, n: Vector3, size: Vector3) -> void:
@@ -464,9 +550,8 @@ static func bevel_cyl(rt: float, rb: float, h: float, bv: float, seg: int) -> Ar
 			_tri_n(st, [v00, v10, v11], [n0, n0, n1], [Vector2(u0, w0), Vector2(u0, w1), Vector2(u1, w1)], fn)
 			_tri_n(st, [v00, v11, v01], [n0, n1, n1], [Vector2(u0, w0), Vector2(u1, w1), Vector2(u1, w0)], fn)
 	st.generate_tangents()
-	var mesh := st.commit()
-	_bev[key] = mesh
-	return mesh
+	_bev[key] = from_arrays(st.commit_to_arrays())
+	return _bev[key]
 
 
 static func _tri_n(st: SurfaceTool, ps: Array, ns: Array, uvs: Array, fn: Vector3) -> void:
@@ -584,10 +669,105 @@ static func solid(parent: Node3D, size: Vector3, pos: Vector3, rot := Vector3.ZE
 	return sb
 
 
+## Many meshes of one material put together into one surface. The points and directions are moved whole arrays
+## at a time (1.23.0, about ten times as fast as SurfaceTool.append_from, which reads each mesh back from the card).
+class Batch:
+	var m: Material
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var t := PackedFloat32Array()
+	var c := PackedColorArray()
+	var u := PackedVector2Array()
+	var u2 := PackedVector2Array()
+	var ix := PackedInt32Array()
+	static var line := PackedInt32Array()
+
+	func _init(mat_: Material) -> void:
+		m = mat_
+
+	## Tangents matter only where a normal map is wrapped by the mesh's own coordinates.
+	static func bent(mat_: Material) -> bool:
+		var b := mat_ as BaseMaterial3D
+		return b == null or b.anisotropy_enabled or (b.normal_enabled and not b.uv1_triplanar)
+
+	## Which arrays there are: only meshes with the same ones go into one surface.
+	static func kind(arr: Array, mat_: Material) -> int:
+		return (1 if arr[Mesh.ARRAY_NORMAL] != null else 0) | (2 if arr[Mesh.ARRAY_TANGENT] != null and bent(mat_) else 0) \
+			| (4 if arr[Mesh.ARRAY_COLOR] != null else 0) | (8 if arr[Mesh.ARRAY_TEX_UV] != null else 0) | (16 if arr[Mesh.ARRAY_TEX_UV2] != null else 0)
+
+	static func upto(k: int) -> void:
+		var had := line.size()
+		if had < k:
+			line.resize(maxi(k, had * 2))
+			for i in range(had, line.size()):
+				line[i] = i
+
+	func add(arr: Array, xf: Transform3D) -> void:
+		var base := v.size()
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var plain := xf.basis == Basis.IDENTITY
+		v.append_array(xf * vs)
+		var det := xf.basis.determinant()
+		if arr[Mesh.ARRAY_NORMAL] != null:
+			var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			n.append_array(ns if plain else Transform3D(xf.basis.inverse().transposed() if absf(det) > 1e-9 else xf.basis, Vector3.ZERO) * ns)
+		if arr[Mesh.ARRAY_TANGENT] != null and bent(m):
+			var ts: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT]
+			if plain:
+				t.append_array(ts)
+			else:
+				for k in range(0, ts.size(), 4):
+					var d := (xf.basis * Vector3(ts[k], ts[k + 1], ts[k + 2])).normalized()
+					t.append(d.x)
+					t.append(d.y)
+					t.append(d.z)
+					t.append(ts[k + 3])
+		if arr[Mesh.ARRAY_COLOR] != null:
+			c.append_array(arr[Mesh.ARRAY_COLOR])
+		if arr[Mesh.ARRAY_TEX_UV] != null:
+			u.append_array(arr[Mesh.ARRAY_TEX_UV])
+		if arr[Mesh.ARRAY_TEX_UV2] != null:
+			u2.append_array(arr[Mesh.ARRAY_TEX_UV2])
+		if arr[Mesh.ARRAY_INDEX] == null or (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+			if not ix.is_empty():
+				upto(v.size())
+				ix.append_array(line.slice(base, v.size()))
+			return
+		if ix.is_empty() and base > 0:
+			upto(base)
+			ix.append_array(line.slice(0, base))
+		var src: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		if base == 0:
+			ix.append_array(src)
+			return
+		var at := ix.size()
+		ix.resize(at + src.size())
+		for k in src.size():
+			ix[at + k] = src[k] + base
+
+	func put(am: ArrayMesh) -> void:
+		var arr: Array = []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		if not n.is_empty():
+			arr[Mesh.ARRAY_NORMAL] = n
+		if not t.is_empty():
+			arr[Mesh.ARRAY_TANGENT] = t
+		if not c.is_empty():
+			arr[Mesh.ARRAY_COLOR] = c
+		if not u.is_empty():
+			arr[Mesh.ARRAY_TEX_UV] = u
+		if not u2.is_empty():
+			arr[Mesh.ARRAY_TEX_UV2] = u2
+		if not ix.is_empty():
+			arr[Mesh.ARRAY_INDEX] = ix
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		am.surface_set_material(am.get_surface_count() - 1, m)
+
+
 ## Merges every MeshInstance3D under root into one mesh (one surface per material).
 static func merge(root: Node3D) -> MeshInstance3D:
 	var groups := {}
-	var mats := {}
 	var kids: Array = []
 	_collect(root, Transform3D.IDENTITY, kids)
 	if tracing:
@@ -596,31 +776,23 @@ static func merge(root: Node3D) -> MeshInstance3D:
 		return none
 	for k in kids:
 		var mi: MeshInstance3D = k[0]
-		var xf: Transform3D = k[1]
 		var m: Material = mi.material_override
-		var fmt := str((mi.mesh as ArrayMesh).surface_get_format(0)) if mi.mesh is ArrayMesh else "p"
-		var id := str(m.get_instance_id()) + ":" + fmt
+		var arr := arrays_of(mi.mesh)
+		var id := "%d:%d" % [m.get_instance_id(), Batch.kind(arr, m)]
 		if not groups.has(id):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			groups[id] = st
-			mats[id] = m
-		(groups[id] as SurfaceTool).append_from(mi.mesh, 0, xf)
+			groups[id] = Batch.new(m)
+		(groups[id] as Batch).add(arr, k[1])
 	if recording:
 		var w := world_of(root)
 		for k in kids:
 			var mi: MeshInstance3D = k[0]
 			var sm := mi.material_override as BaseMaterial3D
 			rec.append([(w * (k[1] as Transform3D)) * mi.get_aabb(), sm.albedo_color.to_html(false) if sm != null else "?", str(mi.mesh.get_class()) if not mi.has_meta("box") else "box", false])
-	for k in kids:
-		var n: Node = k[0]
-		n.get_parent().remove_child(n)
-		n.free()
+	for i in range(kids.size() - 1, -1, -1):
+		(kids[i][0] as Node).free()
 	var am := ArrayMesh.new()
 	for id in groups:
-		var st: SurfaceTool = groups[id]
-		st.commit(am)
-		am.surface_set_material(am.get_surface_count() - 1, mats[id])
+		(groups[id] as Batch).put(am)
 	var out := MeshInstance3D.new()
 	out.mesh = am
 	root.add_child(out)

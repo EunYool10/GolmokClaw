@@ -5,8 +5,8 @@ extends RefCounted
 ## the wall in a sleeve. Two poles stand in the alley, two more in the cross streets at its ends.
 
 const A := Vector3(-1.6, 0.08, 5.46)
-const B := Vector3(3.95, 0, 9.2)
-const C := Vector3(-13.4, 0, 5.9)
+const B := Vector3(3.95, 0.08, 11.0)
+const C := Vector3(-11.7, 0.08, 4.9)
 const D := Vector3(14.0, 0, 8.6)
 const H := 9.4
 
@@ -255,7 +255,7 @@ static func build(p: Node3D) -> void:
 	# into the houses
 	# (1.22: 여섯 집 → 세 집. the shop, the 슈퍼, the house across from the pole by the 슈퍼)
 	drop(p, at_pole(A, 18.0, "lv", 1), Vector3(-0.6, 5.35, 4.805), 1.0, at_pole(A, 18.0, "tel"), 0.06)
-	drop(p, at_pole(B, 198.0, "lv", 1), Vector3(5.555, 5.3, 9.6), -1.0, at_pole(B, 198.0, "tel"), 0.06)
+	drop(p, at_pole(B, 198.0, "lv", 1), Vector3(5.555, 5.3, Street.WALL), -1.0, at_pole(B, 198.0, "tel"), 0.06)
 	drop(p, at_pole(B, 198.0, "lv", 1), Vector3(5.6, 5.0, 4.85), 1.0, Vector3.ZERO, 0.16)
 	# the feed to the street lamp's pole
 	var top := Vector3(0.0, 3.36, 5.6)
@@ -318,8 +318,7 @@ static func _front(fl: Floors, n: Node3D, tex: String, bw: float, nf: int, bx: f
 ## The road and the pavements of the two cross streets, and the houses across them.
 static func ends(fl: Floors, p: Node3D, road: Material) -> Array:
 	var out: Array = []
-	for e in [[-14.6, -8.7], [9.3, 15.2]]:
-		out.append(Mk.part(p, Vendor.face(float(e[1]) - float(e[0]), 12.0, []), Vector3(float(e[0]), 0, 12.0), road, Vector3(-90, 0, 0)))
-	street_end(fl, p, -14.45, 1.0, 301)
+	# (1.23: only the east end; at the west the alley meets the main road, see Street)
+	out.append(Mk.part(p, Vendor.face(5.9, 12.0, []), Vector3(9.3, 0, 12.0), road, Vector3(-90, 0, 0)))
 	street_end(fl, p, 15.05, -1.0, 402)
 	return out

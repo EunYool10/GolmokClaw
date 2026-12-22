@@ -56,6 +56,17 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    Copyright 2018 The BM YEONSUNG Project Authors
    https://github.com/google/fonts/tree/main/ofl/yeonsung
    전문: assets/fonts/YeonSung-OFL.txt
+8-1) 운영자 태그 글꼴 8가지 (모두 SIL Open Font License 1.1)
+   전문: assets/fonts/tag/ 안의 각 글꼴 이름-OFL.txt
+   큐트 Cute Font: Copyright 2018 The Cute Font Project Authors
+   동해 독도 East Sea Dokdo: Copyright (c) YoonDesign Inc.
+   구기 Gugi: Copyright (c) 2017 by TAE System & Typefaces Co.
+   하이 멜로디 Hi Melody: Copyright (c) YoonDesign Inc.
+   기랑해랑 Kirang Haerang: Copyright 2018 The Kirang Haerang Project Authors
+   싱글 데이 Single Day: Copyright 2015 DXKorea Inc.
+   송명 Song Myung: Copyright 2018 The SongMyung Project Authors
+   스타일리시 Stylish: Copyright (c) 1992-2018 AsiaSoft Inc. Seoul Korea
+   https://github.com/google/fonts/tree/main/ofl
 
 9) 소리 녹음 (Wikimedia Commons)
    소방 사이렌: "Motorsirene - Feuerwehralarm" (Nallchen), 퍼블릭 도메인

@@ -18,7 +18,7 @@ const FLOOR_GOLD := 3
 const DEV_GIFT := 20
 ## How many kinds you need in your collection to get past each door behind the STAFF door.
 const GATES := {"staff": 8, "down": 15, "up": 25, "dev": 40}
-const SETTINGS := ["sens", "sens10", "bgm", "sfx", "full", "quality", "frame", "q_user", "q_auto", "region", "mic_dev", "out_dev", "mic_gain", "voice_vol"]
+const SETTINGS := ["sens", "sens10", "bgm", "sfx", "full", "quality", "frame", "q_user", "q_auto", "region", "mic_dev", "out_dev", "mic_gain", "voice_vol", "env", "vol_v"]
 ## Places one can pick in 설정 when the automatic location is wrong: name, latitude, longitude.
 const REGIONS := [["서울", 37.5665, 126.978], ["부산", 35.1796, 129.0756], ["대구", 35.8714, 128.6014], ["인천", 37.4563, 126.7052],
 	["광주", 35.1595, 126.8526], ["대전", 36.3504, 127.3845], ["울산", 35.5384, 129.3114], ["세종", 36.48, 127.289],
@@ -136,11 +136,11 @@ func defaults() -> Dictionary:
 		miss[k] = 0
 	return {
 		"v": 3, "coins": MAX_COINS, "coin_t": now(), "owned": {}, "plays": 0, "wins": 0,
-		"miss": miss, "done": [], "sens": 1, "bgm": 6, "sfx": 8,
+		"miss": miss, "done": [], "sens": 1, "bgm": 60, "sfx": 80, "env": 80, "vol_v": 1,
 		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "m_off": 0, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "staff_got": {}, "food": {}, "food_mile": [], "todo": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "agree": {}, "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 5, "voice_vol": 7, "tag_font": 0, "tag_col": 0, "rb_tag": false, "pa_voice": 0, "voice_listen": true,
+		"gifts_in": [], "staff_got": {}, "food": {}, "food_mile": [], "todo": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "agree": {}, "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 50, "voice_vol": 70, "tag_font": 0, "tag_col": 0, "rb_tag": false, "pa_voice": 0, "voice_listen": true,
 	}
 
 
@@ -184,8 +184,12 @@ func _read(d: Dictionary) -> void:
 	data.start_multi = d.get("start_multi", false) == true
 	data.mic_dev = str(d.get("mic_dev", "Default")).left(160)
 	data.out_dev = str(d.get("out_dev", "Default")).left(160)
-	data.mic_gain = clampi(int(_num(d.get("mic_gain"), 5)), 0, 10)
-	data.voice_vol = clampi(int(_num(d.get("voice_vol"), 7)), 0, 10)
+	# 1.23.0: 소리 크기는 0–100 (전에는 0–10이라 예전 기록은 열 배로)
+	var vk := 1 if int(_num(d.get("vol_v"), 0)) >= 1 else 10
+	for q: Array in [["mic_gain", 5], ["voice_vol", 7], ["bgm", 6], ["sfx", 8]]:
+		data[q[0]] = clampi(int(_num(d.get(q[0]), q[1] * (10 if vk == 1 else 1))) * vk, 0, 100)
+	data.env = clampi(int(_num(d.get("env"), int(data.sfx))), 0, 100)
+	data.vol_v = 1
 	data.tag_font = clampi(int(_num(d.get("tag_font"), 0)), 0, Together.TAG_FONTS.size() - 1)
 	data.tag_col = clampi(int(_num(d.get("tag_col"), 0)), 0, Together.TAG_COLORS.size() - 1)
 	data.rb_tag = d.get("rb_tag", false) == true
@@ -207,8 +211,6 @@ func _read(d: Dictionary) -> void:
 	data.sens = clampi(int(_num(d.get("sens"), 1)), 0, 2)
 	data.sens10 = clampi(int(_num(d.get("sens10"), [3, 5, 8][data.sens])), 1, 10)
 	data.hour_t = _num(d.get("hour_t"), 0.0)
-	data.bgm = clampi(int(_num(d.get("bgm"), 6)), 0, 10)
-	data.sfx = clampi(int(_num(d.get("sfx"), 8)), 0, 10)
 	data.full = bool(d.get("full", false))
 	data.quality = clampi(int(_num(d.get("quality"), data.quality)), 0, 2)
 	data.frame = clampi(int(_num(d.get("frame"), 0)), 0, 3)
@@ -935,8 +937,9 @@ func take_hourly() -> int:
 
 ## Back to the default settings (the record is not touched).
 func reset_settings() -> void:
-	data.bgm = 6
-	data.sfx = 8
+	data.bgm = 60
+	data.sfx = 80
+	data.env = 80
 	data.sens10 = 5
 	data.frame = 0
 	data.full = false
@@ -953,7 +956,15 @@ static func valid_email(e: String) -> bool:
 
 
 func is_admin() -> bool:
-	return str(data.account) != "" and ("golmok-admin:" + str(data.account)).sha256_text() in ADMIN_HASHES
+	return dev_view or str(data.account) != "" and ("golmok-admin:" + str(data.account)).sha256_text() in ADMIN_HASHES
+
+
+## 1.23: 이 게임을 만든 사람의 계정인지 (첫 번째 해시). 운영진이 다르게 말을 건다.
+var dev_view := false  # 자동 점검에서만 켠다
+
+
+func is_dev() -> bool:
+	return dev_view or str(data.account) != "" and ("golmok-admin:" + str(data.account)).sha256_text() == ADMIN_HASHES[0]
 
 
 ## Signs in on this device. Returns "" or why not.

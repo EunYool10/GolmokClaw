@@ -36,7 +36,7 @@ const CAMS := [
 	["골목 오른쪽", "bullet", Vector3(0.045, 2.95, 5.6), Vector3(1, 0, 0), Vector3(6.5, 0.5, 6.6), 60.0],
 	["골목 슈퍼 앞", "housing", Vector3(8.82, 2.98, 4.86), Vector3(0, 0, 1), Vector3(4.0, 0.6, 7.6), 60.0],
 	["세탁소 앞", "housing", Vector3(-8.0, 2.98, 4.86), Vector3(0, 0, 1), Vector3(-2.2, 0.6, 7.8), 60.0],
-	["골목 포장마차", "bullet", Vector3(-2.4, 2.6, 9.6), Vector3(0, 0, -1), Vector3(1.0, 0.9, 7.2), 60.0],
+	["골목 포장마차", "bullet", Vector3(-2.4, 2.6, 11.4), Vector3(0, 0, -1), Vector3(1.0, 0.9, 9.0), 60.0],
 	["골목 슈퍼 안", "dome", Vector3(5.45, 2.19, 0.62), Vector3(0, -1, 0), Vector3(7.3, 0.8, 3.9), 170.0],
 	["3층 서버실", "dome", Vector3(91.0, 2.17, 1.12), Vector3(0, -1, 0), Vector3(90.8, 0.9, -2.2), 170.0],
 	["3.5층", "dome", Vector3(92.6, 4.59, 2.6), Vector3(0, -1, 0), Vector3(89.6, 2.9, -0.8), 170.0],
@@ -862,11 +862,11 @@ func _draw_panel(cv: Control, kind: String) -> void:
 				elif p.x > 20.0:
 					b = 1
 				elif p.x > -20.0:
-					b = 3 if p.z > 4.5 else 2
+					b = 3 if p.z > 4.5 or p.x < -9.8 else 2
 				var by := 24.0 + b * 31.0
 				var pt: Vector2
 				if b == 3:
-					pt = Vector2(46.0 + clampf((p.x + 10.0) / 20.0, 0.0, 1.0) * 260.0, by + 6.0 + clampf((p.z - 4.5) / 5.5, 0.0, 1.0) * 15.0)
+					pt = Vector2(46.0 + clampf((p.x + 12.0) / 22.0, 0.0, 1.0) * 260.0, by + 6.0 + clampf((p.z - 4.5) / 7.0, 0.0, 1.0) * 15.0)
 				else:
 					var lx: float = p.x - [80.0, 40.0, 0.0, 0.0, -40.0][b]
 					pt = Vector2(46.0 + clampf((p.z + 9.0) / 14.5, 0.0, 1.0) * 260.0, by + 6.0 + clampf((lx + 5.0) / 11.0, 0.0, 1.0) * 15.0)

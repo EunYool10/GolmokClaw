@@ -14,8 +14,13 @@ const LAYER_REC := 1 << 15
 const RANGE := 6.0
 
 var size := Vector2.ONE
+## 1.23: 네모가 아닌 거울 (여러 장이어도 된다). 테두리들, 가운데가 (0,0). 비면 size 크기의 네모.
+var shapes: Array = []
 ## How near you must be for it to be drawn (the small ones in the lockers need less).
 var reach := RANGE
+## 1.23: 거울 속으로 이만큼(m)만 그린다. 거울은 모두 작은 방에 있다. 전에는 80 m까지 그려서
+## 벽 너머 다른 층까지 다시 그렸다 (개발자 방 옷장 거울 앞에서 화면이 반으로 느려졌다).
+var depth := 9.0
 var vp: SubViewport
 var mcam: Camera3D
 var _live: StandardMaterial3D
@@ -24,9 +29,10 @@ var _warm := 0
 
 
 ## parent 아래 pos에 놓는다. rot_y: 0이면 +Z 쪽을 비춘다.
-static func make(parent: Node3D, sz: Vector2, pos: Vector3, rot_y := 0.0) -> Mirror:
+static func make(parent: Node3D, sz: Vector2, pos: Vector3, rot_y := 0.0, cut: Array = []) -> Mirror:
 	var m := Mirror.new()
 	m.size = sz
+	m.shapes = cut
 	m.position = pos
 	m.rotation_degrees.y = rot_y
 	parent.add_child(m)
@@ -34,14 +40,13 @@ static func make(parent: Node3D, sz: Vector2, pos: Vector3, rot_y := 0.0) -> Mir
 
 
 func _ready() -> void:
-	var q := QuadMesh.new()
-	q.size = size
-	mesh = q
+	mesh = _face()
 	layers = LAYER_MIRROR
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 1.22: 눈이 움직인 다음에 거울 카메라를 옮긴다 (먼저 옮기면 한 박자 늦어 가까이서 흔들려 보였다)
 	process_priority = 1000
 	vp = SubViewport.new()
+	vp.positional_shadow_atlas_size = 0  # 1.23: 거울 속에서는 등의 그림자를 다시 그리지 않는다
 	_size_for(false)
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp)
@@ -58,6 +63,27 @@ func _ready() -> void:
 	_live = mat
 	_idle = Mk.mat(Color("#c3cacf"), 0.08, 1.0)
 	material_override = _idle
+
+
+func _face() -> Mesh:
+	if shapes.is_empty():
+		var q := QuadMesh.new()
+		q.size = size
+		return q
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s: PackedVector2Array in shapes:
+		var ix := Geometry2D.triangulate_polygon(s)
+		for t in range(0, ix.size(), 3):
+			var a := s[ix[t]]
+			var b := s[ix[t + 1]]
+			var c := s[ix[t + 2]]
+			for v: Vector2 in ([a, b, c] if (b - a).cross(c - a) < 0.0 else [a, c, b]):
+				st.set_normal(Vector3(0, 0, 1))
+				st.set_tangent(Plane(1, 0, 0, 1))
+				st.set_uv(Vector2(v.x / size.x + 0.5, 0.5 - v.y / size.y))
+				st.add_vertex(Vector3(v.x, v.y, 0))
+	return st.commit()
 
 
 ## 가까이 다가가면 더 촘촘하게 그린다 (멀리서 쓰던 크기로는 가까이서 뭉개져 보였다).
@@ -86,7 +112,7 @@ func _process(_dt: float) -> void:
 			var pp := p - n * (2.0 * d)
 			mcam.global_transform = Transform3D(Basis(-r, u, -n), pp)
 			var rel := c - pp
-			mcam.set_frustum(size.y, Vector2(rel.dot(-r), rel.dot(u)), d + 0.004, 80.0)
+			mcam.set_frustum(size.y, Vector2(rel.dot(-r), rel.dot(u)), d + 0.004, minf(80.0, d + depth))
 			_size_for(p.distance_to(c) < 1.4 + maxf(size.x, size.y) * 0.5)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	_warm = mini(_warm + 1, 3) if on else 0
@@ -95,11 +121,19 @@ func _process(_dt: float) -> void:
 		material_override = want
 
 
+## 거울의 네 귀가 모두 화면의 같은 한쪽 밖에 있을 때만 안 보이는 것으로 친다.
+## (1.23: 전에는 가운데와 네 귀만 살펴서, 긴 거울 앞에 바짝 서면 다 화면 밖이라 거울이 까맣게 꺼졌다)
 func _seen(cam: Camera3D, c: Vector3, b: Basis) -> bool:
-	if cam.is_position_in_frustum(c):
-		return true
-	for sx in [-0.5, 0.5]:
-		for sy in [-0.5, 0.5]:
-			if cam.is_position_in_frustum(c + b.x * (size.x * sx) + b.y * (size.y * sy)):
-				return true
-	return false
+	var q: Array[Vector3] = []
+	for sx: float in [-0.5, 0.5]:
+		for sy: float in [-0.5, 0.5]:
+			q.append(c + b.x * (size.x * sx) + b.y * (size.y * sy))
+	for pl: Plane in cam.get_frustum():
+		var out := true
+		for v in q:
+			if not pl.is_point_over(v):
+				out = false
+				break
+		if out:
+			return false
+	return true

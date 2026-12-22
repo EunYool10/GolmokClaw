@@ -526,6 +526,19 @@ func _ops_fans(x: float, y: float, ink: Color, muted: Color) -> void:
 			_hb("wf:%d:%d" % [i, v - 1], Rect2(rx + w - 4 * 54 + v * 54, ry2 - 16, 50, 32), FAN4[v], int(wc.rooms[i].mode) == v - 1, true, 15)
 
 
+## 사진 한 장: 옅은 바탕에 얼굴과 어깨까지 (증명사진처럼)
+const BACKS := [Color("#dfe7ec"), Color("#ece4d8"), Color("#e2e8dc"), Color("#e9dfe2")]
+
+func _face(r: Rect2, id: String) -> void:
+	draw_rect(r, BACKS[absi(hash(id)) % BACKS.size()])
+	var tex := LookShot.face(id, self)
+	if tex != null:
+		var s := float(LookShot.SIZE)
+		var h := 0.66 * r.size.y / r.size.x
+		draw_texture_rect_region(tex, r, Rect2(s * 0.17, s * 0.09, s * 0.66, s * h))
+	draw_rect(r, Color("#b9c1c7"), false, 1.0)
+
+
 func _ops_guests(x: float, y: float, ink: Color, muted: Color) -> void:
 	var cr := _crew()
 	var right := SCR.end.x - 22.0
@@ -539,15 +552,16 @@ func _ops_guests(x: float, y: float, ink: Color, muted: Color) -> void:
 		_tx(Vector2(x, ry), "가게에 손님이 없어요.", Mk.font_b, 18, muted)
 		ry += 46.0
 	for g: Array in gs:
-		_rule(x, ry + 24)
-		_tx(Vector2(x, ry), str(g[1]), Mk.font_b, 20, ink)
-		_tx(Vector2(x + 190, ry), ("%d번 기계 · %s" % [int(g[2]), str(g[3])]) if int(g[2]) > 0 else str(g[3]), Mk.font_b, 16, muted)
+		_rule(x, ry + 29)
+		_face(Rect2(x, ry - 25, 46, 50), str(Plush.GUESTS[int(g[0]) - Crew.G0].id))
+		_tx(Vector2(x + 60, ry - 10), str(g[1]), Mk.font_b, 19, ink)
+		_tx(Vector2(x + 60, ry + 13), ("%d번 기계 · %s" % [int(g[2]), str(g[3])]) if int(g[2]) > 0 else str(g[3]), Mk.font_b, 15, muted)
 		var live := str(g[3]) != "나가는 중"
 		_hb("gs:%d" % int(g[0]), Rect2(right - 344, ry - 18, 118, 36), "운영진 보내기", false, live, 15)
 		_hb("go:%d" % int(g[0]), Rect2(right - 220, ry - 18, 92, 36), "내보내기", false, live, 15)
 		_hb("gb:%d:1" % (int(g[0]) - Crew.G0), Rect2(right - 122, ry - 18, 122, 36), "출입 금지", false, true, 15)
-		ry += 50.0
-	ry += 26.0
+		ry += 60.0
+	ry += 14.0
 	_tx(Vector2(x, ry), "출입 금지 손님", Mk.font_b, 21, ink)
 	ry += 46.0
 	var any := false
@@ -555,11 +569,12 @@ func _ops_guests(x: float, y: float, ink: Color, muted: Color) -> void:
 		if not cr.banned(g):
 			continue
 		any = true
-		_rule(x, ry + 24)
-		_tx(Vector2(x, ry), str(Plush.GUESTS[g].name), Mk.font_b, 20, ink)
-		_tx(Vector2(x + 190, ry), "가게에 다시 오지 않아요", Mk.font_b, 16, muted)
+		_rule(x, ry + 29)
+		_face(Rect2(x, ry - 25, 46, 50), str(Plush.GUESTS[g].id))
+		_tx(Vector2(x + 60, ry - 10), str(Plush.GUESTS[g].name), Mk.font_b, 19, ink)
+		_tx(Vector2(x + 60, ry + 13), "가게에 다시 오지 않아요", Mk.font_b, 15, muted)
 		_hb("gb:%d:0" % g, Rect2(right - 122, ry - 18, 122, 36), "풀어 주기", false, true, 15)
-		ry += 50.0
+		ry += 60.0
 	if not any:
 		_tx(Vector2(x, ry), "없어요.", Mk.font_b, 18, muted)
 	_tx(Vector2(x, SCR.end.y - 30), "1층에는 가끔, 2층에는 늘 두세 명이 와요. 안 비켜 주면 경고 방송이나 운영진을 먼저 보내 주세요.", Mk.font_b, 16, muted)
@@ -578,11 +593,13 @@ func _ops_staff(x: float, y: float, ink: Color, muted: Color) -> void:
 	for i in rows.size():
 		var r: Array = rows[i]
 		var rx := x + (i % 2) * (w + 20.0)
-		var ry := y + 70.0 + floori(i / 2.0) * 62.0
-		draw_line(Vector2(rx, ry + 25), Vector2(rx + w, ry + 25), Color("#dfe3e6"), 1.5)
-		_tx(Vector2(rx, ry - 7), str(r[1]), Mk.font_b, 18, ink)
-		_tx(Vector2(rx, ry + 13), "%s · %s" % [r[2], r[3]] if str(r[3]) != "" else str(r[2]), Mk.font_b, 14, muted)
-		_hb("call:%d" % i, Rect2(rx + w - 78, ry - 17, 78, 34), "부르기", false, true, 15)
+		var ry := y + 92.0 + floori(i / 2.0) * 88.0
+		draw_line(Vector2(rx, ry + 44), Vector2(rx + w, ry + 44), Color("#dfe3e6"), 1.5)
+		_face(Rect2(rx, ry - 37, 66, 74), str(Crew.LOOK[int(r[0])]))
+		_tx(Vector2(rx + 80, ry - 22), str(r[1]).replace("운영진 ", ""), Mk.font_b, 20, ink)
+		_tx(Vector2(rx + 80, ry + 3), str(r[2]), Mk.font_b, 15, Color(ink, 0.8))
+		_tx(Vector2(rx + 80, ry + 23), str(r[3]) if str(r[3]) != "" else "대기 중", Mk.font_b, 14, muted)
+		_hb("call:%d" % i, Rect2(rx + w - 82, ry - 19, 82, 38), "부르기", false, true, 16)
 
 
 # --- 내선 전화 -----------------------------------------------------------------------------------------
