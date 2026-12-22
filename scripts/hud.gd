@@ -87,7 +87,7 @@ const TITLES := {"voice": "마이크 · 스피커", "tag": "운영자 태그", "
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
 	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "간식 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
 	"su_snack": "골목 슈퍼 · 과자 진열대", "su_fridge": "골목 슈퍼 · 음료 냉장고", "su_case": "골목 슈퍼 · 삼각김밥 칸",
-	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기", "tel": "내선 전화", "wxctl": "날씨 제어기", "hvac": "냉난방 · 환기", "ops": "운영 컴퓨터", "tablet": "운영진 태블릿", "booth": "골목 네컷"}
+	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기", "tel": "내선 전화", "wxctl": "날씨 제어기", "hvac": "냉난방 · 환기", "ops": "운영 컴퓨터", "tablet": "운영진 태블릿", "booth": "골목 네컷", "desk": "상황실 책상"}
 const FOOD_PAGES := ["cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]
 var _blink := 0.0
 var _keys_sig := ""
@@ -997,6 +997,7 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			else:
 				rows = [
 					["걷기", "W A S D · 마우스로 둘러보기"],
+					["달리기", "Shift를 누른 채 걷기"],
 					["기계 앞에 서기", "E (기계를 바라보고)"],
 					["코인 넣기", "E · 코인 넣는 곳 클릭"],
 					["집게 옮기기", "방향키 · 조이스틱 끌기"],
@@ -1391,10 +1392,10 @@ func show_menu(p: String, context := "", keep := "") -> void:
 	var pad := p in ["tel", "wxctl", "hvac", "ops"]
 	# 먹을거리 고르기는 사진이 든 종이 메뉴 (1.14.4)
 	var food := p == "vend" or p in FOOD_PAGES
-	var tb := p == "tablet" or p == "booth"
+	var tb := p == "tablet" or p == "booth" or p == "desk"
 	menu_frame.visible = not dev and not food and not pad and not tb
 	menu_dim.material = menu_blur if menu_frame.visible and not mob and int(Save.data.quality) > 0 else null
-	if p == "tablet":
+	if p == "tablet" or p == "desk":
 		tablet.open(p)
 	elif tablet.visible:
 		tablet.close()
@@ -1869,10 +1870,9 @@ func _tile(par: Control, title: String, sub: String, action: String, pic: String
 	b.sub = sub
 	if pic == "":
 		b.face = _my_face()
-	elif pic == "t_album" and album_newest() != null:
-		b.tex = _newest
 	else:
-		b.tex = MenuKit.pic(pic)
+		# 1.24: 장면을 잘라 쓰지 않고, 밝은 바탕에 물건 하나를 칸 높이에 맞춰 (사진첩도 늘 같은 그림)
+		b.shot = pic
 	_wire(b, action)
 	par.add_child(b)
 	return b
@@ -1904,31 +1904,6 @@ func _letter(par: Control, action: String, title: String, now: bool) -> MenuKit.
 func _my_face() -> String:
 	var id := str(Save.data.get("look", ""))
 	return "cat" if id == "" or (Plush.is_staff(id) and not Save.staff_has(id)) else id
-
-
-var _newest: Texture2D
-var _newest_path := ""
-
-## 가장 최근에 찍은 사진 (사진첩 버튼에 쓴다). 없으면 null.
-func album_newest() -> Texture2D:
-	var dir: String = get_parent()._photo_dir()
-	var d := DirAccess.open(dir)
-	if d == null:
-		return null
-	var best := ""
-	for f in d.get_files():
-		if f.ends_with(".png") and f > best:
-			best = f
-	if best == "":
-		return null
-	if best != _newest_path:
-		_newest_path = best
-		_newest = null
-		var im := Image.load_from_file(dir.path_join(best))
-		if im != null and not im.is_empty():
-			im.resize(480, maxi(1, int(480.0 * im.get_height() / im.get_width())), Image.INTERPOLATE_BILINEAR)
-			_newest = ImageTexture.create_from_image(im)
-	return _newest
 
 
 ## 왼쪽 사진과 내 모습, 닫기 버튼, 종이의 너비
@@ -2052,7 +2027,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("leave"):
 		get_viewport().set_input_as_handled()
-		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio", "tel", "wxctl", "hvac", "ops", "tablet", "booth"] or page in FOOD_PAGES:
+		if page in ["changer", "devnote", "note", "main", "prize", "vend", "start", "todo", "pa", "radio", "tel", "wxctl", "hvac", "ops", "tablet", "booth", "desk"] or page in FOOD_PAGES:
 			act.emit("resume")
 		else:
 			show_menu(back_page())

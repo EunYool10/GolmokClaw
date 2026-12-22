@@ -3436,8 +3436,8 @@ func v115(only: String) -> void:
 		await _wait(1.0)
 		_check(not fl.wxfx._bolt.visible, "번개가 꺼짐")
 		# the controller, used by hand
-		main.player.global_position = o3 + Vector3(2.75, 0, 2.95)
-		main.yaw = atan2(-(3.3 - 2.75), -(3.5 - 2.95))
+		main.player.global_position = o3 + Vector3(3.1, 0, ControlRoom.FRONT - 0.95)
+		main.yaw = atan2(-(3.3 - 3.1), -0.95)
 		main.pitch = -0.02
 		await _wait(0.8)
 		_check(main.focus == "wxctl", "날씨 제어기를 바라봄 (" + main.focus + ")")
@@ -3539,6 +3539,8 @@ func v115(only: String) -> void:
 	if only == "" or "sit" in only.split(","):
 		for k in Floors.SEATS.size():
 			var s: Array = Floors.SEATS[k]
+			if (s[0] as Vector3).x > 140.0:
+				continue
 			var from: Vector3 = s[2]
 			main.player.global_position = from
 			await _wait(0.2)
@@ -5440,6 +5442,44 @@ func v122(only := "") -> void:
 	main.get_tree().quit()
 
 
+## 1.24: 큰길 인도를 따라 걷고, 빵집 (자동문)과 꽃집에 들어갔다 나오고, 국수집은 막혀 있다. 큰길의 눈이 따라온다
+func _shops124() -> void:
+	main.floors.pick_weather("snow")
+	var walk := func(from: Vector3, to: Vector3, secs: float) -> bool:
+		main.player.global_position = from
+		main.yaw = atan2(-(to.x - from.x), -(to.z - from.z))
+		await _wait(0.15)
+		Input.action_press("fwd")
+		var t := 0.0
+		while t < secs and Vector2(main.player.global_position.x - to.x, main.player.global_position.z - to.z).length() > 0.25:
+			main.yaw = atan2(-(to.x - main.player.global_position.x), -(to.z - main.player.global_position.z))
+			await get_tree().physics_frame
+			t += 1.0 / 60.0
+		Input.action_release("fwd")
+		if t >= secs:
+			print("  stopped at ", main.player.global_position)
+		return t < secs
+	_check(await walk.call(Vector3(-11.0, 0, 12.6), Vector3(-11.0, 0, 31.6), 34.0), "큰길 인도를 따라 꽃집 앞까지 걸어감")
+	_check(await walk.call(Vector3(-11.0, 0, 0.0), Vector3(-11.0, 0, -15.3), 26.0), "반대쪽으로 국수집 앞까지 걸어감")
+	_check(not await walk.call(Vector3(-11.0, 0, -12.5), Vector3(-8.0, 0, -12.5), 3.0) and main.player.global_position.x < -9.9, "국수집에는 들어가지 못함")
+	_check(await walk.call(Vector3(-11.0, 0, 21.0), Vector3(-7.6, 0, 21.0), 8.0), "빵집 자동문으로 들어감")
+	_check(main.area == "bakery" and main.floors.area_of(main.player.global_position) == "bakery", "빵집 안 (%s)" % main.area)
+	await _wait(0.5)
+	await _shot("in_bakery")
+	_check(await walk.call(Vector3(-7.6, 0, 21.0), Vector3(-7.2, 0, 18.6), 6.0), "빵집 안을 돌아다님")
+	_check(not await walk.call(Vector3(-7.2, 0, 18.6), Vector3(-5.3, 0, 18.6), 3.0), "계산대 뒤로는 못 감")
+	_check(await walk.call(Vector3(-7.6, 0, 21.0), Vector3(-11.0, 0, 21.0), 8.0), "빵집에서 나옴")
+	main.player.global_position = Vector3(-11.0, 0, 24.0)
+	await _wait(2.0)
+	_check(int((main.floors.street._doors[0] as Array)[4].collision_layer) == 8, "자동문이 다시 닫힘")
+	_check(await walk.call(Vector3(-11.0, 0, 29.6), Vector3(-7.8, 0, 28.6), 8.0), "꽃집으로 들어감")
+	_check(main.area == "florist", "꽃집 안 (%s)" % main.area)
+	var g: GPUParticles3D = main.floors.street.wx_fx[1]
+	_check(absf(g.position.z - 22.0) < 0.1, "큰길의 눈이 꽃집 쪽으로 따라옴 (z %.1f)" % g.position.z)
+	_check(await walk.call(Vector3(-7.8, 0, 28.6), Vector3(-11.0, 0, 29.6), 8.0), "꽃집에서 나옴")
+	main.floors.pick_weather("")
+
+
 ## 1.23: Shift+P 관전, 큰길에서 걸어오는 손님, 여러 곳을 도는 운영진
 func v123(only := "") -> void:
 	main._start_walk()
@@ -5453,6 +5493,8 @@ func v123(only := "") -> void:
 		await _route123()
 	if only == "fps":
 		await _fps123()
+	if only == "shops":
+		await _shops124()
 	if only == "mirror":
 		var cr: Crew = main.crew
 		for k in [0, 3]:
@@ -5485,7 +5527,8 @@ func v123(only := "") -> void:
 func _fps123() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	for q: Array in [["골목", Vector3(-3.0, 0, 7.0), PI * 0.5], ["큰길 인도", Vector3(-10.4, 0, 6.0), 0.0], ["큰길 보고", Vector3(-9.0, 0, 3.0), PI * 0.5], ["1층 가게", Vector3(1.0, 0, 2.6), 0.0],
-			["2층", Floors.O2 + Vector3(0, 0, 1.0), 0.0], ["개발자 방", Floors.OB + Vector3(-4.0, 0, 0.6), PI * 0.6]]:
+			["2층", Floors.O2 + Vector3(0, 0, 1.0), 0.0], ["개발자 방", Floors.OB + Vector3(-4.0, 0, 0.6), PI * 0.6],
+			["대강당 객석", Vector3(160.0, 1.27, 8.0), 0.0], ["대강당 무대", Vector3(160.0, 1.0, -5.0), PI], ["소강당", Vector3(180.0, 2.25, 12.8), 0.0], ["빵집 안", Vector3(-7.6, 0, 21.0), -PI * 0.5], ["큰길 끝 보고", Vector3(-11.0, 0, 30.0), PI]]:
 		main.player.global_position = q[1]
 		main.yaw = float(q[2])
 		main.pitch = 0.0
@@ -6020,6 +6063,19 @@ func looks(path: String, only := "") -> void:
 	for q: Dictionary in data:
 		if want.size() > 0 and not (str(q.n) in want):
 			continue
+		if q.has("gear"):
+			var gr: Gear = main.hud.gear
+			main.call("_pause", str(q.gear))
+			await _wait(0.5)
+			gr._roster = bool(q.get("roster", false))
+			for t in 8:
+				gr.queue_redraw()
+				await _wait(0.3)
+			await _shot(str(q.n))
+			main.hud.hide_menu()
+			if get_tree().paused:
+				main.call("_unpause")
+			continue
 		if q.has("tablet"):
 			var tb: Tablet = main.hud.tablet
 			main.tablet_test = true
@@ -6043,8 +6099,28 @@ func looks(path: String, only := "") -> void:
 				if nd is VisualInstance3D and (nd as Node3D).is_visible_in_tree():
 					var gb: AABB = (nd as VisualInstance3D).global_transform * (nd as VisualInstance3D).get_aabb()
 					if gb.intersects(box) and gb.size.length() < 30.0:
-						print("near %s: %s %s c=%s s=%s" % [q.n, nd.get_path(), nd.get_class(), gb.get_center(), gb.size])
+						print("near %s: %s %s c=%s s=%s L=%d M=%d" % [q.n, nd.get_path(), nd.get_class(), gb.get_center(), gb.size, (nd as VisualInstance3D).layers, (nd as Light3D).light_cull_mask if nd is Light3D else 0])
 			continue
+		if q.has("ph"):
+			main.floors.stage_phase = str(q.ph)
+			main.floors.tick_phase()
+			q.erase("ph")
+		if q.has("cars"):
+			var tr: Traffic = main.floors.street.traffic
+			tr.set_process(false)
+			var zs: Array = q.cars
+			for k in tr.cars.size():
+				var c: Dictionary = tr.cars[k]
+				var cn: Node3D = c.n
+				cn.visible = k < zs.size()
+				if k < zs.size():
+					c.z = float(zs[k])
+					cn.position.z = float(zs[k])
+			tr.night(main.floors.phase == "night")
+			q.erase("cars")
+		if q.has("wx"):
+			main.floors.pick_weather(str(q.wx))
+			q.erase("wx")
 		if q.has("own"):
 			for tt in Plush.TYPES:
 				Save.data.owned[tt.id] = 1
@@ -6052,6 +6128,12 @@ func looks(path: String, only := "") -> void:
 			main.floors.up.refresh()
 			main.floors.refresh()
 			q.erase("own")
+		if q.has("guests"):
+			for gi in int(q.guests):
+				main.crew.guest_come() if gi % 2 == 0 else main.crew.guest2_come(true)
+			await _wait(1.0)
+			if q.has("ban"):
+				main.crew.set_ban(int(q.ban), true)
 		if q.has("complete"):
 			Save.data["complete"] = bool(q.complete)
 			main.shelf.refresh()
@@ -6077,13 +6159,30 @@ func looks(path: String, only := "") -> void:
 				main._set_mode("walk")
 			await _frames(10)
 			continue
-		if q.has("page") or q.has("inspect") or q.has("use"):
+		if q.has("page") or q.has("inspect") or q.has("use") or q.has("sitat") or q.has("aud"):
 			var a: Array = q.get("at", [0, 0, 0])
 			main.player.global_position = Vector3(float(a[0]), float(q.get("y", 0.0)), float(a[2]))
 			if q.has("yaw"):
 				main.yaw = deg_to_rad(float(q.yaw))
 				main.pitch = float(q.get("pitch", 0.0))
 			await _frames(30)
+			# 1.23.1: 문화회관 장비를 미리 바꿔 두기 [[함수, 인자...]], 가까운 의자에 앉기
+			for c: Array in q.get("aud", []):
+				main.floors.aud.callv(str(c[0]), c.slice(1))
+			if q.has("aud"):
+				await _wait(float(q.get("aud_wait", 1.0)))
+			if q.has("sitat"):
+				var sp: Array = q.sitat
+				var sat := Vector3(float(sp[0]), float(sp[1]), float(sp[2]))
+				var best := -1
+				for k in Floors.SEATS.size():
+					if best < 0 or (Floors.SEATS[k][0] as Vector3).distance_to(sat) < (Floors.SEATS[best][0] as Vector3).distance_to(sat):
+						best = k
+				main.sit_down(best)
+				await _wait(0.8)
+				if q.has("yaw"):
+					main.yaw = deg_to_rad(float(q.yaw))
+					main.pitch = float(q.get("pitch", 0.0))
 			if q.has("use"):
 				main._use(str(q.use))
 			if q.has("inspect"):
@@ -6096,6 +6195,11 @@ func looks(path: String, only := "") -> void:
 				await _frames(3)
 				_key(str(k), false)
 				await _frames(6)
+			for id in q.get("press", []):
+				main.hud.tablet._press(str(id))
+				await _wait(0.3)
+			if q.has("press"):
+				await _wait(float(q.get("press_wait", 0.8)))
 			if q.has("acclick"):
 				print("acclick before: ac_on=%s" % main.floors.ac_on)
 				var acn: Node3D = main.floors.ac_ctl[str(q.inspect)]

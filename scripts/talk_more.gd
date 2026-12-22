@@ -12,7 +12,7 @@ const KEEP := 120.0  # 묻고 나서 이만큼은 대답을 기다린다 (초)
 const OPEN := [["오늘은 어떤 인형을 뽑으러 오셨어요?", "doll", "doll"], ["밥은 드셨어요?", "meal", "food"], ["오늘 하루는 어떠셨어요?", "mood", "hard"],
 	["요즘 재미있게 본 거 있으세요?", "movie", "movie"], ["쉬는 날에는 뭐 하세요?", "hobby", "hobby"], ["혹시 찾는 거 있으세요?", "find", "work"]]
 
-const FLOOR_OF := {"shop": 0, "corridor": 0, "super": 4, "laundry": 4, "street": 4, "f2": 1, "f3": 2, "b1": 3, "dev": 3}
+const FLOOR_OF := {"shop": 0, "corridor": 0, "super": 4, "laundry": 4, "street": 4, "bakery": 4, "florist": 4, "f2": 1, "f3": 2, "b1": 3, "dev": 3}
 
 ## 가는 길: [낱말, 층 (0 1층 · 1 2층 · 2 3층 · 3 지하 · 4 골목 · 9 층마다), 이름, 그 자리]
 const ROAD := [
@@ -274,8 +274,9 @@ func _yours(k: int, key: String, s: String, text: String) -> String:
 # --- 이름 --------------------------------------------------------------------------------------
 
 func _who_am_i(s: String, text: String) -> String:
-	if _has(s, "(내|제)이름(이|은)?(뭐|기억|알|무엇)|나누구(야|게|지)|저누구"):
-		return "%s님이잖아요. 잊을 리가 없죠!" % you if you != "" else "아직 못 들었어요. 이름을 알려 주시면 기억해 둘게요."
+	if _has(s, "(내|제)이름(이|은|가)?(뭐|기억|알|무엇)|^(나|내|저|제|난|전)(가|는|은)?누구|^(날|절|나를|저를|나|저)(알아|기억)"):
+		var who := cr.mind().sir()  # 알려 준 이름, 개발자면 개발자님 (1.23.1)
+		return "%s이잖아요. 잊을 리가 없죠!" % who if who != "" else "아직 못 들었어요. 이름을 알려 주시면 기억해 둘게요."
 	var raw := text.strip_edges()
 	var r := Chat._rx("(?:내|제) ?이름은? *([가-힣A-Za-z]{1,8}?)(?:이에요|예요|이야|야|입니다|이라고.*|라고.*|임|이요|요)?[.!~ ]*$").search(raw)
 	if r == null:

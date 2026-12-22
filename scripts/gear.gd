@@ -557,8 +557,16 @@ func _draw_roster(w: float, h: float) -> void:
 			_rr(rr, Color("#ffe25c"), 5)
 		elif _hover == id:
 			_rr(rr, Color(0, 0, 0, 0.06), 5)
-		_tx(Vector2(rx + 10, ry - 6), str(r[1]).trim_prefix("운영진 "), Mk.font_b, 22, INK)
-		_tx(Vector2(rx + 10, ry + 12), str(r[2]), Mk.font_b, 14, Color("#7d776a"))
+		# 1.23.1: 운영진 얼굴 사진
+		var fr := Rect2(rx + 5, ry - 19, 34, 38)
+		draw_rect(fr, [Color("#dfe7ec"), Color("#ece4d8"), Color("#e2e8dc"), Color("#e9dfe2")][int(r[0]) % 4])
+		var ft := LookShot.face(str(Crew.LOOK[int(r[0])]), self)
+		if ft != null:
+			var fs := float(LookShot.SIZE)
+			draw_texture_rect_region(ft, fr, Rect2(fs * 0.17, fs * 0.09, fs * 0.66, fs * 0.66 * fr.size.y / fr.size.x))
+		draw_rect(fr, Color("#b9c1c7"), false, 1.0)
+		_tx(Vector2(rx + 48, ry - 6), str(r[1]).trim_prefix("운영진 "), Mk.font_b, 22, INK)
+		_tx(Vector2(rx + 48, ry + 12), str(r[2]), Mk.font_b, 14, Color("#7d776a"))
 		_tx(Vector2(rr.end.x - 8, ry), str(r[3]), Mk.font_b, 14, Color("#3f7a4d") if "와 있" in str(r[3]) else Color("#8d8678"), 2)
 		_hit(id, rr)
 	var ny := h / 2.0 - 70.0

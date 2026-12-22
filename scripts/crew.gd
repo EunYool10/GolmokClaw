@@ -4,7 +4,7 @@ extends Node3D
 ## 지하에 둘(여우 · 너구리), 포장마차에 하나(돼지). 맡은 층의 여러 곳을 돌며 닦고 · 채우고 · 쓸고 · 살핀다.
 ## 길을 막으면 말로 비켜 달라고 할 수 있고, 이름을 부르면 걸어서 온다. E로 말을 걸면 이야기 칸이 열려서 계속 이야기할 수 있다 (chat.gd).
 ## 1층에는 손님이 가끔 한 명에서 세 명까지 놀러 오고, 2층에는 늘 두세 명이 돌아다닌다. 안 비켜 주면 상황실에 알린다.
-## 내가 날면 곁의 운영진도 같이 난다. 대피 훈련을 하면 모두 골목으로 나왔다가 끝나면 제자리로 돌아간다.
+## 내가 날고 있을 때 불러서 온 운영진만 같이 난다 (1.23.1: 그냥 곁에 있는 운영진은 걷는다). 대피 훈련을 하면 모두 골목으로 나왔다가 끝나면 제자리로 돌아간다.
 ## 길은 층마다 바닥을 격자로 나눠 벽(충돌 층 8)을 피해서 찾는다 (격자는 몇 프레임에 나눠 만든다).
 ## 문은 다가가면 열고 지나가면 닫는다. 몸은 충돌 층 64: 나는 지나갈 수 없고, 운영진끼리는 겹쳐도 된다.
 
@@ -87,7 +87,7 @@ const PORT := [
 ]
 ## 격자를 만들 때 넘지 않는 범위 (x, z). 골목(st)에는 슈퍼 · 세탁소 안도 들어간다.
 const CLIP := {"f1": Rect2(-12, -7, 24, 11.6), "st": Rect2(-16, -1.6, 34, 17.1), "f2": Rect2(26, -8, 28, 16),
-	"f3": Rect2(66, -6, 28, 14), "f35": Rect2(88.7, -3.5, 4.3, 7.0), "b1": Rect2(-46, -9, 16, 15)}
+	"f3": Rect2(66, -6, 28, 14), "f35": Rect2(88.7, -5.0, 14.3, 11.0), "b1": Rect2(-46, -9, 16, 15)}
 ## 층마다 누구나 지나다니는 자리. 여기서 걸어서 닿지 않는 칸은 길로 치지 않는다.
 const HUB := {"f1": Vector3(1.0, 0, 2.6), "st": Vector3(1.0, 0, 6.5), "f2": Vector3(40.0, 0, 0.3), "f3": Vector3(77.0, 0, 2.9), "f35": Vector3(90.2, 2.3, 2.2),
 	"b1": Vector3(-39.0, 0, -0.6)}
@@ -505,8 +505,8 @@ func _seat_back(i: int) -> Vector3:
 ## i번이 to로 걸어온다. 상황실의 곰(0) · 토끼(1)는 바쁘면 다른 사람이 온다. 간 사람 번호, 아무도 못 가면 -1.
 ## why: "bell"이면 비상벨을 듣고 온 것 (무슨 일인지 묻고, 대답에 맞게 돕는다)
 func send(to: Vector3, i := 0, task := -1, why := "") -> int:
-	if drill_t >= 0.0:
-		return -1
+	if drill_t >= 0.0 or fl.area_of(to) == "aud":
+		return -1  # 골목 문화회관까지는 오지 않는다
 	var k := -1
 	if i <= 1:
 		if at_desk(i):
@@ -1250,12 +1250,13 @@ func _tick(k: int, dt: float, me: Vector3) -> void:
 		_relayer(k, su)
 
 
-## 서 있는 높이: 내가 날고 있으면 같은 곳에 있는 (일하지 않는) 운영진도 내 높이까지 떠오른다
+## 서 있는 높이: 내가 날고 있을 때 불러서 오는 · 곁에 와 있는 · 따라오는 운영진만 내 높이까지 떠오른다 (1.23.1)
 func _want_y(k: int, me: Vector3) -> float:
 	var C: Dictionary = c[k]
 	var p := (C.n as Node3D).position
 	var base := _step_y(p)
-	if not bool(main.get("flying")) or bool(C.guest) or not (str(C.st) in ["stay", "go", "wait", "aside", "back", "walk", "evac", "muster"]):
+	var called := bool(C.me) and str(C.st) in ["go", "stay", "wait"] or float(C.until) > _t
+	if not bool(main.get("flying")) or bool(C.guest) or not called:
 		return base
 	if region_of(me) != region_of(p) or Vector2(p.x - me.x, p.z - me.z).length() > 9.0:
 		return base
@@ -1752,6 +1753,10 @@ func hear(text: String, force := -1) -> String:
 	if _rx("대피훈련|훈련시작|훈련끝|훈련그만").search(s) != null:
 		return _drill_word(s)
 	var what := intent(text)
+	# 1.23.1: 내 이야기다 ("내가 누구야", "내 이름이 뭐야", "내가 같이 갈게"): 운영진을 부르거나 운영진 이름을 묻는 말이 아니다
+	if what == "who" and _rx("^(나|내|저|제|난|전)(가|는|은)?누구|(내|제)이름|^(날|절|나를|저를|나|저)(알아|기억)").search(s) != null \
+			or what in ["come", "follow", "back"] and _rx("^(내가|제가|나는|저는|난|나도|저도)").search(s) != null:
+		what = ""
 	# "비와?" "우와"처럼 오라는 말이 아닌 것
 	if what == "come" and not (ch in ["", "help", "yes", "ready"]) and _rx("이리와|일로와|이리오|와줘|와봐|와주|오세요").search(s) == null or ch in ["weather", "wow", "paper", "hurt", "stuck"] and what == "come":
 		what = ""
@@ -1860,6 +1865,9 @@ func _small_talk(k: int, ch: String, text: String, named: bool) -> String:
 		var r := more().answer(k, ch, text)
 		if r != "":
 			return _bubble(k, r, _read_sec(r))
+	# 1.23.1: 내 이야기에는 내 이야기로 대답한다 (묻는 말이면 맞혀 보거나 알려 달라고 한다)
+	if ch.begins_with("me_"):
+		return _bubble(k, Chat.line("me_q" if Chat.asks(text) and ch != "me_do" else ch), 5.0)
 	match ch:
 		"no", "mistake":
 			if ctx == "bell":

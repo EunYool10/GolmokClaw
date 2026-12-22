@@ -1,12 +1,12 @@
 ; 골목 뽑기방 설치 프로그램 (NSIS 3, Modern UI 2)
-; makensis -INPUTCHARSET UTF8 -DVERSION=1.23.0 installer\GolmokClaw.nsi
+; makensis -INPUTCHARSET UTF8 -DVERSION=1.24.0 installer\GolmokClaw.nsi
 Unicode true
 !include "MUI2.nsh"
 
 !define APPNAME "골목 뽑기방"
 !define APPID "GolmokClaw"
 !ifndef VERSION
-  !define VERSION "1.23.0"
+  !define VERSION "1.24.0"
 !endif
 !define PUBLISHER "은율"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPID}"

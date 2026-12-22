@@ -198,8 +198,10 @@ class Row:
 ## 메뉴 첫 쪽의 사진 버튼: 사진, 그 밑에 이름과 지금 상태
 class Tile:
 	extends Button
+	const Shot := preload("res://scripts/tileshot.gd")
 	var tex: Texture2D
 	var face := ""
+	var shot := ""  # 1.24: 밝은 바탕에 물건 하나 (tileshot.gd)
 	var title := ""
 	var sub := ""
 	const FOOT := 56.0
@@ -218,13 +220,21 @@ class Tile:
 	func _draw() -> void:
 		var lit := has_focus()
 		var r := Rect2(0, 0, size.x, size.y - FOOT)
-		if face != "":
+		if face != "" or shot != "":
 			draw_rect(r, Color("#e1e5e4"))
 			draw_rect(Rect2(0, r.end.y - 22.0, r.size.x, 22.0), Color("#d3d8d7"))
-			var ft := LookShot.face(face, self)
-			if ft != null:
-				var h := r.size.y * 0.98
-				draw_texture_rect(ft, Rect2(r.get_center().x - h / 2.0, r.end.y - h - 1.0, h, h), false)
+			if face != "":
+				var ft := LookShot.face(face, self)
+				if ft != null:
+					var h := r.size.y * 0.98
+					draw_texture_rect(ft, Rect2(r.get_center().x - h / 2.0, r.end.y - h - 1.0, h, h), false)
+			else:
+				# 칸 높이에 맞추고 가운데에 (넓은 칸이면 양옆은 바탕)
+				var st: Texture2D = Shot.pic(shot, self)
+				if st != null:
+					var k := minf(r.size.y / st.get_height(), r.size.x / st.get_width())
+					var sz := st.get_size() * k
+					draw_texture_rect(st, Rect2(r.get_center().x - sz.x / 2.0, r.end.y - sz.y, sz.x, sz.y), false)
 		else:
 			MenuKit.cover(self, tex, r)
 		if lit:

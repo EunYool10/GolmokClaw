@@ -20,6 +20,8 @@ const KIND := ["남자", "여자"]
 const AT := [[Vector3(-6.35, 0, 0.08), 90.0], [Vector3(37.3, 0, -1.4), 180.0], [Vector3(75.9, 0, 2.7), 180.0], [Vector3(-38.6, 0, -2.3), 90.0]]
 const X0 := 1.4
 const X1 := 5.0
+## 1.23.1: 층마다 안쪽 끝 벽의 X. 2층 · 3층은 칸 줄 앞에서 청소 도구함을 열 자리가 남도록 0.7 m 더 길다
+const XE := [5.0, 5.7, 5.7, 5.0]
 const ZO := 3.05
 ## 층마다의 배치, 저마다 [남자, 여자]. wash 세면대가 붙는 벽 (mid 두 화장실 사이 벽, out 바깥벽), vx 세면대의 X 범위, sinks 물 나오는 X,
 ## run 칸이 놓인 곳 (out 바깥벽을 따라, mid 가운데 벽을 따라, end_in · end_out 안쪽 끝 벽을 따라), st 칸이 시작하는 자리, ur 소변기의 벽과 X,
@@ -121,9 +123,9 @@ static func run_of(f: int, g: int) -> Array:
 		"mid":
 			return [Transform3D(Basis.IDENTITY, Vector3(0, 0, s * 3.1)), -s]
 		"end_in":
-			return [Transform3D(Basis(Vector3.UP, s * PI / 2.0), Vector3(X1 - ZO, 0, s * (ZO + 1.4))), s]
+			return [Transform3D(Basis(Vector3.UP, s * PI / 2.0), Vector3(float(XE[f]) - ZO, 0, s * (ZO + 1.4))), s]
 		"end_out":
-			return [Transform3D(Basis(Vector3.UP, s * PI / 2.0), Vector3(X1 - ZO, 0, s * 3.85)), s]
+			return [Transform3D(Basis(Vector3.UP, s * PI / 2.0), Vector3(float(XE[f]) - ZO, 0, s * 3.85)), s]
 	return [Transform3D.IDENTITY, s]
 
 
@@ -238,12 +240,12 @@ func _floor(f: int) -> void:
 	# 막는 것: 앞방의 벽, 가운데 벽, 바깥 벽
 	for s in [-1.0, 1.0]:
 		_solid(f, 1.3, 1.4, s * 1.5, s * 3.15)
-		_solid(f, 1.3, 5.2, s * 3.05, s * 3.25)
+		_solid(f, 1.3, float(XE[f]) + 0.2, s * 3.05, s * 3.25)
 		if not (short and s > 0.0):
 			_solid(f, -0.1, 1.4, s * 1.7, s * 1.85)
 	_solid(f, 1.3, 1.4, -0.7, 0.7)
-	_solid(f, 5.0, 5.2, -3.15, 3.15)
-	_solid(f, 1.4, 5.0, -0.05, 0.05)
+	_solid(f, float(XE[f]), float(XE[f]) + 0.2, -3.15, 3.15)
+	_solid(f, 1.4, float(XE[f]), -0.05, 0.05)
 	if short:
 		_solid(f, -0.2, 0.0, -1.8, 1.7)
 		_solid(f, 0.0, 0.27, 1.68, 1.85)
@@ -321,7 +323,7 @@ func _foyer(b: Node3D, f: int) -> void:
 	Mk.box(b, Vector3(0.016, 2.32, 1.356), Vector3(1.292, 1.24, 0), wood)
 	Mk.box(b, Vector3(0.026, 0.08, 1.356), Vector3(1.287, 0.04, 0), black)
 	# 세로로 홈을 낸 띠
-	for e: Array in [[-0.672, 2], [0.36, 1], [0.618, 2]]:
+	for e: Array in [[-0.672, 2], [0.618, 2]]:
 		for q in int(e[1]):
 			Mk.cyl(b, 0.011, 2.32, Vector3(1.284, 1.24, float(e[0]) + 0.012 + q * 0.026), dark, Vector3.ZERO, -1.0, 10)
 	if short:
@@ -496,7 +498,7 @@ func _room(f: int, g: int, n: Node3D) -> void:
 			var x0: float = sk[0]
 			var x1: float = sk[-1]
 			msz = Vector2(x1 - x0 + 0.62, 0.98)
-			M = Vector3((x0 + x1) / 2.0, 1.56, 0.062)
+			M = Vector3((x0 + x1) / 2.0, 1.74, 0.062)  # 1.23.1: 타일 띠(1.2 m) 위로 걸었다
 			for x: float in sk:
 				cut.append(WcLook.arch(0.6, 0.96, (x - M.x) * ws))
 		1:
@@ -628,6 +630,15 @@ func _stall(f: int, i: int, k: int, x: float, F: Array, root: Node3D) -> void:
 	lid.rotation_degrees.y = 0.0 if s > 0.0 else 180.0
 	r.add_child(lid)
 	Mk.part(lid, WcLook.lid_mesh(), Vector3.ZERO, Mk.mat(Color("#f4f5f4"), 0.28))
+	# 1.23.1: 손님이 쓰는 칸에는 손님이 정말로 앉아 있다 (위로 날아서 보거나 문 아래 틈으로 보인다)
+	var sit := MeshInstance3D.new()
+	sit.mesh = Plush.mesh(Plush.GUESTS[(i * 3 + k * 2) % Plush.GUESTS.size()])
+	var sb := sit.mesh.get_aabb()
+	sit.scale = Vector3.ONE * Crew.SCALE * 0.9
+	sit.position = Vector3(x + 0.6, 0.42 - sb.position.y * Crew.SCALE * 0.9, s * 2.62)
+	sit.rotation.y = PI if s > 0.0 else 0.0
+	sit.visible = false
+	r.add_child(sit)
 	var blk := _solid(f, x + 0.04, x + 0.62, s * (ZF - 0.02), s * (ZF + 0.06), 2.0, T)
 	blk.collision_layer = 0
 	_solid(f, x + 0.62, x + 1.2, s * (ZF - 0.02), s * (ZF + 0.05), 2.1, T)
@@ -643,7 +654,7 @@ func _stall(f: int, i: int, k: int, x: float, F: Array, root: Node3D) -> void:
 	_touch(f, "wc_bidet:%d:%d" % [i, k], Vector3(0.1, 0.14, 0.26), Vector3(float(e[1]) - 0.04, 0.92, s * 2.42), T)
 	_touch(f, "wc_flush:%d:%d" % [i, k], Vector3(0.24, 0.2, 0.1), Vector3(x + 0.6, 0.98, s * 2.89), T)
 	(rooms[i].stalls as Array).append({"leaf": lf, "x": lf.position.x, "lamp": lamp, "lid": lid, "blk": blk, "use": du,
-		"shut": 0.0, "want": false, "who": "", "t": 0.0, "in": false, "guest": false, "empty": 0.0})
+		"shut": 0.0, "want": false, "who": "", "t": 0.0, "in": false, "guest": false, "empty": 0.0, "sit": sit})
 
 
 ## 버리는 자리: 글씨만 필요할 때 모양은 여기에 만들고 지운다
@@ -703,14 +714,15 @@ func _inside(b: Node3D, f: int, g: int) -> void:
 	var black: Material = S.trim
 	var white: Material = S.white
 	var panel: Material = S.panel
-	_bx(b, X0, X1, -0.02, 0.0, 0.0, ZO, s, S.floor)
-	_bx(b, 1.3, 5.1, 2.5, 2.56, 0.0, 3.15, s, S.ceil)
+	var xe := float(XE[f])
+	_bx(b, X0, xe, -0.02, 0.0, 0.0, ZO, s, S.floor)
+	_bx(b, 1.3, xe + 0.1, 2.5, 2.56, 0.0, 3.15, s, S.ceil)
 	if f == 3:
-		_bx(b, X0, X1, 0.0, 2.5, 0.0, 0.05, s, Mk.mat(Color("#8c857b"), 0.8))
+		_bx(b, X0, xe, 0.0, 2.5, 0.0, 0.05, s, Mk.mat(Color("#8c857b"), 0.8))
 	else:
-		_wall(b, X0, X1, 0.0, 0.05, s, S, 0.0, 2.5, "z1")
-	_wall(b, X0, 5.1, ZO, 3.15, s, S, 0.0, 2.5, "z0")
-	_wall(b, X1, 5.1, 0.0, ZO, s, S, 0.0, 2.5, "x0")
+		_wall(b, X0, xe, 0.0, 0.05, s, S, 0.0, 2.5, "z1")
+	_wall(b, X0, xe + 0.1, ZO, 3.15, s, S, 0.0, 2.5, "z0")
+	_wall(b, xe, xe + 0.1, 0.0, ZO, s, S, 0.0, 2.5, "x0")
 	# 문이 있는 벽의 안쪽
 	_wall(b, 1.4, 1.41, 0.05, 0.678, s, S, 0.0, 2.5, "x1")
 	_wall(b, 1.4, 1.41, 1.522, ZO, s, S, 0.0, 2.5, "x1")
@@ -747,15 +759,11 @@ func _inside(b: Node3D, f: int, g: int) -> void:
 		_bx(rn, x, x + SW, 2.1, 2.13, ZF - 0.022, ZF + 0.05, rs, black)
 		_bx(rn, x + 0.62, x + SW, 0.0, 0.02, ZF - 0.01, ZF + 0.01, rs, black)
 		_booth(rn, f, g, k, rs, S)
-	# 끝 벽을 따라 칸이 있는 층: 남는 자리는 청소 도구함
+	# 끝 벽을 따라 칸이 있는 층: 남는 자리는 청소 도구함 (1.23.1: 문은 _closet에서 따로 만들어 E로 연다)
 	if f in [1, 2]:
 		var cx := 3.8 if f == 1 else 0.8
-		_bx(rn, cx + 0.002, cx + 0.6, 0.0, 2.1, ZF - 0.015, ZF + 0.02, rs, S.panel_d)
 		_bx(rn, cx + 0.002, cx + 0.6, 2.1, 2.13, ZF - 0.022, ZO, rs, black)
-		_bx(rn, cx + 0.05, cx + 0.054, 0.06, 2.04, ZF - 0.0165, ZF - 0.0145, rs, black)
-		Mk.box(rn, Vector3(0.016, 0.16, 0.02), Vector3(cx + 0.52, 1.05, rs * (ZF - 0.026)), S.metal)
-		for q in 5:
-			_bx(rn, cx + 0.18, cx + 0.42, 1.8 + q * 0.03, 1.81 + q * 0.03, ZF - 0.018, ZF - 0.014, rs, black)
+		_closet_in(rn, cx, rs, S)
 	if g == 0:
 		var U := wall_run(str(P.ur[0]), g, "out")
 		_urinals(_wall_node(b, U[0]), U[1], P.ur[1], S)
@@ -801,7 +809,7 @@ func _wash_1f(b: Node3D, s: float, vx: Array, sinks: Array, S: Dictionary) -> vo
 	for k in sinks.size():
 		var x: float = sinks[k]
 		Mk.part(b, WcLook.basin(0.54, 0.42, 0.17, 0.09), Vector3(x, 0.7, s * 0.37), white)
-		_bx(b, x - 0.2, x + 0.2, 0.72, 0.85, 0.05, 0.2, s, white)
+		_bx(b, x - 0.16, x + 0.16, 0.72, 0.84, 0.05, 0.165, s, white)
 		Mk.cyl(b, 0.022, 0.004, Vector3(x, 0.728, s * 0.37), metal, Vector3.ZERO, -1.0, 20)
 		# 벽에서 나오는 놋쇠 수전, 양옆 손잡이
 		Mk.cyl(b, 0.026, 0.008, Vector3(x, 1.0, s * 0.054), metal, Vector3(90, 0, 0), -1.0, 24)
@@ -821,7 +829,7 @@ func _wash_1f(b: Node3D, s: float, vx: Array, sinks: Array, S: Dictionary) -> vo
 		Mk.cyl(b, 0.009, 0.035, bp + Vector3(0, 0.137, 0), S.trim, Vector3.ZERO, -1.0, 10)
 		Mk.box(b, Vector3(0.012, 0.008, 0.04), bp + Vector3(0, 0.157, s * 0.012), S.trim)
 		# 거울 테
-		WcLook.rim(_hang(b, x, 1.56, s * 0.062, s), WcLook.arch(0.6, 0.96, 0.0), 0.011, metal)
+		WcLook.rim(_hang(b, x, 1.74, s * 0.062, s), WcLook.arch(0.6, 0.96, 0.0), 0.011, metal)
 	# 벽등의 놋쇠 받침
 	var xs: Array = [float(sinks[0]) - 0.44]
 	for q in sinks.size():
@@ -896,8 +904,8 @@ func _wash_3f(b: Node3D, s: float, vx: Array, sinks: Array, S: Dictionary) -> vo
 		Mk.cyl(b, 0.019, 0.03, Vector3(x + 0.1, 1.02, s * 0.065), metal, Vector3(90, 0, 0), -1.0, 24)
 		Mk.box(b, Vector3(0.008, 0.05, 0.01), Vector3(x + 0.1, 1.04, s * 0.083), metal)
 		# 벽에 붙은 비누 통
-		Mk.cyl(b, 0.028, 0.15, Vector3(x + 0.3, 1.06, s * 0.095), dk, Vector3.ZERO, -1.0, 22)
-		Mk.cyl(b, 0.006, 0.03, Vector3(x + 0.3, 0.97, s * 0.095), metal, Vector3.ZERO, -1.0, 10)
+		Mk.cyl(b, 0.028, 0.15, Vector3(x + 0.3, 1.02, s * 0.095), dk, Vector3.ZERO, -1.0, 22)
+		Mk.cyl(b, 0.006, 0.03, Vector3(x + 0.3, 0.93, s * 0.095), metal, Vector3.ZERO, -1.0, 10)
 	# 네모 거울의 검은 테
 	for y in [1.112, 2.128]:
 		_bx(b, 1.742, 3.518, y - 0.008, y + 0.008, 0.05, 0.075, s, dk)
@@ -1026,7 +1034,22 @@ func _urinals(b: Node3D, s: float, xs: Array, S: Dictionary) -> void:
 	var white: Material = S.white
 	var a: float = float(xs[0]) - 0.31
 	var e: float = float(xs[1]) + 0.305
-	_bx(b, a, e, 1.2, 1.22, 2.95, ZO, s, S.panel)
+	# 칸막이: 소변기마다 오른쪽, 앞방 쪽에 자리가 있으면 첫 소변기 왼쪽에도 (1.23.1). 위 선반은 칸막이에서 끊긴다
+	var ds: Array = []
+	if float(xs[0]) - 0.292 > X0 + 0.25:
+		ds.append(float(xs[0]) - 0.28)
+	for x: float in xs:
+		ds.append(x + 0.28)
+	var cut := a
+	for dx: float in ds:
+		if dx > cut and dx < e:
+			if dx - 0.012 - cut > 0.05:
+				_bx(b, cut, dx - 0.012, 1.2, 1.22, 2.95, ZO, s, S.panel)
+			cut = dx + 0.012
+	if e - cut > 0.05:
+		_bx(b, cut, e, 1.2, 1.22, 2.95, ZO, s, S.panel)
+	for dx: float in ds:
+		_bx(b, dx - 0.012, dx + 0.012, 0.45, 1.5, 2.62, ZO, s, S.panel)
 	for x: float in xs:
 		Mk.soft(b, Vector3(0.36, 0.74, 0.07), Vector3(x, 0.78, s * 3.018), white, 0.03)
 		var bowl := [Vector2(0.0, 0.0), Vector2(0.05, 0.004), Vector2(0.11, 0.04), Vector2(0.155, 0.12), Vector2(0.168, 0.21), Vector2(0.163, 0.22), Vector2(0.148, 0.215), Vector2(0.135, 0.13), Vector2(0.09, 0.07), Vector2(0.0, 0.05)]
@@ -1036,7 +1059,6 @@ func _urinals(b: Node3D, s: float, xs: Array, S: Dictionary) -> void:
 		Mk.cyl(b, 0.02, 0.003, Vector3(x, 0.456, s * 2.92), S.metal, Vector3.ZERO, -1.0, 16)
 		Mk.box(b, Vector3(0.11, 0.07, 0.016), Vector3(x, 1.32, s * 3.042), S.metal)
 		Mk.cyl(b, 0.012, 0.004, Vector3(x, 1.32, s * 3.032), S.trim, Vector3(90, 0, 0), -1.0, 16)
-		_bx(b, x + 0.268, x + 0.292, 0.45, 1.5, 2.62, ZO, s, S.panel)
 
 
 # --- 안내판 -----------------------------------------------------------------------------------------
@@ -1210,7 +1232,7 @@ func _draw_map(cv: Control, f: int, blink: bool, me_g: int) -> void:
 	_mr(cv, 0.0, 1.3, -1.9, 1.9, Color("#2a3036"))
 	for g in 2:
 		var s := 1.0 if g == 0 else -1.0
-		_mr(cv, X0, X1, s * 0.03, s * ZO, Color("#1f3247") if g == 0 else Color("#3d2430"))
+		_mr(cv, X0, float(XE[f]), s * 0.03, s * ZO, Color("#1f3247") if g == 0 else Color("#3d2430"))
 	for g in 2:
 		var i := f * 2 + g
 		var s := 1.0 if g == 0 else -1.0
@@ -1253,7 +1275,7 @@ func _draw_map(cv: Control, f: int, blink: bool, me_g: int) -> void:
 				cv.draw_rect(Rect2(up - Vector2(15, 15), Vector2(30, 30)), Color("#e9eef2"))
 				_oval(cv, up, 9.0, 9.0, Color("#9fb4c2"))
 		# 벽
-		_mr(cv, X0, X1, s * 0.03, s * ZO, wall, false, 4.0)
+		_mr(cv, X0, float(XE[f]), s * 0.03, s * ZO, wall, false, 4.0)
 		# 들어가는 문
 		cv.draw_line(_mp(X0, s * 0.72), _mp(X0, s * 1.48), Color("#1c2126"), 9.0)
 		_s(cv, _mp(0.66, s * 1.12) + Vector2(0, 11), KIND[g], 32, Color("#7fb4ee") if g == 0 else Color("#ee8fa5"), 1)
@@ -1597,6 +1619,8 @@ func _stalls(i: int, ins: Dictionary, dt: float, mine: bool, beat: bool) -> void
 					st.want = false
 					st.empty = 0.0
 		st.who = who
+		if (st.sit as Node3D).visible != bool(st.guest):
+			(st.sit as Node3D).visible = bool(st.guest)
 		var to := 1.0 if bool(st.want) else 0.0
 		if float(st.shut) != to or dt == 0.0:
 			if mine and float(st.shut) == 1.0 - to:
@@ -1615,7 +1639,7 @@ func _stalls(i: int, ins: Dictionary, dt: float, mine: bool, beat: bool) -> void
 			lm.emission = c
 			lm.albedo_color = c
 		var lid: Node3D = st.lid
-		var up := 98.0 if bool(st["in"]) else 0.0
+		var up := 98.0 if bool(st["in"]) or bool(st.guest) else 0.0
 		if lid.rotation_degrees.x != up:
 			lid.rotation_degrees.x = move_toward(lid.rotation_degrees.x, up, dt * 130.0)
 
@@ -1663,6 +1687,8 @@ func prompt(id: String) -> String:
 			return "기저귀 교환대 접기" if bool(rooms[i].open) else "기저귀 교환대 펴기"
 		"wc_mood":
 			return "불빛 색 바꾸기"
+		"wc_closet":
+			return "청소 도구함 닫기" if bool(rooms[i].get("copen", false)) else "청소 도구함 열기"
 		"wc_smart":
 			return "거울 화면 바꾸기"
 		"wc_tune":
@@ -1721,6 +1747,11 @@ func use(id: String) -> String:
 			Sfx.play("thud", -10.0, 1.2 if bool(R.open) else 1.45)
 			create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_property(R.fold, "rotation_degrees:x", 90.0 if bool(R.open) else 0.0, 0.55)
 			return "교환대를 폈어요" if bool(R.open) else "교환대를 접었어요"
+		"wc_closet":
+			R.copen = not bool(R.copen)
+			Sfx.play("thud", -12.0, 1.3 if bool(R.copen) else 1.5)
+			create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_property(R.closet, "rotation_degrees:y", float(R.cturn) if bool(R.copen) else 0.0, 0.6)
+			return "청소 도구함을 열었어요. 대걸레와 휴지, 세제가 들어 있어요" if bool(R.copen) else "청소 도구함을 닫았어요"
 		"wc_mood":
 			R.mood = (int(R.get("mood", 0)) + 1) % MOOD.size()
 			R.tone = Color(str(MOOD[R.mood][1]))
@@ -1767,6 +1798,72 @@ func use(id: String) -> String:
 
 # --- 층마다 다른 것 (1.23.0) -----------------------------------------------------------------------------
 
+## 청소 도구함 문: 벽 쪽에 경첩이 있어 E로 열고 닫는다 (1.23.1)
+func _closet(f: int, g: int, r: Node3D, S: Dictionary) -> void:
+	var i := f * 2 + g
+	var R: Dictionary = rooms[i]
+	var F := run_of(f, g)
+	var cx := 3.8 if f == 1 else 0.8
+	var rs: float = F[1]
+	var w := -1.0 if f == 1 else 1.0  # 경첩에서 문 끝으로 가는 쪽 (벽은 2층이 cx + 0.6 쪽, 3층이 cx 쪽)
+	var hx := cx + 0.57 if f == 1 else cx + 0.03
+	var d := _wall_node(r, (F[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(hx, 0, rs * ZF)))
+	var h := _wall_node(d, Transform3D.IDENTITY)
+	var b := _wall_node(h, Transform3D.IDENTITY)
+	var a := cx + 0.002 - hx
+	var e := cx + 0.6 - hx
+	var mid := (a + e) / 2.0
+	_bx(b, a, e, 0.0, 2.1, -0.015, 0.02, rs, S.panel_d)
+	_bx(b, w * 0.02 - 0.002, w * 0.02 + 0.002, 0.06, 2.04, -0.0165, -0.0145, rs, S.trim)
+	Mk.box(b, Vector3(0.016, 0.16, 0.02), Vector3(w * 0.49, 1.05, rs * -0.026), S.metal)
+	for q in 5:
+		_bx(b, mid - 0.12, mid + 0.12, 1.8 + q * 0.03, 1.81 + q * 0.03, -0.018, -0.014, rs, S.trim)
+	Mk.merge(b)
+	fl._text(h, "청소 도구함", Vector3(mid, 1.6, rs * -0.0165), 46, Color("#f4efe4") if f == 1 else S.num, Mk.font_b, 0.0008, 180.0 if rs > 0.0 else 0.0)
+	R.closet = h
+	R.copen = false
+	R.cturn = 90.0 * signf(rs * w)
+	_solid(f, cx, cx + 0.6, rs * (ZF - 0.02), rs * ZO, 2.1, F[0])
+	_touch(f, "wc_closet:%d" % i, Vector3(0.58, 1.6, 0.12), Vector3(cx + 0.3, 1.0, rs * (ZF - 0.08)), F[0])
+
+
+## 청소 도구함 안: 선반 두 칸 (두루마리 휴지 · 세제 · 수건), 노란 물통과 대걸레, 빗자루, 접은 미끄럼 주의 판, 작은 등
+func _closet_in(b: Node3D, cx: float, s: float, S: Dictionary) -> void:
+	var white := Mk.mat(Color("#f6f6f2"), 0.9)
+	var yellow := Mk.mat(Color("#f2c230"), 0.45)
+	var grey := Mk.mat(Color("#7d8287"), 0.5, 0.3)
+	for y: float in [1.2, 1.6]:
+		_bx(b, cx + 0.02, cx + 0.58, y - 0.02, y, ZO - 0.36, ZO, s, S.panel)
+		_bx(b, cx + 0.02, cx + 0.58, y - 0.05, y - 0.02, ZO - 0.36, ZO - 0.34, s, S.trim)
+	for q in 8:
+		Mk.cyl(b, 0.054, 0.1, Vector3(cx + 0.1 + (q % 4) * 0.13, 1.23, s * (ZO - 0.1 - int(q / 4.0) * 0.13)), white, Vector3.ZERO, -1.0, 20)
+		Mk.cyl(b, 0.018, 0.101, Vector3(cx + 0.1 + (q % 4) * 0.13, 1.23, s * (ZO - 0.1 - int(q / 4.0) * 0.13)), Mk.mat(Color("#c9b9a0"), 0.9), Vector3.ZERO, -1.0, 12)
+	for q in 3:
+		var bx := cx + 0.09 + q * 0.1
+		var bc: Color = [Color("#3b7dd8"), Color("#47a86b"), Color("#e07a9b")][q]
+		Mk.soft(b, Vector3(0.075, 0.2, 0.06), Vector3(bx, 1.7, s * (ZO - 0.14)), Mk.mat(bc, 0.35), 0.02)
+		Mk.cyl(b, 0.014, 0.04, Vector3(bx, 1.82, s * (ZO - 0.14)), white, Vector3.ZERO, -1.0, 12)
+	for q in 3:
+		Mk.soft(b, Vector3(0.2, 0.045, 0.24), Vector3(cx + 0.45, 1.623 + q * 0.046, s * (ZO - 0.15)), Mk.fabric([Color("#e9e5dc"), Color("#9cc7d9"), Color("#e9e5dc")][q]), 0.015)
+	# 바닥: 바퀴 달린 노란 물통, 짜는 틀, 대걸레
+	var bz := ZF + 0.5
+	Mk.soft(b, Vector3(0.36, 0.26, 0.3), Vector3(cx + 0.3, 0.17, s * bz), yellow, 0.03)
+	Mk.box(b, Vector3(0.3, 0.004, 0.24), Vector3(cx + 0.3, 0.3, s * bz), Mk.mat(Color("#5d7f8f"), 0.1))
+	Mk.soft(b, Vector3(0.14, 0.1, 0.26), Vector3(cx + 0.38, 0.35, s * bz), grey, 0.01)
+	for q in 4:
+		Mk.cyl(b, 0.022, 0.02, Vector3(cx + 0.16 + (q % 2) * 0.28, 0.022, s * (bz - 0.11 + int(q / 2.0) * 0.22)), Mk.mat(Color("#222428"), 0.6), Vector3(0, 0, 90), -1.0, 14)
+	Mk.tube(b, [Vector3(cx + 0.24, 0.2, s * bz), Vector3(cx + 0.26, 1.42, s * (ZO - 0.06))], 0.011, Mk.mat(Color("#3e6fb0"), 0.4))
+	Mk.soft(b, Vector3(0.14, 0.08, 0.14), Vector3(cx + 0.24, 0.24, s * bz), Mk.fabric(Color("#d8d3c7")), 0.03)
+	# 빗자루와 쓰레받기
+	Mk.tube(b, [Vector3(cx + 0.08, 0.12, s * (ZF + 1.0)), Vector3(cx + 0.07, 1.38, s * (ZO - 0.03))], 0.01, Mk.mat(Color("#2f6e4e"), 0.4))
+	Mk.soft(b, Vector3(0.05, 0.12, 0.24), Vector3(cx + 0.08, 0.07, s * (ZF + 0.98)), Mk.mat(Color("#c98a3a"), 0.85), 0.01)
+	Mk.box(b, Vector3(0.24, 0.006, 0.2), Vector3(cx + 0.42, 0.004, s * (ZF + 1.15)), Mk.mat(Color("#3e6fb0"), 0.4))
+	# 접어 세워 둔 미끄럼 주의 판
+	Mk.box(b, Vector3(0.025, 0.6, 0.3), Vector3(cx + 0.56, 0.31, s * (ZF + 0.95)), yellow, Vector3(0, 0, 3))
+	# 작은 등
+	Mk.box(b, Vector3(0.3, 0.01, 0.08), Vector3(cx + 0.3, 2.094, s * (ZF + 0.7)), Mk.glow(Color("#fff3dc"), 1.4))
+
+
 ## 2층 불빛 색
 const MOOD := [["햇살", "#ffeedd"], ["복숭아", "#ffb9a0"], ["바다", "#9ad4ff"], ["라벤더", "#cdb0ff"], ["풀잎", "#b4f0bd"]]
 ## 지하 소리판
@@ -1782,12 +1879,7 @@ func _extras(f: int, g: int, r: Node3D) -> void:
 	var R: Dictionary = rooms[i]
 	var S := WcLook.style(f, g)
 	if f in [1, 2]:
-		# 청소 도구함
-		var F := run_of(f, g)
-		var cx := 3.8 if f == 1 else 0.8
-		var rs: float = F[1]
-		fl._text(_wall_node(r, F[0]), "청소 도구함", Vector3(cx + 0.3, 1.6, rs * (ZF - 0.0165)), 46, Color("#f4efe4") if f == 1 else S.num, Mk.font_b, 0.0008, 180.0 if rs > 0.0 else 0.0)
-		_solid(f, cx, cx + 0.6, rs * (ZF - 0.02), rs * ZO, 2.1, F[0])
+		_closet(f, g, r, S)
 	match f:
 		0:
 			_nurse(f, g, r, S)

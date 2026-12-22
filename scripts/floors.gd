@@ -8,6 +8,8 @@ extends Node3D
 ## 2층 and 지하 are built far away from the shop and reached through a short fade.
 
 const O2 := Vector3(40, 0, 0)
+## 1.23.1: 골목 문화회관 (대강당 · 소강당 · 부조종실, x 160에 따로)
+const Aud := preload("res://scripts/auditorium.gd")
 const OB := Vector3(-40, 0, 0)
 const GATE_TEXT := {
 	"staff": "도감 %d종을 모으면 열려요",
@@ -45,6 +47,7 @@ var wx_at := 0.0
 var street_ground: MeshInstance3D
 var street_ends: Array = []
 var street: Street  # 1.23: 큰길과 건너편 인도
+var aud: Aud  # 1.23.1: 골목 문화회관
 var snow_cover: Array = []
 var puddles: Array = []
 var skies: Array = []
@@ -98,9 +101,11 @@ const SU_LAYER := 4
 ## Other players while they are inside 골목 슈퍼: lit by its lamps and by nothing outside.
 const SU_LIT := 1 << 13
 ## 안에 들어온 사람을 그곳의 조명만 비추는 곳 (1.19.0: 세탁소가 빠져 있어 운영진이 새까맣게 보였다)
-const SU_IN := ["super", "wc", "laundry"]
+const SU_IN := ["super", "wc", "laundry", "bakery", "florist"]
 var _su_in: Node3D
 var _su_lights: Array = []
+## 1.24: 큰길 가게들의 안 (street.gd): 이것도 SU_LAYER, 저마다의 등만 비춘다
+var su_more: Array = []
 var _su_leaves: Array = []
 var _su_open := 0.0
 var _su_hold := 0.0
@@ -460,6 +465,10 @@ func build(day: int, hour: int) -> void:
 	var wc_at := [Mk.rec.size(), get_child_count()]
 	wc.build()
 	set_meta("wc_built", wc_at + [Mk.rec.size(), get_child_count()])
+	aud = Aud.new()
+	aud.fl = self
+	add_child(aud)
+	aud.build()
 	_storage()
 	_dev_room()
 	_my_room()
@@ -904,7 +913,7 @@ func _weather_tune() -> void:
 
 
 ## The buildings across the alley (1.14.3, made over): three of them side by side, each its own wall
-## (red brick, beige tiles, painted render) and height. Shops at street level (a 문구점 with its shutter
+## (red brick, beige tiles, painted render) and height. Shops at street level (골목 문화회관's entrance
 ## down, the 철물점 behind the 포장마차, an empty shop to let with its insides showing), flats above:
 ## windows with a surround, a stone sill and two aluminium sashes, some with a security grille or an
 ## outdoor unit on a bracket; yellow gas pipes along every floor, drain pipes, parapets, a water tank.
@@ -938,7 +947,7 @@ func _facade(center: Vector3, w: float, h: float, _rows: int, _cols: int, seed_n
 		var top := gh + nf * fh + 0.6
 		# the wall over the shops, the shops' stone, a band at each floor, the parapet with its coping
 		Mk.box(fc, Vector3(bw - 0.02, top - gh, 0.2), Vector3(cx, y0 + gh + (top - gh) / 2.0, center.z), b[3])
-		if seed_n != 41 or bi != 2:
+		if seed_n != 41 or bi == 1:
 			Mk.box(fc, Vector3(bw - 0.02, gh, 0.2), Vector3(cx, y0 + gh / 2.0, center.z), stone)
 		Mk.box(fc, Vector3(bw, 0.3, 0.3), Vector3(cx, y0 + gh, zf - 0.05), conc)
 		for f in range(1, nf):
@@ -991,8 +1000,12 @@ func _facade(center: Vector3, w: float, h: float, _rows: int, _cols: int, seed_n
 		Mk.box(fc, Vector3(0.1, 0.018, 0.014), Vector3(gx + 0.03, y0 + 0.95, zf - 0.094), Mk.mat(Color("#c8323d"), 0.5))
 		for by in [0.6, 1.5, 2.3]:
 			Mk.box(fc, Vector3(0.06, 0.02, 0.05), Vector3(gx, y0 + by, zf - 0.025), pipe)
-	_shutter(fc, Vector3(sx0, y0, zf), 3.2, 2.0, -1.0)
-	_signboard(fc, Vector3(sx0, y0 + 2.55, zf), 3.4, "골목 문구", Color("#2f6f4f"), -1.0, Mk.font_pen, 250, Color("#ffe58a"))
+	if seed_n == 41:
+		# 1.23.1: 문구점이 있던 자리는 골목 문화회관 입구 (누구나 들어간다)
+		Aud.front(fc, y0, zf, center.z)
+	else:
+		_shutter(fc, Vector3(sx0, y0, zf), 3.2, 2.0, -1.0)
+		_signboard(fc, Vector3(sx0, y0 + 2.55, zf), 3.4, "골목 문구", Color("#2f6f4f"), -1.0, Mk.font_pen, 250, Color("#ffe58a"))
 	# middle: the 철물점 behind the 포장마차, shutter down
 	_shutter(fc, Vector3(sx1, y0, zf), 3.3, 2.0, -1.0)
 	_signboard(fc, Vector3(sx1, y0 + 2.55, zf), 3.5, "골목 철물", Color("#2d4a6a"), -1.0, Mk.font_paint, 215)
@@ -1254,6 +1267,11 @@ func _street() -> void:
 	_cart()
 	_neighbours()
 	_street_props()
+	# 1.24: the main road first: the houses at the east end put their shops into it
+	street = Street.new()
+	street.fl = self
+	add_child(street)
+	street.build()
 	# 1.14.4: both ends of the alley run into a cross street with houses on its far side
 	var far := Node3D.new()
 	add_child(far)
@@ -1265,10 +1283,6 @@ func _street() -> void:
 	# 1.23: the main road at the west end (its asphalt here, so that it gets wet like the alley's)
 	for r: Rect2 in [Rect2(Street.KERB2, Street.Z0, Street.KERB - Street.KERB2, Street.Z1 - Street.Z0), Rect2(Street.KERB, Street.NEAR_K - 0.02, Street.CORNER - Street.KERB, 3.04)]:
 		street_ends.append(Mk.part(self, Vendor.face(r.size.x, r.size.y, []), Vector3(r.position.x, 0, r.end.y), _asphalt(false), Vector3(-90, 0, 0)))
-	street = Street.new()
-	street.fl = self
-	add_child(street)
-	street.build()
 	var pole := Mk.mat(Color("#2c2f36"), 0.5, 0.4)
 	Mk.cyl(self, 0.045, 3.3, Vector3(0.0, 1.65, 5.6), pole)
 	Mk.cyl(self, 0.025, 0.7, Vector3(0.3, 3.25, 5.6), pole, Vector3(0, 0, 90))
@@ -1284,6 +1298,8 @@ func _street() -> void:
 	add_child(sun)
 	_weather_fx(Vector3(0.6, 4.6, 8.0), Vector3(9.4, 0, 3.4), 4.6)
 	_weather_fx(Vector3(-15.0, 4.6, 7.0), Vector3(4.4, 0, 10.0), 4.6)
+	street.wx_fx = [fx_rain[-1], fx_snow[-1]]
+	street.weather_setup()
 
 
 # --- 2층 ------------------------------------------------------------------------------
@@ -3006,12 +3022,17 @@ func in_dev_room(p: Vector3) -> bool:
 func area_of(p: Vector3) -> String:
 	if Restroom.floor_at(p) >= 0:
 		return "wc"
+	if p.x > 140.0:
+		return "aud"  # 1.23.1: 골목 문화회관
 	if p.x > 60.0:
 		return "f3"
 	if p.x > 20.0:
 		return "f2"
 	if p.x < -20.0:
 		return "dev" if in_dev_room(p) else "b1"
+	var room := Street.room_at(p)
+	if room != "":
+		return room  # 1.24: 큰길의 새벽 빵집 · 들꽃 화원 안
 	if p.x < -9.8:
 		return "street"  # 1.23: 큰길의 인도
 	if p.z < -1.17 and p.x > 3.3:
@@ -6394,6 +6415,8 @@ func _super_layers() -> void:
 	if _lw_in != null:
 		_set_layer(_lw_in, SU_LAYER)
 		_set_layer(_lw_drum, SU_LAYER)
+	for nd in su_more:
+		_set_layer(nd, SU_LAYER)
 	for l in _su_lights:
 		# the shop's lamps also light people inside, the food in your hand and the replay figures
 		(l as Light3D).light_cull_mask = SU_LAYER | SU_LIT | Mirror.LAYER_FP | Mirror.LAYER_REC
@@ -7273,7 +7296,15 @@ func _street_props() -> void:
 	Mk.merge(sp)
 	_layer_all(sp)
 	# the alley is walkable for everyone since 1.13 (main.gd "exit"): its edges and the bigger things in it
-	_block(Vector3(19.3, 3.0, 0.3), Vector3(-0.35, 1.5, Street.WALL - 0.15))
+	# 1.23.1: 골목 문화회관 입구는 안으로 들어간 자리라 그 앞에서 벽을 끊는다
+	_block(Vector3(Aud.FX.x + 10.0, 3.0, 0.3), Vector3((Aud.FX.x - 10.0) / 2.0, 1.5, Street.WALL - 0.15))
+	_block(Vector3(9.3 - Aud.FX.y, 3.0, 0.3), Vector3((Aud.FX.y + 9.3) / 2.0, 1.5, Street.WALL - 0.15))
+	for x: float in [Aud.FX.x - 0.1, Aud.FX.y + 0.1]:
+		_block(Vector3(0.2, 3.0, Aud.FZ - Street.WALL), Vector3(x, 1.5, (Aud.FZ + Street.WALL) / 2.0))
+	_block(Vector3(Aud.FX.y - Aud.FX.x, 3.0, 0.2), Vector3((Aud.FX.x + Aud.FX.y) / 2.0, 1.5, Aud.FZ + 0.1))
+	_usable("aud_in", Vector3(2.9, 2.2, 0.1), Vector3((Aud.FX.x + Aud.FX.y) / 2.0, 1.2, Aud.FZ - 0.07))
+	for x: float in [Aud.FX.x - 0.35, Aud.FX.y + 0.35]:
+		_block(Vector3(0.5, 0.9, 0.3), Vector3(x, 0.45, Street.WALL - 0.45))
 	_block(Vector3(0.3, 3.0, 6.55), Vector3(8.4, 1.5, 8.125))
 	for bp in [Vector3(0.0, 1.5, 5.6), Vector3(-9.4, 1.5, 9.4)]:
 		_block(Vector3(0.16, 3.0, 0.16), bp)

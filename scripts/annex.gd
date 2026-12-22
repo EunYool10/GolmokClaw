@@ -1,5 +1,6 @@
 class_name Annex
 extends Node3D
+const Aud := preload("res://scripts/auditorium.gd")
 ## 1.20.0: 넓힌 상황실. 예전 방(x -4..4)의 오른쪽 벽을 트고 천장이 높은 홀(x 4.1..8.7)을 붙였다. 홀 뒤쪽은 유리 벽
 ## 서버실(x 8.75..13), 그 위가 3.5층이고 앞 벽을 따라 올라가는 계단으로 이어진다. 홀 벽에는 돌아가며 나오는 큰 화면과
 ## 세로 화면 넷, 트인 벽 위에는 글자가 흐르는 긴 전광판, 날씨 화면 옆에는 학교 시설 신고 현황이 있다.
@@ -41,6 +42,8 @@ static func P(v: Vector3) -> Vector3:
 
 ## 발 디디는 높이. 계단은 비탈로 치고, 3.5층은 이미 올라가 있을 때만 바닥이다 (밑은 서버실).
 static func ground(p: Vector3) -> float:
+	if p.x > 140.0:
+		return Aud.ground(p)  # 1.23.1: 골목 문화회관
 	var x := p.x - ControlRoom.O3.x
 	if p.x < 20.0:
 		return Street.ground(p)  # 1.23: 골목과 큰길의 인도
@@ -52,11 +55,13 @@ static func ground(p: Vector3) -> float:
 
 
 static func is_up(p: Vector3) -> bool:
-	return p.x - ControlRoom.O3.x >= EDGE and p.y > 1.5
+	return p.x < 140.0 and p.x - ControlRoom.O3.x >= EDGE and p.y > 1.5
 
 
 ## 날 때 발이 올라갈 수 있는 높이
 static func top(p: Vector3) -> float:
+	if p.x > 140.0:
+		return Aud.top(p)
 	var x := p.x - ControlRoom.O3.x
 	if x >= EDGE:
 		return LOFT + 0.55 if p.y > 1.5 else 0.2
@@ -69,6 +74,7 @@ func build() -> void:
 	_shell()
 	_stairs()
 	_loft()
+	_wing()
 	_servers()
 	_screens()
 	_school()
@@ -107,7 +113,11 @@ func _shell() -> void:
 	Mk.box(s, Vector3(0.86, 0.22, 0.1), Vector3(9.95, 2.19, 3.55), wall)
 	Mk.box(s, Vector3(0.86, 0.34, 0.1), Vector3(9.95, 4.55, 3.55), wall)
 	Mk.box(s, Vector3(9.0, 4.72, 0.1), Vector3(8.6, 2.36, -3.55), back)
-	Mk.box(s, Vector3(0.1, 4.72, 7.0), Vector3(13.05, 2.36, 0), wall)
+	# 1.23.1: 3.5층 높이에 새 구역으로 가는 문 (z 0.9..2.2)
+	Mk.box(s, Vector3(0.1, 4.72, 4.4), Vector3(13.05, 2.36, -1.3), wall)
+	Mk.box(s, Vector3(0.1, 4.72, 1.3), Vector3(13.05, 2.36, 2.85), wall)
+	Mk.box(s, Vector3(0.1, 2.3, 1.3), Vector3(13.05, 1.15, 1.55), wall)
+	Mk.box(s, Vector3(0.1, 0.27, 1.3), Vector3(13.05, 4.585, 1.55), wall)
 	Mk.box(s, Vector3(4.5, 3.9, 0.02), Vector3(6.42, 2.35, -3.49), dark)
 	for b in [[Vector3(1.4, 0.1, 0.02), Vector3(4.8, 0.05, 3.49)], [Vector3(4.6, 0.1, 0.02), Vector3(6.4, 0.05, -3.478)]]:
 		Mk.box(s, b[0], b[1], base)
@@ -133,7 +143,8 @@ func _shell() -> void:
 	Mk.probe(self, P(Vector3(10.9, 3.4, 0)), Vector3(4.3, 2.3, 7.0))
 	for b in [[Vector3(0.12, 1.7, 7.0), Vector3(4.05, 3.87, 0)], [Vector3(5.54, 4.8, 0.2), Vector3(6.76, 2.4, 3.55)], [Vector3(2.84, 4.8, 0.2), Vector3(11.79, 2.4, 3.55)],
 			[Vector3(0.84, 0.16, 0.2), Vector3(9.95, 2.2, 3.55)], [Vector3(0.84, 0.4, 0.2), Vector3(9.95, 4.6, 3.55)],
-			[Vector3(9.2, 4.8, 0.2), Vector3(8.6, 2.4, -3.55)], [Vector3(0.2, 4.8, 7.2), Vector3(13.05, 2.4, 0)]]:
+			[Vector3(9.2, 4.8, 0.2), Vector3(8.6, 2.4, -3.55)], [Vector3(0.2, 4.8, 4.5), Vector3(13.05, 2.4, -1.35)],
+			[Vector3(0.2, 4.8, 1.4), Vector3(13.05, 2.4, 2.9)], [Vector3(0.2, 2.2, 1.3), Vector3(13.05, 1.1, 1.55)]]:
 		fl._block(b[0], P(b[1]))
 	# the long sign over the opening: the same words as the one on the video wall
 	var tm := StandardMaterial3D.new()
@@ -217,7 +228,7 @@ func _loft() -> void:
 	Mk.box(s, Vector3(0.06, 0.035, 5.86), Vector3(EDGE + 0.04, y + 1.02, -0.56), steel)
 	Mk.box(s, Vector3(0.02, 0.09, 5.86), Vector3(EDGE + 0.07, y + 0.045, -0.56), steel)
 	# skirting
-	for b in [[Vector3(0.02, 0.1, 6.96), Vector3(12.99, y + 0.05, 0)], [Vector3(0.7, 0.1, 0.02), Vector3(9.13, y + 0.05, 3.49)], [Vector3(2.56, 0.1, 0.02), Vector3(11.7, y + 0.05, 3.49)], [Vector3(4.2, 0.1, 0.02), Vector3(10.88, y + 0.05, -3.49)]]:
+	for b in [[Vector3(0.02, 0.1, 4.38), Vector3(12.99, y + 0.05, -1.29)], [Vector3(0.02, 0.1, 1.28), Vector3(12.99, y + 0.05, 2.84)], [Vector3(0.7, 0.1, 0.02), Vector3(9.13, y + 0.05, 3.49)], [Vector3(2.56, 0.1, 0.02), Vector3(11.7, y + 0.05, 3.49)], [Vector3(4.2, 0.1, 0.02), Vector3(10.88, y + 0.05, -3.49)]]:
 		Mk.box(s, b[0], b[1], Mk.mat(Color("#3a3d42"), 0.6))
 	# downlights
 	var rim := Mk.mat(Color("#f4f4f2"), 0.4)
@@ -280,6 +291,363 @@ func _loft() -> void:
 	fl._block(Vector3(0.4, 1.2, 0.4), P(Vector3(9.2, y + 0.6, -3.1)))
 	_om(Vector3(10.9, 4.2, -1.3), 4.2, 0.6)
 	_om(Vector3(10.6, 4.2, 1.7), 4.2, 0.5)
+
+
+# --- 3.5층 새 구역 (1.23.1) ---------------------------------------------------------------------------------
+## 3.5층 오른쪽 벽(x 13.05)의 문으로 들어가는 복도와 방 셋. 복도 위쪽에 가운데가 빈 둥근 탁자의 제1회의실과
+## 복도 쪽 벽이 유리인 제2회의실, 아래쪽에 작업 책상 넷 · 할 일 판 · 모형 탁자가 있는 프로젝트실.
+## 바닥은 3.5층과 같은 높이이고 밑은 비어 있다 (3층에서는 벽 너머라 보이지 않는다).
+
+const WX0 := 13.1
+const WX1 := 23.0
+const WN := -5.0
+const WS := 6.0
+const WDOOR := Vector2(0.9, 2.2)
+
+
+## 가운데가 빈 타원 판: 바깥 반지름 a × b, 폭 w, 두께 h
+static func ring_mesh(a: float, b: float, w: float, h: float, seg := 56) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var up := Vector3(0, h / 2.0, 0)
+	var sz := Vector3(a * 2.0, h, b * 2.0)
+	for i in seg:
+		var t0 := TAU * i / seg
+		var t1 := TAU * (i + 1) / seg
+		var o0 := Vector3(cos(t0) * a, 0, sin(t0) * b)
+		var o1 := Vector3(cos(t1) * a, 0, sin(t1) * b)
+		var i0 := Vector3(cos(t0) * (a - w), 0, sin(t0) * (b - w))
+		var i1 := Vector3(cos(t1) * (a - w), 0, sin(t1) * (b - w))
+		Mk._quad(st, [o0 + up, o1 + up, i1 + up, i0 + up], Vector3.UP, sz)
+		Mk._quad(st, [o0 - up, o1 - up, i1 - up, i0 - up], Vector3.DOWN, sz)
+		var n0 := Vector3(cos(t0) / a, 0, sin(t0) / b).normalized()
+		var n1 := Vector3(cos(t1) / a, 0, sin(t1) / b).normalized()
+		var fo := (n0 + n1).normalized()
+		var u0 := float(i) / seg
+		var u1 := float(i + 1) / seg
+		Mk._tri_n(st, [o0 - up, o1 - up, o1 + up], [n0, n1, n1], [Vector2(u0, 1), Vector2(u1, 1), Vector2(u1, 0)], fo)
+		Mk._tri_n(st, [o0 - up, o1 + up, o0 + up], [n0, n1, n0], [Vector2(u0, 1), Vector2(u1, 0), Vector2(u0, 0)], fo)
+		Mk._tri_n(st, [i0 - up, i1 - up, i1 + up], [-n0, -n1, -n1], [Vector2(u0, 1), Vector2(u1, 1), Vector2(u1, 0)], -fo)
+		Mk._tri_n(st, [i0 - up, i1 + up, i0 + up], [-n0, -n1, -n0], [Vector2(u0, 1), Vector2(u1, 0), Vector2(u0, 0)], -fo)
+	st.generate_tangents()
+	return Mk.from_arrays(st.commit_to_arrays())
+
+
+## 앉을 수 있는 의자 하나 (yaw: 앉은 사람이 보는 쪽, stand: 일어나 서는 곳)
+func _seat(par: Node3D, at: Vector3, yaw: float, stand: Vector3) -> void:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation.y = yaw
+	par.add_child(n)
+	cr._chair(n, Vector3.ZERO)
+	fl._block(Vector3(0.46, 1.0, 0.46), P(at + Vector3(0, 0.5, 0)), rad_to_deg(yaw))
+	Floors.SEATS.append([P(at + Vector3(0, 0.51, 0)), yaw, P(stand)])
+
+
+func _downlight(s: Node3D, x: float, z: float) -> void:
+	Mk.cyl(s, 0.085, 0.01, Vector3(x, TOP - 0.013, z), Mk.mat(Color("#f4f4f2"), 0.4), Vector3.ZERO, -1.0, 24)
+	Mk.cyl(s, 0.066, 0.004, Vector3(x, TOP - 0.019, z), cr._lamp_mat, Vector3.ZERO, -1.0, 24)
+
+
+func _left(l: Label3D) -> void:
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+
+func _wing() -> void:
+	var s := Node3D.new()
+	s.position = ControlRoom.O3
+	add_child(s)
+	var y := LOFT
+	var h := TOP - LOFT
+	var cx := (WX0 + WX1) / 2.0
+	var wx := WX1 - WX0
+	var cz := (WN + WS) / 2.0
+	var dz := WS - WN
+	var wall := Mk.mat(Color("#d9d5cc"), 0.85)
+	var base := Mk.mat(Color("#3a3d42"), 0.6)
+	var alu := Mk.mat(Color("#b3b8bd"), 0.3, 0.7)
+	var steel := Mk.mat(Color("#2b2e33"), 0.5, 0.4)
+	var blk := Mk.mat(Color("#16171a"), 0.4, 0.3)
+	var white := Mk.mat(Color("#f2f1ed"), 0.5)
+	var wood := Mk.mat(Color("#c9a77c"), 0.5)
+	var door := Mk.mat(Color("#b08a62"), 0.55)
+	var grey := Mk.mat(Color("#c3c7cc"), 0.6, 0.1)
+	var gl := Mk.glass(Color(0.72, 0.82, 0.9, 0.13))
+	var frost := Mk.glass(Color(0.95, 0.97, 1.0, 0.55))
+	var brass := Mk.mat(Color("#c9a24a"), 0.3, 0.8)
+	var ink := Color("#1d2a6b")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3535
+	# 바닥판, 복도 마루, 회의실 카펫, 프로젝트실 바닥, 들어오는 문턱
+	Mk.box(s, Vector3(wx + 0.2, 0.1, dz + 0.2), Vector3(cx, y - 0.056, cz), Mk.mat(Color("#e6e4de"), 0.8))
+	Mk.box(s, Vector3(wx, 0.006, 1.7), Vector3(cx, y - 0.003, 1.55), Mk.tex_mat(Mk.tiles(Color("#a88560"), Color("#9c7a56"), Color("#7d6044")), 0.6, Vector3(14, 2.4, 1)))
+	Mk.box(s, Vector3(wx, 0.006, 0.7 - WN), Vector3(cx, y - 0.003, (WN + 0.7) / 2.0), Mk.tex_mat(Mk.tiles(Color("#5b6470"), Color("#56606b"), Color("#4c545e")), 0.95, Vector3(wx * 2.0, (0.7 - WN) * 2.0, 1)))
+	Mk.box(s, Vector3(wx, 0.006, WS - 2.4), Vector3(cx, y - 0.003, (2.4 + WS) / 2.0), Mk.tex_mat(Mk.tiles(Color("#8f9399"), Color("#8a8e94"), Color("#7b7f85")), 0.9, Vector3(wx * 1.6, (WS - 2.4) * 1.6, 1)))
+	Mk.box(s, Vector3(0.12, 0.008, WDOOR.y - WDOOR.x), Vector3(13.05, y + 0.001, (WDOOR.x + WDOOR.y) / 2.0), alu)
+	# 천장
+	Mk.box(s, Vector3(wx + 0.2, 0.06, dz + 0.2), Vector3(cx, TOP + 0.16, cz), Mk.mat(Color("#1b1e24"), 0.9))
+	Mk.box(s, Vector3(wx, 0.02, dz), Vector3(cx, TOP, cz), Mk.tex_mat(Mk.tiles(Color("#efeee9"), Color("#ebeae4"), Color("#c3c4c0")), 0.85, Vector3(wx * 1.64, dz * 1.63, 1)))
+	# 벽: 바깥 네 벽, 복도 양쪽 벽 (문 자리는 비운다), 두 회의실 사이 벽
+	var segs := [[13.0, WX1 + 0.1, WN - 0.1, WN], [13.0, WX1 + 0.1, WS, WS + 0.1], [WX1, WX1 + 0.1, WN - 0.1, WS + 0.1],
+		[13.0, WX0, WN - 0.1, -3.6], [13.0, WX0, 3.6, WS + 0.1],
+		[WX0, 14.2, 0.65, 0.75], [15.1, 19.05, 0.65, 0.75], [18.95, 19.05, WN, 0.65], [WX0, 19.9, 2.35, 2.45], [20.8, WX1, 2.35, 2.45]]
+	for g: Array in segs:
+		var sz := Vector3(float(g[1]) - float(g[0]), h + 0.02, float(g[3]) - float(g[2]))
+		var at := Vector3((float(g[0]) + float(g[1])) / 2.0, y + h / 2.0, (float(g[2]) + float(g[3])) / 2.0)
+		Mk.box(s, sz, at, wall)
+		fl._block(sz, P(at))
+	for g: Array in [[14.2, 15.1, 0.7], [19.9, 20.8, 2.4]]:
+		Mk.box(s, Vector3(0.9, TOP - y - 2.15, 0.1), Vector3((float(g[0]) + float(g[1])) / 2.0, (y + 2.15 + TOP) / 2.0, float(g[2])), wall)
+	# 걸레받이
+	for b: Array in [[WX0, 18.95, WN + 0.01], [19.05, WX1, WN + 0.01], [WX0, 14.2, 0.64], [15.1, 18.95, 0.64], [WX0, 14.2, 0.76], [15.1, 19.05, 0.76],
+			[WX0, 19.9, 2.34], [20.8, WX1, 2.34], [WX0, 19.9, 2.46], [20.8, WX1, 2.46], [WX0, WX1, WS - 0.01]]:
+		Mk.box(s, Vector3(float(b[1]) - float(b[0]), 0.1, 0.02), Vector3((float(b[0]) + float(b[1])) / 2.0, y + 0.05, float(b[2])), base)
+	for b: Array in [[WN, 0.65, WX0 + 0.01], [2.45, WS, WX0 + 0.01], [WN, 0.65, WX1 - 0.01], [0.75, 2.35, WX1 - 0.01], [2.45, WS, WX1 - 0.01], [WN, 0.65, 18.94], [WN, 0.65, 19.06]]:
+		Mk.box(s, Vector3(0.02, 0.1, float(b[1]) - float(b[0])), Vector3(float(b[2]), y + 0.05, (float(b[0]) + float(b[1])) / 2.0), base)
+	# 들어오는 문틀 (3.5층 쪽과 복도 쪽)
+	for z in [WDOOR.x - 0.025, WDOOR.y + 0.025]:
+		Mk.box(s, Vector3(0.16, 2.15, 0.05), Vector3(13.05, y + 1.075, z), steel)
+	Mk.box(s, Vector3(0.16, 0.05, WDOOR.y - WDOOR.x + 0.1), Vector3(13.05, y + 2.175, (WDOOR.x + WDOOR.y) / 2.0), steel)
+	# 나무 문 둘: 문틀과 활짝 열어 벽 쪽에 붙인 문짝
+	for d: Array in [[14.2, 0.7, -1.0], [19.9, 2.4, 1.0]]:
+		var x0 := float(d[0])
+		var z := float(d[1])
+		for x in [x0, x0 + 0.9]:
+			Mk.box(s, Vector3(0.05, 2.15, 0.14), Vector3(x, y + 1.075, z), steel)
+		Mk.box(s, Vector3(0.95, 0.05, 0.14), Vector3(x0 + 0.45, y + 2.175, z), steel)
+		var lz := z + float(d[2]) * 0.48
+		Mk.box(s, Vector3(0.04, 2.1, 0.86), Vector3(x0 + 0.05, y + 1.06, lz), door)
+		Mk.box(s, Vector3(0.05, 0.02, 0.12), Vector3(x0 + 0.05, y + 1.02, lz + float(d[2]) * 0.34), alu)
+		fl._block(Vector3(0.06, 2.1, 0.86), P(Vector3(x0 + 0.05, y + 1.06, lz)))
+	# 제2회의실의 유리 벽 (복도 쪽): 유리 셋, 눈높이 띠, 미닫이 유리문은 열려서 옆 유리 앞에
+	var gz := 0.7
+	for p: Array in [[19.05, 19.6], [20.5, 21.75], [21.75, WX1]]:
+		var pw := float(p[1]) - float(p[0]) - 0.05
+		var px := (float(p[0]) + float(p[1])) / 2.0
+		Mk.box(s, Vector3(pw, h - 0.06, 0.012), Vector3(px, y + h / 2.0, gz), gl)
+		Mk.box(s, Vector3(pw, 0.22, 0.002), Vector3(px, y + 1.2, gz + 0.008), frost)
+	for x in [19.075, 19.6, 20.5, 21.75, WX1 - 0.025]:
+		Mk.box(s, Vector3(0.05, h, 0.06), Vector3(x, y + h / 2.0, gz), alu)
+	for yy in [y + 0.03, TOP - 0.03]:
+		Mk.box(s, Vector3(WX1 - 19.05, 0.06, 0.06), Vector3((19.05 + WX1) / 2.0, yy, gz), alu)
+	Mk.box(s, Vector3(0.9, 0.05, 0.06), Vector3(20.05, y + 2.17, gz), alu)
+	Mk.box(s, Vector3(0.85, TOP - y - 2.2, 0.012), Vector3(20.05, (y + 2.2 + TOP) / 2.0, gz), gl)
+	Mk.box(s, Vector3(1.9, 0.04, 0.05), Vector3(20.5, y + 2.17, gz + 0.07), alu)
+	var dx := 20.98
+	Mk.box(s, Vector3(0.86, 2.08, 0.012), Vector3(dx, y + 1.07, gz + 0.07), gl)
+	for x in [dx - 0.43, dx + 0.43]:
+		Mk.box(s, Vector3(0.04, 2.12, 0.03), Vector3(x, y + 1.07, gz + 0.07), alu)
+	for yy in [y + 0.04, y + 2.11]:
+		Mk.box(s, Vector3(0.9, 0.04, 0.03), Vector3(dx, yy, gz + 0.07), alu)
+	Mk.cyl(s, 0.011, 0.5, Vector3(dx - 0.36, y + 1.05, gz + 0.11), Mk.chrome(), Vector3.ZERO, -1.0, 12)
+	for p: Array in [[19.05, 19.6], [20.5, WX1]]:
+		fl._block(Vector3(float(p[1]) - float(p[0]), h, 0.1), P(Vector3((float(p[0]) + float(p[1])) / 2.0, y + h / 2.0, gz)))
+	fl._block(Vector3(0.9, 2.1, 0.06), P(Vector3(dx, y + 1.06, gz + 0.07)))
+	# 방 이름판
+	Mk.box(s, Vector3(0.44, 0.13, 0.006), Vector3(15.5, y + 1.55, 0.753), Mk.mat(Color("#2a2d33"), 0.5))
+	Mk.box(s, Vector3(0.44, 0.13, 0.006), Vector3(21.25, y + 1.55, 2.347), Mk.mat(Color("#2a2d33"), 0.5))
+	Mk.box(s, Vector3(0.56, 0.13, 0.003), Vector3(22.35, y + 1.55, gz + 0.012), Mk.mat(Color("#f4f6f8"), 0.4))
+	Mk.box(s, Vector3(0.006, 0.13, 0.66), Vector3(12.997, y + 1.55, 0.5), Mk.mat(Color("#2a2d33"), 0.5))
+	# --- 제1회의실: 가운데가 빈 둥근 탁자, 그 위의 둥근 등, 의자 열둘 ---
+	var ta := Vector3(16.0, y, -2.2)
+	var ra := 1.7
+	var rb := 1.25
+	var rw := 0.58
+	Mk.part(s, ring_mesh(ra, rb, rw, 0.045), ta + Vector3(0, 0.74, 0), wood)
+	Mk.part(s, ring_mesh(ra - rw + 0.07, rb - rw + 0.07, 0.025, 0.6), ta + Vector3(0, 0.42, 0), Mk.mat(Color("#4a4e55"), 0.6))
+	for k in 10:
+		var t := TAU * k / 10.0
+		Mk.cyl(s, 0.028, 0.7, ta + Vector3(cos(t) * (ra - rw * 0.45), 0.36, sin(t) * (rb - rw * 0.45)), steel, Vector3.ZERO, -1.0, 12)
+	Mk.part(s, ring_mesh(1.25, 0.85, 0.07, 0.05), ta + Vector3(0, 1.75, 0), steel)
+	Mk.part(s, ring_mesh(1.24, 0.84, 0.05, 0.004), ta + Vector3(0, 1.723, 0), cr._lamp_mat)
+	for k in 4:
+		var t := TAU * k / 4.0 + PI / 4.0
+		Mk.cyl(s, 0.003, h - 1.78, ta + Vector3(cos(t) * 1.21, (1.78 + h) / 2.0, sin(t) * 0.81), alu, Vector3.ZERO, -1.0, 6)
+	for k in 12:
+		var t := TAU * (k + 0.5) / 12.0
+		var at := ta + Vector3(cos(t) * (ra + 0.42), 0, sin(t) * (rb + 0.42))
+		var d := (ta - at).normalized()
+		_seat(s, at, atan2(-d.x, -d.z), at - d * 0.62)
+	fl._block(Vector3(ra * 2.0 + 0.04, 1.0, rb * 2.0 + 0.04), P(ta + Vector3(0, 0.5, 0)))
+	# 북쪽 벽의 큰 화면 (회의 자료)
+	Mk.box(s, Vector3(2.5, 1.45, 0.05), Vector3(16.0, y + 1.5, WN + 0.025), blk)
+	Mk.box(s, Vector3(2.4, 1.35, 0.004), Vector3(16.0, y + 1.5, WN + 0.052), Mk.glow(Color("#e9eef2"), 0.3))
+	Mk.box(s, Vector3(2.4, 0.2, 0.002), Vector3(16.0, y + 2.075, WN + 0.055), Mk.glow(Color("#24384a"), 0.4))
+	# 서쪽 벽 화이트보드, 동쪽 벽 낮은 장 (물병 · 컵), 구석 화분
+	var wb := Vector3(WX0 + 0.015, y + 1.45, -2.2)
+	Mk.box(s, Vector3(0.02, 1.0, 1.8), wb, Mk.mat(Color("#f7f7f4"), 0.25))
+	for g: Array in [[Vector3(0.03, 0.025, 1.84), Vector3(0.004, 0.505, 0)], [Vector3(0.03, 0.025, 1.84), Vector3(0.004, -0.505, 0)], [Vector3(0.03, 1.03, 0.025), Vector3(0.004, 0, 0.91)], [Vector3(0.03, 1.03, 0.025), Vector3(0.004, 0, -0.91)], [Vector3(0.07, 0.02, 0.7), Vector3(0.04, -0.515, 0)]]:
+		Mk.box(s, g[0], wb + g[1], alu)
+	var cb := Vector3(18.7, y, -2.2)
+	Mk.box(s, Vector3(0.45, 0.74, 1.8), cb + Vector3(0, 0.37, 0), grey)
+	Mk.box(s, Vector3(0.48, 0.03, 1.84), cb + Vector3(0, 0.755, 0), wood)
+	for k in 4:
+		Mk.box(s, Vector3(0.006, 0.64, 0.43), cb + Vector3(-0.228, 0.37, -0.66 + k * 0.44), Mk.mat(Color("#b3b8bd"), 0.5, 0.15))
+	for k in 4:
+		Mk.cyl(s, 0.032, 0.22, cb + Vector3(0.02, 0.88, 0.35 + k * 0.08), Mk.glass(Color(0.7, 0.85, 0.95, 0.4)), Vector3.ZERO, -1.0, 14)
+		Mk.cyl(s, 0.018, 0.03, cb + Vector3(0.02, 1.005, 0.35 + k * 0.08), Mk.mat(Color("#2f6fd6"), 0.5), Vector3.ZERO, -1.0, 10)
+	for k in 6:
+		Mk.cyl(s, 0.036, 0.08, cb + Vector3(-0.06 + (k % 2) * 0.1, 0.81, -0.5 + floori(k / 2.0) * 0.1), Mk.mat(Color("#f4f2ec"), 0.4), Vector3.ZERO, 0.03, 16)
+	fl._block(Vector3(0.5, 1.0, 1.84), P(cb + Vector3(0, 0.5, 0)))
+	fl._plant(P(Vector3(13.5, y, -4.6)))
+	fl._block(Vector3(0.4, 1.2, 0.4), P(Vector3(13.5, y + 0.6, -4.6)))
+	fl._plant(P(ta))
+	for p: Array in [[14.0, -4.1], [18.0, -4.1], [14.0, -0.35], [18.0, -0.35]]:
+		_downlight(s, p[0], p[1])
+	# --- 제2회의실: 긴 탁자와 의자 여섯, 화상 회의 화면, 작은 화이트보드 ---
+	var tb := Vector3(21.0, y, -2.3)
+	Mk.soft(s, Vector3(1.1, 0.04, 2.5), tb + Vector3(0, 0.74, 0), white, 0.015)
+	for z in [-0.95, 0.95]:
+		Mk.box(s, Vector3(0.08, 0.72, 0.08), tb + Vector3(0, 0.36, z), steel)
+		Mk.box(s, Vector3(0.8, 0.03, 0.08), tb + Vector3(0, 0.015, z), steel)
+	Mk.box(s, Vector3(0.06, 0.05, 1.9), tb + Vector3(0, 0.69, 0), steel)
+	Mk.cyl(s, 0.13, 0.03, tb + Vector3(0, 0.775, 0), blk, Vector3.ZERO, -1.0, 3)
+	Mk.cyl(s, 0.05, 0.004, tb + Vector3(0, 0.792, 0), Mk.mat(Color("#3a3d42"), 0.6), Vector3.ZERO, -1.0, 16)
+	for z in [-3.2, -2.3, -1.4]:
+		_seat(s, Vector3(20.08, y, z), -PI / 2.0, Vector3(19.5, y, z))
+		_seat(s, Vector3(21.92, y, z), PI / 2.0, Vector3(22.5, y, z))
+	fl._block(Vector3(1.14, 1.0, 2.54), P(tb + Vector3(0, 0.5, 0)))
+	Mk.box(s, Vector3(1.7, 0.98, 0.05), Vector3(21.0, y + 1.5, WN + 0.025), blk)
+	Mk.box(s, Vector3(1.62, 0.9, 0.004), Vector3(21.0, y + 1.5, WN + 0.052), Mk.glow(Color("#1c2733"), 0.3))
+	for k in 3:
+		Mk.box(s, Vector3(0.46, 0.26, 0.002), Vector3(20.5 + k * 0.5, y + 1.24, WN + 0.055), Mk.glow([Color("#3b5068"), Color("#4b5d48"), Color("#5d4b48")][k], 0.35))
+	var wb2 := Vector3(19.065, y + 1.45, -2.3)
+	Mk.box(s, Vector3(0.02, 0.85, 1.3), wb2, Mk.mat(Color("#f7f7f4"), 0.25))
+	for g: Array in [[Vector3(0.03, 0.025, 1.34), Vector3(0.004, 0.43, 0)], [Vector3(0.03, 0.025, 1.34), Vector3(0.004, -0.43, 0)]]:
+		Mk.box(s, g[0], wb2 + g[1], alu)
+	fl._plant(P(Vector3(22.55, y, -4.55)))
+	fl._block(Vector3(0.4, 1.2, 0.4), P(Vector3(22.55, y + 0.6, -4.55)))
+	for p: Array in [[20.2, -4.0], [21.9, -4.0], [20.2, -0.6], [21.9, -0.6]]:
+		_downlight(s, p[0], p[1])
+	# --- 프로젝트실: 작업 책상 넷, 할 일 판, 모형 탁자, 선반 ---
+	var mons := [-2, -3, -8, -9, -5, -10, -4, -6]
+	for k in 4:
+		var x := 14.35 + k * 1.5
+		var dk := Vector3(x, y, 5.6)
+		Mk.box(s, Vector3(1.4, 0.035, 0.7), dk + Vector3(0, 0.735, 0), white)
+		for sx in [-0.67, 0.67]:
+			Mk.box(s, Vector3(0.03, 0.72, 0.66), dk + Vector3(sx, 0.36, 0), grey)
+		Mk.box(s, Vector3(1.32, 0.4, 0.02), dk + Vector3(0, 0.52, 0.32), grey)
+		for m in 2:
+			var mx := x - 0.3 + m * 0.6
+			Mk.box(s, Vector3(0.22, 0.012, 0.16), Vector3(mx, y + 0.759, 5.78), blk)
+			Mk.box(s, Vector3(0.04, 0.26, 0.03), Vector3(mx, y + 0.89, 5.83), blk)
+			Mk.box(s, Vector3(0.56, 0.33, 0.025), Vector3(mx, y + 1.07, 5.81), blk)
+			cr._screen(self, Vector2(0.53, 0.3), P(Vector3(mx, y + 1.07, 5.796)), cr._mat_for(int(mons[(k * 2 + m) % mons.size()])), Vector3(0, 180, 0))
+		Mk.box(s, Vector3(0.42, 0.015, 0.14), dk + Vector3(0, 0.76, -0.16), blk)
+		Mk.box(s, Vector3(0.06, 0.02, 0.1), dk + Vector3(0.32, 0.762, -0.15), blk)
+		if rng.randf() < 0.75:
+			Mk.cyl(s, 0.036, 0.09, dk + Vector3(-0.5, 0.797, -0.12), Mk.mat([Color("#c8523d"), Color("#3f6f9a"), Color("#e6dcc4")][k % 3], 0.4), Vector3.ZERO, 0.032, 16)
+		_seat(s, Vector3(x, y, 4.95), PI, Vector3(x, y, 4.35))
+		fl._block(Vector3(1.44, 1.0, 0.74), P(dk + Vector3(0, 0.5, 0)))
+	Mk.box(s, Vector3(5.6, 0.04, 0.16), Vector3(16.6, TOP - 0.02, 5.1), white)
+	Mk.box(s, Vector3(5.5, 0.004, 0.1), Vector3(16.6, TOP - 0.042, 5.1), cr._lamp_mat)
+	# 할 일 판 (복도 쪽 벽 안쪽): 세 칸에 붙임쪽지
+	var kb := Vector3(16.3, y + 1.5, 2.46)
+	Mk.box(s, Vector3(3.6, 1.2, 0.02), kb, Mk.mat(Color("#f7f7f4"), 0.3))
+	for g: Array in [[Vector3(3.64, 0.025, 0.03), Vector3(0, 0.6, 0.004)], [Vector3(3.64, 0.025, 0.03), Vector3(0, -0.6, 0.004)], [Vector3(0.025, 1.22, 0.03), Vector3(1.81, 0, 0.004)], [Vector3(0.025, 1.22, 0.03), Vector3(-1.81, 0, 0.004)]]:
+		Mk.box(s, g[0], kb + g[1], alu)
+	for x in [-0.6, 0.6]:
+		Mk.box(s, Vector3(0.008, 1.1, 0.004), kb + Vector3(x, -0.02, 0.012), Mk.mat(Color("#8d949b"), 0.6))
+	Mk.box(s, Vector3(3.5, 0.006, 0.004), kb + Vector3(0, 0.4, 0.012), Mk.mat(Color("#8d949b"), 0.6))
+	var notes := [Color("#f5d76e"), Color("#f2a7b8"), Color("#9fd3e8"), Color("#b9e0a5")]
+	for c in 3:
+		var n: int = [5, 3, 4][c]
+		for j in n:
+			var nx := -1.2 + c * 1.2 + (-0.34 + (j % 3) * 0.34)
+			var ny := 0.24 - floori(j / 3.0) * 0.26
+			Mk.box(s, Vector3(0.2, 0.17, 0.004), kb + Vector3(nx, ny, 0.014), Mk.mat(notes[rng.randi() % notes.size()], 0.8), Vector3(0, 0, rng.randf_range(-5.0, 5.0)))
+	# 모형 탁자: 큰 도면과 골목 모형
+	var tp := Vector3(21.6, y, 4.2)
+	Mk.soft(s, Vector3(1.9, 0.04, 1.1), tp + Vector3(0, 0.74, 0), wood, 0.012)
+	for p: Array in [[-0.88, -0.48], [0.88, -0.48], [-0.88, 0.48], [0.88, 0.48]]:
+		Mk.box(s, Vector3(0.05, 0.72, 0.05), tp + Vector3(p[0], 0.36, p[1]), steel)
+	Mk.box(s, Vector3(0.9, 0.002, 0.62), tp + Vector3(-0.42, 0.761, 0.05), Mk.mat(Color("#f4f6f8"), 0.8))
+	var plan := Mk.mat(Color("#3a6ea8"), 0.7)
+	for l: Array in [[Vector3(0.8, 0.001, 0.006), Vector3(-0.42, 0.7625, -0.2)], [Vector3(0.8, 0.001, 0.006), Vector3(-0.42, 0.7625, 0.3)], [Vector3(0.006, 0.001, 0.5), Vector3(-0.82, 0.7625, 0.05)],
+			[Vector3(0.006, 0.001, 0.5), Vector3(-0.02, 0.7625, 0.05)], [Vector3(0.006, 0.001, 0.5), Vector3(-0.42, 0.7625, 0.05)], [Vector3(0.4, 0.001, 0.006), Vector3(-0.62, 0.7625, 0.05)]]:
+		Mk.box(s, l[0], tp + l[1], plan)
+	Mk.box(s, Vector3(0.62, 0.02, 0.42), tp + Vector3(0.5, 0.77, 0.0), Mk.mat(Color("#d8cfc0"), 0.8))
+	Mk.box(s, Vector3(0.62, 0.002, 0.08), tp + Vector3(0.5, 0.781, 0.02), Mk.mat(Color("#55595f"), 0.8))
+	for k in 7:
+		var bh := rng.randf_range(0.05, 0.17)
+		var bz := -0.12 if k < 4 else 0.13
+		Mk.box(s, Vector3(0.11, bh, 0.1), tp + Vector3(0.27 + (k % 4) * 0.15, 0.78 + bh / 2.0, bz), Mk.mat([Color("#f2f1ed"), Color("#d9d5cc"), Color("#c3c7cc")][k % 3], 0.7))
+	_seat(s, Vector3(21.0, y, 3.32), PI, Vector3(21.0, y, 2.8))
+	_seat(s, Vector3(22.2, y, 3.32), PI, Vector3(22.2, y, 2.8))
+	_seat(s, Vector3(21.6, y, 5.08), 0.0, Vector3(21.6, y, 5.6))
+	fl._block(Vector3(1.94, 1.0, 1.14), P(tp + Vector3(0, 0.5, 0)))
+	# 서쪽 벽 선반: 상자와 서류철
+	var sh := Vector3(13.32, y, 3.7)
+	for z in [-0.8, 0.8]:
+		Mk.box(s, Vector3(0.4, 1.9, 0.03), sh + Vector3(0, 0.95, z), grey)
+	Mk.box(s, Vector3(0.02, 1.9, 1.6), sh + Vector3(-0.19, 0.95, 0), grey)
+	for k in 5:
+		Mk.box(s, Vector3(0.4, 0.025, 1.6), sh + Vector3(0, 0.02 + k * 0.465, 0), grey)
+	var cols := [Color("#2d5d8a"), Color("#8a3a3a"), Color("#3f6b4a"), Color("#c49a2c"), Color("#3c3f46")]
+	for k in 4:
+		var by := 0.035 + k * 0.465
+		if k % 2 == 0:
+			var z := -0.74
+			while z < 0.7:
+				var bw := rng.randf_range(0.05, 0.08)
+				var bh := rng.randf_range(0.28, 0.34)
+				Mk.box(s, Vector3(0.3, bh, bw - 0.006), sh + Vector3(0.02, by + bh / 2.0, z + bw / 2.0), Mk.mat(cols[rng.randi() % cols.size()], 0.6))
+				z += bw
+		else:
+			for j in 3:
+				Mk.box(s, Vector3(0.34, 0.24, 0.44), sh + Vector3(0.02, by + 0.12, -0.5 + j * 0.5), Mk.mat(Color("#c8a77a"), 0.85))
+	fl._block(Vector3(0.42, 1.9, 1.64), P(sh + Vector3(0, 0.95, 0)))
+	fl._plant(P(Vector3(22.6, y, 5.6)))
+	fl._block(Vector3(0.4, 1.2, 0.4), P(Vector3(22.6, y + 0.6, 5.6)))
+	for p: Array in [[14.6, 3.3], [18.0, 3.3], [21.0, 4.2], [22.2, 4.2]]:
+		_downlight(s, p[0], p[1])
+	# --- 복도: 등, 끝의 정수기 ---
+	for x in [14.6, 17.3, 20.0, 22.0]:
+		_downlight(s, x, 1.55)
+	# 복도 남쪽 벽의 액자 셋 (색 면 그림), 북쪽 벽의 층 안내판
+	var arts := [[Color("#d8c9a8"), Color("#3f6f9a"), Color("#c8523d")], [Color("#e3e0d6"), Color("#4b7a55"), Color("#e0b84a")], [Color("#d6dde3"), Color("#8a3a3a"), Color("#2b2e33")]]
+	for k in 3:
+		var ax := 14.9 + k * 1.75
+		var ar: Array = arts[k]
+		Mk.box(s, Vector3(0.66, 0.5, 0.03), Vector3(ax, y + 1.55, 2.335), blk)
+		Mk.box(s, Vector3(0.58, 0.42, 0.004), Vector3(ax, y + 1.55, 2.318), Mk.mat(ar[0], 0.8))
+		Mk.box(s, Vector3(0.22, 0.26, 0.003), Vector3(ax - 0.1 + k * 0.04, y + 1.52, 2.315), Mk.mat(ar[1], 0.8))
+		Mk.box(s, Vector3(0.14, 0.14, 0.003), Vector3(ax + 0.14 - k * 0.05, y + 1.6 - k * 0.04, 2.314), Mk.mat(ar[2], 0.8))
+	var gd := Vector3(17.6, y + 1.5, 0.755)
+	Mk.box(s, Vector3(0.9, 0.62, 0.012), gd, Mk.mat(Color("#2a2d33"), 0.5))
+	Mk.box(s, Vector3(0.84, 0.004, 0.004), gd + Vector3(0, 0.17, 0.008), Mk.mat(Color("#8d949b"), 0.6))
+	var wd := Vector3(22.78, y, 1.55)
+	Mk.soft(s, Vector3(0.36, 1.12, 0.4), wd + Vector3(0, 0.56, 0), white, 0.03)
+	Mk.box(s, Vector3(0.004, 0.36, 0.28), wd + Vector3(-0.182, 0.92, 0), Mk.mat(Color("#2a2d33"), 0.4))
+	Mk.box(s, Vector3(0.12, 0.02, 0.22), wd + Vector3(-0.24, 0.62, 0), alu)
+	Mk.box(s, Vector3(0.05, 0.05, 0.03), wd + Vector3(-0.2, 0.86, 0.0), alu)
+	Mk.cyl(s, 0.04, 0.3, wd + Vector3(-0.05, 0.75, 0.24), Mk.mat(Color("#e8e6e0"), 0.4), Vector3.ZERO, -1.0, 16)
+	fl._block(Vector3(0.4, 1.12, 0.44), P(wd + Vector3(0, 0.56, 0)))
+	Mk.merge(s)
+	# 글씨
+	fl._text(self, "제1회의실", P(Vector3(15.5, y + 1.55, 0.757)), 80, Color("#eef2f6"), Mk.font_b, 0.001)
+	fl._text(self, "프로젝트실", P(Vector3(21.25, y + 1.55, 2.343)), 80, Color("#eef2f6"), Mk.font_b, 0.001, 180.0)
+	fl._text(self, "제2회의실", P(Vector3(22.35, y + 1.55, gz + 0.015)), 80, Color("#2b2723"), Mk.font_b, 0.001)
+	fl._text(self, "회의실 · 프로젝트실", P(Vector3(12.992, y + 1.55, 0.5)), 70, Color("#eef2f6"), Mk.font_b, 0.001, -90.0)
+	fl._text(self, "3.5층 안내", P(Vector3(17.6, y + 1.73, 0.763)), 74, Color("#eef2f6"), Mk.font_b, 0.001)
+	_left(fl._text(self, "← 3.5층 · 엘리베이터\n제1회의실   둥근 탁자 · 12명\n제2회의실   화상 회의 · 6명\n프로젝트실   작업 책상 · 모형", P(Vector3(17.22, y + 1.42, 0.763)), 54, Color("#c9d4de"), Mk.font_b, 0.001))
+	fl._text(self, "주간 운영 회의", P(Vector3(16.0, y + 2.075, WN + 0.058)), 90, Color("#eef3f6"), Mk.font_b, 0.0011)
+	_left(fl._text(self, "1   지난주 신고 정리하기\n2   카메라 점검 결과 보기\n3   대피 훈련 날짜 정하기\n4   새 회의실 예약하는 법", P(Vector3(15.0, y + 1.4, WN + 0.058)), 74, Color("#1b242c"), Mk.font_b, 0.0011))
+	fl._text(self, "화상 회의 · 연결을 기다리는 중", P(Vector3(21.0, y + 1.7, WN + 0.058)), 62, Color("#c9d4de"), Mk.font_b, 0.0011)
+	fl._text(self, "회의 순서", P(wb + Vector3(0.013, 0.36, 0.5)), 84, Color("#c8323d"), Mk.font_hand, 0.0012, 90.0)
+	_left(fl._text(self, "1. 지난주에 한 일\n2. 이번 주에 할 일\n3. 도움이 필요한 일\n4. 다음 회의 날짜", P(wb + Vector3(0.013, -0.06, 0.78)), 62, ink, Mk.font_hand, 0.0012, 90.0))
+	for c in 3:
+		fl._text(self, ["할 일", "하는 중", "끝"][c], P(kb + Vector3(-1.2 + c * 1.2, 0.5, 0.016)), 74, Color("#2b2723"), Mk.font_b, 0.0012)
+	fl._text(self, "다음 주 화요일 10시\n본사 연결 확인", P(wb2 + Vector3(0.013, 0.1, 0)), 60, ink, Mk.font_hand, 0.0012, 90.0)
+	for p: Array in [[16.0, -3.6], [21.0, -3.4], [16.3, 4.2], [21.5, 4.2], [17.0, 1.55]]:
+		fl._sprinkler(P(Vector3(p[0], TOP - 0.025, p[1])), brass)
+	Mk.probe(self, P(Vector3(cx, y + 1.15, cz)), Vector3(wx, h, dz))
+	_om(Vector3(16.0, y + 1.9, -2.2), 5.0, 0.75)
+	_om(Vector3(21.0, y + 1.9, -2.2), 4.2, 0.6)
+	_om(Vector3(16.5, y + 1.9, 4.3), 5.5, 0.7)
+	_om(Vector3(21.5, y + 1.9, 4.2), 4.2, 0.55)
+	_om(Vector3(18.0, y + 1.95, 1.55), 5.5, 0.45)
 
 
 # --- 서버실 -----------------------------------------------------------------------------------------

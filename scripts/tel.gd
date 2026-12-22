@@ -86,13 +86,13 @@ func build() -> void:
 	_say.finished.connect(_said)
 	_lamp_on = Mk.glow(Color("#ff4a34"), 3.0)
 	_lamp_off = Mk.mat(Color("#7a2a22"), 0.4)
-	_phone(0, ControlRoom.O3 + Vector3(-0.92, 1.42, 3.5), 0.0)
+	_phone(0, ControlRoom.O3 + Vector3(-0.92, 1.42, ControlRoom.FRONT), 0.0)
 	_phone(1, Vector3(-3.94, 1.42, 4.45), 0.0)
 	_phone(2, Floors.O2 + Vector3(2.6, 1.42, -0.37), 90.0)
 	_phone(3, Floors.OB + Vector3(-1.95, 1.42, 2.2), 0.0)
 	_phone(4, Floors.OB + Vector3(4.56, 1.42, -0.45), 180.0)
 	for f in 4:
-		_phone(5 + f, Restroom.xf(f) * Vector3(1.276, 1.42, 0.5), float(Restroom.AT[f][1]) + 90.0)
+		_phone(5 + f, Restroom.xf(f) * Vector3(1.283, 1.42, 0.0), float(Restroom.AT[f][1]) + 90.0)
 	_phone(UP, ControlRoom.P(Vector3(10.75, Annex.LOFT + 1.42, 3.5)), 0.0)
 	_phone(UP + 1, ControlRoom.P(Vector3(10.8, 1.42, 3.5)), 0.0)
 	fl.wc.bell_rang.connect(func(i: int, k: int) -> void:

@@ -330,23 +330,27 @@ static func _bevel_ref() -> void:
 
 
 ## A soft box: edges rounded with radius r, faces that can puff out a little (cushions, moulded
-## cabinets, pillows). Cached by size.
-static func soft_mesh(size: Vector3, r: float, puff := 0.0) -> ArrayMesh:
+## cabinets, pillows). Cached by size. steps/mids: rows round each edge and across the middle
+## (fewer for things there are hundreds of, like theatre seats).
+static func soft_mesh(size: Vector3, r: float, puff := 0.0, steps := 4, mids := 5) -> ArrayMesh:
 	var key := "s%.4f,%.4f,%.4f,%.4f,%.4f" % [size.x, size.y, size.z, r, puff]
+	if steps != 4 or mids != 5:
+		key += ",%d,%d" % [steps, mids]
 	if _bev.has(key):
 		return _bev[key]
 	var h := size / 2.0
 	r = minf(r, minf(h.x, minf(h.y, h.z)) * 0.98)
 	var ins := h - Vector3.ONE * r
 	var cs: Array = []
+	var da := 45.0 / (steps - 1)
 	for ax in 3:
 		var a: Array = []
-		for k in 4:
-			a.append(-(ins[ax] + r * tan(deg_to_rad(45.0 - 15.0 * k))))
-		for k in 5:
-			a.append(-ins[ax] + 2.0 * ins[ax] * (k + 1) / 6.0)
-		for k in 4:
-			a.append(ins[ax] + r * tan(deg_to_rad(15.0 * k)))
+		for k in steps:
+			a.append(-(ins[ax] + r * tan(deg_to_rad(45.0 - da * k))))
+		for k in mids:
+			a.append(-ins[ax] + 2.0 * ins[ax] * (k + 1) / float(mids + 1))
+		for k in steps:
+			a.append(ins[ax] + r * tan(deg_to_rad(da * k)))
 		cs.append(a)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

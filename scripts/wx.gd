@@ -94,10 +94,12 @@ shader_type spatial;
 render_mode unshaded, shadows_disabled, cull_back;
 uniform vec4 col : source_color = vec4(1.0);
 uniform float wall = 4.62;
+uniform float xlo = -100000.0;
+uniform float xhi = 100000.0;
 varying float seen;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
-	bool under = o.z < wall
+	bool under = o.z < wall || o.x > xhi || o.x < xlo
 		|| (o.x > -0.9 && o.x < 1.7 && o.z > 9.75 && o.z < 11.17 && o.y < 2.4)
 		|| (o.x > 5.2 && o.x < 8.7 && o.z < 5.5 && o.y < 2.1);
 	seen = smoothstep(0.35, 1.6, length((VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz));

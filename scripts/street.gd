@@ -18,17 +18,26 @@ const KERB2 := -19.2
 const FRONT := -21.5
 const Z0 := -70.0
 const Z1 := 84.0
-## 걸어 다닐 수 있는 큰길 인도 (x, z)
-const WALK := Rect2(-11.95, -1.4, 1.75, 14.8)
+## 걸어 다닐 수 있는 큰길 인도 (x, z). 1.24: 모퉁이 국수 앞에서 들꽃 화원 앞까지
+const WALK := Rect2(-11.95, -15.9, 1.75, 48.1)
+const ShopIn := preload("res://scripts/shopin.gd")
 const ZEBRA := Vector2(17.0, 20.2)
+## 1.24: 큰길 양쪽 끝의 터널 입구 (z). 차는 어두운 터널에서 나와 반대쪽 터널로 들어간다
+const TUN := [-50.0, 62.0]
 
 static var _mats := {}
+## 1.24: 들어갈 수 있는 가게의 안 (이름 → x, z 사각형)
+static var rooms := {}
 
 var fl: Floors
 var traffic: Traffic
 var car_l: Array = []  # 차 신호등 유리 [빨강, 노랑, 초록]
 var ped_l: Array = []  # 걷는 사람 신호 [빨강, 초록]
 var _lamps: Array = []  # 밤에 켜는 재질 [재질, 세기]
+var _doors: Array = []  # 자동문 [문짝, 닫힌 x, 열린 x, 문 가운데 (world), 막는 상자, 열린 정도, 남은 시간]
+var _gaps: Array = []  # 집 앞면을 막지 않는 문 자리 (z 범위)
+var wx_fx: Array = []  # 큰길에 내리는 비와 눈 (내가 큰길을 따라 걸으면 따라온다)
+var _wx_z := 7.0
 
 
 ## 이 자리의 땅 높이: 인도는 차도보다 8 cm 높고, 턱에서는 부드럽게 오르내린다.
@@ -123,12 +132,15 @@ func night_glow(c: Color, e: float) -> StandardMaterial3D:
 # --- 짓기 -------------------------------------------------------------------------------------------
 
 func build() -> void:
+	rooms.clear()
+	_gaps.clear()
 	var b := Node3D.new()
 	add_child(b)
 	_ground(b)
 	_corners(b)
 	Mk.merge(b)
 	_rows()
+	_tunnels()
 	_furniture()
 	_sky()
 	_snow()
@@ -230,20 +242,25 @@ func _corners(b: Node3D) -> void:
 
 ## 줄마다 [너비, 층, 벽, 가게, 이름, 간판 색]
 const ROW_FAR := [[8.4, 3, "brick", "shut", "", ""], [7.8, 4, "tile", "book", "책방 낮달", "#2f4a3c"], [8.6, 3, "render", "drug", "큰길 약국", "#1f7a4a"], [8.8, 4, "brick_b", "cafe", "카페 달무리", "#3a2a20"],
-	[8.0, 3, "tile", "flower", "꽃집 봄날", "#7d3f5a"], [8.6, 4, "brick", "food", "은하 식당", "#a8321f"], [8.2, 3, "render", "shut", "", ""], [8.4, 4, "tile", "book", "두루 문구", "#274a7a"]]
-const ROW_N := [[8.6, 4, "tile", "drug", "맑은 안경", "#1f5f8a"], [8.0, 3, "brick", "shut", "", ""], [8.4, 4, "render", "food", "모퉁이 국수", "#8a3a1c"]]
-const ROW_S := [[8.4, 4, "brick", "cafe", "새벽 빵집", "#8a5a24"], [8.2, 3, "tile", "shut", "", ""], [8.6, 4, "render", "flower", "들꽃 화원", "#4a6a3a"]]
+	[8.0, 3, "tile", "flower", "꽃집 봄날", "#7d3f5a"], [8.6, 4, "brick", "food", "은하 식당", "#a8321f"], [8.2, 3, "render", "shut", "", ""], [8.4, 4, "tile", "stat", "두루 문구", "#274a7a"]]
+## 1.24: 우리 쪽 두 줄은 모퉁이 집 (골목 어귀의 좁은 집) 옆에서 시작한다. 모퉁이 바로 옆은 1층 화장실이 뒤에 있어
+## 셔터 내린 집, 국수집은 그 다음. 빵집과 꽃집은 들어갈 수 있다.
+const ROW_N := [[8.6, 4, "tile", "optic", "맑은 안경", "#1f5f8a"], [8.4, 4, "render", "noodle", "모퉁이 국수", "#8a3a1c"], [8.0, 3, "brick", "shut", "", ""]]
+const ROW_S := [[8.4, 3, "brick", "bakery", "새벽 빵집", "#8a5a24"], [8.6, 4, "render", "flower", "들꽃 화원", "#4a6a3a"], [8.2, 3, "tile", "shut", "", ""]]
+const NOODLE_MENU := ["잔치국수 6,000", "비빔국수 7,000", "칼국수 8,000", "콩국수 9,000", "김밥 3,500", "만두 5,000"]
+const SNACK_MENU := ["떡볶이 4,000", "순대 4,000", "튀김 3,000", "김밥 3,500", "라면 4,500", "어묵 1,000"]
+const FOOD_MENU := ["김치찌개 8,000", "된장찌개 8,000", "제육볶음 9,000", "돈가스 9,500", "비빔밥 8,500", "공기밥 1,000"]
 
 
 func _rows() -> void:
 	# 건너편: 카페가 골목에서 마주 보인다. +x를 보는 줄은 -z 쪽으로 자란다 (집의 오른쪽이 -z)
 	_row(FRONT, 1.0, -28.6, ROW_FAR, 11)
-	_row(CORNER, -1.0, 4.55 - 25.0, ROW_N, 41)
-	_row(CORNER, -1.0, WALL, ROW_S, 71)
+	_row(CORNER, -1.0, 0.45 - 25.0, ROW_N, 41)
+	_row(CORNER, -1.0, WALL + 4.0, ROW_S, 71)
 	# 먼 곳은 간단하게
 	var far := Node3D.new()
 	add_child(far)
-	for e: Array in [[FRONT - 0.15, Z0, -28.6, 5], [FRONT - 0.15, 38.2, Z1, 6], [CORNER + 0.15, Z0, -20.45, 7], [CORNER + 0.15, WALL + 25.2, Z1, 8]]:
+	for e: Array in [[FRONT - 0.15, TUN[0], -28.6, 5], [FRONT - 0.15, 38.2, TUN[1], 6], [CORNER + 0.15, TUN[0], -24.55, 7], [CORNER + 0.15, WALL + 29.2, TUN[1], 8]]:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = e[3]
 		var z: float = e[1]
@@ -253,6 +270,142 @@ func _rows() -> void:
 			bx(far, Vector3(float(e[0]) - 0.15, 0, z + 0.02), Vector3(float(e[0]) + 0.15, h, z + w - 0.02), _far_wall(rng.randi() % 3))
 			z += w
 	Mk.merge(far)
+
+
+## 1.24: 큰길 양쪽 끝의 터널. 콘크리트 입구 벽과 앞으로 나온 테, 이름판, 높이 제한 표지, 들어가는 차로 위의 신호,
+## 위 난간과 뒤로 올라가는 언덕 · 소나무. 안쪽은 벽 · 천장 · 좁은 보도와 주황 등이 이어지다 깜깜해진다
+func _tunnels() -> void:
+	for e in 2:
+		var b := Node3D.new()
+		add_child(b)
+		_tunnel(b, float(TUN[e]), -1.0 if e == 0 else 1.0, e)
+		Mk.merge(b)
+
+
+## pz: 입구 앞면, s: 터널 안쪽으로 가는 z 방향
+func _tunnel(b: Node3D, pz: float, s: float, e: int) -> void:
+	var con := Floors._surf("", 1.0, 0.88, "paper_n", 0.35, "", Color("#a9a69d"))
+	var con2 := Floors._surf("", 1.0, 0.85, "paper_n", 0.3, "", Color("#bebbb2"))
+	var joint := Mk.mat(Color("#77746d"), 0.9)
+	var x0 := -26.8
+	var x1 := CORNER + 0.3
+	var ox0 := KERB2 - 0.7
+	var ox1 := KERB + 0.7
+	var oh := 5.2
+	var top := 8.0
+	var th := 0.8
+	var yaw := 0.0 if s < 0.0 else 180.0
+	var front := pz - s * 0.001
+	var z_a := minf(pz, pz + s * th)
+	var z_b := maxf(pz, pz + s * th)
+	# 입구 벽 (구멍 둘레 세 조각)
+	bx(b, Vector3(x0, 0, z_a), Vector3(ox0, top, z_b), con)
+	bx(b, Vector3(ox1, 0, z_a), Vector3(x1, top, z_b), con)
+	bx(b, Vector3(ox0, oh, z_a), Vector3(ox1, top, z_b), con)
+	# 앞으로 나온 입구 테
+	var f0 := minf(pz, pz - s * 0.18)
+	var f1 := maxf(pz, pz - s * 0.18)
+	bx(b, Vector3(ox0 - 0.55, 0, f0), Vector3(ox0, oh + 0.55, f1), con2)
+	bx(b, Vector3(ox1, 0, f0), Vector3(ox1 + 0.55, oh + 0.55, f1), con2)
+	bx(b, Vector3(ox0, oh, f0), Vector3(ox1, oh + 0.55, f1), con2)
+	# 벽 판 이음매
+	var jz := pz - s * 0.004
+	for y: float in [1.6, 3.2, 4.8, 6.4]:
+		for sg: Array in [[x0, ox0 - 0.55], [ox1 + 0.55, x1]]:
+			bx(b, Vector3(float(sg[0]), y - 0.012, jz - 0.002), Vector3(float(sg[1]), y + 0.012, jz + 0.002), joint)
+	for x: float in [-24.4, -22.0, -10.9]:
+		bx(b, Vector3(x - 0.012, 0.0, jz - 0.002), Vector3(x + 0.012, top, jz + 0.002), joint)
+	for x: float in [-18.6, -12.8]:
+		bx(b, Vector3(x - 0.012, oh + 0.55, jz - 0.002), Vector3(x + 0.012, top, jz + 0.002), joint)
+	# 위 난간 (낮은 콘크리트 턱과 쇠 난간)
+	var pa0 := minf(pz, pz + s * 0.35)
+	var pa1 := maxf(pz, pz + s * 0.35)
+	bx(b, Vector3(x0, top, pa0), Vector3(x1, top + 0.55, pa1), con2)
+	var rail := Mk.mat(Color("#8f989c"), 0.45, 0.6)
+	var rz := pz + s * 0.17
+	var n := int((x1 - x0) / 1.6)
+	for k in n + 1:
+		var x := lerpf(x0 + 0.2, x1 - 0.2, float(k) / n)
+		Mk.box(b, Vector3(0.06, 0.95, 0.06), Vector3(x, top + 0.55 + 0.475, rz), rail)
+	for y: float in [0.5, 0.92]:
+		Mk.cyl(b, 0.03, x1 - x0 - 0.3, Vector3((x0 + x1) / 2.0, top + 0.55 + y, rz), rail, Vector3(0, 0, 90), -1.0, 10)
+	# 이름판, 높이 제한 표지
+	var cx := (ox0 + ox1) / 2.0
+	var pf := pz - s * 0.05
+	bx(b, Vector3(cx - 2.2, 6.15, minf(pz, pf)), Vector3(cx + 2.2, 7.25, maxf(pz, pf)), Mk.mat(Color("#f2f2ee"), 0.5))
+	bx(b, Vector3(cx - 2.12, 6.23, minf(pz, pf - s * 0.01)), Vector3(cx + 2.12, 7.17, maxf(pz, pf - s * 0.01)), Mk.mat(Color("#1d5a3c"), 0.5))
+	fl._text(b, "솔고개 터널", Vector3(cx, 6.82, pf - s * 0.02), 200, Color("#f4f7f2"), Mk.font_b, 0.0028, yaw)
+	fl._text(b, "길이 420 m", Vector3(cx, 6.42, pf - s * 0.02), 96, Color("#d9e6dc"), Mk.font_b, 0.0022, yaw)
+	var hs := Vector3(ox0 - 0.275, 4.3, pz - s * 0.2)
+	Mk.cyl(b, 0.36, 0.03, hs, Mk.mat(Color("#d2232a"), 0.45), Vector3(90, 0, 0), -1.0, 28)
+	Mk.cyl(b, 0.29, 0.03, hs - Vector3(0, 0, s * 0.004), Mk.mat(Color("#f6f5f0"), 0.5), Vector3(90, 0, 0), -1.0, 28)
+	fl._text(b, "4.5m", hs - Vector3(0, 0, s * 0.022), 120, Color("#1b1b1b"), Mk.font_b, 0.0022, yaw)
+	# 들어가는 차로 위의 신호 (초록 화살표)
+	var lx: float = Traffic.LANES[1 if s < 0.0 else 0]
+	var sz := pz + s * 0.3
+	bx(b, Vector3(lx - 0.04, oh - 0.32, sz - 0.04), Vector3(lx + 0.04, oh, sz + 0.04), rail)
+	bx(b, Vector3(lx - 0.36, oh - 0.92, sz - 0.13), Vector3(lx + 0.36, oh - 0.32, sz + 0.13), Mk.mat(Color("#18191b"), 0.5))
+	var ar := Mk.glow(Color("#35d07f"), 2.4)
+	var az := sz - s * 0.135
+	bx(b, Vector3(lx - 0.035, oh - 0.74, az - 0.004), Vector3(lx + 0.035, oh - 0.46, az + 0.004), ar)
+	for sd: float in [-1.0, 1.0]:
+		Mk.box(b, Vector3(0.07, 0.2, 0.008), Vector3(lx + sd * 0.06, oh - 0.71, az), ar, Vector3(0, 0, sd * 40.0))
+	# 안쪽: 벽 · 천장 · 좁은 보도 · 어두워지는 길 (안으로 갈수록 짙은 색), 주황 등, 끝의 검은 막
+	var depth := 22.0
+	var bands := [[th, 4.0, Color("#6b6964"), Color("#262627")], [4.0, 10.0, Color("#3b3a37"), Color("#141415")], [10.0, depth, Color("#161615"), Color("#070707")]]
+	for bd: Array in bands:
+		var za := minf(pz + s * float(bd[0]), pz + s * float(bd[1]))
+		var zb := maxf(pz + s * float(bd[0]), pz + s * float(bd[1]))
+		var wm := Mk.mat(bd[2], 0.9)
+		bx(b, Vector3(ox0 - 0.3, 0, za), Vector3(ox0, oh, zb), wm)
+		bx(b, Vector3(ox1, 0, za), Vector3(ox1 + 0.3, oh, zb), wm)
+		bx(b, Vector3(ox0 - 0.3, oh, za), Vector3(ox1 + 0.3, oh + 0.3, zb), Mk.mat((bd[2] as Color).darkened(0.35), 0.9))
+		bx(b, Vector3(ox0, 0, za), Vector3(KERB2, 0.25, zb), wm)
+		bx(b, Vector3(KERB, 0, za), Vector3(ox1, 0.25, zb), wm)
+		bx(b, Vector3(KERB2, 0.0, za), Vector3(KERB, 0.007, zb), Mk.mat(bd[3], 0.95))
+	var za0 := minf(pz, pz + s * 4.0)
+	bx(b, Vector3(KERB2, 0.0, minf(pz, pz + s * th)), Vector3(KERB, 0.007, maxf(pz, pz + s * th)), Mk.mat(Color("#2e2e30"), 0.95))
+	var mx := (KERB + KERB2) / 2.0
+	var yl := Mk.mat(Color("#6e5a22"), 0.8)
+	for o: float in [-0.12, 0.12]:
+		bx(b, Vector3(mx + o - 0.05, 0.007, za0), Vector3(mx + o + 0.05, 0.009, za0 + 4.0), yl)
+	var lamp := Mk.glow(Color("#ffad5c"), 2.2)
+	for k in 9:
+		var z := pz + s * (1.6 + k * 2.4)
+		for x: float in [ox0 + 0.05, ox1 - 0.05]:
+			Mk.box(b, Vector3(0.1, 0.12, 1.0), Vector3(x, 4.55, z), lamp)
+	var zend := pz + s * depth
+	bx(b, Vector3(ox0 - 0.3, 0, minf(zend, zend + s * 0.2)), Vector3(ox1 + 0.3, oh + 0.3, maxf(zend, zend + s * 0.2)), Mk.mat(Color.BLACK, 1.0))
+	# 비상 전화 · 소화기 상자 (입구 안 오른쪽 벽)
+	var ex := ox1 - 0.06 if s < 0.0 else ox0 + 0.06
+	var ez := pz + s * 2.4
+	bx(b, Vector3(ex - 0.06, 0.9, ez - 0.45), Vector3(ex + 0.06, 1.9, ez + 0.45), Mk.mat(Color("#e8e6e0"), 0.5))
+	bx(b, Vector3(ex - 0.07, 1.62, ez - 0.4), Vector3(ex + 0.07, 1.82, ez + 0.4), Mk.mat(Color("#c8281f"), 0.5))
+	# 위 언덕: 입구 위에서 뒤로 올라가는 겨울 풀 비탈 (눈이 오면 흰 덮개), 소나무
+	var hl := 24.0
+	var rise := 9.0
+	var ang := atan2(rise, hl)
+	var hlen := sqrt(hl * hl + rise * rise)
+	var rot := Vector3(rad_to_deg(-s * ang), 0, 0)
+	var hc := Vector3((x0 + x1) / 2.0, top + 0.55 + rise / 2.0 - 0.5, pz + s * (0.35 + hl / 2.0))
+	Mk.box(b, Vector3(x1 - x0, 1.0, hlen), hc, Mk.mat(Color("#5f5b43"), 0.95), rot)
+	var nrm := Basis.from_euler(Vector3(deg_to_rad(rot.x), 0, 0)) * Vector3.UP
+	fl.snow_cover.append(Mk.box(self, Vector3(x1 - x0, 0.02, hlen), hc + nrm * 0.515, Mk.mat(Color("#e8edf4"), 0.9), rot))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 501 + e
+	var pine := Mk.mat(Color("#2c4632"), 0.85)
+	var bark := Mk.mat(Color("#4a3426"), 0.9)
+	for k in 16:
+		var t := rng.randf_range(0.12, 0.95)
+		var x := rng.randf_range(x0 + 0.8, x1 - 0.6)
+		var gy := top + 0.55 + t * rise
+		var p := Vector3(x, gy, pz + s * (0.35 + t * hl))
+		var h := rng.randf_range(3.2, 5.6)
+		Mk.cyl(b, 0.09, h * 0.35, p + Vector3(0, h * 0.17, 0), bark, Vector3.ZERO, 0.12, 8)
+		for c in 3:
+			var cy := h * (0.3 + c * 0.22)
+			var cr := h * (0.26 - c * 0.06)
+			Mk.cyl(b, 0.0, h * 0.34, p + Vector3(0, cy + h * 0.17, 0), pine, Vector3(0, rng.randf() * 60.0, 0), cr, 10)
 
 
 ## 멀리 있는 집의 벽: 창이 그려진 그림, 몇은 불이 켜져 있다
@@ -293,12 +446,12 @@ func _far_wall(k: int) -> StandardMaterial3D:
 func _row(x: float, s: float, z: float, list: Array, sd: int) -> void:
 	for k in list.size():
 		var w: float = list[k][0]
-		_house(at_node(self, Vector3(x, 0, z + w / 2.0), 90.0 * s), list[k], sd + k)
+		_house(at_node(self, Vector3(x, 0, z + w / 2.0), 90.0 * s), list[k], sd + k, s)
 		z += w
 
 
 ## 집 하나: 앞이 +z, 가운데가 원점
-func _house(n: Node3D, d: Array, sd: int) -> void:
+func _house(n: Node3D, d: Array, sd: int, s: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd * 31
 	var w: float = d[0]
@@ -334,85 +487,107 @@ func _house(n: Node3D, d: Array, sd: int) -> void:
 		fl._shutter(b, Vector3(ox - ow / 4.0, 0, 0), ow / 2.0 - 0.3, 2.0, 1.0)
 		fl._shutter(b, Vector3(ox + ow / 4.0, 0, 0), ow / 2.0 - 0.3, 2.0, 1.0)
 	else:
-		_shop(b, n, ox, ow, str(d[3]), str(d[4]), Color(str(d[5])), rng)
+		_shop(b, n, ox, ow, str(d[3]), str(d[4]), Color(str(d[5])), rng, s)
 	Mk.merge(b)
 
 
-## 불 켜진 가게: 유리 앞면, 얕은 안쪽, 간판
-func _shop(b: Node3D, n: Node3D, ox: float, ow: float, kind: String, nm: String, col: Color, rng: RandomNumberGenerator) -> void:
-	var fr := Mk.mat(Color("#26282b") if kind != "drug" else Color("#d9dde0"), 0.4, 0.4)
+## 불 켜진 가게: 깊이가 있는 안 (shopin.gd, 그 등만 비춘다), 유리 앞면, 간판과 줄등.
+## 1.24: 우리 쪽 빵집 (자동문)과 꽃집 (열어 둔 문)은 들어갈 수 있다. 나머지는 문이 닫혀 있다.
+func _shop(b: Node3D, n: Node3D, ox: float, ow: float, kind: String, nm: String, col: Color, rng: RandomNumberGenerator, s: float) -> void:
+	var near := s < 0.0
+	var open := near and kind in ["bakery", "flower"]
+	var fr := Mk.mat(Color("#d9dde0") if kind in ["drug", "optic"] else Color("#26282b"), 0.4, 0.4)
 	var a := ox - ow / 2.0
 	var e := ox + ow / 2.0
-	var dp := 1.5
-	var warm := kind != "drug"
-	var wall := Mk.glow(Color(str({"cafe": "#c99a6a", "book": "#d8b88a", "drug": "#eef4f4", "flower": "#e6d3c4", "food": "#e8c08a"}[kind])), 0.42)
-	bx(b, Vector3(a, 0.02, -dp), Vector3(e, 0.06, -0.05), Mk.mat(Color("#8a6a4a") if warm else Color("#c9cdd0"), 0.5))
-	bx(b, Vector3(a, 0, -dp - 0.04), Vector3(e, 2.75, -dp), wall)
-	bx(b, Vector3(a - 0.04, 0, -dp), Vector3(a, 2.75, -0.21), wall)
-	bx(b, Vector3(e, 0, -dp), Vector3(e + 0.04, 2.75, -0.21), wall)
-	bx(b, Vector3(a, 2.53, -dp), Vector3(e, 2.75, -0.05), Mk.mat(Color("#3a3734") if warm else Color("#e4e6e6"), 0.8))
-	for k in 3:
-		var x := a + (k + 0.5) * ow / 3.0
-		if warm:
-			Mk.cyl(b, 0.004, 0.45, Vector3(x, 2.3, -0.6), fr, Vector3.ZERO, -1.0, 6)
-			Mk.cyl(b, 0.13, 0.12, Vector3(x, 2.02, -0.6), Mk.mat(Color("#2b2723"), 0.5), Vector3.ZERO, 0.03, 20)
-			Mk.sph(b, 0.055, Vector3(x, 1.96, -0.6), Mk.glow(Color("#ffd9a0"), 3.0), Vector3.ONE, 12)
-		else:
-			bx(b, Vector3(x - 0.5, 2.51, -0.9), Vector3(x + 0.5, 2.53, -0.6), Mk.glow(Color("#f4fbff"), 2.2))
-	# 안쪽: 벽 선반과 물건, 가게마다 다른 것
-	var wood := Mk.mat(Color("#7a5232") if warm else Color("#dfe3e4"), 0.55)
-	var hues: Array = {"book": ["#a8412f", "#2f5f7a", "#d9b45a", "#3f6f4f", "#e2dccb", "#5a4a7a"], "drug": ["#f4f6f6", "#7fc2a2", "#e06a5a", "#6fa8d8", "#f0d27a", "#f4f6f6"], "flower": ["#e58aa0", "#f3c95f", "#f4f0e6", "#b06ac0", "#e8604a", "#f0a8b8"],
-		"cafe": ["#e8dcc8", "#8a5a34", "#2f2a26", "#c9a878", "#f1ece0", "#5a3a24"], "food": ["#c8323d", "#e2b84a", "#4f7f4a", "#f1ece0", "#8a5a34", "#c8323d"]}[kind]
-	for r in 3:
-		var y := 0.75 + r * 0.5
-		if kind == "food" and r < 2:
-			continue
-		bx(b, Vector3(a + 0.2, y - 0.03, -dp), Vector3(e - 0.2, y, -dp + 0.26), wood)
-		var x := a + 0.28
-		while x < e - 0.36:
-			var bw := rng.randf_range(0.03, 0.06) if kind == "book" else rng.randf_range(0.09, 0.2)
-			var bh := rng.randf_range(0.2, 0.34) if kind != "cafe" else rng.randf_range(0.1, 0.24)
-			if rng.randf() < 0.86:
-				bx(b, Vector3(x, y, -dp + 0.05), Vector3(x + bw * 0.94, y + bh, -dp + 0.22), Mk.mat(Color(str(hues[rng.randi() % hues.size()])), 0.7))
-			x += bw + (0.0 if kind == "book" else 0.04)
+	var dp := (5.0 if kind == "bakery" else 4.6) if near else 3.4
+	var inn := at_node(n, Vector3.ZERO)
+	var bl: Array = []
+	var lights: Array = []
 	match kind:
-		"cafe":
-			bx(b, Vector3(a + 0.3, 0.06, -1.05), Vector3(ox + 0.2, 1.02, -0.6), Mk.mat(Color("#5a3a24"), 0.5))
-			bx(b, Vector3(a + 0.26, 1.02, -1.09), Vector3(ox + 0.24, 1.06, -0.56), Mk.mat(Color("#e9e4da"), 0.25))
-			Mk.soft(b, Vector3(0.5, 0.36, 0.34), Vector3(a + 0.8, 1.24, -0.85), Mk.mat(Color("#c9cdd0"), 0.25, 0.8), 0.03)
-			for k in 2:
-				var t := Vector3(ox + 0.8 + k * 0.95, 0, -0.55)
-				Mk.cyl(b, 0.28, 0.025, t + Vector3(0, 0.74, 0), Mk.mat(Color("#8a5a34"), 0.4), Vector3.ZERO, -1.0, 24)
-				Mk.cyl(b, 0.02, 0.68, t + Vector3(0, 0.39, 0), fr, Vector3.ZERO, -1.0, 10)
-				Mk.cyl(b, 0.03, 0.08, t + Vector3(0.06, 0.79, 0.02), Mk.mat(Color("#f4f1e8"), 0.3), Vector3.ZERO, 0.04, 14)
+		"bakery":
+			lights = ShopIn.bakery(inn, a, e, dp, rng, bl, fl)
+		"flower":
+			lights = ShopIn.florist(inn, a, e, dp, rng, bl, fl, open)
+		"noodle":
+			lights = ShopIn.eatery(inn, a, e, dp, rng, bl, fl, NOODLE_MENU, "#eee3cf", "#d9b98a")
+		"food":
+			lights = ShopIn.eatery(inn, a, e, dp, rng, bl, fl, FOOD_MENU, "#f0e6d8", "#e8e2d6")
+		"optic":
+			lights = ShopIn.optic(inn, a, e, dp, rng, bl, fl)
+		"book", "stat":
+			lights = ShopIn.books(inn, a, e, dp, rng, bl, fl, kind == "stat")
 		"drug":
-			bx(b, Vector3(ox - 0.9, 0.06, -0.95), Vector3(ox + 0.9, 1.0, -0.5), Mk.mat(Color("#f4f6f6"), 0.3))
+			lights = ShopIn.pharmacy(inn, a, e, dp, rng, bl, fl)
+		"salon":
+			lights = ShopIn.salon(inn, a, e, dp, rng, bl, fl)
+		"snack":
+			lights = ShopIn.eatery(inn, a, e, dp, rng, bl, fl, SNACK_MENU, "#f6ead8", "#f0e2c8")
+		_:
+			lights = ShopIn.cafe(inn, a, e, dp, rng, bl, fl)
+	Mk.merge(inn)
+	fl.su_more.append(inn)
+	fl._su_lights.append_array(lights)
+	var gl := Mk.glass(Color(0.75, 0.85, 0.92, 0.1))
+	var d0 := e - 1.25
+	var d1 := e - 0.25
+	var yaw := n.rotation_degrees.y
+	if open:
+		for q: Array in bl:
+			fl._block(q[0], n.to_global(q[1]), yaw)
+		var c0 := n.to_global(Vector3(a, 0, 0))
+		var c1 := n.to_global(Vector3(e, 0, -dp))
+		rooms["bakery" if kind == "bakery" else "florist"] = Rect2(minf(c0.x, c1.x), minf(c0.z, c1.z), absf(c1.x - c0.x), absf(c1.z - c0.z))
+		var g0 := n.to_global(Vector3(d0, 0, 0))
+		var g1 := n.to_global(Vector3(d1, 0, 0))
+		_gaps.append(Vector2(minf(g0.z, g1.z), maxf(g0.z, g1.z)))
+		# 고정 유리 둘과 문 자리: 창살, 아래 · 가운데 · 위 띠, 문턱
+		for x: float in [a, (a + d0) / 2.0, d0, d1, e]:
+			bx(b, Vector3(maxf(a, x - 0.03), 0.02, -0.05), Vector3(minf(e, x + 0.03), 2.53, 0.0), fr)
+		for q: Array in [[a, d0, 0.02, 0.14], [d1, e, 0.02, 0.14], [a, e, 2.05, 2.1], [a, e, 2.46, 2.56]]:
+			bx(b, Vector3(q[0], q[2], -0.049), Vector3(q[1], q[3], -0.001), fr)
+		for q: Array in [[a, d0, 0.14, 2.05], [d1, e, 0.14, 2.05], [a, e, 2.1, 2.46]]:
+			bx(b, Vector3(q[0], q[2], -0.028), Vector3(q[1], q[3], -0.022), gl)
+		bx(b, Vector3(d0 + 0.03, UP - 0.004, -0.07), Vector3(d1 - 0.03, UP + 0.004, 0.0), Mk.mat(Color("#9aa2aa"), 0.35, 0.7))
+		if kind == "bakery":
+			_slide_door(n, d0, d1, fr, gl)
+		else:
+			_swing_open(n, d0, d1, fr, gl)
+	else:
+		for k in 5:
+			var x := a + k * ow / 4.0
+			bx(b, Vector3(maxf(a, x - 0.03), 0.02, -0.05), Vector3(minf(e, x + 0.03), 2.53, 0.0), fr)
+		for y: Array in [[0.02, 0.14], [2.05, 2.1], [2.46, 2.56]]:
+			bx(b, Vector3(a, y[0], -0.049), Vector3(e, y[1], -0.001), fr)
+		bx(b, Vector3(a, 0.14, -0.028), Vector3(e, 2.46, -0.022), gl)
+		Mk.cyl(b, 0.012, 0.5, Vector3(a + ow * 0.75 - 0.1, 1.1, 0.03), Mk.mat(Color("#c9cdd0"), 0.3, 0.8), Vector3.ZERO, -1.0, 10)
+	match kind:
+		"drug":
 			for q in [Vector3(0.36, 0.12, 0.05), Vector3(0.12, 0.36, 0.052)]:
 				Mk.box(b, q, Vector3(e - 0.35, 2.02, 0.05), night_glow(Color("#3fd07a"), 1.8))
+		"noodle":
+			# 쉬는 시간: 문 유리 안쪽에 매단 판
+			var hx := a + ow * 0.875
+			Mk.box(b, Vector3(0.4, 0.22, 0.012), Vector3(hx, 1.55, -0.045), Mk.mat(Color("#2e2620"), 0.7))
+			for q: float in [-1.0, 1.0]:
+				Mk.box(b, Vector3(0.004, 0.16, 0.003), Vector3(hx + q * 0.07, 1.72, -0.045), Mk.mat(Color("#c9b48c"), 0.8), Vector3(0, 0, q * 35.0))
+			fl._text(n, "준비 중", Vector3(hx, 1.58, -0.037), 70, Color("#f4ead8"), Mk.font_sign, 0.0011)
+			fl._text(n, "15:00 - 17:00", Vector3(hx, 1.49, -0.037), 40, Color("#d9cbb4"), Mk.font_b, 0.0011)
 		"flower":
-			for k in 7:
-				var t := Vector3(a + 0.35 + k * 0.42, UP, 0.28 + (k % 2) * 0.14)
+			var hues: Array = ["#e58aa0", "#f3c95f", "#f4f0e6", "#b06ac0", "#e8604a", "#f0a8b8"]
+			var x1 := (d0 - 0.3) if open else (e - 0.2)
+			var k := 0
+			var x := a + 0.35
+			while x < x1:
+				var t := Vector3(x, UP, 0.28 + (k % 2) * 0.14)
 				Mk.cyl(b, 0.12, 0.26, t + Vector3(0, 0.13, 0), Mk.mat(Color("#8f9498"), 0.4, 0.5), Vector3.ZERO, 0.095, 18)
 				for q in 9:
 					var o := Vector3(cos(q * 2.4) * 0.09, 0.42 + (q % 3) * 0.05, sin(q * 2.4) * 0.09)
 					Mk.sph(b, 0.045, t + o, Mk.mat(Color(str(hues[(k + (1 if q > 5 else 0)) % hues.size()])), 0.8), Vector3(1, 0.8, 1), 8)
 					Mk.cyl(b, 0.006, 0.22, t + o * Vector3(0.7, 1, 0.7) - Vector3(0, 0.12, 0), Mk.mat(Color("#4f8a4a"), 0.8), Vector3.ZERO, -1.0, 5)
-		"food":
-			for k in 2:
-				var t := Vector3(a + 1.1 + k * 1.9, 0, -0.7)
-				Mk.box(b, Vector3(1.0, 0.04, 0.6), t + Vector3(0, 0.74, 0), Mk.mat(Color("#b98a54"), 0.4))
-				Mk.cyl(b, 0.03, 0.66, t + Vector3(0, 0.39, 0), fr, Vector3.ZERO, -1.0, 10)
-				for q: float in [-0.75, 0.75]:
-					Mk.cyl(b, 0.15, 0.04, t + Vector3(q, 0.45, 0), Mk.mat(Color("#c8323d"), 0.5), Vector3.ZERO, -1.0, 20)
-					Mk.cyl(b, 0.02, 0.37, t + Vector3(q, 0.245, 0), fr, Vector3.ZERO, -1.0, 8)
-	# 앞: 창살, 유리, 손잡이
-	for k in 5:
-		var x := a + k * ow / 4.0
-		bx(b, Vector3(maxf(a, x - 0.03), 0.02, -0.05), Vector3(minf(e, x + 0.03), 2.53, 0.0), fr)
-	for y: Array in [[0.02, 0.14], [2.05, 2.1], [2.46, 2.56]]:
-		bx(b, Vector3(a, y[0], -0.049), Vector3(e, y[1], -0.001), fr)
-	bx(b, Vector3(a, 0.14, -0.028), Vector3(e, 2.46, -0.022), Mk.glass(Color(0.75, 0.85, 0.92, 0.1)))
-	Mk.cyl(b, 0.012, 0.5, Vector3(a + ow * 0.75 - 0.1, 1.1, 0.03), Mk.mat(Color("#c9cdd0"), 0.3, 0.8), Vector3.ZERO, -1.0, 10)
+				x += 0.42
+				k += 1
+			if near:
+				fl._block(Vector3(x - 0.42 - a + 0.3, 0.7, 0.5), n.to_global(Vector3((a + x - 0.42) / 2.0 + 0.15, 0.35, 0.35)), yaw)
 	# 간판과 간판을 비추는 줄등
 	bx(b, Vector3(a - 0.1, 2.58, 0.0), Vector3(e + 0.1, 3.08, 0.2), Mk.mat(col.darkened(0.35), 0.5))
 	bx(b, Vector3(a - 0.05, 2.63, 0.2), Vector3(e + 0.05, 3.03, 0.212), Mk.mat(col, 0.55))
@@ -422,6 +597,110 @@ func _shop(b: Node3D, n: Node3D, ox: float, ow: float, kind: String, nm: String,
 	for k in 3:
 		var x := a + 0.3 + k * (ow - 0.6) / 2.0
 		bx(b, Vector3(x - 0.012, 3.08, 0.1), Vector3(x + 0.012, 3.14, 0.32), fr)
+
+
+## 1.24: 골목 동쪽 끝 건너편 집의 1층 가게 (poles.gd의 집 앞면 n, 가운데 x bx, 폭 bw). 왼쪽 0.3 m와 오른쪽
+## 위층 현관 자리는 돌벽으로 남는다. 들어갈 수 없다.
+func front_shop(n: Node3D, hx: float, bw: float, kind: String, nm: String, col: Color, rng: RandomNumberGenerator) -> void:
+	# 큰길 쪽에 같은 자리의 노드를 두고 짓는다 (poles.gd는 집들을 한 덩이로 합치는데, 가게 안은 따로 남아야 한다)
+	var hn := at_node(self, n.global_position, n.global_rotation_degrees.y)
+	var b := at_node(hn, Vector3.ZERO)
+	var stone := Mk.mat(Color("#55524d"), 0.75)
+	var a := hx - bw / 2.0 + 0.3
+	var e := hx + bw / 2.0 - 1.4
+	bx(b, Vector3(hx - bw / 2.0, 0, -0.2), Vector3(a, 2.9, 0), stone)
+	bx(b, Vector3(e, 0, -0.2), Vector3(hx + bw / 2.0, 2.9, 0), stone)
+	bx(b, Vector3(a, 2.56, -0.2), Vector3(e, 2.9, 0), stone)
+	var dx := hx + bw / 2.0 - 0.75
+	bx(b, Vector3(dx - 0.42, 0, 0), Vector3(dx + 0.42, 2.1, 0.02), Mk.mat(Color("#3a3d42"), 0.45, 0.4))
+	bx(b, Vector3(dx - 0.36, 0.9, 0.02), Vector3(dx + 0.36, 2.02, 0.026), Mk.mat(Color("#1a2028"), 0.15, 0.3))
+	_shop(b, hn, (a + e) / 2.0, e - a, kind, nm, col, rng, 1.0)
+	Mk.merge(b)
+
+
+## 빵집 자동문: 문짝 하나가 왼쪽 고정 유리 뒤로 밀려난다
+func _slide_door(n: Node3D, d0: float, d1: float, fr: Material, gl: Material) -> void:
+	var w := d1 - d0
+	var c := (d0 + d1) / 2.0
+	var lf := at_node(n, Vector3(c, 0, -0.078))
+	Mk.box(lf, Vector3(w, 0.08, 0.04), Vector3(0, UP + 0.04, 0), fr)
+	Mk.box(lf, Vector3(w, 0.05, 0.04), Vector3(0, 2.02, 0), fr)
+	for q: float in [-1.0, 1.0]:
+		Mk.box(lf, Vector3(0.045, 1.92, 0.04), Vector3(q * (w / 2.0 - 0.0225), UP + 1.0, 0), fr)
+	Mk.box(lf, Vector3(w - 0.09, 1.88, 0.008), Vector3(0, UP + 1.0, 0), gl)
+	fl._auto_door(lf, 0.46)
+	var sb := fl._block(Vector3(w, 2.2, 0.12), n.to_global(Vector3(c, 1.1, -0.05)), n.rotation_degrees.y)
+	_doors.append([lf, c, c - w + 0.04, n.to_global(Vector3(c, 0, -0.05)), sb, 0.0, 0.0])
+
+
+## 꽃집 문: 안쪽으로 활짝 열어 오른쪽 벽을 따라 세워 두었다 (문 멈춤쇠)
+func _swing_open(n: Node3D, d0: float, d1: float, fr: Material, gl: Material) -> void:
+	var w := d1 - d0 - 0.04
+	var lf := at_node(n, Vector3(d1 - 0.03, 0, -0.07), -90.0)
+	Mk.box(lf, Vector3(w, 0.1, 0.04), Vector3(-w / 2.0, UP + 0.05, 0), fr)
+	Mk.box(lf, Vector3(w, 0.06, 0.04), Vector3(-w / 2.0, 2.02, 0), fr)
+	for x: float in [-0.025, -w + 0.025]:
+		Mk.box(lf, Vector3(0.05, 1.89, 0.04), Vector3(x, UP + 1.03, 0), fr)
+	Mk.box(lf, Vector3(w - 0.1, 1.86, 0.008), Vector3(-w / 2.0, UP + 1.03, 0), gl)
+	for q: float in [-1.0, 1.0]:
+		Mk.cyl(lf, 0.012, 0.36, Vector3(-w + 0.1, 1.05, q * 0.045), Mk.mat(Color("#c9cdd0"), 0.3, 0.8), Vector3.ZERO, -1.0, 10)
+	Mk.box(n, Vector3(0.06, 0.04, 0.06), Vector3(d1 - 0.1, UP + 0.02, -0.07 - w - 0.04), Mk.mat(Color("#5a5f66"), 0.5, 0.4))
+	fl._block(Vector3(0.08, 2.1, w), n.to_global(Vector3(d1 - 0.03, 1.05, -0.07 - w / 2.0)), n.rotation_degrees.y)
+
+
+## 자동문: 누가 문 가까이 있으면 열리고, 모두 떠나면 조금 뒤에 닫힌다
+func door_tick(points: Array, dt: float) -> void:
+	for d: Array in _doors:
+		var c: Vector3 = d[3]
+		var near := false
+		for p in points:
+			var v: Vector3 = p
+			if absf(v.z - c.z) < 0.95 and absf(v.x - c.x) < 1.6 and v.y < 2.0:
+				near = true
+		var hold: float = 0.8 if near else float(d[6]) - dt
+		d[6] = hold
+		var o: float = d[5]
+		if hold > 0.0 and o < 0.01:
+			Sfx.play("door", -14.0, 1.6)
+		o = move_toward(o, 1.0 if hold > 0.0 else 0.0, dt * 2.2)
+		d[5] = o
+		var ee := o * o * (3.0 - 2.0 * o)
+		(d[0] as Node3D).position.x = lerpf(float(d[1]), float(d[2]), ee)
+		(d[4] as StaticBody3D).collision_layer = 0 if o > 0.85 else 8
+
+
+## 들어갈 수 있는 가게 안이면 그 이름 ("" 아님)
+static func room_at(p: Vector3) -> String:
+	for k: String in rooms:
+		if (rooms[k] as Rect2).has_point(Vector2(p.x, p.z)) and p.y < 2.5:
+			return k
+	return ""
+
+
+## 큰길의 비와 눈이 내 쪽으로 따라온다 (2 m씩). 가게 안 (x CORNER..FRONT 밖)에는 떨어지지 않는다
+func weather_setup() -> void:
+	for q in wx_fx:
+		var mt := ((q as GPUParticles3D).draw_pass_1 as PrimitiveMesh).material as ShaderMaterial
+		mt.set_shader_parameter("xhi", CORNER)
+		mt.set_shader_parameter("xlo", FRONT)
+
+
+func weather_follow(p: Vector3) -> void:
+	if wx_fx.is_empty():
+		return
+	var z := 7.0
+	if p.x < CORNER + 5.0 and p.x > FRONT and p.y < 2.5:
+		z = snappedf(clampf(p.z, -6.0, 22.0), 2.0)
+	if is_equal_approx(z, _wx_z):
+		return
+	_wx_z = z
+	for q in wx_fx:
+		var g := q as GPUParticles3D
+		var at: Vector3 = g.get_meta("at")
+		at.z = z
+		g.set_meta("at", at)
+		g.position.z = z
+		((g.draw_pass_1 as PrimitiveMesh).material as ShaderMaterial).set_shader_parameter("wall", z - 9.98)
 
 
 # --- 길 위의 것들 --------------------------------------------------------------------------------------
@@ -443,8 +722,9 @@ func _furniture() -> void:
 			Mk.sph(b, 0.034, Vector3(-11.98, UP + 0.91, q), rail, Vector3(1, 0.6, 1), 12)
 	for p: Array in [[-11.72, -13.0, -1.0], [-11.72, 3.2, -1.0], [-11.72, 22.6, -1.0], [-19.7, -4.0, 1.0], [-19.7, 13.0, 1.0], [-19.7, 31.0, 1.0]]:
 		_street_lamp(b, Vector3(p[0], UP, p[1]), p[2])
-	for p: Array in [[-11.72, -7.0, 1], [-11.72, 11.6, 2], [-11.72, 27.0, 3], [-19.7, -10.0, 4], [-19.7, 4.4, 5], [-19.7, 24.0, 6]]:
-		_tree(b, Vector3(p[0], UP, p[1]), p[2])
+	# 나무 자리는 턱과 가드레일에서 떨어진 인도 안쪽, 가지는 가게 쪽으로 덜 뻗는다
+	for p: Array in [[-11.55, -7.0, 1], [-11.55, 11.6, 2], [-11.55, 27.0, 3], [-19.88, -10.0, 4], [-19.88, 4.4, 5], [-19.88, 24.0, 6]]:
+		_tree(b, Vector3(p[0], UP, p[1]), p[2], 1.0 if float(p[0]) > -15.0 else -1.0)
 	# 신호등: 우리 쪽 인도와 건너편 인도, 차 신호는 팔을 뻗어 차로 위에
 	for c in [Color("#ff3b2c"), Color("#ffb62e"), Color("#35d07f")]:
 		car_l.append(Mk.glow(c, 2.6).duplicate())
@@ -452,12 +732,30 @@ func _furniture() -> void:
 		ped_l.append(Mk.glow(c, 2.4).duplicate())
 	_signal(b, Vector3(-11.8, UP, ZEBRA.x - 0.55), -1.0)
 	_signal(b, Vector3(-19.6, UP, ZEBRA.y + 0.55), 1.0)
-	# 우체통과 벤치
+	# 우체통 (1.24): 볼트로 박은 받침, 둥근 지붕, 보통 · 빠른 우편 투입구와 빗물 덮개, 아래 문의 틈과 자물쇠, 수거 시간 판
 	var pb := at_node(b, Vector3(-10.35, UP, 1.4), -90.0)
-	Mk.soft(pb, Vector3(0.46, 0.86, 0.36), Vector3(0, 0.68, 0), Mk.mat(Color("#c8281f"), 0.35), 0.05)
-	Mk.box(pb, Vector3(0.36, 0.25, 0.28), Vector3(0, 0.125, 0), Mk.mat(Color("#8a1a14"), 0.5))
-	Mk.box(pb, Vector3(0.28, 0.022, 0.01), Vector3(0, 0.95, 0.178), Mk.mat(Color("#1a1a1a"), 0.6))
-	Mk.box(pb, Vector3(0.3, 0.16, 0.004), Vector3(0, 0.62, 0.1815), Mk.mat(Color("#f4f1e8"), 0.7))
+	var red := Mk.mat(Color("#c8281f"), 0.35)
+	var dred := Mk.mat(Color("#8a1a14"), 0.5)
+	var slot := Mk.mat(Color("#141414"), 0.6)
+	var bolt := Mk.mat(Color("#b9bec2"), 0.3, 0.8)
+	var card := Mk.mat(Color("#f4f1e8"), 0.7)
+	Mk.box(pb, Vector3(0.44, 0.08, 0.38), Vector3(0, 0.04, 0), dred)
+	for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		Mk.cyl(pb, 0.016, 0.02, Vector3(q.x * 0.18, 0.09, q.y * 0.15), bolt, Vector3.ZERO, -1.0, 8)
+	Mk.soft(pb, Vector3(0.48, 0.94, 0.42), Vector3(0, 0.55, 0), red, 0.035)
+	Mk.soft(pb, Vector3(0.53, 0.07, 0.47), Vector3(0, 1.045, 0), red, 0.03)
+	Mk.soft(pb, Vector3(0.47, 0.07, 0.41), Vector3(0, 1.1, 0), red, 0.033)
+	Mk.soft(pb, Vector3(0.38, 0.03, 0.32), Vector3(0, 1.14, 0), red, 0.015)
+	for x: float in [-0.11, 0.11]:
+		Mk.box(pb, Vector3(0.17, 0.026, 0.01), Vector3(x, 0.86, 0.212), slot)
+		Mk.box(pb, Vector3(0.2, 0.022, 0.07), Vector3(x, 0.893, 0.236), dred, Vector3(-18, 0, 0))
+		Mk.box(pb, Vector3(0.19, 0.055, 0.004), Vector3(x, 0.965, 0.212), card)
+	for p: Array in [[Vector3(0.37, 0.006, 0.004), Vector3(0, 0.76, 0.212)], [Vector3(0.37, 0.006, 0.004), Vector3(0, 0.15, 0.212)], [Vector3(0.006, 0.61, 0.004), Vector3(-0.185, 0.455, 0.212)], [Vector3(0.006, 0.61, 0.004), Vector3(0.185, 0.455, 0.212)]]:
+		Mk.box(pb, p[0], p[1], slot)
+	Mk.cyl(pb, 0.022, 0.02, Vector3(0.13, 0.69, 0.214), bolt, Vector3(90, 0, 0), -1.0, 14)
+	Mk.box(pb, Vector3(0.004, 0.016, 0.004), Vector3(0.13, 0.69, 0.225), slot)
+	Mk.box(pb, Vector3(0.28, 0.17, 0.004), Vector3(0, 0.45, 0.212), card)
+	# 벤치
 	var wood := Mk.mat(Color("#9a6a3e"), 0.6)
 	var steel := Mk.mat(Color("#2b2d31"), 0.5, 0.4)
 	for z in [-0.6, 12.2]:
@@ -473,7 +771,14 @@ func _furniture() -> void:
 	fl._text(self, "골목길", Vector3(CORNER + 0.55, 2.4, 4.573), 150, Color("#f7f9fb"), Mk.font_b, 0.0007)
 	fl._text(self, "12번길", Vector3(CORNER + 0.55, 2.28, 4.573), 90, Color("#f7f9fb"), Mk.font_b, 0.0007)
 	fl._text(self, "동네 게시판", Vector3(-9.1, 1.688, 4.597), 78, Color("#5a3d22"), Mk.font_b, 0.0008)
-	fl._text(self, "우편", Vector3(-10.35 - 0.186, UP + 0.62, 1.4), 90, Color("#c8281f"), Mk.font_b, 0.0011, -90.0)
+	var pt := at_node(self, Vector3(-10.35, UP, 1.4), -90.0)
+	for q: Array in [["보통 우편", -0.11], ["빠른 우편", 0.11]]:
+		fl._text(pt, str(q[0]), Vector3(float(q[1]), 0.965, 0.2155), 40, Color("#b0201a"), Mk.font_b, 0.0008)
+	fl._text(pt, "수거 시간", Vector3(0, 0.505, 0.2155), 40, Color("#2a2a2a"), Mk.font_b, 0.0008)
+	fl._text(pt, "평일 11:00 · 16:00", Vector3(0, 0.455, 0.2155), 32, Color("#2a2a2a"), Mk.font_b, 0.0008)
+	fl._text(pt, "토요일 11:00", Vector3(0, 0.415, 0.2155), 32, Color("#2a2a2a"), Mk.font_b, 0.0008)
+	for q: float in [-1.0, 1.0]:
+		fl._text(pt, "우편", Vector3(q * 0.243, 0.6, 0), 110, Color("#f7f2e8"), Mk.font_b, 0.0011, 90.0 * q)
 
 
 func _street_lamp(b: Node3D, at: Vector3, s: float) -> void:
@@ -499,19 +804,29 @@ func _street_lamp(b: Node3D, at: Vector3, s: float) -> void:
 
 
 ## 가로수: 은행나무. 겨울에는 가지만, 봄 · 여름에는 푸르고 가을에는 노랗다.
-func _tree(b: Node3D, at: Vector3, sd: int) -> void:
+func _tree(b: Node3D, at: Vector3, sd: int, side := 0.0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd * 97
 	var mo := int(Time.get_date_dict_from_system().month)
 	var bark := Mk.mat(Color("#5b5046"), 0.95)
-	# 네모난 흙 자리와 쇠 덮개
-	Mk.box(b, Vector3(0.8, 0.012, 0.8), at, Mk.mat(Color("#3d342b"), 1.0))
-	var n := at_node(b, at, rng.randf() * 360.0)
-	for r in [0.2, 0.28, 0.36]:
+	# 네모난 나무 자리: 화강석 테두리 안에 흙, 그 위에 둥근 쇠 덮개
+	var pit := 0.72
+	var gr := granite()
+	Mk.box(b, Vector3(pit - 0.1, 0.006, pit - 0.1), at + Vector3(0, 0.001, 0), Mk.mat(Color("#3d342b"), 1.0))
+	for q: float in [-1.0, 1.0]:
+		Mk.box(b, Vector3(pit, 0.014, 0.05), at + Vector3(0, 0.003, q * (pit / 2.0 - 0.025)), gr)
+		Mk.box(b, Vector3(0.05, 0.014, pit - 0.1), at + Vector3(q * (pit / 2.0 - 0.025), 0.003, 0), gr)
+	rng.randf()
+	var n := at_node(b, at)
+	var iron := Mk.mat(Color("#3f4245"), 0.6, 0.4)
+	for r in [0.13, 0.2, 0.27]:
 		var ring: Array = []
 		for k in 24:
-			ring.append(Vector3(cos(TAU * k / 24.0) * r, 0.01, sin(TAU * k / 24.0) * r))
-		Mk.tube(n, ring, 0.012, Mk.mat(Color("#4a4d50"), 0.6, 0.4), true)
+			ring.append(Vector3(cos(TAU * k / 24.0) * r, 0.006, sin(TAU * k / 24.0) * r))
+		Mk.tube(n, ring, 0.008, iron, true)
+	for k in 8:
+		var a0 := TAU * (k + 0.5) / 8.0
+		Mk.box(n, Vector3(0.15, 0.008, 0.016), Vector3(cos(a0) * 0.2, 0.006, sin(a0) * 0.2), iron, Vector3(0, -rad_to_deg(a0), 0))
 	Mk.cyl(n, 0.085, 2.7, Vector3(0, 1.35, 0), bark, Vector3.ZERO, 0.12, 12)
 	Mk.tube(n, [Vector3(0, 2.6, 0), Vector3(0.05, 3.6, 0.03), Vector3(0, 5.0, 0.02)], 0.05, bark)
 	var tips: Array = []
@@ -519,14 +834,15 @@ func _tree(b: Node3D, at: Vector3, sd: int) -> void:
 		var a := k * 2.4 + rng.randf_range(-0.3, 0.3)
 		var ln := rng.randf_range(0.9, 1.5) * (1.0 - k * 0.055)
 		var p0 := Vector3(0, 2.3 + k * 0.24, 0)
-		var p1 := p0 + Vector3(cos(a) * ln * 0.55, ln * 0.5, sin(a) * ln * 0.55)
-		var p2 := p0 + Vector3(cos(a) * ln, ln * 1.15, sin(a) * ln)
+		var ca := cos(a) * (0.45 if cos(a) * side > 0.0 else 1.0)
+		var p1 := p0 + Vector3(ca * ln * 0.55, ln * 0.5, sin(a) * ln * 0.55)
+		var p2 := p0 + Vector3(ca * ln, ln * 1.15, sin(a) * ln)
 		Mk.tube(n, [p0, p1, p2], 0.028, bark)
 		tips.append(p2)
 		for q in 4:
 			var c := a + rng.randf_range(-1.1, 1.1)
 			var t := p1.lerp(p2, 0.2 + q * 0.25)
-			var e := t + Vector3(cos(c) * 0.5, rng.randf_range(0.3, 0.6), sin(c) * 0.5)
+			var e := t + Vector3(cos(c) * (0.2 if cos(c) * side > 0.0 else 0.5), rng.randf_range(0.3, 0.6), sin(c) * 0.5)
 			Mk.tube(n, [t, e], 0.011, bark)
 			tips.append(e)
 	if mo in [12, 1, 2]:
@@ -538,6 +854,8 @@ func _tree(b: Node3D, at: Vector3, sd: int) -> void:
 		for k in 420:
 			var o: Vector3 = tips[rng.randi() % tips.size()]
 			o += Vector3(rng.randfn(0.0, 0.3), rng.randfn(0.0, 0.26), rng.randfn(0.0, 0.3))
+			if o.x * side > 1.0:
+				o.x = side
 			var bs := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
 			var sz := rng.randf_range(0.05, 0.085)
 			for v: Vector3 in [Vector3(0, -1, 0), Vector3(1, 0.7, 0), Vector3(-1, 0.7, 0)]:
@@ -587,8 +905,9 @@ static func _two(m: StandardMaterial3D) -> StandardMaterial3D:
 
 func _sky() -> void:
 	# 하늘: 방향으로 칠하는 재질이라 벽을 어디에 세워도 이어져 보인다 (다른 층의 방은 이 바깥에 있다)
-	for q: Array in [[Vector3(0.1, 34, 176), Vector3(-27.0, 13, 7)], [Vector3(20, 34, 0.1), Vector3(-18.0, 13, Z0 - 4.0)], [Vector3(20, 34, 0.1), Vector3(-18.0, 13, Z1 + 4.0)], [Vector3(45, 0.1, 176), Vector3(-5.6, 26, 7)],
-			[Vector3(27, 34, 0.1), Vector3(3.4, 13, 14.2)], [Vector3(0.1, 34, 17.0), Vector3(15.3, 13, 6.0)], [Vector3(26, 20, 0.1), Vector3(2.6, 16.8, 0.0)], [Vector3(5.9, 8.8, 0.1), Vector3(12.35, 2.4, 0.0)],
+	# 1.24: 동쪽 벽은 x 18.8, 골목 끝 집 1층 가게 안(깊이 3.4)보다 뒤에 선다
+	for q: Array in [[Vector3(0.1, 34, 176), Vector3(-27.0, 13, 7)], [Vector3(20, 34, 0.1), Vector3(-18.0, 13, Z0 - 4.0)], [Vector3(20, 34, 0.1), Vector3(-18.0, 13, Z1 + 4.0)], [Vector3(47, 0.1, 176), Vector3(-4.6, 26, 7)],
+			[Vector3(28.9, 34, 0.1), Vector3(4.35, 13, 14.2)], [Vector3(0.1, 34, 17.0), Vector3(18.8, 13, 6.0)], [Vector3(29.2, 20, 0.1), Vector3(4.2, 16.8, 0.0)], [Vector3(9.4, 8.8, 0.1), Vector3(14.1, 2.4, 0.0)],
 			[Vector3(0.1, 20, 76), Vector3(-9.6, 21.6, -37.8)], [Vector3(0.1, 20, 74), Vector3(-9.6, 21.6, 51.0)]]:
 		var sb := Mk.box(self, q[0], q[1], Mk.glow(fl._sky_col(), 0.35))
 		sb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -597,26 +916,43 @@ func _sky() -> void:
 
 func _snow() -> void:
 	var white := Mk.mat(Color("#e8edf4"), 0.9)
-	for q: Array in [[Vector3(CORNER, UP, FAR_K + 0.02), Vector3(9.3, UP + 0.018, WALL)], [Vector3(KERB2, 0.001, Z0), Vector3(KERB, 0.02, Z1)], [Vector3(KERB, 0.001, NEAR_K), Vector3(CORNER, 0.016, FAR_K)],
+	for q: Array in [[Vector3(CORNER, UP, FAR_K + 0.02), Vector3(9.3, UP + 0.018, WALL)], [Vector3(KERB2, 0.001, TUN[0]), Vector3(KERB, 0.02, TUN[1])], [Vector3(KERB, 0.001, NEAR_K), Vector3(CORNER, 0.016, FAR_K)],
 			[Vector3(KERB + 0.02, UP, Z0), Vector3(CORNER, UP + 0.018, NEAR_K - 0.02)], [Vector3(KERB + 0.02, UP, FAR_K + 0.02), Vector3(CORNER, UP + 0.018, Z1)], [Vector3(FRONT, UP, Z0), Vector3(KERB2 - 0.02, UP + 0.018, Z1)]]:
 		fl.snow_cover.append(bx(self, q[0], q[1], white))
 
 
 ## 사람을 막는 것: 큰길 인도의 끝, 차도 쪽 턱, 모퉁이 집의 벽
 func _blocks() -> void:
-	fl._block(Vector3(0.3, 3.0, 16.6), Vector3(KERB + 0.05, 1.5, 6.0))
-	for z in [-1.75, 13.75]:
+	var z0 := WALK.position.y
+	var z1 := WALK.end.y
+	fl._block(Vector3(0.3, 3.0, z1 - z0 + 1.2), Vector3(KERB + 0.05, 1.5, (z0 + z1) / 2.0))
+	for z: float in [z0 - 0.35, z1 + 0.35]:
 		fl._block(Vector3(2.6, 3.0, 0.3), Vector3(-11.1, 1.5, z))
 	fl._block(Vector3(0.3, 3.0, 6.3), Vector3(CORNER + 0.15, 1.5, 1.4))
 	fl._block(Vector3(0.3, 3.0, 2.6), Vector3(CORNER + 0.15, 1.5, WALL + 1.2))
+	# 큰길 쪽 집들의 앞면: 들어갈 수 있는 가게의 문 자리만 빼고
+	for c: Vector2 in [Vector2(z0 - 0.6, -1.75), Vector2(WALL + 2.5, z1 + 0.6)]:
+		var za := c.x
+		for g: Vector2 in _gaps:
+			if g.x > c.x and g.y < c.y:
+				_face(za, g.x)
+				za = g.y
+		_face(za, c.y)
 	fl._block(Vector3(1.9, 3.0, 0.3), Vector3(-9.1, 1.5, 4.42))
-	fl._block(Vector3(0.4, 1.2, 0.5), Vector3(-10.35, 0.6, 1.4))
+	fl._block(Vector3(0.44, 1.2, 0.52), Vector3(-10.35, 0.6, 1.4))
 	for z in [-0.6, 12.2]:
 		fl._block(Vector3(0.5, 0.9, 1.5), Vector3(-10.4, 0.45, z))
-	for z in [3.2, 11.6]:
-		fl._block(Vector3(0.24, 3.0, 0.24), Vector3(-11.72, 1.5, z))
+	# 가로등 · 가로수 · 신호등 기둥
+	for q: Vector2 in [Vector2(-11.72, -13.0), Vector2(-11.72, 3.2), Vector2(-11.72, 22.6), Vector2(-11.55, -7.0), Vector2(-11.55, 11.6), Vector2(-11.55, 27.0), Vector2(-11.8, ZEBRA.x - 0.55)]:
+		if q.y > z0 - 0.5 and q.y < z1 + 0.5:
+			fl._block(Vector3(0.26, 3.0, 0.26), Vector3(q.x, 1.5, q.y))
 	for z in [6.25, 8.5]:
 		fl._block(Vector3(0.12, 0.8, 0.12), Vector3(-10.35, 0.4, z))
+
+
+func _face(za: float, zb: float) -> void:
+	if zb - za > 0.05:
+		fl._block(Vector3(0.3, 3.0, zb - za), Vector3(CORNER + 0.15, 1.5, (za + zb) / 2.0))
 
 
 ## 날씨나 시간이 바뀐 뒤: 어두우면 켜지는 것들

@@ -17,7 +17,7 @@ const BTN_AT := Vector3(-0.2, 1.705, -0.115)
 const CABINETS := [
 	[Vector3(-3.2, 0, 4.36), 0.0, "1층 가게"],
 	[Floors.O2 + Vector3(0.3, 0, -2.61), 0.0, "2층 홀"],
-	[ControlRoom.O3 + Vector3(-1.5, 0, 3.41), 0.0, "3층 상황실"],
+	[ControlRoom.O3 + Vector3(-1.5, 0, ControlRoom.FRONT - 0.09), 0.0, "3층 상황실"],
 	[Floors.OB + Vector3(0.2, 0, 2.11), 0.0, "지하 창고"],
 ]
 

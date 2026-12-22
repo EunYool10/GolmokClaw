@@ -1,13 +1,16 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.23.0"
+const VERSION := "1.24.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
+const Aud := preload("res://scripts/auditorium.gd")
 ## Eyes over the seat when sitting on a stool
 const SIT_EYE := 0.74
 const WALK_SPEED := 1.5
+## 1.24: Shift를 누르고 걸으면 이만큼 빨리 달린다 (날 때는 Shift가 아래로)
+const RUN_X := 2.2
 const START_POS := Vector3(0.35, 0.0, 3.0)
 const SENS := [0.0013, 0.0021, 0.0032]
 const TOUCH_SENS := [0.0035, 0.0055, 0.008]
@@ -105,6 +108,7 @@ const PROMPTS := {
 	"hall_s3": [["E"], "전기 · 문 화면 보기"],
 	"section": [["E"], "건물 한눈에 보기"],
 	"shut": [["E"], "문 닫기"],
+	"bdoor": [["E"], "문 열기"],
 	"eps_alarm": [["E"], "발신기 누르기"],
 	"eps_hydrant": [["E"], "소화전 문 열고 닫기"],
 	"eps_valve": [["E"], "시험 밸브 열고 잠그기"],
@@ -152,6 +156,8 @@ const PROMPTS := {
 	"badges": [["E"], "배지 판 보기"],
 	"figures": [["E"], "피규어 진열장 보기"],
 	"locker_door": [["E"], "직원 사물함 문 열기"],
+	"aud_in": [["E"], "골목 문화회관 들어가기"],
+	"aud_out": [["E"], "골목으로 나가기"],
 }
 const LOCKED := {
 	"staff": ["STAFF 문 열기", "STAFF 문 · 도감 %d종 필요"],
@@ -171,9 +177,9 @@ const GATE_MSG := {
 	"up": "도감 %d종! STAFF 상위 키를 받았어요. 2층 문이 열려요",
 	"dev": "도감 %d종! 지하 창고 안쪽 문이 열려요",
 }
-const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목", "super": "골목 슈퍼", "laundry": "골목 세탁소"}
+const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목", "super": "골목 슈퍼", "laundry": "골목 세탁소", "aud": "골목 문화회관", "bakery": "새벽 빵집", "florist": "들꽃 화원"}
 ## How loud the street is in each place (rain, wind, thunder)
-const OUT_DB := {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0, "wc": -24.0}
+const OUT_DB := {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0, "wc": -24.0, "aud": -30.0, "bakery": -12.0, "florist": -9.0}
 const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
 ## Seoul's weather now (no key needed); only fixed coordinates are sent.
 ## The weather where the player is: a rough place from the network address (not stored), then its weather.
@@ -1617,6 +1623,8 @@ func _physics_process(dt: float) -> void:
 	var target := dir * WALK_SPEED
 	if flying:
 		target *= 1.9
+	elif Input.is_physical_key_pressed(KEY_SHIFT) and not pad_mode:
+		target *= RUN_X
 	player.velocity.x = move_toward(player.velocity.x, target.x, 9.0 * dt)
 	player.velocity.z = move_toward(player.velocity.z, target.z, 9.0 * dt)
 	player.velocity.y = 0.0
@@ -1786,6 +1794,8 @@ func _process(dt: float) -> void:
 		pts.append(w2[0])
 	floors.super_door_tick(pts, dt)
 	floors.laundry_tick(pts, dt)
+	floors.street.door_tick(pts, dt)
+	floors.street.weather_follow(player.global_position)
 	floors.wc.tick(dt)
 	var ar := floors.area_of(player.global_position)
 	if ar != area:
@@ -1849,14 +1859,20 @@ func _block_holds(body: Object, p: Vector3) -> bool:
 func _update_focus() -> void:
 	var ss := get_world_3d().direct_space_state
 	var from := cam.global_position
-	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * 1.9, 16)
+	# 1.23.1: 문화회관 객석은 통로에서 줄 가운데 의자까지 닿게 조금 더 멀리 본다 (의자만)
+	var hall := from.x > 140.0 and seat < 0
+	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * (3.0 if hall else 1.9), 16)
 	var hit := ss.intersect_ray(q)
 	focus = ""
 	if not hit.is_empty() and (hit.collider as Node).has_meta("use"):
 		focus = (hit.collider as Node).get_meta("use")
 		var hp: Vector3 = hit.position
 		var d := from.distance_to(hp)
-		if d > 0.12:
+		if hall and d > 1.9 and not focus.begins_with("sit:"):
+			focus = ""
+		elif hall and focus.begins_with("sit:"):
+			pass  # 옆자리 의자를 막는 상자는 건너 본다
+		elif d > 0.12:
 			var q2 := PhysicsRayQueryParameters3D.create(from, from + (hp - from) / d * (d - 0.05), 8)
 			var h2 := ss.intersect_ray(q2)
 			if not h2.is_empty() and not _block_holds(h2.collider, hp):
@@ -1899,6 +1915,10 @@ func _update_focus() -> void:
 		hud.set_prompt(key, crew.prompt(_focus_machine()))
 	elif kind == "ev":
 		hud.set_prompt(key, floors.lift.prompt(focus))
+	elif kind == "desk":
+		hud.set_prompt(key, "부조종실 콘솔 쓰기" if focus == "desk:aud" else "%s 컴퓨터 쓰기" % Tablet.DESKS.get(focus.substr(5), ["책상"])[0])
+	elif kind == "bdoor" and focus.ends_with("fridge"):
+		hud.set_prompt(key, "냉장고 열기")
 	elif PROMPTS.has(kind):
 		hud.set_prompt(key, PROMPTS[kind][1])
 	else:
@@ -1917,10 +1937,10 @@ func _keys() -> Array:
 			if flying:
 				return [[["W", "A", "S", "D"], "날기", ""], [["Space"], "위로", ""], [["Shift"], "아래로", ""], [["Space", "Space"], "내려오기", ""], [["E"], "사용하기", ""], [["Esc"], "메뉴", "menu"]]
 			if together.in_room():
-				return [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["T"], "말", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
-			var hk: Array = [[["W", "A", "S", "D"], "걷기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
+				return [[["W", "A", "S", "D"], "걷기", ""], [["Shift"], "달리기", ""], [["E"], "사용하기", ""], [["T"], "말", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
+			var hk: Array = [[["W", "A", "S", "D"], "걷기", ""], [["Shift"], "달리기", ""], [["E"], "사용하기", ""], [["P"], "사진", "photo"], [["Esc"], "메뉴", "menu"]]
 			if may_tablet():
-				hk.insert(2, [["G"], "태블릿", ""])
+				hk.insert(3, [["G"], "태블릿", ""])
 			return hk
 		"inspect":
 			var bk: Array = [["B"] if pad_mode else ["Q"], "돌아가기", "back"]
@@ -1934,6 +1954,8 @@ func _keys() -> Array:
 				return floors.eps.keys(pad_mode)
 			if inspect == "bms":
 				return floors.ctrl.bms_keys(pad_mode)
+			if SEAT_DESK.has(inspect):
+				return [[["A"] if pad_mode else ["E"], str(Tablet.DESKS[SEAT_DESK[inspect]][0]), "desk"], bk, [["Select"] if pad_mode else ["P"], "사진", "photo"]]
 			if inspect in AC_IDS:
 				return [[["A"] if pad_mode else ["E"], "전원", "ac_power"], [["↑", "↓"], "온도", ""], [["←", "→"], "운전 모드", ""], [["Y"] if pad_mode else ["C"], "바람", "ac_fan"], [["LB"] if pad_mode else ["Space"], "스윙", "ac_swing"], [["RB"] if pad_mode else ["F"], "예약", "ac_timer"], bk]
 			if inspect == "room":
@@ -1978,6 +2000,8 @@ func _touch_buttons() -> Array:
 				return floors.eps.touch_buttons()
 			if inspect == "bms":
 				return floors.ctrl.bms_touch()
+			if SEAT_DESK.has(inspect):
+				return [["desk", str(Tablet.DESKS[SEAT_DESK[inspect]][0])], ["back", "돌아가기"]]
 			if inspect in AC_IDS:
 				return [["ac_power", "전원"], ["ac_up", "온도 +"], ["ac_down", "온도 -"], ["ac_mode", "모드"], ["ac_fan", "바람"], ["ac_swing", "스윙"], ["ac_timer", "예약"], ["back", "돌아가기"]]
 			if inspect == "room":
@@ -2053,6 +2077,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			if inspect == "eps_panel" and floors.eps.input(e):
 				return
 			if inspect == "bms" and floors.ctrl.bms_input(e):
+				return
+			if SEAT_DESK.has(inspect) and e.is_action_pressed("use"):
+				open_desk(SEAT_DESK[inspect])
 				return
 			var pick := not _items().is_empty()
 			if e.is_action_pressed("menu"):
@@ -2182,8 +2209,10 @@ func _touch_btn(id: String) -> void:
 			floors.ctrl.press(id.substr(3))
 		"eps_prev", "eps_next", "eps_flip":
 			floors.eps.press(id.substr(4))
-		"bm_prev", "bm_next", "bm_flip":
+		"bm_prev", "bm_next", "bm_flip", "bm_open":
 			floors.ctrl.bms_press(id.substr(3))
+		"desk":
+			open_desk(SEAT_DESK.get(inspect, ""))
 
 
 func _touch_look(rel: Vector2) -> void:
@@ -2280,6 +2309,12 @@ func _use(id: String) -> void:
 			_enter_inspect("cctv")
 		"seat_a", "seat_b", "seat_c", "eps_panel", "bms", "hall_s0", "hall_s1", "hall_s2", "hall_s3", "section":
 			_enter_inspect(kind)
+			if kind == "bms":
+				open_desk("bms")
+		"desk":
+			open_desk(id.substr(5))
+		"bdoor":
+			floors.open_door(id)
 		"shut":
 			var did := id.substr(5)
 			if floors.fire_open and did != "dev":
@@ -2324,6 +2359,12 @@ func _use(id: String) -> void:
 		"changer":
 			Sfx.play("click")
 			_pause("changer")
+		"aud_in":
+			Sfx.play("door")
+			warp(Aud.IN, 0.0)
+		"aud_out":
+			Sfx.play("door")
+			warp(Aud.OUT, 0.0)
 		"exit":
 			# 1.13: everyone may go out (the 포장마차 and the drinks machine are out there)
 			var out := "밖은 늦은 밤이에요"
@@ -2976,9 +3017,11 @@ func _area_changed() -> void:
 		hud.menu_sub.text = "골목 뽑기방" + ((" · " + nm) if nm != "" else "")
 	_outdoors(float(OUT_DB.get(area, -80.0)))
 	floors.ctrl.set_active(area == "f3")
+	if floors.aud != null:
+		floors.aud.show_in(area == "aud")
 	if area == "street":
 		_todo("street")
-	if area == "super":
+	if area == "super" or area == "bakery":
 		floors.super_bell()
 	if area == "dev" and not bool(Save.data.dev):
 		Save.data.dev = true
@@ -3187,6 +3230,19 @@ func may_tablet() -> bool:
 	return Save.is_admin() or (testing and tablet_test)
 
 
+## 1.23.1: 상황실 책상의 컴퓨터 (태블릿 화면 가운데 그 책상이 맡은 것만, 누구나)
+func open_desk(job: String) -> void:
+	if not Tablet.DESKS.has(job):
+		return
+	Sfx.play("click")
+	hud.tablet.desk = job
+	_pause("desk")
+
+
+## 앉으면 E로 그 자리의 컴퓨터를 연다
+const SEAT_DESK := {"seat_a": "guest", "seat_b": "staff", "seat_c": "pa"}
+
+
 func open_tablet() -> void:
 	if not may_tablet():
 		hud.toast_msg("운영진 태블릿은 운영진 계정으로 로그인해야 열려요", 3.0)
@@ -3315,10 +3371,13 @@ func warp(p: Vector3, yw: float) -> void:
 		set_flying(false)
 	stand_up()
 	var to := Vector3(p.x, Annex.LOFT if Annex.is_up(p) else 0.0, p.z)
-	var G := crew._grid(crew.region_of(to))
-	if crew._solid(G, to):
-		var q := crew._world(G, crew._snap(G, crew._cell(G, to)))
-		to = Vector3(q.x, to.y, q.z)
+	if p.x > 140.0:
+		to.y = Aud.ground(p)  # 1.23.1: 골목 문화회관 (운영진 길 찾기 밖)
+	else:
+		var G := crew._grid(crew.region_of(to))
+		if crew._solid(G, to):
+			var q := crew._world(G, crew._snap(G, crew._cell(G, to)))
+			to = Vector3(q.x, to.y, q.z)
 	Sfx.play("chime", -8.0, 1.5)
 	await hud.fade_to(1.0, 0.22).finished
 	player.global_position = to
@@ -3333,7 +3392,7 @@ func warp(p: Vector3, yw: float) -> void:
 
 
 func _pause(page := "main") -> void:
-	get_tree().paused = page != "tablet"  # 태블릿을 보는 동안에는 가게가 계속 움직인다
+	get_tree().paused = page != "tablet" and page != "desk"  # 태블릿 · 상황실 책상 컴퓨터를 보는 동안에는 가게가 계속 움직인다
 	Sfx.stop_loops()
 	joy_drag = false
 	if hud.touch != null:
@@ -3612,6 +3671,12 @@ func _on_act(a: String) -> void:
 		"photo":
 			if not hud.menu_open():
 				_photo()
+		"desk":
+			if not hud.menu_open():
+				open_desk(SEAT_DESK.get(inspect, ""))
+		"bm_open":
+			if not hud.menu_open():
+				floors.ctrl.bms_press("open")
 		"update":
 			OS.shell_open(update_page)
 		"account":

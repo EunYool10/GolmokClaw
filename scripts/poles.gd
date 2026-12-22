@@ -278,9 +278,10 @@ static func street_end(fl: Floors, p: Node3D, x: float, s: float, seed_n: int) -
 	Mk.box(n, Vector3(12.0, 0.08, 1.1), Vector3(0, 0.04, 0.55), pave)
 	Mk.box(n, Vector3(12.0, 0.1, 0.08), Vector3(0, 0.05, 1.14), Mk.mat(Color("#6a6c70"), 0.7))
 	Mk.box(n, Vector3(12.0, 0.003, 0.1), Vector3(0, 0.0025, 1.5), Mk.mat(Color("#d9b43a"), 0.75))
-	var walls := [["tile", 5.9, 3, -3.05], ["brick_b", 6.1, 4, 2.95]]
+	# 1.24: 두 집 1층은 불 켜진 가게 (안이 보인다, 들어갈 수 없다)
+	var walls := [["tile", 5.9, 3, -3.05, ["salon", "봄 미용실", "#b0607a"]], ["brick_b", 6.1, 4, 2.95, ["snack", "달빛 분식", "#c8502a"]]]
 	for b in walls:
-		_front(fl, n, str(b[0]), float(b[1]), int(b[2]), float(b[3]), rng, seed_n)
+		_front(fl, n, str(b[0]), float(b[1]), int(b[2]), float(b[3]), rng, seed_n, b[4])
 	# 1.22: the cross street's own two ends: a house across each (with its pavement and kerb), so the
 	# street no longer runs out into the sky
 	for e in [-1.0, 1.0]:
@@ -295,13 +296,14 @@ static func street_end(fl: Floors, p: Node3D, x: float, s: float, seed_n: int) -
 
 ## One house front in n (local +z out of the front, x0 its middle): a stone ground floor with two shutters,
 ## upper floors of tex with three windows each, the cornices, a down pipe.
-static func _front(fl: Floors, n: Node3D, tex: String, bw: float, nf: int, bx: float, rng: RandomNumberGenerator, seed_n: int) -> void:
+static func _front(fl: Floors, n: Node3D, tex: String, bw: float, nf: int, bx: float, rng: RandomNumberGenerator, seed_n: int, shop: Array = []) -> void:
 	var stone := Mk.mat(Color("#55524d"), 0.75)
 	var conc := Mk.mat(Color("#8d8880"), 0.85)
 	var h := 2.9 + nf * 2.7 + 0.6
 	var sc := Vector3(bw / 0.45, (h - 2.9) / 0.45, 1) if tex == "tile" else Vector3(bw, h - 2.9, 1)
 	Mk.box(n, Vector3(bw, h - 2.9, 0.2), Vector3(bx, 2.9 + (h - 2.9) / 2.0, -0.1), Mk.tex_mat(fl._wall_tex(tex), 0.8, sc))
-	Mk.box(n, Vector3(bw, 2.9, 0.2), Vector3(bx, 1.45, -0.1), stone)
+	if shop.is_empty():
+		Mk.box(n, Vector3(bw, 2.9, 0.2), Vector3(bx, 1.45, -0.1), stone)
 	Mk.box(n, Vector3(bw + 0.04, 0.3, 0.3), Vector3(bx, 2.9, 0.03), conc)
 	Mk.box(n, Vector3(bw + 0.04, 0.1, 0.34), Vector3(bx, h + 0.04, 0.0), conc)
 	Mk.cyl(n, 0.045, h - 0.2, Vector3(bx + bw / 2.0 - 0.16, (h - 0.2) / 2.0, 0.07), Mk.mat(Color("#9a958d"), 0.6), Vector3.ZERO, -1.0, 10)
@@ -311,6 +313,9 @@ static func _front(fl: Floors, n: Node3D, tex: String, bw: float, nf: int, bx: f
 			fl._win(n, Vector3(bx - bw / 2.0 + 0.4 + (c + 0.5) * (bw - 0.8) / 3.0, 4.25 + f * 2.7, 0.0), 1.15, 1.25, 1.0, {
 				"lit": 1 if roll < 0.4 else (2 if roll < 0.5 else 0), "curtain": rng.randf() < 0.6, "grille": f == 0 and c == 0,
 				"ac": f > 0 and c == 1, "ac_dx": 0.0, "trim": Mk.mat(Color("#cfc8b8"), 0.7), "seed": seed_n + f * 10 + c})
+	if not shop.is_empty():
+		fl.street.front_shop(n, bx, bw, str(shop[0]), str(shop[1]), Color(str(shop[2])), rng)
+		return
 	for c in 2:
 		fl._shutter(n, Vector3(bx - bw / 4.0 + c * bw / 2.0, 0.0, 0.0), 2.3, 2.0, 1.0)
 
