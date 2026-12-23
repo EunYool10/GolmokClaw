@@ -10,6 +10,7 @@ const SOFT := Color("#6d7176")
 const LINE := Color("#d5d8da")
 const LOOK := {
 	"cart": {"bg": Color("#fdfaf3"), "main": Color("#c4302b"), "tint": Color("#fbe9e3"), "kind": "awning"},
+	"noodle": {"bg": Color("#fbf7ef"), "main": Color("#8a3a1c"), "tint": Color("#f4e6da"), "kind": "awning"},
 	"vend": {"bg": Color("#f7f9fa"), "main": Color("#2463a6"), "tint": Color("#e4eef8"), "kind": "machine"},
 	"svend": {"bg": Color("#f7f9fa"), "main": Color("#2463a6"), "tint": Color("#e4eef8"), "kind": "machine"},
 	"super": {"bg": Color("#ffffff"), "main": Color("#1c7a47"), "tint": Color("#e3f3e9"), "kind": "rail"},

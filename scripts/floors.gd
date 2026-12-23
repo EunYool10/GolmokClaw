@@ -101,7 +101,7 @@ const SU_LAYER := 4
 ## Other players while they are inside 골목 슈퍼: lit by its lamps and by nothing outside.
 const SU_LIT := 1 << 13
 ## 안에 들어온 사람을 그곳의 조명만 비추는 곳 (1.19.0: 세탁소가 빠져 있어 운영진이 새까맣게 보였다)
-const SU_IN := ["super", "wc", "laundry", "bakery", "florist"]
+const SU_IN := ["super", "wc", "laundry", "bakery", "florist", "noodle"]
 var _su_in: Node3D
 var _su_lights: Array = []
 ## 1.24: 큰길 가게들의 안 (street.gd): 이것도 SU_LAYER, 저마다의 등만 비춘다

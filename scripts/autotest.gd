@@ -6,6 +6,8 @@ extends Node
 ##   godot --headless --fixed-fps 120 --path . -- --autotest=<dir> --sim=40 [--m=1]
 ##   godot --path . -- --autotest=<dir> --icon
 
+const AudShow := preload("res://scripts/aud_show.gd")
+
 var main: Node3D
 var dir := ""
 var n := 0
@@ -115,6 +117,10 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await v1111()
 	if args.has("v1112"):
 		await v1112()
+	if args.has("upbar"):
+		await upbar()
+	if args.has("relay"):
+		await relay()
 	if args.has("v1113"):
 		await v1113()
 	if args.has("v1120"):
@@ -2291,6 +2297,69 @@ func v1113() -> void:
 	main._unpause()
 
 
+## 1.24.1 로그인 맡기기: 로그인 페이지와 같은 방식으로 잠근 글을 서버(테스트는 내 컴퓨터의 서버)에서 찾아와 연다.
+## 밖에서 build/kit 의 relay_page.mjs 가 state.txt 를 보고 페이지처럼 잠가 맡긴다.
+func relay() -> void:
+	main._start_walk()
+	await _wait(0.5)
+	var gl: GoogleLogin = main.google
+	gl.no_browser = true
+	GoogleLogin.force_relay = true
+	gl.relay_url = "http://127.0.0.1:18790/login/"
+	var res: Array = []
+	gl.finished.connect(func(ok: bool, _em: String, er: String) -> void: res.append([ok, er]), CONNECT_ONE_SHOT)
+	_check(gl.start(true) and str((Save.data.login_wait as Dictionary).get("s", "")) == gl.state(), "기다리는 로그인을 저장 파일에 적어 둠")
+	# 휴대폰이 게임을 꺼 버린 것처럼: 기다림을 멈추고, 적어 둔 것으로 다시 기다린다
+	gl.cancel(false)
+	main._agree_now = false
+	_check(main._resume_login() and gl.busy and main._agree_now and gl.port == 0, "게임을 다시 켜도 적어 둔 로그인을 이어서 기다림")
+	var f := FileAccess.open(dir.path_join("state.txt"), FileAccess.WRITE)
+	f.store_string(gl.state())
+	f.close()
+	for i in 120:
+		if not res.is_empty():
+			break
+		await _wait(0.25)
+	_check(not res.is_empty() and not bool(res[0][0]) and str(res[0][1]).begins_with("Google 로그인을 확인하지 못했어요"), "서버에 맡긴 로그인을 찾아와 열고 Google에 확인함 (가짜 토큰이라 거절)")
+	_check((Save.data.login_wait as Dictionary).is_empty() and not gl.busy, "찾아온 뒤 적어 둔 로그인을 지움")
+	var msg := FileAccess.get_file_as_string(dir.path_join("msg.txt"))
+	var st := FileAccess.get_file_as_string(dir.path_join("state.txt"))
+	_check(GoogleLogin.open_handoff(msg, st).get("t", "") == "x".repeat(200), "페이지와 같은 열쇠로 열림")
+	_check(GoogleLogin.open_handoff(msg, "0".repeat(32)).is_empty(), "다른 열쇠로는 열리지 않음")
+	var bad := Marshalls.base64_to_raw(msg)
+	bad[20] = bad[20] ^ 1
+	_check(GoogleLogin.open_handoff(Marshalls.raw_to_base64(bad), st).is_empty(), "고친 글은 열리지 않음")
+	# 시간이 지난 기다림은 이어 가지 않음
+	Save.data.login_wait = {"s": "a".repeat(32), "u": Time.get_unix_time_from_system() - 5.0, "a": false}
+	_check(not main._resume_login() and (Save.data.login_wait as Dictionary).is_empty(), "10분이 지난 로그인은 이어 가지 않음")
+	GoogleLogin.force_relay = false
+	gl.relay_url = GoogleLogin.RELAY
+
+
+## 새 버전 받기 막대 (Windows 받기 창 모양)
+func upbar() -> void:
+	main._start_walk()
+	await _wait(0.8)
+	var up: Updater = main.updater
+	up.ver = "9.9.9"
+	up.file = {"url": "https://example.invalid/x.zip", "sha256": "", "size": 75086260}
+	up.state = "downloading"
+	up.test_got = 0
+	main._pause("update")
+	for i in 12:
+		up.test_got = int(75086260 * 0.22 * (i + 1) / 12.0)
+		await _wait(0.25)
+	await _shot("upbar_22")
+	up.test_got = 61000000
+	await _wait(0.8)
+	await _shot("upbar_81")
+	_check(main.hud.update_bar != null and is_instance_valid(main.hud.update_bar) and main.hud.update_bar.speed > 0.0, "받기 막대가 속도와 남은 시간을 셈")
+	up.test_got = -1
+	up.state = "idle"
+	main.hud.hide_menu()
+	main._unpause()
+
+
 func v1112() -> void:
 	main._start_walk()
 	await _wait(0.8)
@@ -2548,7 +2617,7 @@ func v1140() -> void:
 	await _wait(1.0)
 	Save.data.free = false
 	Save.data.coins = 60
-	_check(Food.ITEMS.size() == 36, "음식 36가지 (%d)" % Food.ITEMS.size())
+	_check(Food.ITEMS.size() == 42, "음식 42가지 (%d)" % Food.ITEMS.size())
 	_check(Food.sold_at("su_snack").size() == 2 and Food.sold_at("su_ice").size() == 3 and Food.sold_at("cart").size() == 13, "자리마다 메뉴")
 	# 계절 · 시간 메뉴
 	Food.force_month = 1
@@ -5461,7 +5530,31 @@ func _shops124() -> void:
 		return t < secs
 	_check(await walk.call(Vector3(-11.0, 0, 12.6), Vector3(-11.0, 0, 31.6), 34.0), "큰길 인도를 따라 꽃집 앞까지 걸어감")
 	_check(await walk.call(Vector3(-11.0, 0, 0.0), Vector3(-11.0, 0, -15.3), 26.0), "반대쪽으로 국수집 앞까지 걸어감")
-	_check(not await walk.call(Vector3(-11.0, 0, -12.5), Vector3(-8.0, 0, -12.5), 3.0) and main.player.global_position.x < -9.9, "국수집에는 들어가지 못함")
+	# 1.24.1: 국수집도 자동문으로 들어가 주방 앞 선반에서 시킨다
+	var nr: Rect2 = Street.rooms.get("noodle", Rect2())
+	_check(nr.size.x > 2.0, "국수집 안 자리 (%s)" % nr)
+	var nd: Array = []
+	for d: Array in main.floors.street._doors:
+		if nr.grow(0.5).has_point(Vector2((d[3] as Vector3).x, (d[3] as Vector3).z)):
+			nd = d
+	_check(not nd.is_empty(), "국수집 자동문")
+	if not nd.is_empty():
+		var dc: Vector3 = nd[3]
+		_check(await walk.call(Vector3(-11.0, 0, dc.z), Vector3(dc.x + 1.6, 0, dc.z), 8.0), "국수집 자동문으로 들어감")
+		_check(main.area == "noodle", "국수집 안 (%s)" % main.area)
+		await _wait(0.4)
+		await _shot("in_noodle")
+		var us: StaticBody3D = main.floors.usables.get("noodle")
+		_check(us != null, "국수집 주문하는 곳")
+		Save.data.coins = maxi(int(Save.data.coins), 10)
+		var had := Food.count("food_janchi")
+		main._eat("food_janchi")
+		await _wait(0.6)
+		_check(Food.count("food_janchi") == had + 1, "잔치국수를 사 먹음")
+		main.hud.hide_menu()
+		main._unpause()
+		await _wait(0.3)
+		_check(await walk.call(Vector3(dc.x + 1.6, 0, dc.z), Vector3(-11.0, 0, dc.z), 8.0), "국수집에서 나옴")
 	_check(await walk.call(Vector3(-11.0, 0, 21.0), Vector3(-7.6, 0, 21.0), 8.0), "빵집 자동문으로 들어감")
 	_check(main.area == "bakery" and main.floors.area_of(main.player.global_position) == "bakery", "빵집 안 (%s)" % main.area)
 	await _wait(0.5)
@@ -5471,7 +5564,11 @@ func _shops124() -> void:
 	_check(await walk.call(Vector3(-7.6, 0, 21.0), Vector3(-11.0, 0, 21.0), 8.0), "빵집에서 나옴")
 	main.player.global_position = Vector3(-11.0, 0, 24.0)
 	await _wait(2.0)
-	_check(int((main.floors.street._doors[0] as Array)[4].collision_layer) == 8, "자동문이 다시 닫힘")
+	var bdoor: Array = []
+	for d: Array in main.floors.street._doors:
+		if absf((d[3] as Vector3).z - 21.0) < 2.5:
+			bdoor = d
+	_check(not bdoor.is_empty() and int((bdoor[4] as StaticBody3D).collision_layer) == 8, "자동문이 다시 닫힘")
 	_check(await walk.call(Vector3(-11.0, 0, 29.6), Vector3(-7.8, 0, 28.6), 8.0), "꽃집으로 들어감")
 	_check(main.area == "florist", "꽃집 안 (%s)" % main.area)
 	var g: GPUParticles3D = main.floors.street.wx_fx[1]
@@ -5495,6 +5592,8 @@ func v123(only := "") -> void:
 		await _fps123()
 	if only == "shops":
 		await _shops124()
+	if only == "show":
+		await _show124()
 	if only == "mirror":
 		var cr: Crew = main.crew
 		for k in [0, 3]:
@@ -5523,9 +5622,184 @@ func v123(only := "") -> void:
 	main.get_tree().quit()
 
 
+## 1.24.1: 문화회관 일정 · 객석 손님 · 무대
+func _show124() -> void:
+	var aud: Node3D = main.floors.aud
+	var sh: Node3D = aud.shows
+	var eve: Dictionary = AudShow.SHOWS[5]
+	main.player.global_position = Vector3(-3.0, 0, 7.0)
+	AudShow.force_wd = 2
+	AudShow.force_min = 1185.0
+	await _wait(1.2)
+	var n0 := int(sh.H[0].n)
+	var want: int = sh.want_n(0, eve, 1185.0)
+	_check(n0 == want and n0 > 100, "밖에 있어도 저녁 음악회 손님이 앉아 있음 %d명 (%d)" % [n0, want])
+	var k0 := int(sh.H[0].order[0])
+	var u: CollisionObject3D = main.floors.usables["sit:%d" % k0]
+	_check(sh.seated.has(k0) and u.collision_layer == 0, "손님 자리는 앉을 수 없음")
+	_check(float(aud._fold_a.get(k0, 1.0)) == 0.0, "손님 자리 방석이 내려와 있음")
+	_check(float(aud.curtain_to) == 0.0 and float(aud.lv_to.house) == 0.0 and bool(aud.bgm_on), "공연 중: 막 열림 · 객석 등 꺼짐 · 음악")
+	_check(sh._pianist.visible and (sh._players[3] as Node3D).visible and sh._piano.visible, "피아노와 현악 사중주 연주자")
+	var reserved: Array = aud._reserved.keys()
+	_check(not reserved.is_empty() and reserved.all(func(r: int) -> bool: return not sh.seated.has(r)), "유보석은 비어 있음")
+	# 들어가서 손님 자리에 앉으면 손님이 비켜 준다
+	main.player.global_position = Vector3(160.0, 1.27, 8.0)
+	await _wait(1.5)
+	u.collision_layer = 16
+	main.sit_down(k0)
+	await _wait(1.5)
+	_check(not sh.seated.has(k0) and (sh.H[0].tk as Dictionary).has(0), "내가 앉은 자리의 손님은 비켜 줌")
+	main.stand_up()
+	await _wait(1.5)
+	_check(sh.seated.has(k0) and u.collision_layer == 0, "일어나면 손님이 다시 앉음")
+	# 끝: 박수 받고 막이 닫히고, 손님이 걸어 나간다
+	AudShow.force_min = 1260.05
+	await _wait(1.2)
+	_check(float(aud.lv_to.house) == 0.3 and not bool(aud.bgm_on), "끝나면 인사 조명 · 음악 끔")
+	AudShow.force_min = 1262.0
+	await _wait(2.5)
+	var outs := (sh._wk as Array).filter(func(w: Dictionary) -> bool: return bool(w.out)).size()
+	_check(outs > 0 and float(aud.curtain_to) == 1.0, "막이 닫히고 손님 %d명이 걸어 나감" % outs)
+	await _shot("show_leave")
+	# 다 나가면 다시 빈 무대
+	main.player.global_position = Vector3(-3.0, 0, 7.0)
+	AudShow.force_min = 1300.0
+	await _wait(1.5)
+	_check(int(sh.H[0].n) == 0 and sh.seated.is_empty() and u.collision_layer == 16 and (sh._wk as Array).is_empty(), "다 나가고 의자에 다시 앉을 수 있음")
+	_check(float(aud.curtain_to) == 0.0 and not bool(aud.bgm_on) and not sh._piano.visible, "빈 무대로 돌아옴")
+	# 문 열 때 안에 있으면 손님이 걸어 들어와 앉는다
+	AudShow.force_min = 1150.0
+	main.player.global_position = Vector3(160.0, 2.25, 21.0)
+	await _wait(1.5)
+	AudShow.force_min = 1153.0
+	await _wait(2.0)
+	var ins := (sh._wk as Array).filter(func(w: Dictionary) -> bool: return not bool(w.out))
+	_check(ins.size() > 0, "손님 %d명이 걸어 들어옴" % ins.size())
+	if ins.size() > 0:
+		var w0: Dictionary = ins[0]
+		var kk := int(sh.H[int(w0.h)].order[int(w0.p)])
+		_check(not sh.seated.has(kk), "걷는 동안은 그 자리가 비어 있음")
+		var t0 := Time.get_ticks_msec()
+		while (sh._wk as Array).has(w0) and Time.get_ticks_msec() - t0 < 60000:
+			await _wait(0.5)
+		_check(sh.seated.has(kk), "걸어 들어온 손님이 자리에 앉음 (%.0f초)" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	await _shot("show_walk_in")
+	# 소강당: 강연 (강연자 · 화면 장), 영화 (어두워짐 · 영화 화면), 인형극
+	main.player.global_position = Vector3(-3.0, 0, 7.0)
+	AudShow.force_min = 1170.0
+	await _wait(1.2)
+	main.player.global_position = Vector3(180.0, 2.25, 12.0)
+	await _wait(1.5)
+	_check(sh._speaker.visible and int(sh._talk_pg) == 7, "이야기 마당: 강연자 · 7장째 화면 (%d)" % int(sh._talk_pg))
+	main.player.global_position = Vector3(-3.0, 0, 7.0)
+	await _wait(1.0)
+	AudShow.force_wd = 6
+	AudShow.force_min = 870.0
+	await _wait(1.2)
+	_check(not sh._speaker.visible and aud._slide_m.albedo_texture == sh._film_vp.get_texture() and float(sh._small_k) < 0.1, "영화제: 영화 화면 · 어두운 객석")
+	AudShow.force_wd = 0
+	AudShow.force_min = 680.0
+	await _wait(1.2)
+	_check(sh._booth.visible and (sh._puppets[0] as Node3D).visible and aud._slide_m.albedo_texture != sh._film_vp.get_texture(), "인형극 무대와 인형")
+	AudShow.force_min = 900.0
+	await _wait(1.2)
+	_check(not sh._booth.visible and int(sh.H[1].n) == 0, "인형극이 끝나고 소강당이 빔")
+	AudShow.force_min = -1.0
+	AudShow.force_wd = -1
+
+
+## 카메라에 들어오는 것을 묶음(main 아래 · floors 아래 둘째 단)마다: 삼각형 수와 면 수(그리는 횟수 어림), 그림자 등 수
+var _faces_c := {}
+func _breakdown(tag: String) -> void:
+	var cam := main.get_viewport().get_camera_3d()
+	var planes := cam.get_frustum()
+	var groups := {}
+	var st: Array = [main]
+	while not st.is_empty():
+		var nd: Node = st.pop_back()
+		if nd is Node3D and not (nd as Node3D).visible:
+			continue
+		if nd is SubViewport:
+			continue
+		st.append_array(nd.get_children())
+		if not (nd is GeometryInstance3D) or nd is Label3D:
+			continue
+		var gi := nd as GeometryInstance3D
+		var box: AABB = gi.global_transform * gi.get_aabb()
+		var out := false
+		for pl: Plane in planes:
+			var all := true
+			for i in 8:
+				if not pl.is_point_over(box.get_endpoint(i)):
+					all = false
+					break
+			if all:
+				out = true
+				break
+		if out:
+			continue
+		if gi.visibility_range_end > 0.0 and box.get_center().distance_to(cam.global_position) > gi.visibility_range_end:
+			continue
+		var mesh: Mesh = null
+		var mul := 1
+		if gi is MeshInstance3D:
+			mesh = (gi as MeshInstance3D).mesh
+		elif gi is MultiMeshInstance3D:
+			var mm := (gi as MultiMeshInstance3D).multimesh
+			mesh = mm.mesh
+			mul = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+		if mesh == null:
+			continue
+		if not _faces_c.has(mesh):
+			_faces_c[mesh] = mesh.get_faces().size() / 3
+		var path := str(main.get_path_to(nd)).split("/")
+		var key := path[0] + ("/" + path[1] if path.size() > 2 else "")
+		if path[0] == str(main.get_path_to(main.floors)) and path.size() > 2:
+			key = "floors/" + path[1] + (("/" + path[2]) if path.size() > 3 else "")
+		var g: Array = groups.get(key, [0, 0, 0])
+		g[0] = int(g[0]) + int(_faces_c[mesh]) * mul
+		g[1] = int(g[1]) + mesh.get_surface_count()
+		g[2] = int(g[2]) + 1
+		groups[key] = g
+	var keys := groups.keys()
+	keys.sort_custom(func(x: String, y: String) -> bool: return int(groups[x][0]) > int(groups[y][0]))
+	var lights := 0
+	for l: Node in main.find_children("*", "Light3D", true, false):
+		if (l as Light3D).is_visible_in_tree() and (l as Light3D).shadow_enabled and (l as Node3D).global_position.distance_to(cam.global_position) < 30.0:
+			lights += 1
+	print("BRK %s  shadow lights within 30m: %d" % [tag, lights])
+	for k: String in keys.slice(0, 10):
+		var g: Array = groups[k]
+		print("BRK   %-40s tris %6dk  surf %4d  nodes %4d" % [k, int(g[0]) / 1000, int(g[1]), int(g[2])])
+	keys.sort_custom(func(x: String, y: String) -> bool: return int(groups[x][1]) > int(groups[y][1]))
+	for k: String in keys.slice(0, 8):
+		var g: Array = groups[k]
+		var one: Node = main.get_node_or_null(k.replace("floors/", str(main.get_path_to(main.floors)) + "/"))
+		var hint := ""
+		if one != null:
+			for c: Node in one.get_children():
+				if c is Node3D:
+					hint = "%s %s" % [c.get_class(), str((c as Node3D).global_position.snapped(Vector3.ONE * 0.1))]
+					break
+		if one != null and one.get_script() != null:
+			hint += " " + str((one.get_script() as Script).resource_path)
+		print("BRK  S%-40s tris %6dk  surf %4d  nodes %4d  %s" % [k, int(g[0]) / 1000, int(g[1]), int(g[2]), hint])
+
+
 ## 자리마다 3초 동안의 화면 수와 그리는 횟수
 func _fps123() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# 1.24.1: --showmin=분: 문화회관 일정 시각 (객석 손님이 찬 채로 잴 때)
+	var brk := false
+	for ua: String in OS.get_cmdline_user_args():
+		if ua.begins_with("--showmin="):
+			AudShow.force_min = float(ua.get_slice("=", 1))
+		# --q=0..2: 그래픽 (휴대폰 기본은 1), --brk: 보이는 것을 묶음마다 나눠 센다
+		if ua.begins_with("--q="):
+			Save.data.quality = int(ua.get_slice("=", 1))
+			main.call("_apply_settings")
+		if ua == "--brk":
+			brk = true
 	for q: Array in [["골목", Vector3(-3.0, 0, 7.0), PI * 0.5], ["큰길 인도", Vector3(-10.4, 0, 6.0), 0.0], ["큰길 보고", Vector3(-9.0, 0, 3.0), PI * 0.5], ["1층 가게", Vector3(1.0, 0, 2.6), 0.0],
 			["2층", Floors.O2 + Vector3(0, 0, 1.0), 0.0], ["개발자 방", Floors.OB + Vector3(-4.0, 0, 0.6), PI * 0.6],
 			["대강당 객석", Vector3(160.0, 1.27, 8.0), 0.0], ["대강당 무대", Vector3(160.0, 1.0, -5.0), PI], ["소강당", Vector3(180.0, 2.25, 12.8), 0.0], ["빵집 안", Vector3(-7.6, 0, 21.0), -PI * 0.5], ["큰길 끝 보고", Vector3(-11.0, 0, 30.0), PI]]:
@@ -5535,9 +5809,17 @@ func _fps123() -> void:
 		await _wait(1.5)
 		var f0 := Engine.get_frames_drawn()
 		var t0 := Time.get_ticks_msec()
-		await _wait(3.0)
+		var lo := Vector2(1e9, 1e9)
+		var hi := Vector2.ZERO
+		while Time.get_ticks_msec() - t0 < 3000:
+			await get_tree().process_frame
+			var dc := Vector2(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0)
+			lo = lo.min(dc)
+			hi = hi.max(dc)
 		var fps := (Engine.get_frames_drawn() - f0) * 1000.0 / maxf(1.0, Time.get_ticks_msec() - t0)
-		print("FPS %s %.0f  draw %d  prims %dk" % [q[0], fps, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000)])
+		print("FPS %s %.0f  draw %d..%d  prims %dk..%dk" % [q[0], fps, lo.x, hi.x, lo.y, hi.y])
+		if brk:
+			_breakdown(str(q[0]))
 		await _shot("fps_" + str(q[0]).replace(" ", "_"))
 
 
@@ -6063,6 +6345,11 @@ func looks(path: String, only := "") -> void:
 	for q: Dictionary in data:
 		if want.size() > 0 and not (str(q.n) in want):
 			continue
+		# 1.24.1: 문화회관 일정 시각 (자정부터 분, 요일)
+		if q.has("show"):
+			AudShow.force_min = float(q.show)
+			AudShow.force_wd = int(q.get("wd", -1))
+			q.erase("show")
 		if q.has("gear"):
 			var gr: Gear = main.hud.gear
 			main.call("_pause", str(q.gear))

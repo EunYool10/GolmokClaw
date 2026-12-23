@@ -23,6 +23,56 @@ static var recording := OS.is_debug_build() and OS.get_cmdline_user_args().has("
 static var rec: Array = []
 ## 겹친 면 찾기 (tools): 만든 곳을 부품마다 적어 두고, 합치지 않는다
 static var tracing := OS.is_debug_build() and OS.get_cmdline_user_args().has("--trace")
+## 1.24.1: 그래픽이 보통 · 낮음(휴대폰 기본은 보통)이면 둥근 모양을 덜 잘게 나눈다. 세상을 짓기 전에 main이 정한다
+static var lod := 1.0
+
+
+## 둥글게 나누는 조각 수 (lod가 1보다 작으면 줄이되 lo보다는 적게 하지 않는다)
+static func segs(n: int, lo := 8) -> int:
+	return n if lod >= 1.0 or n <= lo else maxi(lo, roundi(n * lod))
+
+
+## 낮음·보통 그래픽에서는 작은 물건을 멀리서 안 그린다: 크기 × K 보다 멀면 숨긴다 (높음은 다 그린다).
+## 손으로 정해 둔 거리(visibility_range_end)가 있으면 그대로 둔다. 바뀐 수를 돌려준다
+static func far_cull(root: Node, q: int) -> int:
+	var k: float = [110.0, 170.0, 0.0][clampi(q, 0, 2)]
+	var lo: float = [9.0, 13.0, 0.0][clampi(q, 0, 2)]
+	var n := 0
+	var st: Array[Node] = [root]
+	while not st.is_empty():
+		var nd: Node = st.pop_back()
+		if nd is SubViewport or nd is CanvasLayer:
+			continue
+		st.append_array(nd.get_children())
+		if not (nd is GeometryInstance3D) or nd is GPUParticles3D or nd is CPUParticles3D:
+			continue
+		var g := nd as GeometryInstance3D
+		var auto := g.has_meta("far")
+		if (g.visibility_range_end > 0.0 and not auto) or not g.is_inside_tree():
+			continue
+		if k <= 0.0:
+			if auto:
+				g.visibility_range_end = 0.0
+				g.remove_meta("far")
+			continue
+		g.visibility_range_end = maxf(lo, size_of(g) * k)
+		g.set_meta("far", true)
+		n += 1
+	return n
+
+
+## 물건 크기(대각선, m). 글씨는 글자 수로 어림한다
+static func size_of(g: GeometryInstance3D) -> float:
+	var sc := g.global_transform.basis.get_scale().abs()
+	if g is Label3D:
+		var l := g as Label3D
+		var lines := l.text.split("\n")
+		var w := 0
+		for ln in lines:
+			w = maxi(w, ln.length())
+		var em := l.font_size * l.pixel_size
+		return (Vector2(w * em, lines.size() * em * 1.2) * Vector2(sc.x, sc.y)).length()
+	return (g.get_aabb().size * sc).length()
 
 
 static func _src() -> String:
@@ -333,6 +383,8 @@ static func _bevel_ref() -> void:
 ## cabinets, pillows). Cached by size. steps/mids: rows round each edge and across the middle
 ## (fewer for things there are hundreds of, like theatre seats).
 static func soft_mesh(size: Vector3, r: float, puff := 0.0, steps := 4, mids := 5) -> ArrayMesh:
+	if lod < 1.0 and steps >= 3:
+		steps -= 1
 	var key := "s%.4f,%.4f,%.4f,%.4f,%.4f" % [size.x, size.y, size.z, r, puff]
 	if steps != 4 or mids != 5:
 		key += ",%d,%d" % [steps, mids]
@@ -582,6 +634,7 @@ static func probe(parent: Node3D, center: Vector3, size: Vector3) -> ReflectionP
 
 
 static func cyl(parent: Node3D, r: float, h: float, pos: Vector3, m: Material, rot := Vector3.ZERO, r2 := -1.0, seg := 28) -> MeshInstance3D:
+	seg = segs(seg)
 	var rb := r if r2 < 0.0 else r2
 	var bv := bevel_of(minf(minf(r, rb), h))
 	var sm := m as StandardMaterial3D
@@ -601,12 +654,13 @@ static func cone(parent: Node3D, r: float, h: float, pos: Vector3, m: Material, 
 	c.top_radius = 0.0
 	c.bottom_radius = r
 	c.height = h
-	c.radial_segments = 18
+	c.radial_segments = segs(18)
 	c.rings = 2
 	return part(parent, c, pos, m, rot)
 
 
 static func sph(parent: Node3D, r: float, pos: Vector3, m: Material, scl := Vector3.ONE, seg := 22) -> MeshInstance3D:
+	seg = segs(seg)
 	var s := SphereMesh.new()
 	s.radius = r
 	s.height = r * 2.0
@@ -619,8 +673,8 @@ static func cap(parent: Node3D, r: float, h: float, pos: Vector3, m: Material, r
 	var c := CapsuleMesh.new()
 	c.radius = r
 	c.height = maxf(h, r * 2.0)
-	c.radial_segments = 16
-	c.rings = 6
+	c.radial_segments = segs(16)
+	c.rings = 6 if lod >= 1.0 else 4
 	return part(parent, c, pos, m, rot)
 
 
@@ -706,9 +760,11 @@ class Batch:
 			for i in range(had, line.size()):
 				line[i] = i
 
-	func add(arr: Array, xf: Transform3D) -> void:
+	## paint: 알파가 0이 아니면 꼭짓점마다 이 색을 칠하고 UV는 버린다 (Mk.paint_of 재질용)
+	func add(arr: Array, xf: Transform3D, paint := Color(0, 0, 0, 0)) -> void:
 		var base := v.size()
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var painted := paint.a > 0.0
 		var plain := xf.basis == Basis.IDENTITY
 		v.append_array(xf * vs)
 		var det := xf.basis.determinant()
@@ -726,12 +782,18 @@ class Batch:
 					t.append(d.y)
 					t.append(d.z)
 					t.append(ts[k + 3])
-		if arr[Mesh.ARRAY_COLOR] != null:
-			c.append_array(arr[Mesh.ARRAY_COLOR])
-		if arr[Mesh.ARRAY_TEX_UV] != null:
-			u.append_array(arr[Mesh.ARRAY_TEX_UV])
-		if arr[Mesh.ARRAY_TEX_UV2] != null:
-			u2.append_array(arr[Mesh.ARRAY_TEX_UV2])
+		if painted:
+			var cs := PackedColorArray()
+			cs.resize(vs.size())
+			cs.fill(paint)
+			c.append_array(cs)
+		else:
+			if arr[Mesh.ARRAY_COLOR] != null:
+				c.append_array(arr[Mesh.ARRAY_COLOR])
+			if arr[Mesh.ARRAY_TEX_UV] != null:
+				u.append_array(arr[Mesh.ARRAY_TEX_UV])
+			if arr[Mesh.ARRAY_TEX_UV2] != null:
+				u2.append_array(arr[Mesh.ARRAY_TEX_UV2])
 		if arr[Mesh.ARRAY_INDEX] == null or (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
 			if not ix.is_empty():
 				upto(v.size())
@@ -769,6 +831,28 @@ class Batch:
 		am.surface_set_material(am.get_surface_count() - 1, m)
 
 
+static var _paint := {}
+static var _no_paint := OS.is_debug_build() and OS.get_cmdline_user_args().has("--nopaint")  # 사진 비교용
+
+
+## Mk.mat()이 만든 바로 그 (같이 쓰는) 재질이면 꼭짓점 색으로 그릴 재질을 준다. 복사해서 고친 재질은 null.
+## 같이 쓰는 재질은 아무도 고치지 않으니, 색을 꼭짓점에 옮겨도 모양이 같다
+static func paint_of(m: Material) -> StandardMaterial3D:
+	var sm := m as StandardMaterial3D
+	if _no_paint or sm == null or sm.emission_enabled or sm.albedo_texture != null or sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.albedo_color.a <= 0.0:
+		return null
+	if _mats.get("m%s_%.2f_%.2f" % [sm.albedo_color.to_html(), sm.roughness, sm.metallic]) != sm:
+		return null
+	var pk := "%.2f_%.2f" % [sm.roughness, sm.metallic]
+	if not _paint.has(pk):
+		var p := sm.duplicate() as StandardMaterial3D
+		p.albedo_color = Color.WHITE
+		p.vertex_color_use_as_albedo = true
+		p.vertex_color_is_srgb = true
+		_paint[pk] = p
+	return _paint[pk]
+
+
 ## Merges every MeshInstance3D under root into one mesh (one surface per material).
 static func merge(root: Node3D) -> MeshInstance3D:
 	var groups := {}
@@ -782,6 +866,14 @@ static func merge(root: Node3D) -> MeshInstance3D:
 		var mi: MeshInstance3D = k[0]
 		var m: Material = mi.material_override
 		var arr := arrays_of(mi.mesh)
+		var p := paint_of(m)
+		if p != null:
+			# 1.24.1: 같이 쓰는 단색 재질은 색을 꼭짓점에 칠해서, 거칠기·금속감이 같은 것끼리 한 번에 그린다
+			var id := "p%d:%d" % [p.get_instance_id(), 1 if arr[Mesh.ARRAY_NORMAL] != null else 0]
+			if not groups.has(id):
+				groups[id] = Batch.new(p)
+			(groups[id] as Batch).add(arr, k[1], (m as StandardMaterial3D).albedo_color)
+			continue
 		var id := "%d:%d" % [m.get_instance_id(), Batch.kind(arr, m)]
 		if not groups.has(id):
 			groups[id] = Batch.new(m)

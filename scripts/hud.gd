@@ -53,7 +53,9 @@ var fade: ColorRect
 var touch: TouchPad
 var menu_sub: Label
 var update_ver := ""
-var update_bar: Label
+var update_bar: MenuKit.Prog
+var _up_last := [-1.0, 0]   # [시각, 받은 바이트] 속도 재기용
+var _up_speed := 0.0
 var shot_layer: Control
 var stamp: Label
 var flash: ColorRect
@@ -85,10 +87,10 @@ var looks_back := "together"  # 내 캐릭터 고르기를 연 곳: together, ma
 const TITLES := {"voice": "마이크 · 스피커", "tag": "운영자 태그", "start": "시작하기", "together": "같이 놀기", "tg_looks": "내 캐릭터", "tg_mem": "같이 있는 사람", "main": "메뉴", "records": "계정 · 기록", "settings": "설정", "help": "조작 방법", "album": "사진첩",
 	"changer": "동전 교환기", "shop": "꾸미기 가게", "gift": "선물", "coin_gift": "코인 선물", "giftbox": "선물함",
 	"update": "새 버전", "transfer": "기록 옮기기", "transfer_check": "기록 옮기기", "devnote": "개발 노트", "note": "쪽지",
-	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "간식 자판기", "cart": "골목 포장마차", "svend": "가게 앞 자판기",
+	"reset": "기록 지우기", "prize": "경품 교환소", "vend": "간식 자판기", "cart": "골목 포장마차", "noodle": "모퉁이 국수", "svend": "가게 앞 자판기",
 	"su_snack": "골목 슈퍼 · 과자 진열대", "su_fridge": "골목 슈퍼 · 음료 냉장고", "su_case": "골목 슈퍼 · 삼각김밥 칸",
 	"su_ramen": "골목 슈퍼 · 컵라면", "su_ice": "골목 슈퍼 · 아이스크림 냉동고", "todo": "오늘의 할 일", "pa": "비상 방송", "radio": "무전기", "tel": "내선 전화", "wxctl": "날씨 제어기", "hvac": "냉난방 · 환기", "ops": "운영 컴퓨터", "tablet": "운영진 태블릿", "booth": "골목 네컷", "desk": "상황실 책상"}
-const FOOD_PAGES := ["cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]
+const FOOD_PAGES := ["cart", "noodle", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice"]
 var _blink := 0.0
 var _keys_sig := ""
 var _prompt_sig := ""
@@ -420,8 +422,8 @@ func _hint_item(keys: Array, text: String, action: String) -> HBoxContainer:
 	if action != "":
 		h.mouse_filter = Control.MOUSE_FILTER_STOP
 		h.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		h.mouse_entered.connect(func() -> void: l.add_theme_color_override("font_color", AMBER))
-		h.mouse_exited.connect(func() -> void: l.add_theme_color_override("font_color", TXT))
+		h.mouse_entered.connect(l.add_theme_color_override.bind("font_color", AMBER))
+		h.mouse_exited.connect(l.add_theme_color_override.bind("font_color", TXT))
 		h.gui_input.connect(func(e: InputEvent) -> void:
 			if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 				Sfx.play("click")
@@ -520,9 +522,19 @@ func _update_bar() -> void:
 	if update_bar == null or not is_instance_valid(update_bar):
 		return
 	var up: Updater = get_parent().updater
-	var p := up.progress()
-	var n := int(p * 20.0)
-	update_bar.text = "■".repeat(n) + "□".repeat(20 - n) + "  %d%%" % int(p * 100.0)
+	var got := up.got_bytes()
+	var now := Time.get_ticks_msec() / 1000.0
+	if float(_up_last[0]) < 0.0 or got < int(_up_last[1]):
+		_up_last = [now, got]
+		_up_speed = 0.0
+	elif now - float(_up_last[0]) >= 0.5:
+		var s := float(got - int(_up_last[1])) / (now - float(_up_last[0]))
+		_up_speed = s if _up_speed <= 0.0 else lerpf(_up_speed, s, 0.3)
+		_up_last = [now, got]
+	update_bar.p = up.progress()
+	update_bar.got = got
+	update_bar.total = int(up.file.get("size", 0))
+	update_bar.speed = _up_speed
 
 
 func _process(delta: float) -> void:
@@ -712,12 +724,17 @@ const SIDE := {"main": "front", "records": "lift", "transfer": "lift", "transfer
 	"prize": "prize", "update": "road", "todo": "cart", "changer": "changer", "shop": "changer", "devnote": "road", "note": "road"}
 
 
+const SIDE_LIST_H := 560.0
+
+
 ## 목록 길이에 맞춰 종이의 높이를 정한다 (너무 짧지도, 화면보다 길지도 않게).
 func _fit_menu() -> void:
 	if menu_scroll == null:
 		return
 	var h := list.get_combined_minimum_size().y
-	menu_scroll.custom_minimum_size.y = clampf(h, 420.0 if menu_side.visible else 120.0, 640.0)
+	# 왼쪽 사진이 있는 화면은 종이 높이를 하나로 둔다: 사진 칸의 비율이 늘 같아 사진이 화면마다 다르게 잘리지 않고,
+	# 화면을 넘길 때 종이 크기가 바뀌지 않는다. 더 긴 목록은 안에서 굴린다.
+	menu_scroll.custom_minimum_size.y = SIDE_LIST_H if menu_side.visible else clampf(h, 120.0, 640.0)
 
 
 func _thin_bar(sc: ScrollContainer) -> void:
@@ -1305,8 +1322,8 @@ func show_menu(p: String, context := "", keep := "") -> void:
 						_note("내려받기 페이지에서 새 파일을 받아 주세요.")
 				"downloading":
 					_note("새 버전 %s 받는 중이에요. 메뉴를 닫아도 계속 받아요." % up.ver)
-					update_bar = Label.new()
-					_style(update_bar, Mk.font_r, 26, M_INK)
+					update_bar = MenuKit.Prog.new()
+					_up_last = [-1.0, 0]
 					list.add_child(update_bar)
 					_update_bar()
 					first = _row("그만두기", "update_cancel")
@@ -1423,10 +1440,14 @@ func show_menu(p: String, context := "", keep := "") -> void:
 	if first == null and menu_back.visible:
 		first = menu_back
 	if first != null:
-		var fb := first
-		(func() -> void:
-			if is_instance_valid(fb) and fb.is_inside_tree():
-				fb.grab_focus()).call_deferred()
+		# 단추 대신 번호를 넘긴다: 그 사이 다른 화면으로 바뀌어 단추가 지워져도 오류가 나지 않게
+		_focus_later.call_deferred(first.get_instance_id())
+
+
+func _focus_later(id: int) -> void:
+	var c := instance_from_id(id) as Control if id != 0 else null
+	if c != null and c.is_inside_tree():
+		c.grab_focus()
 
 
 func show_album(paths: Array, where: String) -> void:
@@ -1786,8 +1807,9 @@ func _start_card(title: String, tag: String, desc: String, ids: Array, action: S
 	dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_style(dl, Mk.font_r, 20, M_INK)
 	vb.add_child(dl)
-	b.focus_entered.connect(func() -> void: vb.modulate = Color.WHITE)
-	b.focus_exited.connect(func() -> void: vb.modulate = Color(1, 1, 1, 0.6))
+	# vb의 함수에 묶어 둔다: 메뉴를 지울 때 vb가 먼저 사라지면 연결도 같이 끊긴다
+	b.focus_entered.connect(vb.set_modulate.bind(Color.WHITE))
+	b.focus_exited.connect(vb.set_modulate.bind(Color(1, 1, 1, 0.6)))
 	b.mouse_entered.connect(b.grab_focus)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
@@ -2456,7 +2478,4 @@ func _login_show(first: Control) -> void:
 	login.visible = true
 	if get_parent() != null and get_parent().get("touch_mode") == false:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var f := first
-	(func() -> void:
-		if is_instance_valid(f) and f.is_inside_tree():
-			f.grab_focus()).call_deferred()
+	_focus_later.call_deferred(first.get_instance_id() if first != null else 0)

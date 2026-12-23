@@ -71,7 +71,20 @@ func size_mb() -> String:
 	return "%.1fMB" % (float(file.get("size", 0)) / 1048576.0)
 
 
+var test_got := -1           # 테스트에서 받은 크기를 흉내 낼 때만 씀
+
+
+func got_bytes() -> int:
+	if test_got >= 0:
+		return test_got
+	if state == "ready":
+		return int(file.get("size", 0))
+	return http.get_downloaded_bytes() if state == "downloading" and http != null else 0
+
+
 func progress() -> float:
+	if test_got >= 0:
+		return clampf(float(test_got) / maxi(1, int(file.get("size", 1))), 0.0, 1.0)
 	if state != "downloading" or http == null:
 		return 1.0 if state == "ready" else 0.0
 	var total := maxi(1, int(file.get("size", 1)))

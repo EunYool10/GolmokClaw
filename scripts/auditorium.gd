@@ -9,6 +9,7 @@ extends Node3D
 
 const O := Vector3(160.0, 0.0, 0.0)
 const Back := preload("res://scripts/backstage.gd")
+const Show := preload("res://scripts/aud_show.gd")
 const L := 2.25          # 로비 · 1층 객석 뒤 통로
 const M := 6.65          # 2층 복도 · 발코니 뒤 통로 · 부조종실
 const CEIL := 11.0
@@ -57,6 +58,10 @@ var _fold := {}           # SEATS 번호 -> [MultiMesh, 번호, 의자 자리]
 var _fold_a := {}         # 움직이는 방석: SEATS 번호 -> 접힌 정도 (1 = 다 올라감)
 var _fold_on := {}        # 지금 누가 앉아 있는 자리
 var _fold_t := 0.0
+var _reserved := {}       # 1.24.1: 유보석 (손님이 앉지 않는다)
+var shows: Node3D         # 1.24.1: 하루 일정 · 객석 손님 (aud_show.gd)
+var _small_l: Array = []  # 1.24.1: 소강당 등 [등, 밝기]: 영화 · 인형극 때 어두워진다
+var _info_m: StandardMaterial3D
 
 # --- 부조종실 장비 (콘솔 화면이 바꾸고, 여기서 무대와 화면에 그대로 보인다) ------------------------------
 const SRC := ["CAM 1", "CAM 2", "CAM 3", "안내 화면", "검정"]
@@ -557,12 +562,19 @@ func _tick_fold(dt: float) -> void:
 						var sk := _seat_near(n.global_position)
 						if sk >= 0:
 							on[sk] = true
+		if shows != null:
+			for k: Variant in shows.seated:
+				on[k] = true
 		_fold_on = on
 		for k: Variant in on:
 			if not _fold_a.has(k):
 				_fold_a[k] = 1.0
 	for k: Variant in _fold_a.keys():
 		var to := 0.0 if _fold_on.has(k) else 1.0
+		if float(_fold_a[k]) == to:
+			if to >= 1.0:
+				_fold_a.erase(k)
+			continue
 		var v := move_toward(float(_fold_a[k]), to, dt * 3.5)
 		var f: Array = _fold[k]
 		(f[0] as MultiMesh).set_instance_transform(int(f[1]), (f[2] as Transform3D) * _hinge_xf(v))
@@ -570,6 +582,15 @@ func _tick_fold(dt: float) -> void:
 			_fold_a.erase(k)
 		else:
 			_fold_a[k] = v
+
+
+## 1.24.1: 바로 방석을 내린다 (들어와 보니 이미 앉아 있는 손님)
+func fold_snap(k: int) -> void:
+	if not _fold.has(k):
+		return
+	_fold_a[k] = 0.0
+	var f: Array = _fold[k]
+	(f[0] as MultiMesh).set_instance_transform(int(f[1]), (f[2] as Transform3D) * _hinge_xf(0.0))
 
 
 func _seat_near(p: Vector3) -> int:
@@ -622,7 +643,8 @@ func build() -> void:
 	_arm_mesh = _mesh_of(_arm_parts)
 	_cush_mesh = _mesh_of(_cush_parts)
 	visible = false
-	_info_tex = _page(Vector2i(640, 360), _pg_info).albedo_texture
+	_info_m = _page(Vector2i(640, 360), _pg_info)
+	_info_tex = _info_m.albedo_texture
 	_mk_pgm()
 	_lobby()
 	_hall()
@@ -651,6 +673,11 @@ func build() -> void:
 	_route()
 	_lights()
 	_curtain_set()
+	shows = Show.new()
+	shows.a = self
+	shows.fl = fl
+	add_child(shows)
+	shows.build()
 
 
 ## 문화회관 안에 들어오고 나갈 때 (main)
@@ -1360,6 +1387,7 @@ func _hall() -> void:
 				_sit(at, 0.0, Vector3(x0 - AISLE / 2.0 if s < 2 or (s == 2 and i > 2) else x0 + SEC_W + AISLE / 2.0, y, zc), Transform3D(Basis.IDENTITY, at))
 				if i == 2 and (k == 9 or k == 10) and s != 2:
 					covers.append(Transform3D(Basis.IDENTITY, at))
+					_reserved[Floors.SEATS.size() - 1] = true
 			for s in 6:
 				arms.append(Transform3D(Basis.IDENTITY, Vector3(x0 + s * SEAT_W, y, zc)))
 	for j in BN:
@@ -1922,8 +1950,7 @@ func _small_hall() -> void:
 	_many_fold()
 	_many(_arm_mesh, arms)
 	Mk.merge(r)
-	_om(Vector3(20.0, 5.8, 8.5), 9.0, 1.1)
-	_om(Vector3(20.0, 4.6, 2.6), 6.0, 1.0)
+	_small_l = [[_om(Vector3(20.0, 5.8, 8.5), 9.0, 1.1), 1.1], [_om(Vector3(20.0, 4.6, 2.6), 6.0, 1.0), 1.0]]
 
 
 # --- 화면에 그리는 것 -------------------------------------------------------------------------------
@@ -1937,6 +1964,8 @@ func _t(cv: Control, at: Vector2, s: String, px: int, c: Color, al := 0, f: Font
 
 ## 스위처의 "안내 화면" 소스 (로비 TV에도 고를 수 있다)
 func _pg_info(cv: Control) -> void:
+	if shows != null and shows.info(cv):
+		return
 	cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color("#15213a"))
 	cv.draw_rect(Rect2(0, 0, 640, 10), Color("#e8c37a"))
 	_t(cv, Vector2(40, 84), "골목 문화회관", 28, Color("#e8c37a"))
@@ -1955,7 +1984,7 @@ func _poster(cv: Control, bg: Color, fg: Color, title: String, sub: String, foot
 
 
 func _pg_concert(cv: Control) -> void:
-	_poster(cv, Color("#16285e"), Color("#f2f4f8"), "골목 겨울 음악회", "피아노와 현악 사중주", "대강당 · 저녁 7시 30분")
+	_poster(cv, Color("#16285e"), Color("#f2f4f8"), Show.concert_title(), "피아노와 현악 사중주", "대강당 · 저녁 7시 30분")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	for k in 40:
@@ -2043,6 +2072,8 @@ func _pg_audio(cv: Control) -> void:
 
 
 func _pg_slide(cv: Control) -> void:
+	if shows != null and shows.slide(cv):
+		return
 	cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color("#f6f3ec"))
 	cv.draw_rect(Rect2(0, 0, 1280, 18), Color("#8c1622"))
 	_t(cv, Vector2(90, 150), "골목 이야기 마당", 84, Color("#2a1d16"))

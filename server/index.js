@@ -410,10 +410,78 @@ function status() {
   return { ok: true, up: Math.floor(process.uptime()), started: STARTED, now: Date.now(), version: VERSION, rooms: rooms.size, players, pings, chat: CFG.CHAT, voice: CFG.VOICE, awake: SELF && CFG.KEEP_AWAKE_MIN ? CFG.KEEP_AWAKE_MIN : 0 };
 }
 
+// 로그인 맡기기 (1.9.0): 로그인 페이지가 잠근 로그인 정보를 잠깐 맡기고, 게임이 찾아간다.
+// 잠금 열쇠는 게임과 로그인 페이지만 알고 이 서버에는 오지 않는다. 자리 이름도 열쇠에서 만든 해시라 거꾸로 알 수 없다.
+// 게임이 찾아가면 바로, 찾아가지 않아도 HANDOFF_MS가 지나면 지운다. 메모리에만 두고 파일에 쓰지 않는다.
+const handoff = new Map(); // 자리 -> { m, at }
+const HANDOFF_MS = 10 * 60 * 1000;
+const HANDOFF_MAX = 500;
+function handoffSweep() {
+  const now = Date.now();
+  for (const [k, v] of handoff) if (now - v.at > HANDOFF_MS) handoff.delete(k);
+}
+setInterval(handoffSweep, 60 * 1000).unref();
+
+function handoffRoute(req, res, slot, head) {
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, { ...head, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" });
+    res.end();
+    return;
+  }
+  if (req.method === "GET") {
+    handoffSweep();
+    const v = handoff.get(slot);
+    if (!v) {
+      res.writeHead(204, head);
+      res.end();
+      return;
+    }
+    handoff.delete(slot);
+    res.writeHead(200, { ...head, "Content-Type": "text/plain; charset=utf-8" });
+    res.end(v.m);
+    return;
+  }
+  if (req.method !== "POST") {
+    res.writeHead(405, head);
+    res.end();
+    return;
+  }
+  let body = "";
+  let over = false;
+  req.on("error", () => {});
+  req.on("data", (c) => {
+    if (over) return;
+    body += c;
+    if (body.length > 12000) {
+      over = true;
+      res.writeHead(413, head);
+      res.end();
+      req.destroy();
+    }
+  });
+  req.on("end", () => {
+    if (over) return;
+    handoffSweep();
+    if (!/^[A-Za-z0-9+/=]{64,12000}$/.test(body) || (handoff.size >= HANDOFF_MAX && !handoff.has(slot))) {
+      res.writeHead(400, head);
+      res.end();
+      return;
+    }
+    if (!handoff.has(slot)) handoff.set(slot, { m: body, at: Date.now() });
+    res.writeHead(204, head);
+    res.end();
+  });
+}
+
 // 브라우저로 열면 그림으로 된 상태 화면, 게임과 다른 프로그램에는 짧은 글자를 돌려준다.
 const server = http.createServer((req, res) => {
   const url = (req.url || "/").split("?")[0];
   const head = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
+  const lm = /^\/login\/([0-9a-f]{64})$/.exec(url);
+  if (lm) {
+    handoffRoute(req, res, lm[1], head);
+    return;
+  }
   if (url === "/status.json") {
     res.writeHead(200, { ...head, "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(status()));

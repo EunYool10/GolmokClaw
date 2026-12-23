@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.24.0"
+const VERSION := "1.24.1"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -137,6 +137,7 @@ const PROMPTS := {
 	"rhythm": [["E"], "박자 맞추기 · 코인 1개"],
 	"vend": [["E"], "간식 자판기"],
 	"cart": [["E"], "포장마차에서 사 먹기"],
+	"noodle": [["E"], "국수 시키기"],
 	"svend": [["E"], "음료 사기"],
 	"su_snack": [["E"], "과자 고르기"],
 	"su_fridge": [["E"], "냉장고에서 고르기"],
@@ -177,9 +178,9 @@ const GATE_MSG := {
 	"up": "도감 %d종! STAFF 상위 키를 받았어요. 2층 문이 열려요",
 	"dev": "도감 %d종! 지하 창고 안쪽 문이 열려요",
 }
-const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목", "super": "골목 슈퍼", "laundry": "골목 세탁소", "aud": "골목 문화회관", "bakery": "새벽 빵집", "florist": "들꽃 화원"}
+const AREA_NAME := {"shop": "", "corridor": "직원 통로", "f2": "2층", "b1": "지하 창고", "dev": "개발자 방", "f3": "3층 상황실", "street": "가게 앞 골목", "super": "골목 슈퍼", "laundry": "골목 세탁소", "aud": "골목 문화회관", "bakery": "새벽 빵집", "florist": "들꽃 화원", "noodle": "모퉁이 국수"}
 ## How loud the street is in each place (rain, wind, thunder)
-const OUT_DB := {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0, "wc": -24.0, "aud": -30.0, "bakery": -12.0, "florist": -9.0}
+const OUT_DB := {"shop": -9.0, "corridor": -17.0, "f2": -12.0, "f3": -14.0, "street": -2.0, "super": -12.0, "laundry": -12.0, "wc": -24.0, "aud": -30.0, "bakery": -12.0, "florist": -9.0, "noodle": -12.0}
 const PHASE_NAME := {"night": "밤", "dawn": "새벽", "day": "낮", "dusk": "저녁"}
 ## Seoul's weather now (no key needed); only fixed coordinates are sent.
 ## The weather where the player is: a rough place from the network address (not stored), then its weather.
@@ -308,6 +309,10 @@ func _ready() -> void:
 	if test_args.has("update-test-done"):
 		_update_done_check(str(test_args["update-test-done"]))
 		return
+	# 1.24.1: 그래픽 보통 · 낮음이면 둥근 모양을 덜 잘게 (휴대폰 기본은 보통). 시험할 때는 --q=0..2
+	if testing and test_args.has("q"):
+		Save.data.quality = clampi(int(test_args.q), 0, 2)
+	Mk.lod = [0.55, 0.7, 1.0][clampi(int(Save.data.quality), 0, 2)]
 	touch_mode = Save.mobile()
 	if touch_mode:
 		Engine.physics_ticks_per_second = 60
@@ -423,6 +428,10 @@ func _ready() -> void:
 	cursor_mark.outline_modulate = Color(0.1, 0.08, 0.05, 0.9)
 	cursor_mark.visible = false
 	_set_board()
+	_zone_layers(floors)
+	for m in machines:
+		_zone_layers(m, true)
+	RenderingServer.frame_pre_draw.connect(_zone_mask)
 	_apply_settings()
 	_apply_window()
 	updater.changed.connect(_update_changed)
@@ -749,6 +758,64 @@ func _build_player() -> void:
 
 # --- settings --------------------------------------------------------------------
 
+# --- 따로 지어진 층은 그 층에서만 그린다 (1.24.1) ----------------------------------------
+# 지하·2층·3층·문화회관은 골목에서 멀리 떨어진 곳에 따로 지어져 있다. 벽 너머라 안 보이는데도 화면은 다 그렸다.
+# 움직이지 않는 물건마다 자기 층 레이어를 주고, 지금 화면을 찍는 카메라가 있는 층만 켠다.
+# 거울·상황실 화면·태블릿 지도 카메라는 레이어를 다 보니 그대로다.
+const ZONE_BITS := [1 << 3, 1 << 4, 1 << 5, 1 << 6, 1 << 7]  # 골목·1층, 지하, 2층, 3층, 문화회관
+const ZONE_ALL := (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7)
+const ZONE_X := [-31.0, 20.0, 60.0, 140.0]
+
+
+static func zone_of(x: float) -> int:
+	if x > ZONE_X[3]:
+		return 4
+	if x > ZONE_X[2]:
+		return 3
+	if x > ZONE_X[1]:
+		return 2
+	if x < ZONE_X[0]:
+		return 1
+	return 0
+
+
+## 상자가 한 층 안에 다 들어가면 그 층, 걸치면 -1
+static func zone_box(b: AABB) -> int:
+	var z := zone_of(b.position.x)
+	return z if zone_of(b.end.x) == z else -1
+
+
+## 레이어를 바꾼 수를 돌려준다. 움직여서 층을 옮겨 다니는 것(사람·차·경품)은 건드리지 않는다
+func _zone_layers(root: Node, bodies := false) -> int:
+	var n := 0
+	var st: Array[Node] = [root]
+	while not st.is_empty():
+		var nd: Node = st.pop_back()
+		if nd is SubViewport or nd is CanvasItem or nd is CanvasLayer or (not bodies and nd is PhysicsBody3D and not (nd is StaticBody3D)):
+			continue
+		st.append_array(nd.get_children())
+		if not (nd is VisualInstance3D) or nd is GPUParticles3D or nd is CPUParticles3D:
+			continue
+		var vi := nd as VisualInstance3D
+		if vi.layers != 1:
+			continue
+		var z := zone_box(vi.global_transform * vi.get_aabb())
+		if z < 0:
+			continue
+		vi.layers = ZONE_BITS[z]
+		n += 1
+	return n
+
+
+func _zone_mask() -> void:
+	var c := get_viewport().get_camera_3d()
+	if c == null:
+		return
+	var want: int = (c.cull_mask & ~ZONE_ALL) | int(ZONE_BITS[zone_of(c.global_position.x)])
+	if c.cull_mask != want:
+		c.cull_mask = want
+
+
 func _apply_settings() -> void:
 	Sfx.apply_sound()
 	var q := int(Save.data.quality)
@@ -764,6 +831,7 @@ func _apply_settings() -> void:
 	for m in machines:
 		(m as Machine).set_quality(q)
 	floors.set_quality(q)
+	Mk.far_cull(self, q)
 	if hud != null:
 		hud.viewer.sv.msaa_3d = Viewport.MSAA_4X if q >= 2 else Viewport.MSAA_2X
 
@@ -1156,7 +1224,11 @@ func _end_intro(fast := false) -> void:
 	if not testing:
 		Sfx.start_music()
 		if str(Save.data.account) == "":
-			hud.show_login("title")
+			if _resume_login():
+				hud.login_ctx = "title"
+				hud.login_wait()
+			else:
+				hud.show_login("title")
 		elif not Save.agreed():
 			hud.show_consent("title")  # 1.19.0 전에 로그인한 사람에게도 한 번 묻는다
 	if fast:
@@ -2395,7 +2467,7 @@ func _use(id: String) -> void:
 			_capsule(floors.up.caps[_focus_machine()])
 		"booth":
 			arcade.booth_use()
-		"prize", "vend", "cart", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice", "todo":
+		"prize", "vend", "cart", "noodle", "svend", "su_snack", "su_fridge", "su_case", "su_ramen", "su_ice", "todo":
 			Sfx.play("click" if kind != "todo" else "rustle")
 			_pause(kind)
 		"lw_wash":
@@ -3021,7 +3093,7 @@ func _area_changed() -> void:
 		floors.aud.show_in(area == "aud")
 	if area == "street":
 		_todo("street")
-	if area == "super" or area == "bakery":
+	if area == "super" or area == "bakery" or area == "noodle":
 		floors.super_bell()
 	if area == "dev" and not bool(Save.data.dev):
 		Save.data.dev = true
@@ -3970,7 +4042,7 @@ func _login_choice(kind: String) -> void:
 				_login_done()
 				return
 			_agree_now = true
-			if google.start():
+			if google.start(true):
 				hud.login_wait()
 			else:
 				hud.show_login(hud.login_ctx, "로그인 창을 열지 못했어요. 잠시 뒤 다시 해 주세요")
@@ -4004,6 +4076,19 @@ func _login_choice(kind: String) -> void:
 			OS.shell_open(PAGE_URL + kind + ".html")
 		"close":
 			_login_done()
+
+
+## 1.24.1: 로그인하러 브라우저에 간 사이 게임이 꺼졌다 켜졌으면 (휴대폰), 적어 둔 로그인을 서버에서 이어서 찾는다.
+func _resume_login() -> bool:
+	var w: Variant = Save.data.get("login_wait", {})
+	if not (w is Dictionary) or (w as Dictionary).is_empty():
+		return false
+	if google.resume(str((w as Dictionary).get("s", "")), float((w as Dictionary).get("u", 0.0))):
+		_agree_now = bool((w as Dictionary).get("a", false))
+		return true
+	Save.data.login_wait = {}
+	Save.save()
+	return false
 
 
 ## 로그인 카드를 닫은 뒤: 제목에서는 놀이 고르기로, 게임 안에서는 멈춤을 풀고 하던 곳으로 (1.19.0 수정).

@@ -156,7 +156,8 @@ var spot: SpotLight3D
 
 func set_quality(q: int) -> void:
 	if spot != null:
-		spot.shadow_enabled = q >= 1 and not decor
+		# 기계 속 조명 그림자는 인형을 한 번 더 그린다 (보통에서는 끈다, 1.24.1)
+		spot.shadow_enabled = q >= 2 and not decor
 
 var msg_text := ""
 var msg_t := 0.0

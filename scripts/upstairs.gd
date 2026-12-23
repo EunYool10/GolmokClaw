@@ -42,7 +42,13 @@ static func P(v: Vector3) -> Vector3:
 	return Floors.O2 + v
 
 
+## 1.24.1: 처음 지을 때 놓고 다시 건드리지 않는 조각은 여기 모았다가 한 메쉬로 합친다 (2층을 덜 그리게)
+var _st: Node3D
+
+
 func build() -> void:
+	_st = Node3D.new()
+	add_child(_st)
 	_hall()
 	_capsule_corner()
 	_booth()
@@ -52,6 +58,7 @@ func build() -> void:
 	_locker_room()
 	_lounge()
 	_ceiling()
+	Mk.merge(_st)
 	refresh()
 
 
@@ -67,25 +74,25 @@ func refresh() -> void:
 func _hall() -> void:
 	var wall := Mk.mat(Color("#2f4a45"), 0.85)
 	var low := Mk.mat(Color("#22352f"), 0.7)
-	Mk.box(self, Vector3(0.1, 2.8, 6.05), P(Vector3(-2.65, 1.4, -5.475)), wall)
-	Mk.box(self, Vector3(5.4, 2.8, 0.1), P(Vector3(0, 1.4, -8.5)), wall)
-	Mk.box(self, Vector3(0.1, 2.8, 1.9), P(Vector3(2.65, 1.4, -7.55)), wall)
-	Mk.box(self, Vector3(0.1, 2.8, 3.35), P(Vector3(2.65, 1.4, -4.125)), wall)
-	Mk.box(self, Vector3(0.1, 0.75, 0.8), P(Vector3(2.65, 2.425, -6.2)), wall)
-	Mk.box(self, Vector3(5.4, 0.06, 6.05), P(Vector3(0, 2.83, -5.475)), Mk.mat(Color("#1b1e24"), 0.9))
+	Mk.box(_st, Vector3(0.1, 2.8, 6.05), P(Vector3(-2.65, 1.4, -5.475)), wall)
+	Mk.box(_st, Vector3(5.4, 2.8, 0.1), P(Vector3(0, 1.4, -8.5)), wall)
+	Mk.box(_st, Vector3(0.1, 2.8, 1.9), P(Vector3(2.65, 1.4, -7.55)), wall)
+	Mk.box(_st, Vector3(0.1, 2.8, 3.35), P(Vector3(2.65, 1.4, -4.125)), wall)
+	Mk.box(_st, Vector3(0.1, 0.75, 0.8), P(Vector3(2.65, 2.425, -6.2)), wall)
+	Mk.box(_st, Vector3(5.4, 0.06, 6.05), P(Vector3(0, 2.83, -5.475)), Mk.mat(Color("#1b1e24"), 0.9))
 	var flm := Mk.tex_mat(Mk.tiles(Color("#a77b4f"), Color("#9a7047"), Color("#6f4e31")), 0.6, Vector3(6, 6, 1))
 	flm.uv1_triplanar = true
 	flm.uv1_world_triplanar = true
 	flm.uv1_scale = Vector3(0.55, 0.55, 0.55)
-	Mk.box(self, Vector3(5.2, 0.02, 5.9), P(Vector3(0, -0.01, -5.45)), flm)
-	Mk.box(self, Vector3(1.1, 0.02, 0.1), P(Vector3(-1.9, -0.01, -2.45)), flm)
+	Mk.box(_st, Vector3(5.2, 0.02, 5.9), P(Vector3(0, -0.01, -5.45)), flm)
+	Mk.box(_st, Vector3(1.1, 0.02, 0.1), P(Vector3(-1.9, -0.01, -2.45)), flm)
 	# low painted band all round
-	Mk.box(self, Vector3(0.02, 0.8, 5.92), P(Vector3(-2.59, 0.4, -5.47)), low)
-	Mk.box(self, Vector3(5.16, 0.8, 0.02), P(Vector3(0, 0.4, -8.44)), low)
-	Mk.box(self, Vector3(0.02, 0.8, 1.83), P(Vector3(2.59, 0.4, -7.515)), low)
-	Mk.box(self, Vector3(0.02, 0.8, 3.29), P(Vector3(2.59, 0.4, -4.155)), low)
-	Mk.box(self, Vector3(0.13, 0.8, 0.02), P(Vector3(-2.515, 0.4, -2.51)), low)
-	Mk.box(self, Vector3(3.93, 0.8, 0.02), P(Vector3(0.615, 0.4, -2.51)), low)
+	Mk.box(_st, Vector3(0.02, 0.8, 5.92), P(Vector3(-2.59, 0.4, -5.47)), low)
+	Mk.box(_st, Vector3(5.16, 0.8, 0.02), P(Vector3(0, 0.4, -8.44)), low)
+	Mk.box(_st, Vector3(0.02, 0.8, 1.83), P(Vector3(2.59, 0.4, -7.515)), low)
+	Mk.box(_st, Vector3(0.02, 0.8, 3.29), P(Vector3(2.59, 0.4, -4.155)), low)
+	Mk.box(_st, Vector3(0.13, 0.8, 0.02), P(Vector3(-2.515, 0.4, -2.51)), low)
+	Mk.box(_st, Vector3(3.93, 0.8, 0.02), P(Vector3(0.615, 0.4, -2.51)), low)
 	Mk.probe(self, P(Vector3(0, 1.45, -5.45)), Vector3(5.2, 2.9, 6.0))
 	fl._block(Vector3(0.2, 3.0, 6.2), P(Vector3(-2.7, 1.5, -5.45)))
 	fl._block(Vector3(5.6, 3.0, 0.2), P(Vector3(0, 1.5, -8.55)))
@@ -111,7 +118,7 @@ func _capsule_corner() -> void:
 		fl._block(Vector3(0.5, 1.6, 0.56), cp.position + Vector3(0, 0.8, 0))
 		fl._usable("cap:%d" % i, Vector3(0.12, 0.9, 0.5), cp.position + Vector3(0.22, 0.6, 0))
 	# the corner's name on the wall
-	Mk.box(self, Vector3(0.02, 0.26, 1.7), P(Vector3(-2.59, 2.08, -3.9)), Mk.mat(Color("#d8453f"), 0.5))
+	Mk.box(_st, Vector3(0.02, 0.26, 1.7), P(Vector3(-2.59, 2.08, -3.9)), Mk.mat(Color("#d8453f"), 0.5))
 	var t := fl._text(self, "캡슐 뽑기 코너", P(Vector3(-2.578, 2.08, -3.9)), 150, Color("#fff7ea"), Mk.font_pen, 0.0006, 90.0)
 	t.modulate = Color("#fff7ea")
 	# a bin for empty capsules: a white body on a dark plinth, a window in front showing the empty
@@ -119,13 +126,13 @@ func _capsule_corner() -> void:
 	var bx := P(Vector3(-2.4, 0, -5.02))
 	var bw := Mk.mat(Color("#eeece6"), 0.45)
 	var blue := Mk.mat(Color("#3a78c9"), 0.45)
-	Mk.box(self, Vector3(0.3, 0.03, 0.38), bx + Vector3(0, 0.015, 0), Mk.mat(Color("#2a2c31"), 0.7))
-	Mk.soft(self, Vector3(0.22, 0.6, 0.4), bx + Vector3(-0.06, 0.33, 0), bw, 0.02)
-	Mk.box(self, Vector3(0.1, 0.23, 0.4), bx + Vector3(0.1, 0.515, 0), bw)
-	Mk.box(self, Vector3(0.1, 0.06, 0.4), bx + Vector3(0.1, 0.06, 0), bw)
+	Mk.box(_st, Vector3(0.3, 0.03, 0.38), bx + Vector3(0, 0.015, 0), Mk.mat(Color("#2a2c31"), 0.7))
+	Mk.soft(_st, Vector3(0.22, 0.6, 0.4), bx + Vector3(-0.06, 0.33, 0), bw, 0.02)
+	Mk.box(_st, Vector3(0.1, 0.23, 0.4), bx + Vector3(0.1, 0.515, 0), bw)
+	Mk.box(_st, Vector3(0.1, 0.06, 0.4), bx + Vector3(0.1, 0.06, 0), bw)
 	for sz in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.1, 0.31, 0.06), bx + Vector3(0.1, 0.245, sz * 0.17), bw)
-	Mk.box(self, Vector3(0.004, 0.31, 0.28), bx + Vector3(0.052, 0.245, 0), Mk.mat(Color("#c9cdd1"), 0.7))
+		Mk.box(_st, Vector3(0.1, 0.31, 0.06), bx + Vector3(0.1, 0.245, sz * 0.17), bw)
+	Mk.box(_st, Vector3(0.004, 0.31, 0.28), bx + Vector3(0.052, 0.245, 0), Mk.mat(Color("#c9cdd1"), 0.7))
 	var crng := RandomNumberGenerator.new()
 	crng.seed = 77
 	var pastel := ["#f6c3d1", "#a9d8f5", "#bfe8d6", "#fff1a8", "#d9c8f2", "#ffd0a8"]
@@ -133,20 +140,20 @@ func _capsule_corner() -> void:
 		var cp2 := bx + Vector3(crng.randf_range(0.075, 0.125), 0.11 + crng.randf_range(0.0, 0.07) + (0.04 if k > 8 else 0.0), crng.randf_range(-0.11, 0.11))
 		var half := Mk.sph(self, 0.028, cp2, Mk.mat(Color(pastel[k % pastel.size()]), 0.35), Vector3(1, 0.55, 1), 14)
 		half.rotation_degrees = Vector3(crng.randf_range(-60, 60), crng.randf_range(0, 180), crng.randf_range(-60, 60))
-	Mk.box(self, Vector3(0.004, 0.31, 0.28), bx + Vector3(0.152, 0.245, 0), Mk.glass(Color(0.85, 0.92, 1.0, 0.22)))
-	Mk.soft(self, Vector3(0.36, 0.05, 0.43), bx + Vector3(0, 0.655, 0), blue, 0.02)
-	Mk.cyl(self, 0.08, 0.012, bx + Vector3(0.02, 0.684, 0), Mk.mat(Color("#2f62a8"), 0.4), Vector3.ZERO, -1.0, 28)
-	Mk.cyl(self, 0.064, 0.004, bx + Vector3(0.02, 0.6905, 0), Mk.mat(Color("#0e0f11"), 0.9), Vector3.ZERO, -1.0, 24)
-	Mk.box(self, Vector3(0.003, 0.09, 0.32), bx + Vector3(0.1515, 0.53, 0), Mk.mat(Color("#3a78c9"), 0.5))
+	Mk.box(_st, Vector3(0.004, 0.31, 0.28), bx + Vector3(0.152, 0.245, 0), Mk.glass(Color(0.85, 0.92, 1.0, 0.22)))
+	Mk.soft(_st, Vector3(0.36, 0.05, 0.43), bx + Vector3(0, 0.655, 0), blue, 0.02)
+	Mk.cyl(_st, 0.08, 0.012, bx + Vector3(0.02, 0.684, 0), Mk.mat(Color("#2f62a8"), 0.4), Vector3.ZERO, -1.0, 28)
+	Mk.cyl(_st, 0.064, 0.004, bx + Vector3(0.02, 0.6905, 0), Mk.mat(Color("#0e0f11"), 0.9), Vector3.ZERO, -1.0, 24)
+	Mk.box(_st, Vector3(0.003, 0.09, 0.32), bx + Vector3(0.1515, 0.53, 0), Mk.mat(Color("#3a78c9"), 0.5))
 	var bl := fl._text(self, "빈 캡슐 수거함", bx + Vector3(0.154, 0.53, 0), 56, Color("#ffffff"), Mk.font_b, 0.0006, 90.0, false)
 	bl.modulate = Color("#ffffff")
-	Mk.box(self, Vector3(0.01, 0.1, 0.32), P(Vector3(-2.585, 0.95, -5.02)), Mk.mat(Color("#fbfaf6"), 0.9))
+	Mk.box(_st, Vector3(0.01, 0.1, 0.32), P(Vector3(-2.585, 0.95, -5.02)), Mk.mat(Color("#fbfaf6"), 0.9))
 	fl._text(self, "빈 캡슐은 여기에", P(Vector3(-2.579, 0.95, -5.02)), 48, Color("#2b2723"), Mk.font_b, 0.0005, 90.0)
 	fl._block(Vector3(0.36, 0.7, 0.43), P(Vector3(-2.4, 0.35, -5.02)))
 	# cork board of badges
-	Mk.box(self, Vector3(0.03, 0.62, 0.9), P(Vector3(-2.585, 1.45, -5.62)), Mk.mat(Color("#6c4a2d"), 0.75))
-	Mk.box(self, Vector3(0.01, 0.56, 0.84), P(Vector3(-2.565, 1.45, -5.62)), Mk.tex_mat(Mk.dots(Color("#c9a675"), Color("#bb9663"), 128), 0.95, Vector3(7, 5, 1)))
-	Mk.box(self, Vector3(0.004, 0.09, 0.3), P(Vector3(-2.558, 1.82, -5.62)), Mk.mat(Color("#fbfaf6"), 0.95))
+	Mk.box(_st, Vector3(0.03, 0.62, 0.9), P(Vector3(-2.585, 1.45, -5.62)), Mk.mat(Color("#6c4a2d"), 0.75))
+	Mk.box(_st, Vector3(0.01, 0.56, 0.84), P(Vector3(-2.565, 1.45, -5.62)), Mk.tex_mat(Mk.dots(Color("#c9a675"), Color("#bb9663"), 128), 0.95, Vector3(7, 5, 1)))
+	Mk.box(_st, Vector3(0.004, 0.09, 0.3), P(Vector3(-2.558, 1.82, -5.62)), Mk.mat(Color("#fbfaf6"), 0.95))
 	fl._text(self, "배지", P(Vector3(-2.555, 1.825, -5.62)), 90, Color("#2b2723"), Mk.font_pen, 0.0006, 90.0)
 	badge_root = Node3D.new()
 	add_child(badge_root)
@@ -157,36 +164,36 @@ func _capsule_corner() -> void:
 	var lam := Mk.mat(Color("#efece6"), 0.5)
 	var alu := Mk.mat(Color("#c3c7cc"), 0.3, 0.75)
 	var gl := Mk.glass(Color(0.85, 0.93, 1.0, 0.1))
-	Mk.box(self, Vector3(0.78, 0.06, 0.36), c + Vector3(0, 0.03, 0), Mk.mat(Color("#2a2c31"), 0.6))
-	Mk.box(self, Vector3(0.8, 0.68, 0.4), c + Vector3(0, 0.4, 0), lam)
-	Mk.box(self, Vector3(0.004, 0.6, 0.002), c + Vector3(0, 0.38, 0.201), Mk.mat(Color("#cfcac0"), 0.6))
+	Mk.box(_st, Vector3(0.78, 0.06, 0.36), c + Vector3(0, 0.03, 0), Mk.mat(Color("#2a2c31"), 0.6))
+	Mk.box(_st, Vector3(0.8, 0.68, 0.4), c + Vector3(0, 0.4, 0), lam)
+	Mk.box(_st, Vector3(0.004, 0.6, 0.002), c + Vector3(0, 0.38, 0.201), Mk.mat(Color("#cfcac0"), 0.6))
 	for sx in [-0.06, 0.06]:
-		Mk.box(self, Vector3(0.012, 0.08, 0.012), c + Vector3(sx, 0.36, 0.206), alu)
-	Mk.box(self, Vector3(0.8, 0.012, 0.4), c + Vector3(0, 0.746, 0), alu)
-	Mk.box(self, Vector3(0.76, 0.006, 0.36), c + Vector3(0, 0.755, 0), Mk.fabric(Color("#2a2d3a")))
+		Mk.box(_st, Vector3(0.012, 0.08, 0.012), c + Vector3(sx, 0.36, 0.206), alu)
+	Mk.box(_st, Vector3(0.8, 0.012, 0.4), c + Vector3(0, 0.746, 0), alu)
+	Mk.box(_st, Vector3(0.76, 0.006, 0.36), c + Vector3(0, 0.755, 0), Mk.fabric(Color("#2a2d3a")))
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			Mk.box(self, Vector3(0.02, 0.96, 0.02), c + Vector3(sx * 0.39, 1.23, sz * 0.19), alu)
-	Mk.box(self, Vector3(0.8, 0.04, 0.4), c + Vector3(0, 1.73, 0), lam)
-	Mk.box(self, Vector3(0.8, 0.012, 0.4), c + Vector3(0, 1.704, 0), alu)
-	Mk.box(self, Vector3(0.72, 0.008, 0.02), c + Vector3(0, 1.694, 0.12), Mk.glow(Color("#fff3df"), 2.4))
+			Mk.box(_st, Vector3(0.02, 0.96, 0.02), c + Vector3(sx * 0.39, 1.23, sz * 0.19), alu)
+	Mk.box(_st, Vector3(0.8, 0.04, 0.4), c + Vector3(0, 1.73, 0), lam)
+	Mk.box(_st, Vector3(0.8, 0.012, 0.4), c + Vector3(0, 1.704, 0), alu)
+	Mk.box(_st, Vector3(0.72, 0.008, 0.02), c + Vector3(0, 1.694, 0.12), Mk.glow(Color("#fff3df"), 2.4))
 	var cl := OmniLight3D.new()
 	cl.position = c + Vector3(0, 1.55, 0.05)
 	cl.omni_range = 1.1
 	cl.light_energy = 0.35
 	cl.light_color = Color(1.0, 0.95, 0.88)
 	add_child(cl)
-	Mk.box(self, Vector3(0.76, 0.94, 0.004), c + Vector3(0, 1.225, -0.188), Mk.mat(Color("#c9d6dc"), 0.05, 0.9))
+	Mk.box(_st, Vector3(0.76, 0.94, 0.004), c + Vector3(0, 1.225, -0.188), Mk.mat(Color("#c9d6dc"), 0.05, 0.9))
 	Mirror.make(self, Vector2(0.76, 0.94), c + Vector3(0, 1.225, -0.1855))
-	Mk.box(self, Vector3(0.74, 0.01, 0.34), c + Vector3(0, 1.2, 0), Mk.glass(Color(0.85, 0.93, 1.0, 0.25)))
-	Mk.box(self, Vector3(0.74, 0.012, 0.006), c + Vector3(0, 1.2, 0.17), alu)
+	Mk.box(_st, Vector3(0.74, 0.01, 0.34), c + Vector3(0, 1.2, 0), Mk.glass(Color(0.85, 0.93, 1.0, 0.25)))
+	Mk.box(_st, Vector3(0.74, 0.012, 0.006), c + Vector3(0, 1.2, 0.17), alu)
 	for sx in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.004, 0.94, 0.36), c + Vector3(sx * 0.388, 1.225, 0), gl)
-	Mk.box(self, Vector3(0.39, 0.94, 0.004), c + Vector3(-0.185, 1.225, 0.192), gl)
-	Mk.box(self, Vector3(0.39, 0.94, 0.004), c + Vector3(0.185, 1.225, 0.198), gl)
-	Mk.box(self, Vector3(0.01, 0.94, 0.012), c + Vector3(0.0, 1.225, 0.196), alu)
-	Mk.cyl(self, 0.008, 0.01, c + Vector3(0, 0.8, 0.205), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
-	Mk.box(self, Vector3(0.36, 0.07, 0.004), c + Vector3(0, 0.62, 0.202), Mk.mat(Color("#fbfaf6"), 0.95))
+		Mk.box(_st, Vector3(0.004, 0.94, 0.36), c + Vector3(sx * 0.388, 1.225, 0), gl)
+	Mk.box(_st, Vector3(0.39, 0.94, 0.004), c + Vector3(-0.185, 1.225, 0.192), gl)
+	Mk.box(_st, Vector3(0.39, 0.94, 0.004), c + Vector3(0.185, 1.225, 0.198), gl)
+	Mk.box(_st, Vector3(0.01, 0.94, 0.012), c + Vector3(0.0, 1.225, 0.196), alu)
+	Mk.cyl(_st, 0.008, 0.01, c + Vector3(0, 0.8, 0.205), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
+	Mk.box(_st, Vector3(0.36, 0.07, 0.004), c + Vector3(0, 0.62, 0.202), Mk.mat(Color("#fbfaf6"), 0.95))
 	fl._text(self, "작은 피규어", c + Vector3(0, 0.62, 0.2045), 70, Color("#2b2723"), Mk.font_pen, 0.0006)
 	fig_root = Node3D.new()
 	add_child(fig_root)
@@ -303,95 +310,95 @@ func _booth() -> void:
 	var ink := Color("#2b2723")
 	var c := P(Vector3(-1.88, 0, -7.72))
 	# shell
-	Mk.soft(self, Vector3(1.36, 2.2, 0.05), c + Vector3(0, 1.1, -0.675), ivory, 0.018)
-	Mk.soft(self, Vector3(0.05, 2.2, 1.4), c + Vector3(-0.655, 1.1, 0), ivory, 0.018)
-	Mk.soft(self, Vector3(0.05, 2.2, 1.4), c + Vector3(0.655, 1.1, 0), ivory, 0.018)
-	Mk.soft(self, Vector3(1.36, 0.06, 1.4), c + Vector3(0, 2.19, 0), ivory, 0.02)
-	Mk.soft(self, Vector3(0.44, 1.84, 0.05), c + Vector3(0.46, 0.92, 0.675), ivory, 0.014)
-	Mk.soft(self, Vector3(0.08, 1.84, 0.05), c + Vector3(-0.64, 0.92, 0.675), ivory, 0.014)
-	Mk.soft(self, Vector3(1.36, 0.4, 0.06), c + Vector3(0, 2.0, 0.675), coral, 0.016)
-	Mk.box(self, Vector3(0.44, 0.07, 0.006), c + Vector3(0.46, 0.045, 0.702), dark)
-	Mk.box(self, Vector3(0.004, 0.07, 1.36), c + Vector3(0.682, 0.045, 0), dark)
-	Mk.box(self, Vector3(0.004, 1.76, 0.1), c + Vector3(0.6815, 0.92, 0.52), coral)
+	Mk.soft(_st, Vector3(1.36, 2.2, 0.05), c + Vector3(0, 1.1, -0.675), ivory, 0.018)
+	Mk.soft(_st, Vector3(0.05, 2.2, 1.4), c + Vector3(-0.655, 1.1, 0), ivory, 0.018)
+	Mk.soft(_st, Vector3(0.05, 2.2, 1.4), c + Vector3(0.655, 1.1, 0), ivory, 0.018)
+	Mk.soft(_st, Vector3(1.36, 0.06, 1.4), c + Vector3(0, 2.19, 0), ivory, 0.02)
+	Mk.soft(_st, Vector3(0.44, 1.84, 0.05), c + Vector3(0.46, 0.92, 0.675), ivory, 0.014)
+	Mk.soft(_st, Vector3(0.08, 1.84, 0.05), c + Vector3(-0.64, 0.92, 0.675), ivory, 0.014)
+	Mk.soft(_st, Vector3(1.36, 0.4, 0.06), c + Vector3(0, 2.0, 0.675), coral, 0.016)
+	Mk.box(_st, Vector3(0.44, 0.07, 0.006), c + Vector3(0.46, 0.045, 0.702), dark)
+	Mk.box(_st, Vector3(0.004, 0.07, 1.36), c + Vector3(0.682, 0.045, 0), dark)
+	Mk.box(_st, Vector3(0.004, 1.76, 0.1), c + Vector3(0.6815, 0.92, 0.52), coral)
 	# name board
-	Mk.soft(self, Vector3(1.22, 0.27, 0.03), c + Vector3(0, 2.0, 0.715), Mk.glow(Color("#fff6e6"), 1.0), 0.012)
+	Mk.soft(_st, Vector3(1.22, 0.27, 0.03), c + Vector3(0, 2.0, 0.715), Mk.glow(Color("#fff6e6"), 1.0), 0.012)
 	for k in 4:
-		Mk.box(self, Vector3(0.068, 0.068, 0.004), c + Vector3(-0.475 + (k % 2) * 0.082, 2.041 - int(k / 2.0) * 0.082, 0.733), Mk.mat([Color("#e2604f"), Color("#2b2723"), Color("#2b2723"), Color("#e2604f")][k], 0.5))
+		Mk.box(_st, Vector3(0.068, 0.068, 0.004), c + Vector3(-0.475 + (k % 2) * 0.082, 2.041 - int(k / 2.0) * 0.082, 0.733), Mk.mat([Color("#e2604f"), Color("#2b2723"), Color("#2b2723"), Color("#e2604f")][k], 0.5))
 	fl._text(self, "골목 네컷", c + Vector3(0.08, 2.005, 0.734), 210, Color("#e2604f"), Mk.font_pen, 0.00095, 0.0, false).modulate = Color("#e2604f")
 	# a warm line of light round the way in, the rail and the curtain drawn half across
 	for x in [-0.596, 0.236]:
-		Mk.box(self, Vector3(0.01, 1.78, 0.01), c + Vector3(x, 0.9, 0.698), warm)
-	Mk.box(self, Vector3(0.842, 0.01, 0.01), c + Vector3(-0.18, 1.793, 0.698), warm)
-	Mk.cyl(self, 0.008, 0.84, c + Vector3(-0.18, 1.76, 0.63), chr, Vector3(0, 0, 90))
+		Mk.box(_st, Vector3(0.01, 1.78, 0.01), c + Vector3(x, 0.9, 0.698), warm)
+	Mk.box(_st, Vector3(0.842, 0.01, 0.01), c + Vector3(-0.18, 1.793, 0.698), warm)
+	Mk.cyl(_st, 0.008, 0.84, c + Vector3(-0.18, 1.76, 0.63), chr, Vector3(0, 0, 90))
 	_curtain(self, c + Vector3(-0.17, 1.742, 0.63), 0.39, 1.2, 6, 0.02, Mk.fabric(Color("#49608c")))
 	for k in 7:
-		Mk.cyl(self, 0.014, 0.004, c + Vector3(-0.16 + k * 0.062, 1.757, 0.63), chr, Vector3(0, 0, 90), -1.0, 14)
+		Mk.cyl(_st, 0.014, 0.004, c + Vector3(-0.16 + k * 0.062, 1.757, 0.63), chr, Vector3(0, 0, 90), -1.0, 14)
 	# paper backdrop off its roll, the bench, the floor
 	booth_bg_mat = StandardMaterial3D.new()
 	booth_bg_mat.roughness = 0.9
 	booth_bg_mat.uv1_scale = Vector3(4.8, 3.97, 1)  # 무늬 한 장이 가로세로 같은 크기(0.78m)로
 	set_backdrop(0)
-	Mk.box(self, Vector3(0.008, 1.55, 1.25), c + Vector3(-0.6, 1.25, 0), booth_bg_mat)
-	Mk.cyl(self, 0.04, 1.27, c + Vector3(-0.585, 2.04, 0), Mk.mat(Color("#f4f1ea"), 0.8), Vector3(90, 0, 0), -1.0, 24)
+	Mk.box(_st, Vector3(0.008, 1.55, 1.25), c + Vector3(-0.6, 1.25, 0), booth_bg_mat)
+	Mk.cyl(_st, 0.04, 1.27, c + Vector3(-0.585, 2.04, 0), Mk.mat(Color("#f4f1ea"), 0.8), Vector3(90, 0, 0), -1.0, 24)
 	for z in [-0.636, 0.636]:
-		Mk.cyl(self, 0.016, 0.03, c + Vector3(-0.585, 2.04, z), dark, Vector3(90, 0, 0), -1.0, 14)
-	Mk.box(self, Vector3(0.86, 0.008, 1.3), c + Vector3(-0.2, 0.004, 0), Mk.mat(Color("#34363c"), 0.95))
-	Mk.soft(self, Vector3(0.42, 0.43, 1.26), c + Vector3(-0.41, 0.215, 0), Mk.mat(Color("#d9cfbd"), 0.6), 0.012)
-	Mk.soft(self, Vector3(0.45, 0.07, 1.26), c + Vector3(-0.395, 0.465, 0), Mk.fabric(Color("#e6ded0")), 0.03, Vector3.ZERO, 0.006)
+		Mk.cyl(_st, 0.016, 0.03, c + Vector3(-0.585, 2.04, z), dark, Vector3(90, 0, 0), -1.0, 14)
+	Mk.box(_st, Vector3(0.86, 0.008, 1.3), c + Vector3(-0.2, 0.004, 0), Mk.mat(Color("#34363c"), 0.95))
+	Mk.soft(_st, Vector3(0.42, 0.43, 1.26), c + Vector3(-0.41, 0.215, 0), Mk.mat(Color("#d9cfbd"), 0.6), 0.012)
+	Mk.soft(_st, Vector3(0.45, 0.07, 1.26), c + Vector3(-0.395, 0.465, 0), Mk.fabric(Color("#e6ded0")), 0.03, Vector3.ZERO, 0.006)
 	stool_top = c + Vector3(-0.36, 0.5, 0)
 	booth_eye = c + Vector3(0.66, 0.87, 0)
 	booth_aim = c + Vector3(-0.36, 0.79, 0)
 	# the machine's inner face: touch screen, lens, lamps, coins, speaker
-	Mk.soft(self, Vector3(0.05, 2.1, 1.3), c + Vector3(0.225, 1.06, 0), Mk.mat(Color("#f5f1e8"), 0.45), 0.012)
-	Mk.soft(self, Vector3(0.024, 0.38, 0.56), c + Vector3(0.194, 1.44, 0), dark, 0.01)
-	Mk.box(self, Vector3(0.004, 0.33, 0.5), c + Vector3(0.181, 1.44, 0), Mk.glow(Color("#fbfaf7"), 0.55))
+	Mk.soft(_st, Vector3(0.05, 2.1, 1.3), c + Vector3(0.225, 1.06, 0), Mk.mat(Color("#f5f1e8"), 0.45), 0.012)
+	Mk.soft(_st, Vector3(0.024, 0.38, 0.56), c + Vector3(0.194, 1.44, 0), dark, 0.01)
+	Mk.box(_st, Vector3(0.004, 0.33, 0.5), c + Vector3(0.181, 1.44, 0), Mk.glow(Color("#fbfaf7"), 0.55))
 	fl._text(self, "골목 네컷", c + Vector3(0.1785, 1.5, 0), 120, Color("#e2604f"), Mk.font_pen, 0.0006, -90.0, false).modulate = Color("#e2604f")
 	fl._text(self, "화면을 눌러 시작해 주세요", c + Vector3(0.1785, 1.39, 0), 46, ink, Mk.font_b, 0.0005, -90.0, false).modulate = ink
 	fl._text(self, "코인 2개", c + Vector3(0.1785, 1.335, 0), 40, ink, Mk.font_r, 0.0005, -90.0, false).modulate = Color("#8b857c")
-	Mk.cyl(self, 0.085, 0.016, c + Vector3(0.194, 0.93, 0), dark, Vector3(0, 0, 90), -1.0, 36)
-	Mk.cyl(self, 0.05, 0.006, c + Vector3(0.184, 0.93, 0), Mk.mat(Color("#0a0b0f"), 0.06, 0.5), Vector3(0, 0, 90), -1.0, 30)
-	Mk.cyl(self, 0.024, 0.004, c + Vector3(0.18, 0.93, 0), Mk.mat(Color("#27314d"), 0.05, 0.7), Vector3(0, 0, 90), -1.0, 24)
+	Mk.cyl(_st, 0.085, 0.016, c + Vector3(0.194, 0.93, 0), dark, Vector3(0, 0, 90), -1.0, 36)
+	Mk.cyl(_st, 0.05, 0.006, c + Vector3(0.184, 0.93, 0), Mk.mat(Color("#0a0b0f"), 0.06, 0.5), Vector3(0, 0, 90), -1.0, 30)
+	Mk.cyl(_st, 0.024, 0.004, c + Vector3(0.18, 0.93, 0), Mk.mat(Color("#27314d"), 0.05, 0.7), Vector3(0, 0, 90), -1.0, 24)
 	var ring: Array = []
 	for k in 36:
 		var ra := TAU * k / 36.0
 		ring.append(c + Vector3(0.192, 0.93 + sin(ra) * 0.115, cos(ra) * 0.115))
-	Mk.tube(self, ring, 0.01, Mk.glow(Color("#fff8ee"), 1.8), true)
+	Mk.tube(_st, ring, 0.01, Mk.glow(Color("#fff8ee"), 1.8), true)
 	fl._text(self, "여기를 봐 주세요", c + Vector3(0.198, 0.765, 0), 36, ink, Mk.font_b, 0.0005, -90.0).modulate = Color("#8b857c")
 	for sz in [-1.0, 1.0]:
-		Mk.soft(self, Vector3(0.024, 1.2, 0.17), c + Vector3(0.192, 1.22, sz * 0.5), Mk.mat(Color("#dcd5c8"), 0.5), 0.01)
-		Mk.box(self, Vector3(0.004, 1.14, 0.125), c + Vector3(0.179, 1.22, sz * 0.5), Mk.glow(Color("#fff6ea"), 1.25))
-	Mk.soft(self, Vector3(0.012, 0.17, 0.13), c + Vector3(0.196, 0.5, 0.36), chr, 0.006)
-	Mk.box(self, Vector3(0.003, 0.05, 0.007), c + Vector3(0.189, 0.53, 0.36), dark)
-	Mk.box(self, Vector3(0.003, 0.034, 0.07), c + Vector3(0.189, 0.45, 0.36), dark)
+		Mk.soft(_st, Vector3(0.024, 1.2, 0.17), c + Vector3(0.192, 1.22, sz * 0.5), Mk.mat(Color("#dcd5c8"), 0.5), 0.01)
+		Mk.box(_st, Vector3(0.004, 1.14, 0.125), c + Vector3(0.179, 1.22, sz * 0.5), Mk.glow(Color("#fff6ea"), 1.25))
+	Mk.soft(_st, Vector3(0.012, 0.17, 0.13), c + Vector3(0.196, 0.5, 0.36), chr, 0.006)
+	Mk.box(_st, Vector3(0.003, 0.05, 0.007), c + Vector3(0.189, 0.53, 0.36), dark)
+	Mk.box(_st, Vector3(0.003, 0.034, 0.07), c + Vector3(0.189, 0.45, 0.36), dark)
 	for k in 5:
-		Mk.box(self, Vector3(0.003, 0.006, 0.16), c + Vector3(0.1985, 0.45 + k * 0.022, -0.36), dark)
-	Mk.box(self, Vector3(0.6, 0.02, 1.0), c + Vector3(-0.2, 2.155, 0), Mk.glow(Color("#fff6ea"), 0.9))
+		Mk.box(_st, Vector3(0.003, 0.006, 0.16), c + Vector3(0.1985, 0.45 + k * 0.022, -0.36), dark)
+	Mk.box(_st, Vector3(0.6, 0.02, 1.0), c + Vector3(-0.2, 2.155, 0), Mk.glow(Color("#fff6ea"), 0.9))
 	fl._light(c + Vector3(-0.06, 1.55, 0), 2.1, 0.85, Color(1.0, 0.97, 0.94))
 	fl._light(c + Vector3(0.1, 1.8, 1.15), 1.7, 0.55, Color(1.0, 0.95, 0.86))
 	# a mirror and two things to wear on the back wall
-	Mk.box(self, Vector3(0.3, 0.46, 0.004), c + Vector3(-0.33, 1.42, -0.648), Mk.mat(Color("#8a5f3c"), 0.6))
-	Mk.box(self, Vector3(0.27, 0.43, 0.004), c + Vector3(-0.33, 1.42, -0.645), Mk.mat(Color("#d7dde2"), 0.04, 0.95))
+	Mk.box(_st, Vector3(0.3, 0.46, 0.004), c + Vector3(-0.33, 1.42, -0.648), Mk.mat(Color("#8a5f3c"), 0.6))
+	Mk.box(_st, Vector3(0.27, 0.43, 0.004), c + Vector3(-0.33, 1.42, -0.645), Mk.mat(Color("#d7dde2"), 0.04, 0.95))
 	Mirror.make(self, Vector2(0.27, 0.43), c + Vector3(-0.33, 1.42, -0.6425))
-	Mk.cyl(self, 0.007, 0.28, c + Vector3(0.0, 1.6, -0.62), chr, Vector3(0, 0, 90), -1.0, 10)
+	Mk.cyl(_st, 0.007, 0.28, c + Vector3(0.0, 1.6, -0.62), chr, Vector3(0, 0, 90), -1.0, 10)
 	for hx in [-0.13, 0.13]:
-		Mk.cyl(self, 0.005, 0.03, c + Vector3(hx, 1.6, -0.636), chr, Vector3(90, 0, 0), -1.0, 8)
+		Mk.cyl(_st, 0.005, 0.03, c + Vector3(hx, 1.6, -0.636), chr, Vector3(90, 0, 0), -1.0, 8)
 	var band: Array = []
 	for k in 13:
 		var ba := PI * k / 12.0
 		band.append(c + Vector3(-0.065 + cos(ba) * 0.055, 1.54 + sin(ba) * 0.066, -0.62))
-	Mk.tube(self, band, 0.006, Mk.mat(Color("#f29bb4"), 0.5))
+	Mk.tube(_st, band, 0.006, Mk.mat(Color("#f29bb4"), 0.5))
 	for ex in [-0.026, 0.026]:
-		Mk.sph(self, 0.034, c + Vector3(-0.065 + ex, 1.637, -0.62), Mk.fabric(Color("#f6f2ee")), Vector3(0.42, 1.0, 0.3), 14)
+		Mk.sph(_st, 0.034, c + Vector3(-0.065 + ex, 1.637, -0.62), Mk.fabric(Color("#f6f2ee")), Vector3(0.42, 1.0, 0.3), 14)
 	for gx in [-0.03, 0.03]:
 		var lensr: Array = []
 		for k in 16:
 			var ga := TAU * k / 16.0
 			lensr.append(c + Vector3(0.07 + gx + cos(ga) * 0.025, 1.5 + sin(ga) * 0.025, -0.62))
-		Mk.tube(self, lensr, 0.005, Mk.mat(Color("#141518"), 0.4), true)
-	Mk.box(self, Vector3(0.012, 0.006, 0.006), c + Vector3(0.07, 1.505, -0.62), Mk.mat(Color("#141518"), 0.4))
-	Mk.tube(self, [c + Vector3(0.07, 1.53, -0.62), c + Vector3(0.07, 1.6, -0.62)], 0.0016, Mk.mat(Color("#141518"), 0.4))
+		Mk.tube(_st, lensr, 0.005, Mk.mat(Color("#141518"), 0.4), true)
+	Mk.box(_st, Vector3(0.012, 0.006, 0.006), c + Vector3(0.07, 1.505, -0.62), Mk.mat(Color("#141518"), 0.4))
+	Mk.tube(_st, [c + Vector3(0.07, 1.53, -0.62), c + Vector3(0.07, 1.6, -0.62)], 0.0016, Mk.mat(Color("#141518"), 0.4))
 	# outside, right: real strips from the booth under a frame, how it works, the slot and the service door
-	Mk.soft(self, Vector3(0.392, 0.47, 0.012), c + Vector3(0.46, 1.47, 0.704), Mk.mat(Color("#fbfaf6"), 0.55), 0.006)
+	Mk.soft(_st, Vector3(0.392, 0.47, 0.012), c + Vector3(0.46, 1.47, 0.704), Mk.mat(Color("#fbfaf6"), 0.55), 0.006)
 	for k in 3:
 		var strip: Material
 		var pth := "res://assets/booth/s%d.png" % (k + 1)
@@ -406,17 +413,17 @@ func _booth() -> void:
 	fl._text(self, "이렇게 나와요", c + Vector3(0.46, 1.664, 0.711), 40, ink, Mk.font_pen, 0.0007).modulate = Color("#8b857c")
 	fl._text(self, "여섯 장 찍고 네 장 고르기", c + Vector3(0.46, 1.165, 0.7005), 54, ink, Mk.font_b, 0.0005).modulate = ink
 	fl._text(self, "코인 2개", c + Vector3(0.46, 1.115, 0.7005), 54, ink, Mk.font_b, 0.0005).modulate = Color("#e2604f")
-	Mk.soft(self, Vector3(0.26, 0.15, 0.014), c + Vector3(0.46, 0.94, 0.704), Mk.mat(Color("#d9cfbd"), 0.5), 0.006)
-	Mk.box(self, Vector3(0.2, 0.075, 0.006), c + Vector3(0.46, 0.94, 0.7105), dark)
-	Mk.box(self, Vector3(0.2, 0.004, 0.004), c + Vector3(0.46, 0.976, 0.714), warm)
-	Mk.soft(self, Vector3(0.22, 0.012, 0.06), c + Vector3(0.46, 0.885, 0.735), chr, 0.005)
-	Mk.box(self, Vector3(0.22, 0.02, 0.006), c + Vector3(0.46, 0.897, 0.763), chr)
+	Mk.soft(_st, Vector3(0.26, 0.15, 0.014), c + Vector3(0.46, 0.94, 0.704), Mk.mat(Color("#d9cfbd"), 0.5), 0.006)
+	Mk.box(_st, Vector3(0.2, 0.075, 0.006), c + Vector3(0.46, 0.94, 0.7105), dark)
+	Mk.box(_st, Vector3(0.2, 0.004, 0.004), c + Vector3(0.46, 0.976, 0.714), warm)
+	Mk.soft(_st, Vector3(0.22, 0.012, 0.06), c + Vector3(0.46, 0.885, 0.735), chr, 0.005)
+	Mk.box(_st, Vector3(0.22, 0.02, 0.006), c + Vector3(0.46, 0.897, 0.763), chr)
 	fl._text(self, "사진 나오는 곳", c + Vector3(0.46, 0.998, 0.712), 34, ink, Mk.font_b, 0.0005).modulate = Color("#6f675c")
 	for q in [[Vector3(0.36, 0.003, 0.002), Vector3(0.46, 0.76, 0.7005)], [Vector3(0.36, 0.003, 0.002), Vector3(0.46, 0.14, 0.7005)], [Vector3(0.003, 0.62, 0.002), Vector3(0.28, 0.45, 0.7005)], [Vector3(0.003, 0.62, 0.002), Vector3(0.64, 0.45, 0.7005)]]:
-		Mk.box(self, q[0], c + q[1], Mk.mat(Color("#b5ab99"), 0.6))
-	Mk.cyl(self, 0.011, 0.008, c + Vector3(0.605, 0.47, 0.703), chr, Vector3(90, 0, 0), -1.0, 16)
+		Mk.box(_st, q[0], c + q[1], Mk.mat(Color("#b5ab99"), 0.6))
+	Mk.cyl(_st, 0.011, 0.008, c + Vector3(0.605, 0.47, 0.703), chr, Vector3(90, 0, 0), -1.0, 16)
 	for k in 6:
-		Mk.box(self, Vector3(0.2, 0.007, 0.003), c + Vector3(0.46, 0.2 + k * 0.022, 0.7005), Mk.mat(Color("#8f8676"), 0.7))
+		Mk.box(_st, Vector3(0.2, 0.007, 0.003), c + Vector3(0.46, 0.2 + k * 0.022, 0.7005), Mk.mat(Color("#8f8676"), 0.7))
 	booth_print_mat = StandardMaterial3D.new()
 	booth_print_mat.roughness = 0.45
 	booth_print = Mk.part(self, QuadMesh.new(), c + Vector3(0.46, 0.97, 0.74), booth_print_mat, Vector3(-8, 0, 0))
@@ -501,22 +508,22 @@ func _counter() -> void:
 	var c := P(Vector3(0.05, 0, -7.4))
 	# counter (1.22: 다시 만듦): a recessed plinth, the body with a slatted wooden front, a rounded top,
 	# a yellow sign board mounted on the slats
-	Mk.box(self, Vector3(1.84, 0.08, 0.44), c + Vector3(0, 0.04, -0.01), dark)
-	Mk.box(self, Vector3(1.9, 0.9, 0.5), c + Vector3(0, 0.53, 0), wood)
+	Mk.box(_st, Vector3(1.84, 0.08, 0.44), c + Vector3(0, 0.04, -0.01), dark)
+	Mk.box(_st, Vector3(1.9, 0.9, 0.5), c + Vector3(0, 0.53, 0), wood)
 	for k in 15:
-		Mk.box(self, Vector3(0.1, 0.86, 0.014), c + Vector3(-0.875 + k * 0.125, 0.54, 0.257), slat)
-	Mk.soft(self, Vector3(1.98, 0.045, 0.58), c + Vector3(0, 1.0, 0), cream, 0.016)
-	Mk.soft(self, Vector3(1.1, 0.36, 0.024), c + Vector3(0, 0.6, 0.276), yel, 0.02)
+		Mk.box(_st, Vector3(0.1, 0.86, 0.014), c + Vector3(-0.875 + k * 0.125, 0.54, 0.257), slat)
+	Mk.soft(_st, Vector3(1.98, 0.045, 0.58), c + Vector3(0, 1.0, 0), cream, 0.016)
+	Mk.soft(_st, Vector3(1.1, 0.36, 0.024), c + Vector3(0, 0.6, 0.276), yel, 0.02)
 	for sx in [-0.5, 0.5]:
 		for sy in [0.45, 0.75]:
-			Mk.sph(self, 0.007, c + Vector3(sx, sy, 0.289), Mk.chrome(), Vector3(1, 1, 0.5), 8)
+			Mk.sph(_st, 0.007, c + Vector3(sx, sy, 0.289), Mk.chrome(), Vector3(1, 1, 0.5), 8)
 	fl._text(self, "경품 교환", c + Vector3(0, 0.65, 0.2895), 150, Color("#2b2723"), Mk.dot_b, 0.0006)
 	fl._text(self, "겹친 인형을 새 인형으로 바꿔 드려요", c + Vector3(0, 0.5, 0.2895), 52, Color("#2b2723"), Mk.font_b, 0.0005)
 	# bell, a tent card with the prices on a little wooden stand, a jar of candy
-	Mk.cyl(self, 0.045, 0.012, c + Vector3(0.6, 1.0285, 0.08), Mk.mat(Color("#2a2c31"), 0.5), Vector3.ZERO, -1.0, 20)
-	Mk.sph(self, 0.04, c + Vector3(0.6, 1.036, 0.08), Mk.chrome(), Vector3(1, 0.7, 1), 16)
-	Mk.cyl(self, 0.006, 0.02, c + Vector3(0.6, 1.072, 0.08), Mk.chrome(), Vector3.ZERO, -1.0, 8)
-	Mk.box(self, Vector3(0.36, 0.02, 0.07), c + Vector3(-0.55, 1.032, 0.12), slat)
+	Mk.cyl(_st, 0.045, 0.012, c + Vector3(0.6, 1.0285, 0.08), Mk.mat(Color("#2a2c31"), 0.5), Vector3.ZERO, -1.0, 20)
+	Mk.sph(_st, 0.04, c + Vector3(0.6, 1.036, 0.08), Mk.chrome(), Vector3(1, 0.7, 1), 16)
+	Mk.cyl(_st, 0.006, 0.02, c + Vector3(0.6, 1.072, 0.08), Mk.chrome(), Vector3.ZERO, -1.0, 8)
+	Mk.box(_st, Vector3(0.36, 0.02, 0.07), c + Vector3(-0.55, 1.032, 0.12), slat)
 	var card := Node3D.new()
 	card.position = c + Vector3(-0.55, 1.145, 0.115)
 	card.rotation_degrees.x = -10.0
@@ -525,38 +532,38 @@ func _counter() -> void:
 	Mk.box(card, Vector3(0.34, 0.03, 0.007), Vector3(0, 0.085, 0), Mk.mat(Color("#e8665a"), 0.7))
 	var pl := Mk.label(card, "겹친 인형 3개 → 새 인형\n겹친 인형 10개 → 큰 인형", Vector3(0, -0.012, 0.0035), 40, Color("#2b2723"), Mk.font_b, 0.0005)
 	pl.shaded = true
-	Mk.cyl(self, 0.05, 0.13, c + Vector3(0.25, 1.088, 0.0), Mk.glass(Color(0.9, 0.95, 1.0, 0.25)), Vector3.ZERO, -1.0, 20).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Mk.cyl(self, 0.053, 0.02, c + Vector3(0.25, 1.162, 0.0), Mk.mat(Color("#e8665a"), 0.5), Vector3.ZERO, -1.0, 20)
+	Mk.cyl(_st, 0.05, 0.13, c + Vector3(0.25, 1.088, 0.0), Mk.glass(Color(0.9, 0.95, 1.0, 0.25)), Vector3.ZERO, -1.0, 20).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Mk.cyl(_st, 0.053, 0.02, c + Vector3(0.25, 1.162, 0.0), Mk.mat(Color("#e8665a"), 0.5), Vector3.ZERO, -1.0, 20)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	for k in 16:
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(0.0, 0.036)
-		Mk.sph(self, 0.011, c + Vector3(0.25 + cos(a) * r, 1.035 + k * 0.0045, sin(a) * r), Mk.mat(Color(["#e8665a", "#f2c14e", "#7fb6ff", "#7fcf9a"][k % 4]), 0.35), Vector3(1, 0.8, 1), 8)
+		Mk.sph(_st, 0.011, c + Vector3(0.25 + cos(a) * r, 1.035 + k * 0.0045, sin(a) * r), Mk.mat(Color(["#e8665a", "#f2c14e", "#7fb6ff", "#7fcf9a"][k % 4]), 0.35), Vector3(1, 0.8, 1), 8)
 	fl._block(Vector3(2.0, 1.1, 0.6), c + Vector3(0, 0.55, 0))
 	fl._usable("prize", Vector3(1.9, 0.5, 0.1), c + Vector3(0, 0.9, 0.3))
 	# display cabinet for the big plushes against the back wall: a lower cupboard with two doors, two lit
 	# tiers with round stands, name strips on the shelf fronts, a crown on top
 	var s := P(Vector3(0.05, 0, -8.17))
 	for sx in [-1.0, 1.0]:
-		Mk.box(self, Vector3(0.04, 2.36, 0.48), s + Vector3(sx * 1.07, 1.18, 0), wood)
-	Mk.box(self, Vector3(2.1, 1.1, 0.46), s + Vector3(0, 0.55, 0), wood)
-	Mk.box(self, Vector3(2.04, 0.08, 0.02), s + Vector3(0, 0.04, 0.226), dark)
+		Mk.box(_st, Vector3(0.04, 2.36, 0.48), s + Vector3(sx * 1.07, 1.18, 0), wood)
+	Mk.box(_st, Vector3(2.1, 1.1, 0.46), s + Vector3(0, 0.55, 0), wood)
+	Mk.box(_st, Vector3(2.04, 0.08, 0.02), s + Vector3(0, 0.04, 0.226), dark)
 	for sx in [-0.515, 0.515]:
-		Mk.box(self, Vector3(1.0, 0.94, 0.012), s + Vector3(sx, 0.57, 0.236), slat)
-		Mk.box(self, Vector3(0.012, 0.3, 0.016), s + Vector3(signf(sx) * 0.06, 0.72, 0.248), Mk.chrome())
-	Mk.box(self, Vector3(2.1, 0.025, 0.46), s + Vector3(0, 1.72, 0), wood)
-	Mk.box(self, Vector3(2.1, 0.07, 0.02), s + Vector3(0, 1.7, 0.235), wood)
-	Mk.box(self, Vector3(2.1, 0.06, 0.02), s + Vector3(0, 1.075, 0.235), wood)
-	Mk.box(self, Vector3(2.18, 0.05, 0.52), s + Vector3(0, 2.36, 0.01), dark)
-	Mk.box(self, Vector3(2.1, 0.06, 0.02), s + Vector3(0, 2.305, 0.235), wood)
-	Mk.box(self, Vector3(2.1, 2.33, 0.01), s + Vector3(0, 1.165, -0.235), Mk.mat(Color("#f6e7c8"), 0.9))
+		Mk.box(_st, Vector3(1.0, 0.94, 0.012), s + Vector3(sx, 0.57, 0.236), slat)
+		Mk.box(_st, Vector3(0.012, 0.3, 0.016), s + Vector3(signf(sx) * 0.06, 0.72, 0.248), Mk.chrome())
+	Mk.box(_st, Vector3(2.1, 0.025, 0.46), s + Vector3(0, 1.72, 0), wood)
+	Mk.box(_st, Vector3(2.1, 0.07, 0.02), s + Vector3(0, 1.7, 0.235), wood)
+	Mk.box(_st, Vector3(2.1, 0.06, 0.02), s + Vector3(0, 1.075, 0.235), wood)
+	Mk.box(_st, Vector3(2.18, 0.05, 0.52), s + Vector3(0, 2.36, 0.01), dark)
+	Mk.box(_st, Vector3(2.1, 0.06, 0.02), s + Vector3(0, 2.305, 0.235), wood)
+	Mk.box(_st, Vector3(2.1, 2.33, 0.01), s + Vector3(0, 1.165, -0.235), Mk.mat(Color("#f6e7c8"), 0.9))
 	for ly in [1.665, 2.27]:
-		Mk.box(self, Vector3(2.0, 0.008, 0.02), s + Vector3(0, ly, 0.2), Mk.glow(Color("#ffe6b8"), 1.6))
+		Mk.box(_st, Vector3(2.0, 0.008, 0.02), s + Vector3(0, ly, 0.2), Mk.glow(Color("#ffe6b8"), 1.6))
 	for i in 8:
 		var tier := int(i / 4.0)
-		Mk.cyl(self, 0.17, 0.03, s + Vector3(-0.72 + (i % 4) * 0.48, [1.1, 1.7325][tier] + 0.015, 0.02), cream, Vector3.ZERO, -1.0, 32)
-	Mk.box(self, Vector3(1.6, 0.24, 0.02), P(Vector3(0.05, 2.62, -8.44)), Mk.mat(Color("#fbfaf6"), 0.9))
+		Mk.cyl(_st, 0.17, 0.03, s + Vector3(-0.72 + (i % 4) * 0.48, [1.1, 1.7325][tier] + 0.015, 0.02), cream, Vector3.ZERO, -1.0, 32)
+	Mk.box(_st, Vector3(1.6, 0.24, 0.02), P(Vector3(0.05, 2.62, -8.44)), Mk.mat(Color("#fbfaf6"), 0.9))
 	var tl := fl._text(self, "경품 교환소", P(Vector3(0.05, 2.62, -8.428)), 150, Color("#e8665a"), Mk.font_pen, 0.0006)
 	tl.modulate = Color("#e8665a")
 	big_root = Node3D.new()
@@ -862,16 +869,16 @@ func press_btn(i: int) -> void:
 
 func _locker_room() -> void:
 	var wall := Mk.mat(Color("#cfd3d1"), 0.9)
-	Mk.box(self, Vector3(0.1, 2.8, 3.1), P(Vector3(5.45, 1.4, -7.0)), wall)
-	Mk.box(self, Vector3(2.8, 2.8, 0.1), P(Vector3(4.1, 1.4, -8.5)), wall)
-	Mk.box(self, Vector3(2.8, 2.8, 0.1), P(Vector3(4.1, 1.4, -5.5)), wall)
-	Mk.box(self, Vector3(0.01, 2.8, 1.85), P(Vector3(2.705, 1.4, -7.525)), wall)
-	Mk.box(self, Vector3(0.01, 2.8, 0.25), P(Vector3(2.705, 1.4, -5.675)), wall)
-	Mk.box(self, Vector3(0.01, 0.75, 0.8), P(Vector3(2.705, 2.425, -6.2)), wall)
-	Mk.box(self, Vector3(2.8, 0.06, 3.1), P(Vector3(4.1, 2.83, -7.0)), Mk.mat(Color("#e4e6e3"), 0.9))
-	Mk.box(self, Vector3(2.7, 0.02, 2.9), P(Vector3(4.05, -0.01, -7.0)), Mk.tex_mat(Mk.tiles(Color("#a4abae"), Color("#9aa1a4"), Color("#7d8487")), 0.7, Vector3(5, 5, 1)))
-	Mk.box(self, Vector3(0.1, 0.02, 0.8), P(Vector3(2.65, -0.009, -6.2)), Mk.mat(Color("#b9bdc2"), 0.35, 0.8))
-	Mk.box(self, Vector3(0.6, 0.03, 0.6), P(Vector3(4.05, 2.785, -7.0)), Mk.glow(Color("#f4f7ff"), 2.0))
+	Mk.box(_st, Vector3(0.1, 2.8, 3.1), P(Vector3(5.45, 1.4, -7.0)), wall)
+	Mk.box(_st, Vector3(2.8, 2.8, 0.1), P(Vector3(4.1, 1.4, -8.5)), wall)
+	Mk.box(_st, Vector3(2.8, 2.8, 0.1), P(Vector3(4.1, 1.4, -5.5)), wall)
+	Mk.box(_st, Vector3(0.01, 2.8, 1.85), P(Vector3(2.705, 1.4, -7.525)), wall)
+	Mk.box(_st, Vector3(0.01, 2.8, 0.25), P(Vector3(2.705, 1.4, -5.675)), wall)
+	Mk.box(_st, Vector3(0.01, 0.75, 0.8), P(Vector3(2.705, 2.425, -6.2)), wall)
+	Mk.box(_st, Vector3(2.8, 0.06, 3.1), P(Vector3(4.1, 2.83, -7.0)), Mk.mat(Color("#e4e6e3"), 0.9))
+	Mk.box(_st, Vector3(2.7, 0.02, 2.9), P(Vector3(4.05, -0.01, -7.0)), Mk.tex_mat(Mk.tiles(Color("#a4abae"), Color("#9aa1a4"), Color("#7d8487")), 0.7, Vector3(5, 5, 1)))
+	Mk.box(_st, Vector3(0.1, 0.02, 0.8), P(Vector3(2.65, -0.009, -6.2)), Mk.mat(Color("#b9bdc2"), 0.35, 0.8))
+	Mk.box(_st, Vector3(0.6, 0.03, 0.6), P(Vector3(4.05, 2.785, -7.0)), Mk.glow(Color("#f4f7ff"), 2.0))
 	fl._light(P(Vector3(4.05, 2.45, -7.0)), 3.6, 0.7, Color(1.0, 0.98, 0.95))
 	Mk.probe(self, P(Vector3(4.05, 1.4, -7.0)), Vector3(2.7, 2.8, 2.9))
 	fl._block(Vector3(0.2, 3.0, 3.2), P(Vector3(5.5, 1.5, -7.0)))
@@ -928,25 +935,25 @@ func _locker_room() -> void:
 		fl._usable("locker:%d" % i, Vector3(0.1, 1.7, 0.38), P(Vector3(4.86, 0.97, zc)))
 	fl._block(Vector3(0.52, 1.9, 2.54), P(Vector3(5.16, 0.95, -7.1)))
 	var wood := Mk.mat(Color("#b07e4f"), 0.6)
-	Mk.box(self, Vector3(0.36, 0.05, 1.5), P(Vector3(4.0, 0.43, -7.1)), wood)
+	Mk.box(_st, Vector3(0.36, 0.05, 1.5), P(Vector3(4.0, 0.43, -7.1)), wood)
 	for z in [-7.75, -6.45]:
-		Mk.box(self, Vector3(0.3, 0.405, 0.05), P(Vector3(4.0, 0.2025, z)), Mk.mat(Color("#2a2c31"), 0.5, 0.5))
+		Mk.box(_st, Vector3(0.3, 0.405, 0.05), P(Vector3(4.0, 0.2025, z)), Mk.mat(Color("#2a2c31"), 0.5, 0.5))
 	fl._block(Vector3(0.4, 0.5, 1.55), P(Vector3(4.0, 0.25, -7.1)))
-	Mk.box(self, Vector3(0.016, 0.96, 0.56), P(Vector3(2.718, 1.35, -7.7)), Mk.mat(Color("#f4f1ea"), 0.5))
+	Mk.box(_st, Vector3(0.016, 0.96, 0.56), P(Vector3(2.718, 1.35, -7.7)), Mk.mat(Color("#f4f1ea"), 0.5))
 	Mirror.make(self, Vector2(0.5, 0.9), P(Vector3(2.7275, 1.35, -7.7)), 90.0)
 	# two aprons hung on wall hooks
-	Mk.box(self, Vector3(1.1, 0.05, 0.02), P(Vector3(3.6, 1.72, -8.44)), wood)
+	Mk.box(_st, Vector3(1.1, 0.05, 0.02), P(Vector3(3.6, 1.72, -8.44)), wood)
 	for t in [[3.3, "#c8323d", 0.4], [3.9, "#3b4a63", 2.2]]:
 		var hp := P(Vector3(float(t[0]), 1.72, -8.43))
-		Mk.cyl(self, 0.006, 0.05, hp + Vector3(0, 0, 0.025), Mk.chrome(), Vector3(90, 0, 0), -1.0, 8)
-		Mk.cyl(self, 0.006, 0.025, hp + Vector3(0, 0.012, 0.05), Mk.chrome(), Vector3.ZERO, -1.0, 8)
+		Mk.cyl(_st, 0.006, 0.05, hp + Vector3(0, 0, 0.025), Mk.chrome(), Vector3(90, 0, 0), -1.0, 8)
+		Mk.cyl(_st, 0.006, 0.025, hp + Vector3(0, 0.012, 0.05), Mk.chrome(), Vector3.ZERO, -1.0, 8)
 		_apron(self, hp + Vector3(0, 0, 0.03), Color(str(t[1])), float(t[2]))
 	# this week's shift sheet by the door
-	Mk.box(self, Vector3(0.32, 0.42, 0.004), P(Vector3(3.3, 1.5, -5.552)), cream)
+	Mk.box(_st, Vector3(0.32, 0.42, 0.004), P(Vector3(3.3, 1.5, -5.552)), cream)
 	var sh := fl._text(self, "이번 주 근무표", P(Vector3(3.3, 1.66, -5.5555)), 44, Color("#2b2723"), Mk.font_b, 0.0005, 180.0)
 	sh.modulate = Color("#2b2723")
 	for k in 6:
-		Mk.box(self, Vector3(0.24, 0.006, 0.002), P(Vector3(3.3, 1.58 - k * 0.05, -5.5548)), Mk.mat(Color("#8b847a"), 0.9))
+		Mk.box(_st, Vector3(0.24, 0.006, 0.002), P(Vector3(3.3, 1.58 - k * 0.05, -5.5548)), Mk.mat(Color("#8b847a"), 0.9))
 
 
 ## What is inside each locker (the locker's own frame: faces +Z, inside x ±0.17, z -0.23..0.24).
@@ -1036,50 +1043,50 @@ func _lounge() -> void:
 	var fab := Mk.fabric(Color("#6f7b86"))
 	var fab2 := Mk.fabric(Color("#5f6a74"))
 	var legm := Mk.mat(Color("#4a3428"), 0.5)
-	Mk.soft(self, Vector3(1.36, 0.2, 0.78), s + Vector3(0, 0.19, 0), fab2, 0.04)
+	Mk.soft(_st, Vector3(1.36, 0.2, 0.78), s + Vector3(0, 0.19, 0), fab2, 0.04)
 	for x in [-0.29, 0.29]:
-		Mk.soft(self, Vector3(0.57, 0.15, 0.6), s + Vector3(x, 0.36, 0.07), fab, 0.045, Vector3.ZERO, 0.012)
-		Mk.soft(self, Vector3(0.56, 0.44, 0.17), s + Vector3(x, 0.64, -0.2), fab, 0.06, Vector3(-10, 0, 0), 0.02)
-	Mk.soft(self, Vector3(1.36, 0.56, 0.16), s + Vector3(0, 0.55, -0.31), fab2, 0.05)
+		Mk.soft(_st, Vector3(0.57, 0.15, 0.6), s + Vector3(x, 0.36, 0.07), fab, 0.045, Vector3.ZERO, 0.012)
+		Mk.soft(_st, Vector3(0.56, 0.44, 0.17), s + Vector3(x, 0.64, -0.2), fab, 0.06, Vector3(-10, 0, 0), 0.02)
+	Mk.soft(_st, Vector3(1.36, 0.56, 0.16), s + Vector3(0, 0.55, -0.31), fab2, 0.05)
 	for x in [-0.615, 0.615]:
-		Mk.soft(self, Vector3(0.13, 0.34, 0.78), s + Vector3(x, 0.44, 0), fab2, 0.05)
+		Mk.soft(_st, Vector3(0.13, 0.34, 0.78), s + Vector3(x, 0.44, 0), fab2, 0.05)
 	for x in [-0.6, 0.6]:
 		for z in [-0.32, 0.32]:
-			Mk.cyl(self, 0.022, 0.09, s + Vector3(x, 0.045, z), legm, Vector3.ZERO, 0.016, 10)
+			Mk.cyl(_st, 0.022, 0.09, s + Vector3(x, 0.045, z), legm, Vector3.ZERO, 0.016, 10)
 	# rolled tops on the arms, a wooden plinth rail under the front
 	for x in [-0.615, 0.615]:
-		Mk.cyl(self, 0.072, 0.8, s + Vector3(x, 0.6, 0), fab2, Vector3(90, 0, 0), -1.0, 20)
-	Mk.box(self, Vector3(1.24, 0.03, 0.02), s + Vector3(0, 0.105, 0.4), legm)
+		Mk.cyl(_st, 0.072, 0.8, s + Vector3(x, 0.6, 0), fab2, Vector3(90, 0, 0), -1.0, 20)
+	Mk.box(_st, Vector3(1.24, 0.03, 0.02), s + Vector3(0, 0.105, 0.4), legm)
 	var pil := Mk.pillow_mesh(0.34, 0.34, 0.12)
 	# 1.22: 쿠션은 등받이 앞에 기대어 앉는다 (전에는 반쯤 등받이와 팔걸이 속에 들어가 있었다)
-	Mk.part(self, pil, s + Vector3(0.36, 0.615, -0.04), Mk.fabric(Color("#d9a441")), Vector3(-12, -8, 4))
-	Mk.part(self, pil, s + Vector3(-0.37, 0.612, -0.042), Mk.fabric(Color("#e8e2d4")), Vector3(-12, 7, -3))
+	Mk.part(_st, pil, s + Vector3(0.36, 0.615, -0.04), Mk.fabric(Color("#d9a441")), Vector3(-12, -8, 4))
+	Mk.part(_st, pil, s + Vector3(-0.37, 0.612, -0.042), Mk.fabric(Color("#e8e2d4")), Vector3(-12, 7, -3))
 	fl._block(Vector3(1.36, 0.9, 0.82), s + Vector3(0, 0.45, 0))
 	fl._usable("sofa", Vector3(1.3, 0.6, 0.7), s + Vector3(0, 0.55, 0))
 	# low table, rug, two pendant lamps over the table (on the 2층 switch)
 	var t := P(Vector3(1.02, 0, -1.0))
 	var oak := Mk.mat(Color("#a7774a"), 0.5)
-	Mk.soft(self, Vector3(0.9, 0.035, 0.46), t + Vector3(0, 0.4, 0), oak, 0.012)
-	Mk.box(self, Vector3(0.82, 0.018, 0.38), t + Vector3(0, 0.13, 0), oak)
+	Mk.soft(_st, Vector3(0.9, 0.035, 0.46), t + Vector3(0, 0.4, 0), oak, 0.012)
+	Mk.box(_st, Vector3(0.82, 0.018, 0.38), t + Vector3(0, 0.13, 0), oak)
 	for x in [-0.42, 0.42]:
 		for z in [-0.2, 0.2]:
-			Mk.box(self, Vector3(0.024, 0.377, 0.024), t + Vector3(x, 0.1945, z), steel)
-	Mk.box(self, Vector3(0.21, 0.006, 0.28), t + Vector3(-0.18, 0.4205, 0.02), Mk.mat(Color("#e8665a"), 0.7), Vector3(0, 12, 0))
-	Mk.cyl(self, 0.032, 0.115, t + Vector3(0.24, 0.475, 0.06), Mk.mat(Color("#7fc8e8"), 0.4), Vector3.ZERO, -1.0, 16)
-	Mk.cyl(self, 0.028, 0.004, t + Vector3(0.24, 0.534, 0.06), Mk.mat(Color("#c9ccd2"), 0.3, 0.8), Vector3.ZERO, -1.0, 16)
-	Mk.box(self, Vector3(0.22, 0.008, 0.29), t + Vector3(0.16, 0.143, 0.0), Mk.mat(Color("#3a6a8a"), 0.6), Vector3(0, 8, 0))
-	Mk.box(self, Vector3(0.2, 0.006, 0.27), t + Vector3(-0.17, 0.142, 0.02), Mk.mat(Color("#e8e2d4"), 0.7), Vector3(0, -6, 0))
-	Mk.cyl(self, 0.045, 0.004, t + Vector3(0.24, 0.4195, 0.06), Mk.mat(Color("#6b4a32"), 0.8), Vector3.ZERO, -1.0, 20)
+			Mk.box(_st, Vector3(0.024, 0.377, 0.024), t + Vector3(x, 0.1945, z), steel)
+	Mk.box(_st, Vector3(0.21, 0.006, 0.28), t + Vector3(-0.18, 0.4205, 0.02), Mk.mat(Color("#e8665a"), 0.7), Vector3(0, 12, 0))
+	Mk.cyl(_st, 0.032, 0.115, t + Vector3(0.24, 0.475, 0.06), Mk.mat(Color("#7fc8e8"), 0.4), Vector3.ZERO, -1.0, 16)
+	Mk.cyl(_st, 0.028, 0.004, t + Vector3(0.24, 0.534, 0.06), Mk.mat(Color("#c9ccd2"), 0.3, 0.8), Vector3.ZERO, -1.0, 16)
+	Mk.box(_st, Vector3(0.22, 0.008, 0.29), t + Vector3(0.16, 0.143, 0.0), Mk.mat(Color("#3a6a8a"), 0.6), Vector3(0, 8, 0))
+	Mk.box(_st, Vector3(0.2, 0.006, 0.27), t + Vector3(-0.17, 0.142, 0.02), Mk.mat(Color("#e8e2d4"), 0.7), Vector3(0, -6, 0))
+	Mk.cyl(_st, 0.045, 0.004, t + Vector3(0.24, 0.4195, 0.06), Mk.mat(Color("#6b4a32"), 0.8), Vector3.ZERO, -1.0, 20)
 	fl._block(Vector3(0.92, 0.45, 0.48), t + Vector3(0, 0.22, 0))
-	Mk.box(self, Vector3(1.5, 0.006, 1.25), P(Vector3(0.95, 0.003, -1.35)), Mk.tex_mat(Mk.dots(Color("#d9c6a3"), Color("#c4ad86"), 128), 0.95, Vector3(3, 3, 1)))
+	Mk.box(_st, Vector3(1.5, 0.006, 1.25), P(Vector3(0.95, 0.003, -1.35)), Mk.tex_mat(Mk.dots(Color("#d9c6a3"), Color("#c4ad86"), 128), 0.95, Vector3(3, 3, 1)))
 	var pm := Mk.glow(Color("#ffe2b0"), 2.4).duplicate() as StandardMaterial3D
 	fl.lamp_add("f2", pm)
 	for x in [0.8, 1.24]:
 		var pp := P(Vector3(x, 0, -1.0))
-		Mk.cyl(self, 0.03, 0.012, pp + Vector3(0, 2.794, 0), steel, Vector3.ZERO, -1.0, 14)
-		Mk.cyl(self, 0.002, 0.99, pp + Vector3(0, 2.295, 0), Mk.mat(Color("#111111"), 0.6), Vector3.ZERO, -1.0, 6)
-		Mk.cyl(self, 0.045, 0.16, pp + Vector3(0, 1.72, 0), Mk.mat(Color("#2b2e33"), 0.5, 0.4), Vector3.ZERO, 0.13, 24)
-		Mk.cyl(self, 0.125, 0.004, pp + Vector3(0, 1.638, 0), pm, Vector3.ZERO, -1.0, 24)
+		Mk.cyl(_st, 0.03, 0.012, pp + Vector3(0, 2.794, 0), steel, Vector3.ZERO, -1.0, 14)
+		Mk.cyl(_st, 0.002, 0.99, pp + Vector3(0, 2.295, 0), Mk.mat(Color("#111111"), 0.6), Vector3.ZERO, -1.0, 6)
+		Mk.cyl(_st, 0.045, 0.16, pp + Vector3(0, 1.72, 0), Mk.mat(Color("#2b2e33"), 0.5, 0.4), Vector3.ZERO, 0.13, 24)
+		Mk.cyl(_st, 0.125, 0.004, pp + Vector3(0, 1.638, 0), pm, Vector3.ZERO, -1.0, 24)
 		var om := OmniLight3D.new()
 		om.position = pp + Vector3(0, 1.5, 0)
 		om.omni_range = 2.6
@@ -1094,7 +1101,7 @@ func _lounge() -> void:
 	Vendor.bins(fl, bn, 0.184, 0.88, 0.3)
 	fl._block(Vector3(0.38, 0.9, 0.32), P(Vector3(-1.146, 0.45, -2.23)))
 	# sign over the drink machine
-	Mk.box(self, Vector3(0.5, 0.16, 0.012), P(Vector3(-0.5, 2.2, -2.394)), Mk.mat(Color("#fbfaf6"), 0.9))
+	Mk.box(_st, Vector3(0.5, 0.16, 0.012), P(Vector3(-0.5, 2.2, -2.394)), Mk.mat(Color("#fbfaf6"), 0.9))
 	fl._text(self, "쉼터", P(Vector3(-0.5, 2.2, -2.386)), 150, Color("#2b2723"), Mk.font_pen, 0.0006)
 
 
@@ -1131,41 +1138,41 @@ func _ceiling() -> void:
 	var white := Mk.mat(Color("#eceae4"), 0.55)
 	var brass := Mk.mat(Color("#c9a24a"), 0.3, 0.8)
 	# supply duct z 2.3 → -7.8, seams every metre, straps, round diffusers under it
-	Mk.cyl(self, 0.12, 10.1, P(Vector3(-2.2, 2.62, -2.75)), galv, Vector3(90, 0, 0), -1.0, 24)
+	Mk.cyl(_st, 0.12, 10.1, P(Vector3(-2.2, 2.62, -2.75)), galv, Vector3(90, 0, 0), -1.0, 24)
 	for i in 11:
-		Mk.cyl(self, 0.126, 0.025, P(Vector3(-2.2, 2.62, 2.2 - i * 1.0)), galv, Vector3(90, 0, 0), -1.0, 24)
+		Mk.cyl(_st, 0.126, 0.025, P(Vector3(-2.2, 2.62, 2.2 - i * 1.0)), galv, Vector3(90, 0, 0), -1.0, 24)
 	for z in [-2.36, -2.54]:
-		Mk.cyl(self, 0.16, 0.025, P(Vector3(-2.2, 2.62, z)), galv, Vector3(90, 0, 0), -1.0, 24)
+		Mk.cyl(_st, 0.16, 0.025, P(Vector3(-2.2, 2.62, z)), galv, Vector3(90, 0, 0), -1.0, 24)
 	for z in [1.6, 0.1, -1.4, -3.4, -4.9, -6.4, -7.6]:
-		Mk.box(self, Vector3(0.27, 0.006, 0.03), P(Vector3(-2.2, 2.497, z)), black)
+		Mk.box(_st, Vector3(0.27, 0.006, 0.03), P(Vector3(-2.2, 2.497, z)), black)
 		for sx in [-0.132, 0.132]:
-			Mk.box(self, Vector3(0.006, 0.31, 0.03), P(Vector3(-2.2 + sx, 2.65, z)), black)
+			Mk.box(_st, Vector3(0.006, 0.31, 0.03), P(Vector3(-2.2 + sx, 2.65, z)), black)
 	for z in [1.2, -0.9, -4.2, -6.75]:
 		Floors.vent_round(self, P(Vector3(-2.2, 2.4, z)), 0.82, 0.11, galv)
 	# sprinkler mains across each room with heads, hung from the slab
 	# (1.21.0: three heads in each row, evenly, clear of the lamps and the air conditioners)
 	for z in [-0.35, -3.85, -6.65]:
 		# ends with a cap short of the cable tray on the right
-		Mk.cyl(self, 0.025, 3.88, P(Vector3(0.04, 2.76, z)), red, Vector3(0, 0, 90), -1.0, 12)
-		Mk.cyl(self, 0.029, 0.03, P(Vector3(1.995, 2.76, z)), red, Vector3(0, 0, 90), -1.0, 12)
-		Mk.cyl(self, 0.025, 0.06, P(Vector3(-1.9, 2.79, z)), red, Vector3.ZERO, -1.0, 12)
+		Mk.cyl(_st, 0.025, 3.88, P(Vector3(0.04, 2.76, z)), red, Vector3(0, 0, 90), -1.0, 12)
+		Mk.cyl(_st, 0.029, 0.03, P(Vector3(1.995, 2.76, z)), red, Vector3(0, 0, 90), -1.0, 12)
+		Mk.cyl(_st, 0.025, 0.06, P(Vector3(-1.9, 2.79, z)), red, Vector3.ZERO, -1.0, 12)
 		for x in [-1.45, 0.1, 1.65]:
-			Mk.cyl(self, 0.012, 0.03, P(Vector3(x, 2.725, z)), red, Vector3.ZERO, -1.0, 10)
+			Mk.cyl(_st, 0.012, 0.03, P(Vector3(x, 2.725, z)), red, Vector3.ZERO, -1.0, 10)
 			fl._sprinkler(P(Vector3(x, 2.71, z)), brass)
 		for x in [-1.6, 0.9, 1.6]:
-			Mk.box(self, Vector3(0.004, 0.05, 0.004), P(Vector3(x, 2.8, z)), black)
-			Mk.box(self, Vector3(0.012, 0.012, 0.06), P(Vector3(x, 2.785, z)), black)
+			Mk.box(_st, Vector3(0.004, 0.05, 0.004), P(Vector3(x, 2.8, z)), black)
+			Mk.box(_st, Vector3(0.012, 0.012, 0.06), P(Vector3(x, 2.785, z)), black)
 	# cable tray on the right, on trapeze hangers
 	var tray := Mk.mat(Color("#8d9196"), 0.4, 0.6)
-	Mk.box(self, Vector3(0.3, 0.008, 10.6), P(Vector3(2.2, 2.7, -3.0)), tray)
+	Mk.box(_st, Vector3(0.3, 0.008, 10.6), P(Vector3(2.2, 2.7, -3.0)), tray)
 	for sx in [-0.146, 0.146]:
-		Mk.box(self, Vector3(0.008, 0.05, 10.6), P(Vector3(2.2 + sx, 2.722, -3.0)), tray)
+		Mk.box(_st, Vector3(0.008, 0.05, 10.6), P(Vector3(2.2 + sx, 2.722, -3.0)), tray)
 	for k in 4:
-		Mk.cyl(self, [0.011, 0.008, 0.012, 0.009][k], 10.6, P(Vector3(2.12 + k * 0.05, 2.716, -3.0)), Mk.mat([Color("#1d1e21"), Color("#7d8187"), Color("#2f4f8a"), Color("#1d1e21")][k], 0.6), Vector3(90, 0, 0), -1.0, 8)
+		Mk.cyl(_st, [0.011, 0.008, 0.012, 0.009][k], 10.6, P(Vector3(2.12 + k * 0.05, 2.716, -3.0)), Mk.mat([Color("#1d1e21"), Color("#7d8187"), Color("#2f4f8a"), Color("#1d1e21")][k], 0.6), Vector3(90, 0, 0), -1.0, 8)
 	for z in [1.9, 0.4, -1.1, -3.6, -5.1, -6.6, -8.0]:
-		Mk.box(self, Vector3(0.36, 0.01, 0.025), P(Vector3(2.2, 2.691, z)), black)
+		Mk.box(_st, Vector3(0.36, 0.01, 0.025), P(Vector3(2.2, 2.691, z)), black)
 		for sx in [-0.17, 0.17]:
-			Mk.cyl(self, 0.004, 0.11, P(Vector3(2.2 + sx, 2.745, z)), black, Vector3.ZERO, -1.0, 6)
+			Mk.cyl(_st, 0.004, 0.11, P(Vector3(2.2 + sx, 2.745, z)), black, Vector3.ZERO, -1.0, 6)
 	# hung LED lights
 	# (1.21.0: in pairs, in straight rows; one light for each pair)
 	for z in [1.62, -1.25]:
@@ -1177,8 +1184,8 @@ func _ceiling() -> void:
 	_led_fixture(P(Vector3(0.05, 2.45, -7.35)), "play")
 	# smoke detectors
 	for p in [Vector3(0.0, 2.785, -1.75), Vector3(-1.0, 2.785, -5.0)]:
-		Mk.cyl(self, 0.055, 0.03, P(p), white, Vector3.ZERO, -1.0, 24)
-		Mk.sph(self, 0.004, P(p) + Vector3(0.03, -0.017, 0), Mk.glow(Color("#ff3b30"), 2.0), Vector3.ONE, 6)
+		Mk.cyl(_st, 0.055, 0.03, P(p), white, Vector3.ZERO, -1.0, 24)
+		Mk.sph(_st, 0.004, P(p) + Vector3(0.03, -0.017, 0), Mk.glow(Color("#ff3b30"), 2.0), Vector3.ONE, 6)
 	# air conditioning: one cassette in each room, one controller by the stair door (zone 2)
 	fl.ac_new_zone()
 	fl._ac_unit(P(Vector3(0.5, 0, 0.6)), -0.2)
@@ -1196,11 +1203,11 @@ func _ceiling() -> void:
 ## light_x: 불빛의 중심을 등 옆으로 옮긴 만큼 (9보다 크거나 같으면 등만 달고 불빛은 만들지 않는다)
 func _led_fixture(p: Vector3, grp: String, light_x := 0.0) -> void:
 	var gm: StandardMaterial3D = fl.lamp_glow(grp, Color("#f4f7ff"), 2.4)
-	Mk.box(self, Vector3(1.2, 0.045, 0.07), p, Mk.mat(Color("#2a2c31"), 0.4, 0.5))
-	Mk.box(self, Vector3(1.18, 0.01, 0.055), p + Vector3(0, -0.027, 0), gm)
+	Mk.box(_st, Vector3(1.2, 0.045, 0.07), p, Mk.mat(Color("#2a2c31"), 0.4, 0.5))
+	Mk.box(_st, Vector3(1.18, 0.01, 0.055), p + Vector3(0, -0.027, 0), gm)
 	for sx in [-0.5, 0.5]:
-		Mk.cyl(self, 0.0015, 2.8 - p.y, p + Vector3(sx, (2.8 - p.y) / 2.0, 0), Mk.mat(Color("#9ea4a8"), 0.3, 0.8), Vector3.ZERO, -1.0, 6)
-		Mk.cyl(self, 0.02, 0.01, Vector3(p.x + sx, 2.795, p.z), Mk.mat(Color("#dfe2e4"), 0.4), Vector3.ZERO, -1.0, 12)
+		Mk.cyl(_st, 0.0015, 2.8 - p.y, p + Vector3(sx, (2.8 - p.y) / 2.0, 0), Mk.mat(Color("#9ea4a8"), 0.3, 0.8), Vector3.ZERO, -1.0, 6)
+		Mk.cyl(_st, 0.02, 0.01, Vector3(p.x + sx, 2.795, p.z), Mk.mat(Color("#dfe2e4"), 0.4), Vector3.ZERO, -1.0, 12)
 	if light_x >= 9.0:
 		return
 	var om := OmniLight3D.new()

@@ -302,6 +302,74 @@ class Shut:
 		draw_line(c + Vector2(8, -8), c + Vector2(-8, 8), col, 2.0, true)
 
 
+## 새 버전 받기 막대: Windows 파일 받기 창처럼 회색 홈 안을 초록 막대가 채운다.
+## 위 줄은 "n% 완료"와 남은 시간, 아래 줄은 받은 크기와 속도.
+class Prog:
+	extends Control
+
+	const GREEN := Color("#06b025")
+	const TRACK := Color("#e6e6e6")
+	const LINE := Color("#bcbcbc")
+	var p := 0.0          # 0 ~ 1
+	var got := 0          # 받은 바이트
+	var total := 0        # 전체 바이트
+	var speed := 0.0      # 초당 바이트 (0이면 아직 모름)
+	var _t := 0.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(0, 112)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
+
+	static func _mb(b: float) -> String:
+		return "%.1fMB" % (b / 1048576.0)
+
+	static func _left(sec: float) -> String:
+		if sec < 60.0:
+			return "남은 시간 약 %d초" % maxi(1, int(ceil(sec / 5.0)) * 5) if sec > 10.0 else "남은 시간 몇 초"
+		if sec < 3600.0:
+			return "남은 시간 약 %d분" % int(round(sec / 60.0))
+		return "남은 시간 약 %d시간 %d분" % [int(sec / 3600.0), int(fmod(sec, 3600.0) / 60.0)]
+
+	func _draw() -> void:
+		var w := size.x
+		var fb := Mk.font_b
+		var fr := Mk.font_r
+		MenuKit.say(self, fb, "%d%% 완료" % int(p * 100.0), 0, 16, 26, INK)
+		if speed > 0.0 and total > got:
+			MenuKit.say(self, fr, _left(float(total - got) / speed), w, 16, 20, SOFT, 2)
+		# 홈과 막대
+		var r := Rect2(0, 40, w, 24)
+		draw_rect(r, TRACK)
+		var fw := floorf((w - 2.0) * clampf(p, 0.0, 1.0))
+		if fw > 0.0:
+			var f := Rect2(r.position + Vector2(1, 1), Vector2(fw, r.size.y - 2.0))
+			draw_rect(f, GREEN)
+			# 막대 위를 천천히 지나가는 밝은 띠 (받는 중이라는 표시)
+			var band := 90.0
+			var x := fmod(_t * 160.0, fw + band * 2.0) - band
+			var a := maxf(f.position.x, f.position.x + x)
+			var b := minf(f.end.x, f.position.x + x + band)
+			if b > a:
+				for i in 6:
+					var t0 := float(i) / 6.0
+					var t1 := float(i + 1) / 6.0
+					var xa := lerpf(f.position.x + x, f.position.x + x + band, t0)
+					var xb := lerpf(f.position.x + x, f.position.x + x + band, t1)
+					xa = maxf(xa, a)
+					xb = minf(xb, b)
+					if xb > xa:
+						draw_rect(Rect2(xa, f.position.y, xb - xa, f.size.y), Color(1, 1, 1, 0.22 * sin(PI * (t0 + t1) / 2.0)))
+		draw_rect(r, LINE, false, 1.0)
+		var info := "%s / %s" % [_mb(got), _mb(total)] if total > 0 else "받을 준비 중"
+		if speed > 0.0:
+			info += "  ·  초당 " + _mb(speed)
+		MenuKit.say(self, fr, info, 0, 88, 20, SOFT)
+
+
 ## 왼쪽 사진 밑의 내 모습: 얼굴, 이름, 코인과 도감
 class Me:
 	extends Control

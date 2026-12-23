@@ -12,7 +12,7 @@ const KEEP := 120.0  # 묻고 나서 이만큼은 대답을 기다린다 (초)
 const OPEN := [["오늘은 어떤 인형을 뽑으러 오셨어요?", "doll", "doll"], ["밥은 드셨어요?", "meal", "food"], ["오늘 하루는 어떠셨어요?", "mood", "hard"],
 	["요즘 재미있게 본 거 있으세요?", "movie", "movie"], ["쉬는 날에는 뭐 하세요?", "hobby", "hobby"], ["혹시 찾는 거 있으세요?", "find", "work"]]
 
-const FLOOR_OF := {"shop": 0, "corridor": 0, "super": 4, "laundry": 4, "street": 4, "bakery": 4, "florist": 4, "f2": 1, "f3": 2, "b1": 3, "dev": 3}
+const FLOOR_OF := {"shop": 0, "corridor": 0, "super": 4, "laundry": 4, "street": 4, "bakery": 4, "florist": 4, "noodle": 4, "f2": 1, "f3": 2, "b1": 3, "dev": 3}
 
 ## 가는 길: [낱말, 층 (0 1층 · 1 2층 · 2 3층 · 3 지하 · 4 골목 · 9 층마다), 이름, 그 자리]
 const ROAD := [

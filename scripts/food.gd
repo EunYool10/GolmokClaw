@@ -5,7 +5,7 @@ extends RefCounted
 ## 전체 도감의 "음식" 칸에 나오고, 그림은 mesh() 가 Mk 부품으로 만든다.
 ## 1.14.0: 포장마차의 계절 메뉴(season) · 시간 메뉴(time), 골목 슈퍼(spot = 진열대마다 다른 메뉴).
 
-const WHERE := {"cart": "골목 포장마차", "svend": "가게 앞 자판기", "lounge": "2층 쉼터 자판기", "super": "골목 슈퍼"}
+const WHERE := {"cart": "골목 포장마차", "svend": "가게 앞 자판기", "lounge": "2층 쉼터 자판기", "super": "골목 슈퍼", "noodle": "모퉁이 국수"}
 ## 골목 슈퍼 안의 자리 → 메뉴 이름. 메뉴 쪽 이름은 "su_" + 자리.
 const SPOTS := {"snack": "과자 진열대", "fridge": "음료 냉장고", "case": "삼각김밥 칸", "ramen": "컵라면 · 뜨거운 물", "ice": "아이스크림 냉동고"}
 const SEASON := {"spring": [3, 4, 5], "summer": [6, 7, 8], "autumn": [9, 10, 11], "winter": [12, 1, 2]}
@@ -90,6 +90,19 @@ const ITEMS := [
 		"desc": "골목 슈퍼 앞 냉동고의 콘 아이스크림이에요. 과자 콘 위에 초코를 뿌렸어요."},
 	{"id": "food_tube", "name": "튜브 아이스크림", "where": "super", "spot": "ice", "price": 1, "taste": "쭉쭉 짜 먹어요",
 		"desc": "골목 슈퍼 앞 냉동고의 포도맛 튜브 아이스크림이에요. 손으로 녹여 가며 짜 먹어요."},
+	# 1.24.1: 큰길 모퉁이 국수
+	{"id": "food_janchi", "name": "잔치국수", "where": "noodle", "price": 2, "taste": "국물이 시원하고 담백해요",
+		"desc": "멸치 국물에 소면을 말고 애호박, 달걀 지단, 김 가루를 올렸어요."},
+	{"id": "food_bibim", "name": "비빔국수", "where": "noodle", "price": 2, "taste": "새콤달콤하고 매콤해요",
+		"desc": "고추장 양념에 비빈 소면 위에 오이채와 삶은 달걀 반쪽을 올렸어요."},
+	{"id": "food_kal", "name": "칼국수", "where": "noodle", "price": 3, "taste": "면이 쫄깃하고 국물이 깊어요",
+		"desc": "칼로 썬 굵은 면을 바지락 국물에 끓였어요. 김치 한 접시가 같이 나와요."},
+	{"id": "food_kong", "name": "콩국수", "where": "noodle", "price": 3, "season": "summer", "taste": "고소하고 시원해요",
+		"desc": "곱게 간 콩물에 소면을 말고 오이채를 얹었어요. 얼음을 동동 띄웠어요."},
+	{"id": "food_gimbap", "name": "김밥 한 줄", "where": "noodle", "price": 1, "taste": "한 입에 쏙 들어가요",
+		"desc": "단무지, 시금치, 달걀, 당근을 넣고 말아 썰었어요."},
+	{"id": "food_mandu", "name": "찐만두", "where": "noodle", "price": 2, "taste": "속이 꽉 차 있어요",
+		"desc": "찜기에서 막 꺼낸 고기만두 다섯 개예요. 간장에 찍어 먹어요."},
 ]
 
 static var _cache := {}
@@ -371,6 +384,54 @@ static func mesh(id: String) -> ArrayMesh:
 			Mk.cap(root, 0.022, 0.13, Vector3(0, 0.065, 0), Mk.mat(Color("#7a4aa8"), 0.35))
 			Mk.cyl(root, 0.012, 0.025, Vector3(0, 0.14, 0), Mk.mat(Color("#7a4aa8"), 0.35), Vector3.ZERO, 0.02, 12)
 			Mk.box(root, Vector3(0.046, 0.03, 0.003), Vector3(0, 0.07, 0.022), Mk.mat(Color("#f4f1ea"), 0.5))
+		"food_janchi":
+			_bowl(root, Color("#f4f1ea"), Color("#d9b77a"))
+			_noodles(root, Color("#f6f0e0"), 0.0035, 0.05)
+			for k in 5:
+				var a := k * 1.25
+				Mk.box(root, Vector3(0.045, 0.004, 0.006), Vector3(cos(a) * 0.03, 0.062, sin(a) * 0.03), Mk.mat(Color("#5e9a3a"), 0.6), Vector3(0, rad_to_deg(a) + 90.0, 0))
+				Mk.box(root, Vector3(0.04, 0.004, 0.006), Vector3(cos(a + 0.6) * 0.022, 0.064, sin(a + 0.6) * 0.022), Mk.mat(Color("#f2c838"), 0.6), Vector3(0, rad_to_deg(a), 0))
+			Mk.box(root, Vector3(0.03, 0.003, 0.012), Vector3(0.0, 0.067, 0.0), Mk.mat(Color("#1f2a1f"), 0.7), Vector3(0, 30, 0))
+		"food_bibim":
+			_bowl(root, Color("#f4f1ea"), Color("#c8402a"))
+			_noodles(root, Color("#e7a07a"), 0.0035, 0.05)
+			Mk.sph(root, 0.03, Vector3(-0.006, 0.062, 0.0), Mk.mat(Color("#c8321f"), 0.35), Vector3(1, 0.45, 1), 16)
+			for k in 6:
+				Mk.box(root, Vector3(0.04, 0.005, 0.005), Vector3(0.025, 0.07, -0.02 + k * 0.007), Mk.mat(Color("#8fbf5a"), 0.5), Vector3(0, 20.0 + k * 6.0, 0))
+			Mk.sph(root, 0.018, Vector3(-0.025, 0.072, 0.018), Mk.mat(Color("#f6f4ee"), 0.4), Vector3(1, 0.55, 1.2), 14)
+			Mk.sph(root, 0.009, Vector3(-0.025, 0.079, 0.018), Mk.mat(Color("#f2b632"), 0.4), Vector3(1, 0.5, 1), 12)
+		"food_kal":
+			_bowl(root, Color("#3a3f44"), Color("#e2d6bc"))
+			_noodles(root, Color("#efe6cf"), 0.006, 0.05)
+			for k in 4:
+				var a := k * 1.6 + 0.3
+				Mk.sph(root, 0.012, Vector3(cos(a) * 0.04, 0.062, sin(a) * 0.04), Mk.mat(Color("#5a5048"), 0.5), Vector3(1.2, 0.5, 1), 10)
+				Mk.sph(root, 0.007, Vector3(cos(a) * 0.04, 0.066, sin(a) * 0.04), Mk.mat(Color("#e8b08a"), 0.5), Vector3(1, 0.5, 1), 8)
+			for k in 6:
+				Mk.cyl(root, 0.004, 0.004, Vector3(-0.02 + k * 0.008, 0.066, 0.01 - (k % 2) * 0.012), Mk.mat(Color("#4f9a3a"), 0.5), Vector3.ZERO, -1.0, 8)
+		"food_kong":
+			_bowl(root, Color("#eef3f4"), Color("#efe4c8"))
+			_noodles(root, Color("#f6f0e0"), 0.0035, 0.045)
+			for k in 5:
+				Mk.box(root, Vector3(0.04, 0.005, 0.005), Vector3(0.0, 0.066, -0.014 + k * 0.007), Mk.mat(Color("#8fbf5a"), 0.5), Vector3(0, k * 8.0, 0))
+			for k in 2:
+				Mk.box(root, Vector3(0.018, 0.016, 0.018), Vector3(-0.035 + k * 0.06, 0.06, 0.025 - k * 0.04), Mk.glass(Color(0.9, 0.96, 1.0, 0.55)), Vector3(0, 25.0 * k, 10))
+		"food_gimbap":
+			Mk.box(root, Vector3(0.17, 0.006, 0.07), Vector3(0, 0.003, 0), Mk.mat(Color("#f4f2ec"), 0.4))
+			for k in 6:
+				var q := Vector3(-0.065 + k * 0.026, 0.017, 0.0)
+				Mk.cyl(root, 0.012, 0.022, q, Mk.mat(Color("#1d2a1f"), 0.7), Vector3(0, 0, 90 if k == 0 else 75), -1.0, 18)
+				Mk.cyl(root, 0.0105, 0.0225, q, Mk.mat(Color("#f4f1ea"), 0.8), Vector3(0, 0, 90 if k == 0 else 75), -1.0, 18)
+				for f in 4:
+					var o := Vector3(0, cos(f * 1.57) * 0.004, sin(f * 1.57) * 0.004)
+					Mk.cyl(root, 0.0025, 0.023, q + o, Mk.mat([Color("#f2c838"), Color("#3f8a3a"), Color("#e8742a"), Color("#f6e27a")][f], 0.6), Vector3(0, 0, 90 if k == 0 else 75), -1.0, 8)
+		"food_mandu":
+			Mk.cyl(root, 0.085, 0.03, Vector3(0, 0.015, 0), Mk.mat(Color("#c8a46a"), 0.8), Vector3.ZERO, -1.0, 28)
+			Mk.cyl(root, 0.08, 0.002, Vector3(0, 0.031, 0), Mk.mat(Color("#efe6cc"), 0.8), Vector3.ZERO, -1.0, 28)
+			for k in 5:
+				var a := k * 1.2566
+				Mk.sph(root, 0.024, Vector3(cos(a) * 0.045, 0.046, sin(a) * 0.045), Mk.mat(Color("#f6f1e4"), 0.55), Vector3(1.15, 0.75, 0.95), 16)
+				Mk.sph(root, 0.006, Vector3(cos(a) * 0.045, 0.064, sin(a) * 0.045), Mk.mat(Color("#efe8d6"), 0.55), Vector3(1.6, 0.8, 1), 8)
 		_:
 			Mk.sph(root, 0.04, Vector3(0, 0.04, 0), Mk.mat(Color("#cccccc"), 0.5))
 	var m: ArrayMesh = Mk.merge(root).mesh
@@ -392,6 +453,23 @@ static func _skewer(n: Node3D, at: Vector3, col: Color) -> void:
 static func _plate(n: Node3D) -> void:
 	Mk.cyl(n, 0.08, 0.012, Vector3(0, 0.006, 0), Mk.mat(Color("#3f8f5a"), 0.4), Vector3.ZERO, 0.075, 28)
 	Mk.cyl(n, 0.074, 0.002, Vector3(0, 0.013, 0), Mk.mat(Color("#f4f2ec"), 0.3), Vector3.ZERO, -1.0, 28)
+
+
+## 국수 그릇: 넓은 사발과 국물 (국물 색이 그릇 테두리 아래에 찬다)
+static func _bowl(n: Node3D, wall: Color, soup: Color) -> void:
+	Mk.cyl(n, 0.03, 0.008, Vector3(0, 0.004, 0), Mk.mat(wall, 0.35), Vector3.ZERO, -1.0, 24)
+	Mk.cyl(n, 0.08, 0.05, Vector3(0, 0.033, 0), Mk.mat(wall, 0.35), Vector3.ZERO, 0.045, 32)
+	Mk.cyl(n, 0.074, 0.003, Vector3(0, 0.054, 0), Mk.mat(soup, 0.2), Vector3.ZERO, -1.0, 32)
+
+
+## 그릇 가운데에 둥글게 감아 올린 면: 가는 고리를 겹겹이
+static func _noodles(n: Node3D, col: Color, th: float, r: float) -> void:
+	var m := Mk.mat(col, 0.5)
+	for k in 7:
+		var rr := r * (0.35 + 0.1 * k)
+		var a := k * 0.9
+		Mk.cyl(n, th, rr * 1.6, Vector3(cos(a) * rr * 0.4, 0.058, sin(a) * rr * 0.4), m, Vector3(0, rad_to_deg(a), 86), -1.0, 6)
+		Mk.cyl(n, th, rr * 1.4, Vector3(sin(a) * rr * 0.35, 0.06, cos(a) * rr * 0.35), m, Vector3(0, rad_to_deg(a) + 60.0, 88), -1.0, 6)
 
 
 static func _cup(n: Node3D, wall: Color, top: Color) -> void:

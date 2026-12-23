@@ -17,6 +17,7 @@
   button:focus-visible { outline: 2px solid #2b2723; outline-offset: 2px; }
   button:disabled { color: #8d877c; cursor: default; }
   #msg { min-height: 1.6em; margin-top: 16px; }
+  a.back { display: block; margin-top: 4px; padding: 14px 16px; text-align: center; font-weight: 700; color: #fff; background: #2b2723; border-radius: 4px; text-decoration: none; }
   #msg.err { color: #c8323d; }
   small { color: #6b655a; }
   small a { color: #2b2723; }
@@ -29,6 +30,7 @@
   <p id="lead">계정을 고르면 게임으로 바로 돌아가요.</p>
   <button id="go" type="button" disabled>준비하는 중…</button>
   <p id="msg" role="status"></p>
+  <a id="back" class="back" hidden>게임으로 돌아가기</a>
   <hr>
   <small>게임에는 Google 계정의 이메일 주소와 로그인 유지 정보만 전해져요. 게임 기록은 같은 계정으로 로그인한 기기끼리 맞춰지고, 이 페이지는 아무것도 저장하지 않아요.<br><a href="terms.html" target="_blank" rel="noopener">이용약관</a> · <a href="privacy.html" target="_blank" rel="noopener"><b>개인정보 처리방침</b></a></small>
 </main>
@@ -43,10 +45,41 @@ const CONFIG = {
 const $ = (id) => document.getElementById(id);
 const say = (t, err = false) => { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; };
 
-// The game opens this page as login.html#p=<port>&s=<state>.
+// The game opens this page as login.html#p=<port>&s=<state>[&r=1].
 const h = new URLSearchParams(location.hash.slice(1));
 const port = Number(h.get('p'));
 const state = h.get('s') || '';
+// r=1: the game also looks for the sign-in on the game server (1.24.1), from 2026-12-23 (KST): an urgent fix, as the privacy policy says.
+const RELAY = 'https://golmok-claw-net.onrender.com/login/';
+const relay = h.get('r') === '1' && Date.now() >= Date.parse('2026-12-23T00:00:00+09:00');
+const APP = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=io.github.eunyool10.golmokclaw;end';
+
+// Locks the sign-in with keys made from the state, which only the game and this page know, and leaves it on the server.
+// The server gets a hash of the state as the slot name and the locked text, never the keys.
+async function handoff(token, keep) {
+  const te = new TextEncoder();
+  const sha = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(s)));
+  const kEnc = await crypto.subtle.importKey('raw', await sha('golmok-login-enc:' + state), { name: 'AES-CBC' }, false, ['encrypt']);
+  const kMac = await crypto.subtle.importKey('raw', await sha('golmok-login-mac:' + state), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const iv = crypto.getRandomValues(new Uint8Array(16));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, kEnc, te.encode(JSON.stringify({ t: token, r: keep }))));
+  const signed = new Uint8Array(16 + ct.length);
+  signed.set(iv); signed.set(ct, 16);
+  const tag = new Uint8Array(await crypto.subtle.sign('HMAC', kMac, signed));
+  const all = new Uint8Array(signed.length + 32);
+  all.set(signed); all.set(tag, signed.length);
+  let bin = '';
+  all.forEach((b) => { bin += String.fromCharCode(b); });
+  const slot = [...await sha('golmok-login-slot:' + state)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const ctl = new AbortController();
+  const stop = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const res = await fetch(RELAY + slot, { method: 'POST', body: btoa(bin), headers: { 'Content-Type': 'text/plain' }, signal: ctl.signal, keepalive: true });
+    return res.status === 204;
+  } finally {
+    clearTimeout(stop);
+  }
+}
 const fromGame = Number.isInteger(port) && port >= 1024 && port <= 65535 && /^[0-9a-f]{32}$/.test(state);
 history.replaceState(null, '', location.pathname);
 
@@ -74,10 +107,25 @@ if (!fromGame) {
         const keep = cred.user.refreshToken || '';
         // 휴대폰에서는 게임이 뒤에 가 있는 동안 멈춰 있어서, 게임을 다시 열어야 로그인이 끝난다.
         const phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        const loop = `http://127.0.0.1:${port}/cb?s=${state}&t=${encodeURIComponent(token)}&r=${encodeURIComponent(keep)}`;
         $('title').textContent = '로그인했어요';
+        let sent = false;
+        if (relay) {
+          say('게임으로 넘기는 중…');
+          try { sent = await handoff(token, keep); } catch (e) { sent = false; }
+        }
+        if (phone && sent) {
+          // 게임이 그사이 꺼졌어도, 다시 열면 서버에서 찾아가 로그인돼요.
+          $('lead').textContent = '게임으로 돌아가면 바로 로그인돼요. 10분 안에 돌아가 주세요.';
+          say('');
+          $('back').href = APP;
+          $('back').hidden = false;
+          $('back').focus();
+          return;
+        }
         $('lead').textContent = phone ? '이제 골목 뽑기방을 다시 열어 주세요. 열면 바로 로그인돼요.' : '게임 창으로 돌아가세요.';
         say(phone ? '' : '게임으로 돌아가는 중…');
-        location.replace(`http://127.0.0.1:${port}/cb?s=${state}&t=${encodeURIComponent(token)}&r=${encodeURIComponent(keep)}`);
+        location.replace(loop);
       } catch (e) {
         const code = String((e && e.code) || '');
         if (code.includes('popup-blocked')) say('팝업이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.', true);

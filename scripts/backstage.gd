@@ -2156,8 +2156,9 @@ func _stage_small() -> void:
 		[22.4, Vector3(20.6, y + 1.2, 2.6)], [23.4, Vector3(21.6, y + 1.1, 2.0)], [24.4, Vector3(22.4, y + 1.0, 1.4)]]
 	for f: Array in aim:
 		_profile(sg, Vector3(float(f[0]), py, pz), f[1])
-	a._spot(Vector3(16.6, py - 0.35, pz - 0.1), Vector3(17.7, y + 1.2, 2.75), 8.0, 16.0, 2.6)
-	a._spot(Vector3(23.4, py - 0.35, pz - 0.1), Vector3(22.2, y + 0.9, 1.5), 8.0, 20.0, 2.4)
+	# 1.24.1: 영화 · 인형극 때 객석 등과 함께 어두워진다
+	a._small_l.append([a._spot(Vector3(16.6, py - 0.35, pz - 0.1), Vector3(17.7, y + 1.2, 2.75), 8.0, 16.0, 2.6), 2.6])
+	a._small_l.append([a._spot(Vector3(23.4, py - 0.35, pz - 0.1), Vector3(22.2, y + 0.9, 1.5), 8.0, 20.0, 2.4), 2.4])
 	_wall_spk(sg, Vector3(13.1, 4.5, 0.9), Vector3(1, 0, 0), Vector3(20.0, 1.8, 9.0))
 	_wall_spk(sg, Vector3(26.9, 4.5, 0.9), Vector3(-1, 0, 0), Vector3(20.0, 1.8, 9.0))
 	Mk.merge(sg)

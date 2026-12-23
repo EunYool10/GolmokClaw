@@ -244,7 +244,7 @@ func _corners(b: Node3D) -> void:
 const ROW_FAR := [[8.4, 3, "brick", "shut", "", ""], [7.8, 4, "tile", "book", "책방 낮달", "#2f4a3c"], [8.6, 3, "render", "drug", "큰길 약국", "#1f7a4a"], [8.8, 4, "brick_b", "cafe", "카페 달무리", "#3a2a20"],
 	[8.0, 3, "tile", "flower", "꽃집 봄날", "#7d3f5a"], [8.6, 4, "brick", "food", "은하 식당", "#a8321f"], [8.2, 3, "render", "shut", "", ""], [8.4, 4, "tile", "stat", "두루 문구", "#274a7a"]]
 ## 1.24: 우리 쪽 두 줄은 모퉁이 집 (골목 어귀의 좁은 집) 옆에서 시작한다. 모퉁이 바로 옆은 1층 화장실이 뒤에 있어
-## 셔터 내린 집, 국수집은 그 다음. 빵집과 꽃집은 들어갈 수 있다.
+## 셔터 내린 집, 국수집은 그 다음. 빵집과 꽃집, 국수집 (1.24.1)은 들어갈 수 있다.
 const ROW_N := [[8.6, 4, "tile", "optic", "맑은 안경", "#1f5f8a"], [8.4, 4, "render", "noodle", "모퉁이 국수", "#8a3a1c"], [8.0, 3, "brick", "shut", "", ""]]
 const ROW_S := [[8.4, 3, "brick", "bakery", "새벽 빵집", "#8a5a24"], [8.6, 4, "render", "flower", "들꽃 화원", "#4a6a3a"], [8.2, 3, "tile", "shut", "", ""]]
 const NOODLE_MENU := ["잔치국수 6,000", "비빔국수 7,000", "칼국수 8,000", "콩국수 9,000", "김밥 3,500", "만두 5,000"]
@@ -495,7 +495,7 @@ func _house(n: Node3D, d: Array, sd: int, s: float) -> void:
 ## 1.24: 우리 쪽 빵집 (자동문)과 꽃집 (열어 둔 문)은 들어갈 수 있다. 나머지는 문이 닫혀 있다.
 func _shop(b: Node3D, n: Node3D, ox: float, ow: float, kind: String, nm: String, col: Color, rng: RandomNumberGenerator, s: float) -> void:
 	var near := s < 0.0
-	var open := near and kind in ["bakery", "flower"]
+	var open := near and kind in ["bakery", "flower", "noodle"]
 	var fr := Mk.mat(Color("#d9dde0") if kind in ["drug", "optic"] else Color("#26282b"), 0.4, 0.4)
 	var a := ox - ow / 2.0
 	var e := ox + ow / 2.0
@@ -536,7 +536,7 @@ func _shop(b: Node3D, n: Node3D, ox: float, ow: float, kind: String, nm: String,
 			fl._block(q[0], n.to_global(q[1]), yaw)
 		var c0 := n.to_global(Vector3(a, 0, 0))
 		var c1 := n.to_global(Vector3(e, 0, -dp))
-		rooms["bakery" if kind == "bakery" else "florist"] = Rect2(minf(c0.x, c1.x), minf(c0.z, c1.z), absf(c1.x - c0.x), absf(c1.z - c0.z))
+		rooms[{"bakery": "bakery", "flower": "florist", "noodle": "noodle"}[kind]] = Rect2(minf(c0.x, c1.x), minf(c0.z, c1.z), absf(c1.x - c0.x), absf(c1.z - c0.z))
 		var g0 := n.to_global(Vector3(d0, 0, 0))
 		var g1 := n.to_global(Vector3(d1, 0, 0))
 		_gaps.append(Vector2(minf(g0.z, g1.z), maxf(g0.z, g1.z)))
@@ -548,10 +548,12 @@ func _shop(b: Node3D, n: Node3D, ox: float, ow: float, kind: String, nm: String,
 		for q: Array in [[a, d0, 0.14, 2.05], [d1, e, 0.14, 2.05], [a, e, 2.1, 2.46]]:
 			bx(b, Vector3(q[0], q[2], -0.028), Vector3(q[1], q[3], -0.022), gl)
 		bx(b, Vector3(d0 + 0.03, UP - 0.004, -0.07), Vector3(d1 - 0.03, UP + 0.004, 0.0), Mk.mat(Color("#9aa2aa"), 0.35, 0.7))
-		if kind == "bakery":
-			_slide_door(n, d0, d1, fr, gl)
-		else:
+		if kind == "flower":
 			_swing_open(n, d0, d1, fr, gl)
+		else:
+			_slide_door(n, d0, d1, fr, gl)
+		if kind == "noodle":
+			_noodle_in(n, a, e, dp, yaw)
 	else:
 		for k in 5:
 			var x := a + k * ow / 4.0
@@ -565,13 +567,13 @@ func _shop(b: Node3D, n: Node3D, ox: float, ow: float, kind: String, nm: String,
 			for q in [Vector3(0.36, 0.12, 0.05), Vector3(0.12, 0.36, 0.052)]:
 				Mk.box(b, q, Vector3(e - 0.35, 2.02, 0.05), night_glow(Color("#3fd07a"), 1.8))
 		"noodle":
-			# 쉬는 시간: 문 유리 안쪽에 매단 판
-			var hx := a + ow * 0.875
+			# 문 옆 고정 유리 안쪽에 매단 판 (1.24.1부터 문을 열었다)
+			var hx := d0 - 0.45 if open else a + ow * 0.875
 			Mk.box(b, Vector3(0.4, 0.22, 0.012), Vector3(hx, 1.55, -0.045), Mk.mat(Color("#2e2620"), 0.7))
 			for q: float in [-1.0, 1.0]:
 				Mk.box(b, Vector3(0.004, 0.16, 0.003), Vector3(hx + q * 0.07, 1.72, -0.045), Mk.mat(Color("#c9b48c"), 0.8), Vector3(0, 0, q * 35.0))
-			fl._text(n, "준비 중", Vector3(hx, 1.58, -0.037), 70, Color("#f4ead8"), Mk.font_sign, 0.0011)
-			fl._text(n, "15:00 - 17:00", Vector3(hx, 1.49, -0.037), 40, Color("#d9cbb4"), Mk.font_b, 0.0011)
+			fl._text(n, "영업 중" if open else "준비 중", Vector3(hx, 1.58, -0.037), 70, Color("#f4ead8"), Mk.font_sign, 0.0011)
+			fl._text(n, "어서 오세요" if open else "15:00 - 17:00", Vector3(hx, 1.49, -0.037), 40, Color("#d9cbb4"), Mk.font_b, 0.0011)
 		"flower":
 			var hues: Array = ["#e58aa0", "#f3c95f", "#f4f0e6", "#b06ac0", "#e8604a", "#f0a8b8"]
 			var x1 := (d0 - 0.3) if open else (e - 0.2)
@@ -631,6 +633,24 @@ func _slide_door(n: Node3D, d0: float, d1: float, fr: Material, gl: Material) ->
 	fl._auto_door(lf, 0.46)
 	var sb := fl._block(Vector3(w, 2.2, 0.12), n.to_global(Vector3(c, 1.1, -0.05)), n.rotation_degrees.y)
 	_doors.append([lf, c, c - w + 0.04, n.to_global(Vector3(c, 0, -0.05)), sb, 0.0, 0.0])
+
+
+## 국수집 안 (1.24.1): 주방 앞 선반이 주문하는 곳 (E), 오른쪽 끝 주방 틈은 천 가림막으로 막았다
+func _noodle_in(n: Node3D, a: float, e: float, dp: float, yaw: float) -> void:
+	var pz := -dp + 1.1
+	var p0 := a + 0.3
+	var p1 := e - 0.9
+	fl._usable("noodle", Vector3(p1 - p0, 1.1, 0.12), n.to_global(Vector3((p0 + p1) / 2.0, 1.0, pz + 0.27)), yaw)
+	fl._block(Vector3(e - p1, 2.2, 0.12), n.to_global(Vector3((p1 + e) / 2.0, 1.1, pz)), yaw)
+	# 주방 틈의 가림막: 위 막대에 매단 천 석 장과 "주방"
+	var cl := Mk.mat(Color("#e9dfcb"), 0.85)
+	Mk.cyl(n, 0.012, e - p1, Vector3((p1 + e) / 2.0, 2.02, pz), Mk.mat(Color("#5a3a24"), 0.5), Vector3(0, 0, 90), -1.0, 10)
+	var cw := (e - p1 - 0.04) / 3.0
+	for k in 3:
+		Mk.box(n, Vector3(cw - 0.02, 0.62, 0.008), Vector3(p1 + 0.02 + cw * (k + 0.5), 1.7, pz), cl)
+	fl._text(n, "주방", Vector3((p1 + e) / 2.0, 1.78, pz + 0.006), 64, Color("#7a2a1a"), Mk.font_sign, 0.0011)
+	# 선반 위 작은 안내
+	fl._text(n, "주문은 여기서", Vector3((p0 + p1) / 2.0, 1.3, pz + 0.205), 44, Color("#7a2a1a"), Mk.font_b, 0.0011)
 
 
 ## 꽃집 문: 안쪽으로 활짝 열어 오른쪽 벽을 따라 세워 두었다 (문 멈춤쇠)
