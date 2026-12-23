@@ -1,17 +1,17 @@
 {
-  "version": "1.24.0",
+  "version": "1.24.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "길 건너에 골목 문화회관이 생기고, 큰길 가게 안과 자동차를 새로 만들었어요. 상황실과 3.5층도 넓혔어요.",
+  "notes": "긴급 수정: 로그인을 마쳐도 게임으로 돌아오지 않던 문제를 고쳤어요. 문화회관 공연과 모퉁이 국수가 생기고, 휴대폰에서 더 가벼워졌어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.0/GolmokClaw-1.24.0-windows.zip",
-      "sha256": "ba17cfe25cc1dc267330b23c87861117c28aa296c0569d32ab572e6833ff5856",
-      "size": 75086260
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.1/GolmokClaw-1.24.1-windows.zip",
+      "sha256": "88db8ef207be96f92f4ec884c5d59eaeea7a083b253259c28223fe4f44f2024b",
+      "size": 74609711
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.0/GolmokClaw-1.24.0.apk",
-      "sha256": "1c6c48146d50ae4425f67b08c85cee7d439edd2b1bb3806bb285401407a2629c",
-      "size": 64817689
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.1/GolmokClaw-1.24.1.apk",
+      "sha256": "88560cba6c139f1870a75f880402b352f86fa9a21793e65d00eb83c34fd717f7",
+      "size": 64330489
     }
   }
 }
