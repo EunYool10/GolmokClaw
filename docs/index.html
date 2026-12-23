@@ -4,323 +4,396 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>골목 뽑기방</title>
-<meta name="description" content="늦은 밤 골목의 작은 인형뽑기 가게. 가게 안을 걸어 다니며 다섯 대의 뽑기 기계에서 인형을 뽑는 3D 게임이에요.">
+<meta name="description" content="늦은 밤 골목의 작은 인형뽑기 가게. 뽑기 기계에서 인형을 뽑고, 모은 인형으로 2층과 3층 상황실을 열고, 골목과 큰길, 문화회관까지 걸어 다니는 3D 게임이에요.">
 <link rel="icon" type="image/png" href="icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="골목 뽑기방">
 <meta property="og:title" content="골목 뽑기방">
-<meta property="og:description" content="늦은 밤 골목의 작은 인형뽑기 가게. 가게 안을 걸어 다니며 다섯 대의 뽑기 기계에서 인형을 뽑아요.">
+<meta property="og:description" content="늦은 밤 골목의 작은 인형뽑기 가게. 인형을 뽑고, 잠긴 층을 열고, 골목과 큰길을 걸어 다녀요. Windows · 안드로이드, 무료.">
 <meta property="og:url" content="https://eunyool10.github.io/GolmokClaw/">
 <meta property="og:image" content="https://eunyool10.github.io/GolmokClaw/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="골목 뽑기방 — 빨강·노랑·보라 뽑기 기계가 있는 가게 안">
+<meta property="og:image:alt" content="골목 뽑기방 — 눈 내리는 밤, 골목에 불이 켜진 인형뽑기 가게">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="골목 뽑기방">
-<meta name="twitter:description" content="늦은 밤 골목의 작은 인형뽑기 가게. 다섯 대의 뽑기 기계에서 인형을 뽑아요.">
+<meta name="twitter:description" content="늦은 밤 골목의 작은 인형뽑기 가게. 인형을 뽑고, 잠긴 층을 열고, 골목과 큰길을 걸어 다녀요.">
 <meta name="twitter:image" content="https://eunyool10.github.io/GolmokClaw/og.jpg">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
   @font-face { font-family: "Galmuri11"; src: url("fonts/Galmuri11-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-  /* layout: one 880px column; white page with a light band behind the download table and the history */
   :root {
-    --bg: #ffffff; --band: #f4f5f7; --ink: #1f2328; --muted: #5b6470; --line: #e3e5e8;
-    --accent: #c8323d; --accent-ink: #ffffff; --row: #fbf3f3;
+    --bg: #ffffff; --band: #f4f5f7; --ink: #1d2127; --muted: #5b6470; --line: #e2e4e8;
+    --accent: #c8323d; --accent-hover: #b02a34;
+    /* the night street at the top of the page, the same in light and dark mode */
+    --night: #121722; --night-line: #2b3344; --night-ink: #eef0f4; --night-muted: #a7afbe;
     --f-title: "Galmuri11", "Pretendard", system-ui, sans-serif;
     --f-body: "Pretendard", system-ui, -apple-system, "Malgun Gothic", sans-serif;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #121418; --band: #191c21; --ink: #e9eaec; --muted: #a3a9b3; --line: #2b2f36; --accent: #e0545e; --accent-ink: #ffffff; --row: #24191b; color-scheme: dark; }
+    :root { --bg: #111318; --band: #171a20; --ink: #e8eaed; --muted: #a2a9b4; --line: #2a2e36; --accent: #d6434e; --accent-hover: #e0545e; color-scheme: dark; }
   }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 var(--f-body); word-break: keep-all; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 12px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.7 var(--f-body); word-break: keep-all; overflow-wrap: anywhere; }
   a { color: inherit; }
-  .wrap { max-width: 880px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
-  header.top { border-bottom: 1px solid var(--line); }
-  header.top .wrap { display: flex; align-items: center; gap: 14px; min-height: 60px; flex-wrap: wrap; }
-  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 700 18px var(--f-title); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+  img { display: block; max-width: 100%; height: auto; }
+
+  /* ── top: the street at night ─────────────────────────────── */
+  .night { background: var(--night); color: var(--night-ink); }
+  .night a:focus-visible { outline-color: #ffffff; }
+  header.top .wrap { display: flex; align-items: center; gap: 16px; min-height: 64px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 700 18px var(--f-title); color: #fff; }
   .brand img { width: 30px; height: 30px; border-radius: 6px; }
-  nav { margin-left: auto; display: flex; gap: 18px; font-size: 15px; }
-  nav a { text-decoration: none; color: var(--muted); }
-  nav a:hover, nav a:focus-visible { color: var(--ink); text-decoration: underline; }
-  h1 { font: 700 44px/1.2 var(--f-title); margin: 40px 0 10px; letter-spacing: 0; }
-  h2 { font: 700 24px/1.3 var(--f-title); margin: 0 0 18px; }
-  .lead { font-size: 18px; color: var(--muted); margin: 0 0 24px; max-width: 60ch; }
-  figure { margin: 0; }
-  figure img, .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
-  figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
-  section { padding: 44px 0; }
-  .band { background: var(--band); }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  th { font-weight: 600; color: var(--muted); font-size: 13px; border-bottom: 2px solid var(--ink); }
-  td.num { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
-  tr.mine td { background: var(--row); }
-  .here { display: block; color: var(--accent); font-size: 13px; font-weight: 600; }
+  nav.links { margin-left: auto; display: flex; gap: 20px; font-size: 15px; flex-wrap: wrap; }
+  nav.links a { text-decoration: none; color: var(--night-muted); }
+  nav.links a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+  .intro { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 44px; align-items: center; padding-top: 34px; padding-bottom: 38px; }
+  h1 { font: 700 52px/1.15 var(--f-title); margin: 0 0 16px; letter-spacing: 0; color: #fff; }
+  .intro .lead { font-size: 17px; color: var(--night-muted); margin: 0 0 14px; }
+  .intro .meta { font-size: 14px; color: var(--night-muted); margin: 0; }
+  .dl-box { padding-bottom: 50px; }
+  .intro .meta b { color: var(--night-ink); font-weight: 600; }
+  .hero img { width: 100%; border: 1px solid var(--night-line); }
+  .dl-h { font: 700 17px var(--f-title); margin: 0 0 6px; color: #fff; }
+  .dl-h .ver { font: 600 15px var(--f-body); color: var(--night-muted); margin-left: 6px; }
+  .dl-h .vdate { font: 400 14px var(--f-body); color: var(--night-muted); margin-left: 8px; }
+  table.dl { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.dl td { padding: 12px 0; border-bottom: 1px solid var(--night-line); vertical-align: middle; }
+  table.dl tr:first-child td { border-top: 1px solid var(--night-line); }
+  table.dl td.what { padding-right: 10px; }
+  table.dl .file { display: block; font-size: 12.5px; color: var(--night-muted); font-variant-numeric: tabular-nums; }
+  table.dl td.num { font-variant-numeric: tabular-nums; color: var(--night-muted); white-space: nowrap; padding-right: 14px; text-align: right; width: 1%; }
+  table.dl td.go { width: 1%; text-align: right; }
+  .here { display: block; color: #ff8d95; font-size: 13px; font-weight: 600; }
   .here[hidden] { display: none; }
-  .btn { display: inline-block; padding: 9px 16px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600; white-space: nowrap; }
-  .btn:hover { filter: brightness(1.08); }
-  .btn:focus-visible, nav a:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .notes { margin: 22px 0 0; padding: 0 0 0 20px; color: var(--muted); font-size: 15px; }
-  .notes li { margin: 4px 0; }
-  .machine { display: grid; grid-template-columns: 300px 1fr; gap: 22px; padding: 22px 0; border-top: 1px solid var(--line); }
-  .machine:first-of-type { border-top: 0; padding-top: 0; }
-  .machine h3 { margin: 0 0 6px; font: 700 18px var(--f-title); }
-  .machine p { margin: 0; color: var(--muted); }
-  .machine .count { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+  .btn { display: inline-block; padding: 8px 16px; border-radius: 6px; border: 1px solid #5b6577; color: #fff; text-decoration: none; font-weight: 600; font-size: 15px; white-space: nowrap; }
+  .btn:hover { border-color: #fff; }
+  tr.mine .btn, .btn.main { background: var(--accent); border-color: var(--accent); }
+  tr.mine .btn:hover, .btn.main:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .dl-notes { margin: 16px 0 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--night-muted); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 28px; }
+  .dl-notes li { margin: 3px 0; }
+  .dl-notes b { color: var(--night-ink); font-weight: 600; }
+  .other { margin: 12px 0 0; font-size: 14px; color: #ffd9dc; }
+  .other[hidden] { display: none; }
+
+  /* ── body ─────────────────────────────────────────────────── */
+  section { padding: 56px 0; }
+  .band { background: var(--band); }
+  h2 { font: 700 28px/1.3 var(--f-title); margin: 0 0 10px; letter-spacing: 0; }
+  h2 .fl { color: var(--muted); }
+  h3 { font: 700 18px/1.4 var(--f-title); margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 17px; margin: 0 0 26px; max-width: 64ch; }
+  figure { margin: 0; }
+  figure img { width: 100%; border: 1px solid var(--line); }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  .big { margin-bottom: 18px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .trio { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 40px; margin-top: 34px; }
+  .cols > div > p { margin: 0; color: var(--muted); }
+  ul.plain { margin: 0; padding: 0 0 0 18px; color: var(--muted); }
+  ul.plain li { margin: 5px 0; }
+  ul.plain b { color: var(--ink); font-weight: 600; }
   .tbl-wrap { overflow-x: auto; }
-  .hist td:first-child { white-space: nowrap; font-weight: 600; width: 90px; }
-  .hist td:nth-child(2) { white-space: nowrap; color: var(--muted); width: 120px; font-variant-numeric: tabular-nums; }
-  footer { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: 14px; }
-  footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.t th, table.t td { text-align: left; padding: 11px 12px 11px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.t th { font-weight: 600; color: var(--muted); font-size: 13px; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+  table.t td.n { white-space: nowrap; font-weight: 600; }
+  table.t td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.t td.m { color: var(--muted); white-space: nowrap; }
+  .after { margin-top: 34px; }
+
+  /* 층별 안내: the plate by the elevator */
+  .board { background: #1d232e; color: #eef0f4; border: 1px solid #0d1015; max-width: 760px; }
+  .board .head { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 20px; border-bottom: 1px solid #3a4354; font: 700 17px var(--f-title); }
+  .board .head span { font: 400 13px var(--f-body); color: #a7afbe; }
+  .board a { display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: baseline; padding: 12px 20px; text-decoration: none; border-bottom: 1px solid #2c3442; }
+  .board a:last-child { border-bottom: 0; }
+  .board a:hover .pl { text-decoration: underline; text-underline-offset: 4px; }
+  .board .f { font: 700 20px var(--f-title); color: #ffcf4a; }
+  .board .pl { font-size: 15px; }
+  .board .pl small { display: block; color: #a7afbe; font-size: 13px; }
+  .board .k { font-size: 13px; color: #a7afbe; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .board .k.lock { color: #ff9aa1; }
+
+  /* 바뀐 점 */
+  .hist { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .hist td { padding: 13px 14px 13px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .hist tr:first-child td { border-top: 2px solid var(--ink); }
+  .hist td:first-child { white-space: nowrap; font-weight: 700; width: 70px; }
+  .hist td:nth-child(2) { white-space: nowrap; color: var(--muted); width: 110px; font-variant-numeric: tabular-nums; }
+  .hist tr.old { display: none; }
+  .hist.all tr.old { display: table-row; }
+  .more { margin-top: 18px; font: 600 15px var(--f-body); padding: 9px 16px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+  .more:hover { border-color: var(--muted); }
+  .more[hidden] { display: none; }
+
+  footer { border-top: 1px solid var(--line); padding: 26px 0 44px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; gap: 8px 20px; flex-wrap: wrap; }
+
+  @media (max-width: 880px) {
+    .intro { grid-template-columns: 1fr; gap: 24px; padding-top: 20px; }
+    h1 { font-size: 40px; }
+  }
   @media (max-width: 640px) {
-    h1 { font-size: 34px; }
-    .machine { grid-template-columns: 1fr; }
-    .pair { grid-template-columns: 1fr; }
-    nav { margin-left: 0; width: 100%; padding-bottom: 10px; }
-    td.hide-sm, th.hide-sm { display: none; }
+    nav.links { margin-left: 0; width: 100%; gap: 16px; padding-bottom: 12px; font-size: 14px; }
+    h2 { font-size: 24px; }
+    section { padding: 44px 0; }
+    .pair, .trio, .cols, .dl-notes { grid-template-columns: 1fr; }
+    .board a { grid-template-columns: 52px 1fr; padding: 12px 16px; }
+    .board .k { grid-column: 2; }
+    .hist td:nth-child(2) { display: none; }
+    .tight td:nth-child(3), .tight th:nth-child(3) { display: none; }
   }
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="#"><img src="icon.png" alt="">골목 뽑기방</a>
-    <nav aria-label="페이지 안 바로 가기">
-      <a href="#download">내려받기</a><a href="#machines">기계</a><a href="#staff">STAFF 문</a><a href="#photo">사진</a><a href="#controls">조작</a><a href="#changes">바뀐 점</a>
-    </nav>
+<div class="night">
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#"><img src="icon.png" alt="">골목 뽑기방</a>
+      <nav class="links" aria-label="페이지 안 바로 가기">
+        <a href="#download">내려받기</a><a href="#tour">둘러보기</a><a href="#together">같이 놀기</a><a href="#controls">조작</a><a href="#changes">바뀐 점</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="wrap intro">
+    <div>
+      <h1>골목 뽑기방</h1>
+      <p class="lead">늦은 밤 골목의 작은 인형뽑기 가게예요. 가게 안을 걸어 다니며 뽑기 기계에서 인형을 뽑고, 모은 인형으로 잠긴 층을 하나씩 열어요. 문을 나서면 골목과 큰길, 가게들과 문화회관까지 이어져요.</p>
+      <p class="meta"><b>Windows · 안드로이드</b> · 혼자, 또는 친구와 네 명까지 · 무료</p>
+    </div>
+    <figure class="hero"><img src="shots/front.jpg" width="1600" height="900" alt="눈 내리는 밤의 골목. 간판에 불이 켜진 골목 뽑기방 유리문 옆에 음료 자판기와 실외기, 오토바이가 서 있어요."></figure>
   </div>
-</header>
+
+  <div class="wrap dl-box" id="download">
+    <h2 class="dl-h">내려받기 <span class="ver">1.24.1</span><span class="vdate" id="vdate"></span></h2>
+    <table class="dl">
+      <tbody>
+        <tr id="r-setup"><td class="what">Windows 설치 프로그램<span class="file">GolmokClaw-Setup-1.24.1.exe</span><span class="here" hidden>이 기기에 맞는 파일</span></td><td class="num">60MB</td><td class="go"><a class="btn" href="https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.1/GolmokClaw-Setup-1.24.1.exe">내려받기</a></td></tr>
+        <tr id="r-zip"><td class="what">Windows 압축 파일 (설치 없이)<span class="file">GolmokClaw-1.24.1-windows.zip</span></td><td class="num">71MB</td><td class="go"><a class="btn" href="https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.1/GolmokClaw-1.24.1-windows.zip">내려받기</a></td></tr>
+        <tr id="r-apk"><td class="what">안드로이드 앱 (APK)<span class="file">GolmokClaw-1.24.1.apk</span><span class="here" hidden>이 기기에 맞는 파일</span></td><td class="num">61MB</td><td class="go"><a class="btn" href="https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.1/GolmokClaw-1.24.1.apk">내려받기</a></td></tr>
+      </tbody>
+    </table>
+    <p class="other" id="other" hidden>골목 뽑기방은 Windows PC와 안드로이드 휴대폰에서 할 수 있어요.</p>
+    <ul class="dl-notes">
+      <li><b>Windows</b> 처음 실행할 때 'Windows의 PC 보호' 창이 뜨면 추가 정보 → 실행을 눌러요.</li>
+      <li><b>안드로이드</b> 내려받은 파일을 열고, 처음이라면 출처를 알 수 없는 앱 설치를 허용해요.</li>
+      <li><b>업데이트</b> 새 버전이 나오면 게임 안 메뉴의 새 버전 받기로 바로 바꿔요.</li>
+    </ul>
+  </div>
+</div>
 
 <main>
-  <div class="wrap">
-    <h1>골목 뽑기방</h1>
-    <p class="lead">늦은 밤 골목의 작은 인형뽑기 가게예요. 가게 안을 걸어 다니다가 다섯 대의 뽑기 기계에서 인형을 뽑고, 뽑은 인형은 선반과 도감에 모여요. 도감을 모으면 STAFF 문 너머 2층과 지하 창고, 2층 위의 CCTV 상황실에도 갈 수 있어요.</p>
-    <figure><img src="title.jpg" width="1280" height="673" alt="가게 안. 안쪽 벽에 빨간 인형뽑기, 노란 계란이, 보라색 에그 뽑기 기계가 나란히 있고, 왼쪽에 캡슐 뽑기, 오른쪽 벽에 청록색 바다 친구들 기계가 있어요."></figure>
-  </div>
-
-  <section id="download" class="band" style="margin-top:44px">
+  <section id="tour">
     <div class="wrap">
-      <h2>내려받기 <span style="color:var(--muted);font-family:var(--f-body);font-size:16px;font-weight:500">1.24.1</span></h2>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>기기</th><th class="hide-sm">파일</th><th>크기</th><th></th></tr></thead>
-          <tbody>
-            <tr id="r-setup"><td>Windows 설치 프로그램<span class="here" hidden>이 기기에 맞는 파일</span></td><td class="hide-sm num">GolmokClaw-Setup-1.24.1.exe</td><td class="num">60MB</td><td><a class="btn" href="https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.1/GolmokClaw-Setup-1.24.1.exe">내려받기</a></td></tr>
-            <tr id="r-zip"><td>Windows 압축 파일 (설치 없이)</td><td class="hide-sm num">GolmokClaw-1.24.1-windows.zip</td><td class="num">71MB</td><td><a class="btn" href="https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.1/GolmokClaw-1.24.1-windows.zip">내려받기</a></td></tr>
-            <tr id="r-apk"><td>안드로이드 앱 (APK)<span class="here" hidden>이 기기에 맞는 파일</span></td><td class="hide-sm num">GolmokClaw-1.24.1.apk</td><td class="num">61MB</td><td><a class="btn" href="https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.1/GolmokClaw-1.24.1.apk">내려받기</a></td></tr>
-          </tbody>
-        </table>
+      <h2>둘러보기</h2>
+      <p class="sub">처음에는 1층 가게와 골목만 열려 있어요. 지금까지 뽑은 인형의 종류(도감)가 늘면 잠긴 문이 하나씩 열리고, 열린 층은 1층 안쪽 엘리베이터로 오갈 수 있어요.</p>
+      <div class="board" role="navigation" aria-label="층별 안내">
+        <div class="head">층별 안내 <span>열리는 때</span></div>
+        <a href="#f3"><span class="f">3.5</span><span class="pl">회의실 · 프로젝트실 · 지도 탁자<small>3층 상황실 계단 위</small></span><span class="k lock">도감 25종</span></a>
+        <a href="#f3"><span class="f">3F</span><span class="pl">상황실 · 서버실<small>CCTV, 방송, 무전, 냉난방, 날씨</small></span><span class="k lock">도감 25종</span></a>
+        <a href="#f2"><span class="f">2F</span><span class="pl">한정 기계 · 쉼터 · 놀이방 · 골목 네컷 · 경품 교환소 · 사물함 방</span><span class="k lock">도감 25종</span></a>
+        <a href="#f1"><span class="f">1F</span><span class="pl">골목 뽑기방<small>뽑기 기계 네 대, 캡슐 뽑기, 선반과 도감, 동전 교환기</small></span><span class="k">처음부터</span></a>
+        <a href="#staff"><span class="f">1F</span><span class="pl">STAFF 문 · 직원 통로 · 내 방</span><span class="k lock">도감 8종</span></a>
+        <a href="#staff"><span class="f">B1</span><span class="pl">지하 창고<small>안쪽의 잠긴 문은 도감 40종</small></span><span class="k lock">도감 15종</span></a>
+        <a href="#street"><span class="f">밖</span><span class="pl">골목 · 큰길 · 가게들 · 골목 문화회관</span><span class="k">처음부터</span></a>
       </div>
-      <ul class="notes">
-        <li>Windows에서 처음 실행할 때 'Windows의 PC 보호' 창이 뜨면 <b>추가 정보 → 실행</b>을 눌러 주세요.</li>
-        <li>안드로이드에서는 내려받은 파일을 열고, 처음이라면 <b>출처를 알 수 없는 앱 설치</b>를 허용해 주세요.</li>
-        <li>새 버전이 나오면 게임 시작 화면에서 알려 드려요. 메뉴의 <b>새 버전 받기</b>를 누르면 이 페이지가 열려요.</li>
-      </ul>
     </div>
   </section>
 
-  <section id="machines">
+  <section id="f1" class="band">
     <div class="wrap">
-      <h2>1층의 네 대</h2>
-      <div class="machine">
-        <img class="shot" src="play.jpg" width="1280" height="673" alt="빨간 1번 기계 안에 인형이 쌓여 있고, 왼쪽 앞에 투명 가림막을 두른 인형 출구가 있어요" loading="lazy">
-        <div><h3>1번 기계 · 인형뽑기</h3><p>골목 친구들 <span class="count">10종</span>. 곰, 고양이, 토끼, 병아리, 개구리, 펭귄, 돼지, 판다가 있고, 큰 고래와 아기 공룡은 잘 안 나와요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="egg.jpg" width="1280" height="673" alt="노란 2번 기계 안에 납작한 계란이 인형이 가득한 모습. 왼쪽 벽에 STAFF ONLY 문이 보여요" loading="lazy">
-        <div><h3>2번 기계 · 계란이</h3><p>계란이만 들어 있는 노란 기계예요. 납작해서 집기 어렵지만, 한 번 뽑으면 선반에 계란이가 올라가요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="eggs.jpg" width="1280" height="673" alt="보라색 3번 기계 안에 여러 무늬의 계란 인형이 가득한 모습" loading="lazy">
-        <div><h3>3번 기계 · 에그 뽑기</h3><p>계란이의 모험에 나오는 계란 <span class="count">302종</span>. 그 가운데 한정판 에그 103종은 한 주에 8종씩 돌아가며 들어가고, 더 드물게 나와요. 뽑은 계란은 오른쪽 벽의 에그 도감에 하나씩 채워져요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="sea.jpg" width="1280" height="673" alt="청록색 4번 기계 안에 문어, 복어, 거북, 해파리, 가오리 인형이 가득한 모습" loading="lazy">
-        <div><h3>4번 기계 · 바다 친구들</h3><p>문어, 복어, 거북, 해파리, 가오리 <span class="count">5종</span>. 에그 뽑기 바로 옆에 있어요. 커다란 보라 가오리는 잘 안 나와요.</p></div>
-      </div>
+      <h2><span class="fl">1층 ·</span> 골목 뽑기방</h2>
+      <p class="sub">뽑기 기계가 벽을 따라 서 있는 작은 가게예요. 뽑은 인형은 왼쪽 벽 선반과 에그 도감에 모이고, 오른쪽 벽의 동전 교환기에서 겹친 인형을 코인으로 바꿔요.</p>
+      <figure class="big"><img src="shots/shop.jpg" width="1600" height="900" alt="가게 안. 체크무늬 바닥 너머 안쪽 벽에 빨간 인형뽑기, 노란 계란이, 보라색 에그 뽑기 기계가 나란히 서 있어요." loading="lazy"></figure>
       <div class="pair">
-        <figure><img src="shelf.jpg" width="1280" height="673" alt="왼쪽 벽. 에그 도감 옆 선반에 계란이, 골목 친구들, 바다 친구들 인형이 올라가 있어요" loading="lazy"><figcaption>내가 뽑은 인형 선반과 에그 도감, 열쇠고리 캡슐 뽑기</figcaption></figure>
-        <figure><img src="eggbook.jpg" width="1280" height="673" alt="계란판 모양의 에그 도감" loading="lazy"><figcaption>에그 도감 (30종씩 11쪽)</figcaption></figure>
+        <figure><img src="shots/claw.jpg" width="1200" height="675" alt="빨간 1번 기계 앞. 유리 안에 인형이 쌓여 있고 아래에 조이스틱과 버튼이 있어요." loading="lazy"><figcaption>1번 인형뽑기 앞에 서면 코인을 넣고 집게를 움직여요.</figcaption></figure>
+        <figure><img src="shots/shelf.jpg" width="1200" height="675" alt="왼쪽 벽. 계란판 모양의 에그 도감 옆 선반에 뽑은 인형이 놓여 있고, 오른쪽에 화장실 입구가 있어요." loading="lazy"><figcaption>뽑은 인형이 올라가는 선반과 에그 도감</figcaption></figure>
       </div>
-      <ul class="notes">
-        <li>코인은 20초마다 1개씩 생기고 15개까지 모여요.</li>
-        <li>한 기계에서 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요.</li>
-        <li>한 기계의 인형을 모두 모으면 코인 10개를 선물로 받아요.</li>
-        <li>날마다 오늘의 기계 하나는 집게 힘이 조금 세요. 문 옆 칠판에 적혀 있어요.</li>
-        <li>동전 교환기에서 한 시간마다 시간 선물로 코인 5개를 받을 수 있어요. 가게 바닥에 떨어진 코인도 가끔 주울 수 있어요.</li>
-        <li>가게 밖 날씨와 하늘은 사는 곳의 지금 날씨와 시간(새벽 · 낮 · 저녁 · 밤)을 따라가요. 위치는 기기의 위치 서비스로 알아내고(안드로이드는 처음 한 번 대략적인 위치 권한을 물어요), 안 되면 인터넷 연결로 어림잡아요. 좌표는 약 1km 단위로 줄여 동네 이름과 날씨를 물을 때만 보내고, 어디에도 저장하지 않아요. 설정의 날씨 지역에서 도시를 직접 고를 수도 있어요. 알 수 없으면 서울 날씨를 보여 줘요.</li>
-        <li>처음 켜면 Google 계정으로 로그인하거나 게스트로 시작해요. 로그인하면 같은 계정으로 로그인한 폰 · PC와 기록이 맞춰지고, 그 기기에서는 다음부터 바로 시작해요. 기록을 맞추는 데에는 계정 이메일과 게임 기록만 써요.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section id="staff" class="band">
-    <div class="wrap">
-      <h2>STAFF 문 너머</h2>
-      <p class="lead" style="margin-bottom:22px">가게 안쪽 구석의 STAFF 문은 도감을 모을수록 하나씩 열려요. 도감은 지금까지 뽑은 인형의 종류 수예요.</p>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>열리는 곳</th><th>필요한 도감</th><th>있는 것</th></tr></thead>
+      <div class="tbl-wrap after">
+        <table class="t tight">
+          <thead><tr><th>기계</th><th>들어 있는 것</th><th>종류</th></tr></thead>
           <tbody>
-            <tr><td>STAFF 문 · 직원 통로</td><td class="num">8종</td><td>위로 가는 계단, 아래로 가는 계단, 그리고 내 방 문. 열어 둔 층은 1층 안쪽 엘리베이터로도 갈 수 있어요</td></tr>
-            <tr><td>지하 창고</td><td class="num">15종</td><td>인형 상자가 쌓인 창고. 안쪽에 잠긴 문이 하나 더 있어요</td></tr>
-            <tr><td>2층 (STAFF 상위 키)</td><td class="num">25종</td><td>5번 한정 기계와 한정 인형 진열장, 쉼터, 놀이방(캡슐 · 사진 부스 · 경품 교환소 · 게임기), 직원 사물함 방, 3층 상황실로 올라가는 문</td></tr>
-            <tr><td>창고 안쪽 문</td><td class="num">40종</td><td>직접 들어가 보세요</td></tr>
+            <tr><td class="n">1번 · 인형뽑기</td><td>곰, 고양이, 토끼, 병아리, 개구리, 펭귄, 돼지, 판다 같은 골목 친구들. 큰 고래와 아기 공룡은 잘 안 나와요.</td><td class="num">10종</td></tr>
+            <tr><td class="n">2번 · 계란이</td><td>계란이만 들어 있는 노란 기계. 납작해서 집기 어려워요.</td><td class="num">1종</td></tr>
+            <tr><td class="n">3번 · 에그 뽑기</td><td>계란이의 모험에 나오는 계란. 한정판 에그 103종은 한 주에 8종씩 돌아가며 들어가요.</td><td class="num">302종</td></tr>
+            <tr><td class="n">4번 · 바다 친구들</td><td>문어, 복어, 거북, 해파리, 가오리. 커다란 보라 가오리는 잘 안 나와요.</td><td class="num">5종</td></tr>
+            <tr><td class="n">5번 · 한정 기계</td><td>2층 창가에 있어요. 겨울 · 봄 · 여름 친구들과 골목 간식이 2주마다 바뀌어 들어가요.</td><td class="num">2주마다</td></tr>
+            <tr><td class="n">캡슐 뽑기</td><td>코인 2개로 열쇠고리 하나. 2층 놀이방에는 배지와 작은 피규어 캡슐도 있어요.</td><td class="num">12종</td></tr>
           </tbody>
         </table>
       </div>
+      <div class="cols">
+        <div>
+          <h3>코인 모으기</h3>
+          <ul class="plain">
+            <li>20초마다 1개씩 생기고 15개까지 모여요.</li>
+            <li>날마다 처음 오면 5개, 동전 교환기의 시간 선물로 한 시간마다 5개를 받아요.</li>
+            <li>오늘의 할 일 세 가지, 도장 카드, 한 기계의 인형 다 모으기, 도감 50종마다 코인을 더 받아요.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>잘 뽑는 법</h3>
+          <ul class="plain">
+            <li>날마다 오늘의 기계 하나는 집게 힘이 조금 세요. 문 옆 칠판에 적혀 있어요.</li>
+            <li>한 기계에서 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요.</li>
+            <li>메뉴의 연습 모드에서는 코인 없이 집게를 연습해요.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="staff">
+    <div class="wrap">
+      <h2><span class="fl">1층 안쪽 · 지하 ·</span> STAFF 문 너머</h2>
+      <p class="sub">가게 안쪽 구석의 STAFF 문을 열면 직원 통로예요. 위아래로 가는 계단과 내 방 문이 있고, 아래로 내려가면 인형 상자가 쌓인 지하 창고예요.</p>
       <div class="pair">
-        <figure><img src="staff.jpg" width="1280" height="673" alt="직원 통로. 왼쪽에 지하로 내려가는 계단과 난간, 안쪽 벽에 직원 안내문과 걸레, 양동이가 있어요" loading="lazy"><figcaption>직원 통로와 지하로 내려가는 계단</figcaption></figure>
-        <figure><img src="f2.jpg" width="1280" height="673" alt="2층 창가 구석. 하얀 5번 한정 기계 위에 눈사람 인형이 있고, 왼쪽에 3층 상황실 문, 오른쪽 창 아래에 나무 벤치가 있어요" loading="lazy"><figcaption>2층 한정 기계와 3층 상황실 문</figcaption></figure>
+        <figure><img src="shots/room.jpg" width="1200" height="675" alt="내 방. 나무 벽 선반과 침대, 스탠드, 둥근 러그가 있고 커튼 친 창문 너머로 밤 골목이 보여요." loading="lazy"><figcaption>내 방: 뽑은 인형을 선반 · 바닥 · 침대에 놓고, 찍은 사진을 액자에 걸어요.</figcaption></figure>
+        <figure><img src="shots/b1.jpg" width="1200" height="675" alt="지하 창고. 철제 선반에 종이 상자와 파란 상자가 쌓여 있고 안쪽에 나무 문이 있어요." loading="lazy"><figcaption>지하 창고. 안쪽의 잠긴 문은 도감 40종에 열려요.</figcaption></figure>
       </div>
-      <ul class="notes">
-        <li>2층 한정 기계는 2주마다 인형이 바뀌어요. 계절에 맞는 묶음이 번갈아 들어가요: 겨울 친구들, 봄 친구들(딸기 · 벚꽃 · 무당벌레 · 새싹 화분), 여름 친구들(수박 · 아이스크림 · 해바라기 · 튜브 오리), 그리고 언제든 나오는 골목 간식.</li>
-        <li>한정 인형은 기계에서 빠진 뒤에도 2층 진열장에 그대로 남아요.</li>
-      </ul>
     </div>
   </section>
 
-  <section id="new14">
+  <section id="f2" class="band">
     <div class="wrap">
-      <h2>1.4.0에서 새로 생긴 것</h2>
-      <div class="machine">
-        <img class="shot" src="capsule.jpg" width="1280" height="673" alt="캡슐 뽑기에서 나온 개구리 열쇠고리를 크게 보는 화면" loading="lazy">
-        <div><h3>캡슐 뽑기와 열쇠고리</h3><p>문 옆 구석의 캡슐 뽑기에 코인 2개를 넣고 손잡이를 돌리면 열쇠고리 <span class="count">12종</span> 가운데 하나가 나와요. 금빛 집게 열쇠고리는 아주 드물어요. 모은 열쇠고리는 벤치 위 걸이에 걸려요.</p></div>
+      <h2><span class="fl">2층 ·</span> 쉼터와 놀이방</h2>
+      <p class="sub">창가 구석에 5번 한정 기계가 있고, 계단 앞 쉼터와 놀이방, 직원 사물함 방이 이어져요. 한정 인형은 기계에서 빠진 뒤에도 2층 진열장에 남아요.</p>
+      <figure class="big"><img src="shots/f2.jpg" width="1600" height="900" alt="2층 쉼터. 간식 자판기와 정수기, 회색 소파와 탁자, 계단 난간이 있고 앞에 운영진 강아지가 서 있어요." loading="lazy"></figure>
+      <div class="pair">
+        <figure><img src="shots/prize.jpg" width="1200" height="675" alt="놀이방의 골목 네컷 부스와 경품 교환 카운터" loading="lazy"><figcaption>골목 네컷 부스와 경품 교환소</figcaption></figure>
+        <figure><img src="booth.jpg" width="1280" height="673" alt="골목 네컷 화면. 부스 카메라로 보이는 캐릭터와 인형, 같이 찍을 친구와 배경, 머리 장식을 고르는 칸이 있어요." loading="lazy"><figcaption>골목 네컷: 여섯 장을 찍고 네 장을 골라요.</figcaption></figure>
       </div>
-      <div class="machine">
-        <img class="shot" src="room.jpg" width="1280" height="673" alt="내 방. 벽 선반에 눈사람 · 고양이 · 문어 · 계란이, 바닥에 고래, 침대 위에 거북 인형이 놓여 있고 서랍장과 거울, 스탠드가 보여요" loading="lazy">
-        <div><h3>내 방</h3><p>직원 통로 오른쪽 문 안이 내 방이에요. 선반 12칸, 바닥 3칸, 침대 3칸에 뽑은 인형을 골라 놓아요. 바닥에는 큰 인형으로 놓여요. 문 옆 스위치로 방 불을 켜고 끌 수 있어요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="card.jpg" width="1280" height="673" alt="도장 카드. 10칸 가운데 몇 칸에 '참 잘했어요' 도장이 찍혀 있어요" loading="lazy">
-        <div><h3>도장 카드</h3><p>동전 교환기 옆 벽에 붙은 도장 카드예요. "인형 3개 뽑기", "사진 3장 찍기" 같은 칸 10개를 채우면 코인 15개를 받고 새 카드가 나와요.</p></div>
-      </div>
-      <div class="tbl-wrap" style="margin-top:22px">
-        <table>
-          <thead><tr><th>기능</th><th>어디서</th><th>하는 일</th></tr></thead>
+      <div class="tbl-wrap after">
+        <table class="t">
+          <thead><tr><th>곳</th><th>하는 일</th></tr></thead>
           <tbody>
-            <tr><td>선물</td><td>메뉴</td><td>겹친 인형이나 코인을 선물 코드로 만들어 친구에게 보내요. 받은 코드는 선물함에 넣어요.</td></tr>
-            <tr><td>꾸미기 가게</td><td>동전 교환기</td><td>코인으로 집게 색(분홍 · 검정 · 금색)과 내 방 벽지 · 러그 · 조명을 사요.</td></tr>
-            <tr><td>도감 보상</td><td>저절로</td><td>도감 50 · 100 · 150 · 200 · 250 · 300종마다 코인을 받아요. 모두 모으면 엔딩과 트로피가 있어요.</td></tr>
-            <tr><td>그래픽 자동 맞춤</td><td>저절로</td><td>걸어 다닐 때 화면이 느리면 그래픽을 한 단계씩 낮춰요. 설정에서 직접 바꾸면 그대로 둬요.</td></tr>
+            <tr><td class="n">쉼터</td><td>자판기에서 사진을 보고 음료와 과자를 골라요(코인 1개). 정수기 물은 그냥 마시고, 소파에 앉아 창밖을 봐요.</td></tr>
+            <tr><td class="n">캡슐 뽑기 코너</td><td>열쇠고리 12종(코인 2개), 배지 10종(코인 2개), 작은 피규어 10종(코인 3개). 모은 배지는 벽의 배지 판에, 피규어는 유리 진열장에 놓여요.</td></tr>
+            <tr><td class="n">골목 네컷</td><td>코인 2개로 내 캐릭터가 인형이나 친구와 나란히 앉아 여섯 장을 찍어요. 네 장과 종이, 색감을 고르면 사진첩과 내 방 액자에서 다시 봐요.</td></tr>
+            <tr><td class="n">경품 교환소</td><td>겹친 인형 3개를 내면 아직 없는 인형 하나를, 10개를 내면 고른 인형을 큰 인형으로 바꿔 줘요.</td></tr>
+            <tr><td class="n">펀치 · 박자 맞추기</td><td>코인 1개. 펀치는 900점, 박자 맞추기는 90점을 넘기면 코인을 돌려받아요.</td></tr>
+            <tr><td class="n">직원 사물함 방</td><td>날마다 사물함 한 칸에 동전 봉투가 들어 있어요. 찾으면 코인 2개예요.</td></tr>
           </tbody>
         </table>
       </div>
     </div>
   </section>
 
-  <section id="new16">
+  <section id="f3">
     <div class="wrap">
-      <h2>1.6에서 새로 생긴 것</h2>
-      <div class="machine">
-        <img class="shot" src="board.jpg" width="1280" height="673" alt="문 옆 칠판. 오늘의 가게 12월 7일, 오늘의 기계 3번 에그 뽑기, 바깥 날씨 눈 · 밤, 2층 한정 겨울 친구들이 적혀 있고 오른쪽에 이용 안내가 붙은 게시판이 있어요" loading="lazy">
-        <div><h3>칠판과 게시판</h3><p>문 옆 칠판에 날짜, 오늘의 기계, 지금 있는 동네의 바깥 날씨, 2층 한정 인형이 적혀요. 옆 게시판에는 이용 안내와 뽑기 꿀팁, 영업 시간이 붙어 있어요.</p></div>
+      <h2><span class="fl">3층 · 3.5층 ·</span> 상황실</h2>
+      <p class="sub">2층 오른쪽 문으로 올라가면 건물 전체를 지켜보는 상황실이에요. 영상 벽이 홀의 큰 화면까지 한 벽으로 이어지고, 유리벽 안은 서버실, 계단 위는 3.5층이에요.</p>
+      <figure class="big"><img src="shots/f3.jpg" width="1600" height="900" alt="3층 상황실. 휘어진 CCTV 영상 벽 앞에 모니터가 놓인 책상 줄이 있고, 운영진 곰이 자리에 앉아 있어요." loading="lazy"></figure>
+      <div class="pair">
+        <figure><img src="shots/f3hall.jpg" width="1200" height="675" alt="상황실 홀. 위쪽 전광판에 골목 뽑기방 통합 관제 글씨가 흐르고, 3.5층으로 오르는 계단 앞에 운영진 곰이 서 있어요." loading="lazy"><figcaption>층고가 높은 홀과 3.5층으로 오르는 계단</figcaption></figure>
+        <figure><img src="shots/phone.jpg" width="1200" height="675" alt="내선 전화기 화면. 상황실과 통화하는 중이에요." loading="lazy"><figcaption>층마다 있는 내선 전화로 상황실에 부탁해요.</figcaption></figure>
       </div>
-      <div class="machine">
-        <img class="shot" src="ac.jpg" width="1280" height="673" alt="에어컨 조작기 화면. 습도 56%, 바람 중, 설정 온도 23도, 현재 온도 20도, 냉방이 골라져 있고 예약 0:30이 보여요" loading="lazy">
-        <div><h3>에어컨 조작기</h3><p>문 옆 조작기로 천장 에어컨을 켜고 꺼요. 냉방 · 난방 · 송풍 · 제습, 희망 온도, 바람 세기(약 · 중 · 강 · 자동)를 고르고, 스윙으로 날개를 움직이고, 예약으로 30분 · 1시간 · 2시간 · 4시간 뒤에 꺼지게 해요. 화면에 습도와 현재 온도가 보이고, 켜 두면 바람이 보이고 들려요. 설정은 다음에 와도 그대로예요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="room_frame.jpg" width="1280" height="673" alt="내 방. 미닫이 창문 너머로 밤 골목이 보이고, 침대 위에 거북 인형이 있어요. 벽 액자에 직접 찍은 에그 뽑기 기계 사진이 걸려 있어요" loading="lazy">
-        <div><h3>내 방 액자와 창문</h3><p>액자 앞에서 E(휴대폰은 [사용])를 누르면 직접 찍은 사진을 최근 것부터 하나씩 걸어요. 마지막 사진 다음에는 원래 그림으로 돌아가요. 미닫이 창문 너머로 골목과 가로등이 보이고, 방에는 콘센트와 새 침대가 있어요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="giftbox.jpg" width="1280" height="673" alt="메뉴의 선물함 쪽. 선물 코드를 넣는 칸과 넣은 코드로 받기, 복사한 코드 붙여 넣고 받기, 돌아가기가 있어요" loading="lazy">
-        <div><h3>선물과 선물함</h3><p>메뉴 › 선물에서 겹친 인형이나 코인(5 · 10 · 20 · 50개)을 선물 코드로 만들어 친구에게 보내요. 받은 코드는 선물함에 직접 치거나, 복사해서 붙여 넣어 받아요. 코드 하나는 한 번만 받을 수 있어요.</p></div>
+      <div class="cols">
+        <div>
+          <h3>상황실에서 하는 일</h3>
+          <ul class="plain">
+            <li>앞쪽 책상마다 손님 관리 · 운영진 호출 · 방송 · 무전 · 방재 · 전기 가운데 맡은 일이 있어요. 모니터를 보고 E를 누르면 그 화면이 열려요.</li>
+            <li>CCTV를 실시간으로 돌려 보고 녹화를 다시 봐요.</li>
+            <li>층마다 냉난방과 환풍기, 바깥 날씨 열두 가지를 골라요. 고른 곳에만 비상 방송을 해요.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>3.5층</h3>
+          <ul class="plain">
+            <li>지도 탁자와 운영 컴퓨터가 있어요.</li>
+            <li>오른쪽 문 너머에 제1회의실, 유리 벽의 제2회의실, 프로젝트실이 있어요.</li>
+            <li>무전기를 챙기면 어느 층에서든 상황실과 무전해요.</li>
+          </ul>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="new18">
+  <section id="street" class="band">
     <div class="wrap">
-      <h2>1.8에서 새로 생긴 것</h2>
-      <p class="lead" style="margin-bottom:22px">2층 오른쪽 벽의 문으로 올라가면 3층 상황실이 있어요. 가게 안팎 여러 곳에 단 CCTV 영상이 대형 화면과 책상 모니터에 실시간으로 나와요.</p>
-      <div class="machine">
-        <img class="shot" src="control.jpg" width="1280" height="673" alt="3층 상황실 홀. 왼쪽에 CCTV 영상 벽, 가운데 벽에 큰 카메라 화면과 세로 화면 네 대가 있고, 오른쪽 유리벽 안은 서버실, 그 위가 3.5층이에요" loading="lazy">
-        <div><h3>3층 상황실</h3><p>휘어진 영상 벽 옆으로 층고가 높은 홀이 이어져요. 돌아가며 나오는 큰 화면과 화장실 · 운영진 · 냉난방 · 전기 화면이 있고, 유리벽 안은 서버실이에요. 계단을 오르면 지도 탁자가 있는 3.5층이에요.</p></div>
+      <h2><span class="fl">밖 ·</span> 골목과 큰길</h2>
+      <p class="sub">가게 문을 나서면 포장마차와 골목 슈퍼, 세탁소가 있는 골목이에요. 골목 끝은 차가 다니는 큰길로 이어지고, 큰길 양쪽 끝은 터널이에요. 하늘은 사는 곳의 지금 날씨와 시간을 따라가요.</p>
+      <figure class="big"><img src="shots/alley.jpg" width="1600" height="900" alt="해 질 녘의 골목. 왼쪽에 주황색 포장마차와 문화회관 간판, 오른쪽에 골목 뽑기방 입구가 있고 골목 끝으로 큰길이 보여요." loading="lazy"></figure>
+      <div class="trio">
+        <figure><img src="shots/road.jpg" width="1200" height="675" alt="낮의 큰길. 가로수가 선 인도 옆 차도에 빨간 승용차와 이삿짐 트럭이 지나가요." loading="lazy"><figcaption>큰길: 자동차와 버스, 트럭이 다니고 양쪽 끝은 터널이에요.</figcaption></figure>
+        <figure><img src="shots/super.jpg" width="1200" height="675" alt="골목 슈퍼 안. 진열대와 냉장고, 계산대가 있어요." loading="lazy"><figcaption>골목 슈퍼: 과자, 컵라면, 아이스크림을 사서 먹고 가요.</figcaption></figure>
+        <figure><img src="shots/bakery.jpg" width="1200" height="675" alt="새벽 빵집 안. 나무 진열대에 빵이 놓여 있고 유리창 너머로 눈 내린 큰길이 보여요." loading="lazy"><figcaption>큰길의 새벽 빵집 · 들꽃 화원 · 모퉁이 국수에 들어가요.</figcaption></figure>
       </div>
-      <div class="machine">
-        <img class="shot" src="cctv.jpg" width="1280" height="673" alt="관제 콘솔에 앉은 모습. 가운데 모니터에 CAM 02 1층 매장 안쪽 화면이 2배로 확대되어 나오고, 아래에 조작 안내가 있어요" loading="lazy">
-        <div><h3>CCTV <span class="count">11대</span></h3><p>매장 입구와 안쪽, 직원 통로, 지하 창고, 2층 쉼터와 놀이방, 경품 카운터, 가게 앞 골목과 전봇대 등에 돔 · 불릿 · 하우징 · 회전형 · 소형 카메라를 달았어요. 가운데 관제 콘솔에 앉으면 카메라를 고르고, 돌릴 수 있는 카메라는 좌우 · 상하로 돌리고 확대해 볼 수 있어요. 가게 앞 전봇대에는 CCTV 분배함이 있어요.</p></div>
-      </div>
-      <ul class="notes">
-        <li>2층을 새로 꾸몄어요. 쉼터에 새 자판기와 생수통 정수기, 쿠션 소파와 펜던트 조명을 두고, 천장에 덕트 · 스프링클러 · 조명 · 천장형 에어컨을 달았어요. 2층 스위치로 2층과 놀이방 불을 따로 켜고 끄고, 2층 에어컨은 1층과 따로 조작해요.</li>
-        <li>5번 한정 기계는 창가 구석으로 옮겼어요. 작은 피규어 진열장은 경품 카운터 옆으로, 박자 맞추기 기계와 직원 앞치마는 새로 만들었어요.</li>
-        <li>직원 통로 전기 분전함을 열면 차단기와 전선이 보여요. 가게 앞 골목과 내 방 창밖 풍경을 더 자세히 만들었어요.</li>
-        <li>처음 시작할 때 나오는 장면은 한 번은 끝까지 봐야 넘어갈 수 있어요.</li>
+      <ul class="plain after">
+        <li>먹은 음식은 <b>음식 도감</b>에 채워지고, 다 모으면 코인을 받아요. 모퉁이 국수에서는 국수와 김밥, 만두를 사 먹어요.</li>
+        <li>포장마차에서는 오뎅 · 떡볶이 · 순대 · 튀김을 팔고, 메뉴는 계절과 시간마다 달라져요. 골목 세탁소에도 들어가요.</li>
+        <li>다른 가게도 유리 너머로 안이 보이고, 손님들도 큰길 저쪽에서 걸어와 가게로 들어와요.</li>
       </ul>
     </div>
   </section>
 
-
-  <section id="new17">
+  <section id="hall">
     <div class="wrap">
-      <h2>1.7에서 새로 생긴 것</h2>
-      <p class="lead" style="margin-bottom:22px">2층이 넓어졌어요. 5번 기계 뒤쪽 길로 들어가면 놀이방이 있고, 계단 앞에는 쉼터가, 놀이방 옆에는 직원 사물함 방이 있어요.</p>
-      <div class="machine">
-        <img class="shot" src="lounge.jpg" width="1280" height="673" alt="2층 쉼터. 상품이 든 간식 자판기와 정수기, 분리수거함, 쿠션이 놓인 회색 소파, 나무 탁자와 펜던트 조명 두 개가 있어요" loading="lazy">
-        <div><h3>쉼터</h3><p>자판기에서 사진을 보고 음료 <span class="count">6가지</span>와 과자 · 삼각김밥을 골라요. 하나에 코인 1개예요. 정수기 물은 그냥 마실 수 있고, 소파에 앉으면 창밖을 바라보며 쉬어요.</p></div>
+      <h2><span class="fl">골목 건너편 ·</span> 골목 문화회관</h2>
+      <p class="sub">누구나 들어가는 공연장이에요. 2층 발코니까지 있는 대강당과 둥근 객석의 소강당이 있고, 날마다 정해진 시간에 공연이 열리면 인형 손님들이 걸어 들어와 객석에 앉아요.</p>
+      <figure class="big"><img src="shots/hall.jpg" width="1600" height="900" alt="대강당 무대에서 본 객석. 1층과 2층 발코니의 빨간 의자마다 토끼 · 곰 · 고양이 인형 손님이 앉아 있어요." loading="lazy"></figure>
+      <div class="pair">
+        <figure><img src="shots/quartet.jpg" width="1200" height="675" alt="대강당 객석 너머 무대. 붉은 막 아래에서 그랜드 피아노와 현악 사중주가 연주하고 있어요." loading="lazy"><figcaption>저녁 음악회: 피아노와 현악 사중주</figcaption></figure>
+        <figure><img src="shots/puppet.jpg" width="1200" height="675" alt="소강당의 어린이 인형극. 둥근 무대 위 인형극 무대와 큰 화면, 객석의 인형 손님들" loading="lazy"><figcaption>일요일 아침의 어린이 인형극</figcaption></figure>
       </div>
-      <div class="machine">
-        <img class="shot" src="playroom.jpg" width="1280" height="673" alt="놀이방. 왼쪽 벽에 빨강 · 파랑 · 초록 캡슐 기계 세 대와 배지 판, 피규어 진열장이 있고 안쪽에 사진 부스와 경품 교환 카운터가 있어요" loading="lazy">
-        <div><h3>캡슐 뽑기 코너</h3><p>열쇠고리(코인 2개), 배지 <span class="count">10종</span>(코인 2개), 작은 피규어 <span class="count">10종</span>(코인 3개) 캡슐 기계가 나란히 있어요. 모은 배지는 벽의 배지 판에, 피규어는 유리 진열장에 놓여요. 둘 다 도감에도 들어가요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="booth.jpg" width="1280" height="673" alt="골목 네컷 화면. 왼쪽에 부스 카메라로 보이는 캐릭터와 인형, 오른쪽에 같이 찍을 친구와 배경, 머리 장식을 고르는 칸이 있어요" loading="lazy">
-        <div><h3>골목 네컷</h3><p>코인 2개를 넣으면 내 캐릭터가 인형 두 명까지와 나란히 앉아 <span class="count">여섯 장</span>을 찍어요. 배경과 머리 장식을 고르고 찍는 동안 포즈도 바꿀 수 있어요. 마음에 드는 네 장과 종이, 색감을 고르면 사진이 나오고, 사진첩과 내 방 액자에서 다시 볼 수 있어요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="prize.jpg" width="1280" height="673" alt="경품 교환 카운터. 노란 카운터 뒤 선반에 곰 · 판다 · 펭귄 · 문어 같은 큰 인형이 놓여 있고, 왼쪽에 사진 부스가 있어요" loading="lazy">
-        <div><h3>경품 교환소</h3><p>겹친 인형 3개를 내면 아직 없는 인형 하나(골목 친구들 · 바다 친구들 · 계란이 가운데)를 받아요. 겹친 인형 10개를 내면 고른 인형을 큰 인형으로 바꿔 줘요. 큰 인형은 카운터 뒤 선반에 최근 8개까지 놓여요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="games.jpg" width="1280" height="673" alt="펀치 기계. 빨간 옆판과 노란 테두리, 점수판 아래에 빨간 가죽 공이 매달려 있고 아래에 시작 단추와 동전 넣는 곳이 있어요" loading="lazy">
-        <div><h3>펀치 세기 · 박자 맞추기</h3><p>둘 다 코인 1개예요. 펀치는 게이지가 가장 높을 때 치면 세게 들어가고, 900점을 넘기면 코인을 돌려받아요. 박자 맞추기는 내려오는 동그라미가 줄에 닿을 때 세 버튼을 두드려요. 90점을 넘기면 코인을 돌려받고, 두 게임 모두 최고 기록이 남아요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="lockers.jpg" width="1280" height="673" alt="직원 사물함 방. 회색 사물함 여섯 칸 가운데 하나가 열려 있고, 앞에 긴 의자, 벽 걸이에 빨간 앞치마 두 벌이 걸려 있어요" loading="lazy">
-        <div><h3>직원 사물함 방</h3><p>놀이방 오른쪽 문 안이에요. 사물함 6칸을 하나씩 열어 볼 수 있어요. 날마다 한 칸에 동전 봉투가 들어 있어서, 찾으면 코인 2개를 받아요.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="more" class="band">
-    <div class="wrap">
-      <h2>더 해 볼 것</h2>
-      <div class="machine">
-        <img class="shot" src="detail.jpg" width="1280" height="673" alt="밤톨 곰 인형을 크게 보는 화면. 받침 위에서 천천히 돌고, 오른쪽에 이름과 소개, 처음 뽑은 날이 있어요" loading="lazy">
-        <div><h3>인형 자세히 보기</h3><p>선반이나 도감 앞에서 인형을 고르고 E(휴대폰은 인형 누르기)를 누르면 받침 위에서 인형이 천천히 돌아요. 이름, 한 줄 소개, 처음 뽑은 날, 가지고 있는 개수를 볼 수 있어요.</p></div>
-      </div>
-      <div class="machine">
-        <img class="shot" src="outside.jpg" width="1280" height="673" alt="가게 유리문 너머로 눈이 내리는 골목이 보이고, 문 옆에 에어컨 조작기와 스위치, 칠판이 있어요" loading="lazy">
-        <div><h3>오늘의 가게</h3><p>날마다 처음 오면 코인 5개를 드려요. 문 옆 칠판에는 오늘의 기계와 동네 날씨가, 옆 게시판에는 이용 안내와 뽑기 꿀팁이 붙어 있어요. 디지털 시계는 초까지 보여 주고, 문 옆 스위치로 천장 등과 스포트 조명을 켜고 끄거나 에어컨 조작기로 냉방 · 난방을 바꿔 볼 수 있어요. 유리문 너머로 비나 눈이 오고, 새벽에는 하늘빛이 달라져요.</p></div>
-      </div>
-      <div class="tbl-wrap" style="margin-top:22px">
-        <table>
-          <thead><tr><th>기능</th><th>어디서</th><th>하는 일</th></tr></thead>
+      <div class="tbl-wrap after">
+        <table class="t">
+          <thead><tr><th>시각</th><th>공연</th><th>곳</th><th>날</th></tr></thead>
           <tbody>
-            <tr><td>겹친 인형 바꾸기</td><td>동전 교환기</td><td>같은 인형이 두 개 넘으면 하나만 남기고 코인으로 바꿔요. 드문 인형은 코인 3개예요.</td></tr>
-            <tr><td>내 기록 영수증</td><td>동전 교환기</td><td>해 본 횟수, 성공률, 가장 길게 연속으로 뽑은 횟수, 기계별 기록을 영수증으로 뽑아요.</td></tr>
-            <tr><td>연습 모드</td><td>메뉴</td><td>코인 없이 집게를 연습해요. 집은 인형은 기계에 다시 넣어요.</td></tr>
-            <tr><td>기록 옮기기</td><td>메뉴</td><td>기록을 글자 코드로 복사해 다른 기기(PC ↔ 휴대폰)에서 붙여 넣어요.</td></tr>
-            <tr><td>사진 테두리</td><td>메뉴 › 설정</td><td>사진에 폴라로이드, 필름, 영수증 테두리를 둘러요.</td></tr>
+            <tr><td class="num n">11:00</td><td>골목 이야기 마당 · 우리 동네 오래된 가게 이야기</td><td class="m">소강당</td><td class="m">월~토</td></tr>
+            <tr><td class="num n">11:00</td><td>어린이 인형극 · 곰 인형의 겨울 여행</td><td class="m">소강당</td><td class="m">일</td></tr>
+            <tr><td class="num n">14:00</td><td>골목 영화제 · 동네에서 찍은 짧은 영화</td><td class="m">소강당</td><td class="m">토</td></tr>
+            <tr><td class="num n">15:00</td><td>낮 음악회 · 피아노 독주</td><td class="m">대강당</td><td class="m">날마다</td></tr>
+            <tr><td class="num n">19:00</td><td>골목 이야기 마당</td><td class="m">소강당</td><td class="m">날마다</td></tr>
+            <tr><td class="num n">19:30</td><td>저녁 음악회 · 피아노와 현악 사중주</td><td class="m">대강당</td><td class="m">날마다</td></tr>
           </tbody>
         </table>
       </div>
+      <ul class="plain after">
+        <li>시각은 기기의 시계를 따라요. 공연 30분 전에 문이 열리고, 로비의 '오늘의 공연' 판에 일정과 지금 상태가 나와요.</li>
+        <li>객석 의자에는 모두 앉을 수 있어요. 부조종실에서는 카메라 세 대를 돌려 내보낼 화면을 고르고, 조명 · 막 · 안내 방송 · 배경 음악을 다뤄요.</li>
+        <li>두 무대 뒤에는 준비실 · 탈의실 · 분장실 · 공연자 화장실이 있어요.</li>
+      </ul>
     </div>
   </section>
 
-  <section id="photo">
+  <section id="around" class="band">
     <div class="wrap">
-      <h2>사진 찍기</h2>
-      <div class="machine">
-        <img class="shot" src="frame.jpg" width="1280" height="673" alt="폴라로이드 테두리를 두른 게임 사진. 바다 친구들 기계와 계란이 기계가 보이고 아래 여백에 날짜가 손글씨로 적혀 있어요." loading="lazy">
-        <div><h3>찰칵, 날짜가 찍힌 사진</h3><p>P 키(게임패드 Back, 휴대폰은 [사진])를 누르면 화면 안내를 숨기고 지금 보는 장면을 사진으로 저장해요. 날짜가 함께 찍히고, 설정에서 폴라로이드 · 필름 · 영수증 테두리를 고를 수 있어요.</p><p style="margin-top:8px">메뉴의 <b>사진첩</b>에서 찍은 사진을 보고 사진 폴더를 열 수 있어요. Windows는 사진 폴더 안 <b>골목 뽑기방</b> 폴더에 저장돼요.</p></div>
+      <h2>건물 곳곳</h2>
+      <p class="sub">운영진 아홉 명이 층마다 맡은 일을 하며 돌아다녀요. 가까이 가서 E를 누르고 하고 싶은 말을 적으면 대답해요.</p>
+      <div class="trio">
+        <figure><img src="shots/lift.jpg" width="1200" height="675" alt="2층 복도. 3층 상황실 문 옆에 엘리베이터 은빛 문과 층 버튼이 있어요." loading="lazy"><figcaption>엘리베이터: 열어 둔 층을 오가요.</figcaption></figure>
+        <figure><img src="shots/wc.jpg" width="1200" height="675" alt="2층 화장실 안. 둥근 조명 거울과 세면대, 칸막이 두 칸이 있고 벽에 불빛 색을 고르는 화면이 있어요." loading="lazy"><figcaption>화장실은 층마다 모양과 하는 일이 달라요.</figcaption></figure>
+        <figure><img src="shots/menu.jpg" width="1200" height="675" alt="Esc 메뉴. 계속하기 아래에 같이 놀기, 전체 도감, 오늘의 할 일, 내 캐릭터, 사진첩, 선물 칸이 사진과 함께 있어요." loading="lazy"><figcaption>Esc 메뉴에서 도감, 사진첩, 선물, 설정을 열어요.</figcaption></figure>
       </div>
+      <ul class="plain after">
+        <li><b>운영진과 이야기</b> 길이나 인형이 있는 곳을 물어봐도 되고, 끝말잇기 · 퀴즈 · 계산 · 요즘 말도 알아들어요.</li>
+        <li><b>내선 전화</b> 층마다 있는 전화로 상황실(001)이나 EPS실(005)에 에어컨 · 환풍기 · 전기를 부탁해요.</li>
+        <li><b>화장실</b> 1층에는 기저귀 교환대, 2층에는 불빛 색 바꾸기와 화장대, 3층에는 시간과 날씨가 뜨는 거울, 지하에는 물소리와 잔잔한 음악이 있어요.</li>
+        <li><b>소방 설비</b> 소화전 위 발신기를 누르면 사이렌이 울리고, 스프링클러가 물을 뿌리고, 문이 열려요.</li>
+        <li><b>사진</b> P를 누르면 화면 안내를 숨기고 날짜가 찍힌 사진을 저장해요. 폴라로이드 · 필름 · 영수증 테두리를 고를 수 있어요.</li>
+        <li><b>선물</b> 겹친 인형이나 코인을 선물 코드로 만들어 친구에게 보내고, 받은 코드는 선물함에 넣어요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="together">
+    <div class="wrap">
+      <h2>같이 놀기</h2>
+      <p class="sub">시작할 때나 메뉴에서 같이 놀기를 고르고 방을 만들면 4자리 코드가 나와요. 코드를 알려 주면 네 명까지 같은 가게에서 놀아요.</p>
+      <ul class="plain">
+        <li>강아지나 고양이, 뽑은 인형을 내 캐릭터로 골라요.</li>
+        <li>채팅과 음성 채팅, 짧은 인사를 해요. 마이크와 스피커는 설정에서 골라요.</li>
+        <li>친구가 기계를 하는 동안 옆에서 집게를 구경해요. 코인과 인형은 각자 기록에 남아요.</li>
+        <li>방을 만든 사람은 반장이에요. 방을 잠그거나 멤버를 내보내고, 잠긴 곳에 들어갈 권한을 줄 수 있어요.</li>
+      </ul>
     </div>
   </section>
 
@@ -328,37 +401,50 @@
     <div class="wrap">
       <h2>조작</h2>
       <div class="tbl-wrap">
-        <table>
+        <table class="t">
           <thead><tr><th>하는 일</th><th>키보드 · 마우스</th><th>게임패드</th><th>휴대폰</th></tr></thead>
           <tbody>
             <tr><td>걷기 · 둘러보기</td><td>W A S D, 마우스</td><td>왼쪽 · 오른쪽 스틱</td><td>왼쪽 아래 누르고 움직이기, 오른쪽 끌기</td></tr>
-            <tr><td>기계 앞에 서기</td><td>E, 왼쪽 클릭</td><td>A</td><td>[사용]</td></tr>
+            <tr><td>달리기</td><td>Shift를 누른 채 걷기</td><td>-</td><td>-</td></tr>
+            <tr><td>기계 앞에 서기 · 물건 쓰기</td><td>E, 왼쪽 클릭</td><td>A</td><td>[사용]</td></tr>
             <tr><td>코인 넣기</td><td>E</td><td>X</td><td>[코인 넣기]</td></tr>
-            <tr><td>집게 옮기기</td><td>방향키, 조이스틱 끌기</td><td>왼쪽 스틱</td><td>왼쪽 아래 누르고 움직이기</td></tr>
+            <tr><td>집게 옮기기</td><td>방향키, W A S D</td><td>왼쪽 스틱</td><td>왼쪽 아래 누르고 움직이기</td></tr>
             <tr><td>집게 내리기</td><td>Space</td><td>A</td><td>[내리기]</td></tr>
             <tr><td>시점 바꾸기</td><td>C</td><td>Y</td><td>[시점]</td></tr>
             <tr><td>인형 꺼내기</td><td>F</td><td>A</td><td>[꺼내기]</td></tr>
             <tr><td>기계에서 물러나기</td><td>Q</td><td>B</td><td>[물러나기]</td></tr>
             <tr><td>사진 찍기</td><td>P</td><td>Back</td><td>[사진]</td></tr>
-            <tr><td>인형 자세히 보기</td><td>선반 · 도감에서 방향키로 고르고 E</td><td>십자 버튼, A</td><td>인형 누르기</td></tr>
+            <tr><td>인형 자세히 보기</td><td>방향키로 고르고 E</td><td>십자 버튼, A</td><td>인형 누르기</td></tr>
             <tr><td>도감 쪽 넘기기</td><td>PgUp · PgDn</td><td>LB · RB</td><td>[이전 쪽] [다음 쪽]</td></tr>
-            <tr><td>스위치 · 에어컨 · 액자 쓰기</td><td>E</td><td>A</td><td>[사용]</td></tr>
-            <tr><td>에어컨 스윙 · 예약</td><td>Space · F</td><td>LB · RB</td><td>[스윙] [예약]</td></tr>
-            <tr><td>펀치 · 박자 게임 시작, 펀치 치기</td><td>E, Space</td><td>A</td><td>[시작] [펀치]</td></tr>
-            <tr><td>박자 두드리기</td><td>← ↓ →, A S D</td><td>십자 버튼</td><td>[◀] [▼] [▶]</td></tr>
-            <tr><td>CCTV 카메라 고르기 · 확대</td><td>E · PgUp, C (F 처음 방향)</td><td>A · LB, Y</td><td>[카메라 ▶] [◀ 카메라] [확대]</td></tr>
-            <tr><td>CCTV 방향 돌리기</td><td>방향키</td><td>십자 버튼 · 왼쪽 스틱</td><td>[←] [→] [↑] [↓]</td></tr>
+            <tr><td>전체 도감</td><td>Tab</td><td>메뉴 › 전체 도감</td><td>[메뉴] › 전체 도감</td></tr>
             <tr><td>메뉴 · 설정</td><td>Esc</td><td>Start</td><td>[메뉴]</td></tr>
+            <tr><td>전체 화면</td><td>F11</td><td>-</td><td>-</td></tr>
           </tbody>
         </table>
       </div>
+      <p class="sub after" style="margin-bottom:0">같이 놀 때는 Enter로 채팅, T로 인사, M으로 마이크를 켜고 꺼요. 무전기를 들고 있으면 B로 열어요.</p>
     </div>
   </section>
 
-  <section id="changes">
+  <section id="account">
+    <div class="wrap">
+      <h2>로그인과 기록</h2>
+      <p class="sub">로그인하지 않아도 게스트로 모든 놀이를 할 수 있어요. 만 14세 이상이면 Google 계정으로 로그인해서 폰과 PC의 기록을 맞출 수 있어요.</p>
+      <ul class="plain">
+        <li>온라인 기록은 계정 화면의 <b>기록 지우고 탈퇴</b>로 바로 지워요.</li>
+        <li>로그인하지 않고 기기를 옮길 때는 메뉴의 <b>기록 옮기기</b>로 기록을 글자 코드로 복사해요.</li>
+        <li>채팅과 목소리는 같은 방 친구에게 전하기만 하고 저장하지 않아요.</li>
+        <li>2026년 12월 30일부터 운영진이 모르는 말은 위키백과에서 찾아 대답해요. 찾을 낱말과 접속 주소만 위키백과에 전해지고 저장하지 않아요. 설정의 <b>운영진이 모르는 말 찾아보기</b>로 끌 수 있어요.</li>
+        <li>날씨를 찾을 때 쓰는 위치는 약 1km 단위로 줄여 보내고 저장하지 않아요. 설정의 <b>날씨 지역</b>에서 도시를 직접 골라도 돼요.</li>
+        <li>자세한 내용은 <a href="privacy.html">개인정보 처리방침</a>과 <a href="terms.html">이용약관</a>에 있어요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="changes" class="band">
     <div class="wrap">
       <h2>바뀐 점</h2>
-      <table class="hist">
+      <table class="hist" id="hist">
         <tbody>
           <tr><td>1.24.1</td><td>2026-12-23</td><td>긴급 수정: 로그인을 마쳐도 게임으로 돌아오지 않던 문제를 고쳤어요. 골목 문화회관에 날마다 음악회 · 이야기 마당 · 인형극 · 영화 일정이 생겨 인형 손님들이 객석에 앉고, 모퉁이 국수 문이 열렸어요. 휴대폰에서 화면을 그리는 일을 줄였고, 받기 막대 · 메뉴 사진 · Windows 아이콘을 손봤어요.</td></tr>
           <tr><td>1.24.0</td><td>2026-12-23</td><td>골목 건너편에 누구나 들어가는 골목 문화회관(대강당 · 소강당 · 부조종실 · 무대 뒤 준비실과 탈의실)이 생겼어요. 큰길 양쪽 끝이 터널이 되고, 새벽 빵집과 들꽃 화원에 들어갈 수 있으며 다른 가게도 유리 너머로 안이 보여요. 자동차와 버스, 트럭, 우체통을 새로 만들었어요. 상황실을 넓혀 책상마다 맡은 일을 주고, 3.5층에 회의실 둘과 프로젝트실을 더했어요. Shift로 달리고, Esc 메뉴 사진을 알아보기 쉽게 바꿨어요.</td></tr>
@@ -403,6 +489,7 @@
           <tr><td>1.0.0</td><td>2026-11-30</td><td>골목 뽑기방을 처음 열었어요.</td></tr>
         </tbody>
       </table>
+      <button type="button" class="more" id="more" hidden>이전 버전 모두 보기</button>
     </div>
   </section>
 </main>
@@ -413,18 +500,37 @@
     <a href="terms.html">이용약관</a>
     <a href="privacy.html"><b>개인정보 처리방침</b></a>
     <a href="https://github.com/EunYool10/GolmokClaw/blob/main/LICENSES.txt">글꼴 · 라이선스 안내</a>
+    <a href="https://github.com/EunYool10/GolmokClaw/issues">버그 · 의견 남기기</a>
   </div>
 </footer>
 <script>
   (function () {
+    // the file for this device goes first, with the filled button
     var ua = navigator.userAgent || '';
+    var mobileMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
     var id = /Android/i.test(ua) ? 'r-apk' : (/Windows/i.test(ua) ? 'r-setup' : '');
-    if (!id) return;
-    var row = document.getElementById(id);
-    row.classList.add('mine');
-    var tag = row.querySelector('.here');
-    if (tag) tag.hidden = false;
-    row.parentNode.insertBefore(row, row.parentNode.firstChild);
+    if (id) {
+      var row = document.getElementById(id);
+      row.classList.add('mine');
+      var tag = row.querySelector('.here');
+      if (tag) tag.hidden = false;
+      row.parentNode.insertBefore(row, row.parentNode.firstChild);
+    } else if (/iPhone|iPad|iPod|Macintosh|CrOS|Linux/i.test(ua) || mobileMac) {
+      document.getElementById('other').hidden = false;
+    }
+    // the release date of the newest version, from the first row of 바뀐 점
+    var hist = document.getElementById('hist');
+    var first = hist.querySelector('tr td:nth-child(2)');
+    if (first) document.getElementById('vdate').textContent = first.textContent;
+    // 바뀐 점: the newest five, the rest behind a button
+    var rows = hist.querySelectorAll('tbody tr');
+    if (rows.length > 5) {
+      for (var i = 5; i < rows.length; i++) rows[i].className = 'old';
+      var more = document.getElementById('more');
+      more.textContent = '이전 버전 모두 보기 (' + (rows.length - 5) + '개)';
+      more.hidden = false;
+      more.onclick = function () { hist.classList.add('all'); more.hidden = true; };
+    }
   })();
 </script>
 </body>
