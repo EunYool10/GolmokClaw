@@ -1,17 +1,17 @@
 {
-  "version": "1.24.2",
+  "version": "1.24.3",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "골목 문화회관을 새로 꾸몄어요. 로비 계단과 좌석 번호가 생기고 부조종실이 새로워졌어요. 운영진이 층마다 있는 곳도 알려 줘요.",
+  "notes": "운영진이 모르는 말을 위키백과에서 찾아 대답하는 기능이 오늘부터 켜졌어요. 설정에서 끌 수 있어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.2/GolmokClaw-1.24.2-windows.zip",
-      "sha256": "2920f04dc2c37434a33b3847c8c85bfb6e7f1d892178de3a3cb85cd05768f081",
-      "size": 74667863
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.3/GolmokClaw-1.24.3-windows.zip",
+      "sha256": "17c365614094fd63ea38e3a6d59dfddbe04d0c887bce23cf05b16a7ea50d3622",
+      "size": 74668080
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.2/GolmokClaw-1.24.2.apk",
-      "sha256": "5eeaab8a5b78d91bdcdc022f260e122200d801231eada7070ffff5cab1dad86c",
-      "size": 64387906
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.3/GolmokClaw-1.24.3.apk",
+      "sha256": "fada893ea81887c1c1204e91753e8e650fe335433fdee0abd33c50d1c989da4b",
+      "size": 64392075
     }
   }
 }
