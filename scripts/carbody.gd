@@ -5,27 +5,27 @@ extends RefCounted
 
 ## L 길이, hw 반폭, wr 바퀴 반지름, axles 앞뒤 바퀴 z, top 몸통 윗선, bot 몸통 아랫선,
 ## belt 창 아래 높이, gw 창의 반폭(아래, 지붕), roof 창 윗선(뒤 창 밑 → 앞 유리 밑), rz 평평한 지붕 구간,
-## pillars 검은 기둥 z, seats 앞뒤 등받이 z
+## pillars 검은 기둥 z, seats 앞뒤 등받이 z, sh 바닥에서 의자 방석까지
 const SPEC := {
 	"sedan": {"L": 4.52, "hw": 0.9, "wr": 0.325, "axles": [-1.36, 1.4],
 		"top": [[-2.26, 0.6], [-2.24, 0.74], [-2.19, 0.84], [-2.08, 0.92], [-1.9, 0.965], [-1.66, 0.985], [0.62, 0.985], [0.8, 0.975], [1.3, 0.945], [1.8, 0.895], [2.06, 0.845], [2.17, 0.8], [2.23, 0.74], [2.26, 0.6]],
 		"bot": [[-2.26, 0.4], [-2.22, 0.3], [-2.12, 0.24], [-1.95, 0.215], [1.95, 0.215], [2.12, 0.235], [2.22, 0.28], [2.26, 0.36]],
 		"belt": 0.975, "gw": [0.815, 0.64],
 		"roof": [[-1.66, 0.975], [-1.5, 1.1], [-1.3, 1.25], [-1.1, 1.36], [-0.92, 1.415], [-0.7, 1.435], [-0.2, 1.44], [0.0, 1.425], [0.16, 1.375], [0.34, 1.26], [0.5, 1.13], [0.66, 0.975]],
-		"rz": [-0.95, 0.04], "pillars": [-0.44], "seats": [-0.36, -1.3]},
+		"rz": [-0.95, 0.04], "pillars": [-0.44], "seats": [-0.36, -1.2], "sh": 0.18},
 	"suv": {"L": 4.62, "hw": 0.94, "wr": 0.36, "axles": [-1.4, 1.42],
 		"top": [[-2.31, 0.78], [-2.29, 0.93], [-2.25, 1.03], [-2.18, 1.085], [-2.0, 1.095], [0.56, 1.095], [0.76, 1.085], [1.3, 1.055], [1.8, 1.01], [2.08, 0.955], [2.2, 0.9], [2.27, 0.82], [2.31, 0.68]],
 		"bot": [[-2.31, 0.46], [-2.27, 0.35], [-2.16, 0.29], [-1.98, 0.27], [1.98, 0.27], [2.16, 0.29], [2.27, 0.35], [2.31, 0.44]],
 		"belt": 1.085, "gw": [0.86, 0.74],
 		"roof": [[-2.16, 1.085], [-2.11, 1.35], [-2.06, 1.6], [-1.98, 1.69], [-1.8, 1.72], [-0.2, 1.73], [0.04, 1.71], [0.24, 1.62], [0.44, 1.43], [0.6, 1.25], [0.72, 1.085]],
-		"rz": [-1.9, -0.02], "pillars": [-0.4, -1.42], "seats": [-0.32, -1.28]},
+		"rz": [-1.9, -0.02], "pillars": [-0.4, -1.42], "seats": [-0.32, -1.28], "sh": 0.26},
 	# 트럭 앞머리 (짐칸 앞, 바퀴 위에 앉는 캡): z0 ~ z1, 앞바퀴 하나만 몸통에 파인다
 	"cab": {"L": 5.1, "z0": 0.7, "z1": 2.55, "cab": true, "hw": 0.87, "wr": 0.325, "axles": [1.72],
 		"top": [[0.7, 1.3], [2.3, 1.3], [2.44, 1.28], [2.51, 1.2], [2.55, 1.02]],
 		"bot": [[0.7, 0.56], [2.38, 0.56], [2.5, 0.5], [2.55, 0.52]],
 		"belt": 1.29, "gw": [0.83, 0.76],
 		"roof": [[0.74, 1.29], [0.76, 2.0], [2.06, 2.04], [2.26, 1.99], [2.36, 1.8], [2.46, 1.29]],
-		"rz": [0.76, 2.1], "pillars": [], "seats": [1.32]},
+		"rz": [0.76, 2.1], "pillars": [], "seats": [1.32], "sh": 0.36},
 }
 
 static var _glass: StandardMaterial3D
@@ -36,7 +36,7 @@ static func glass() -> StandardMaterial3D:
 	if _glass == null:
 		_glass = StandardMaterial3D.new()
 		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_glass.albedo_color = Color(0.07, 0.09, 0.11, 0.78)
+		_glass.albedo_color = Color(0.07, 0.09, 0.11, 0.66)
 		_glass.roughness = 0.04
 		_glass.metallic_specular = 1.0
 		_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -154,14 +154,17 @@ static func build(st: Street, root: Node3D, b: Node3D, kind: String, paint: Stan
 		edges.append_array([ax - r - 0.01, ax - r, ax + r, ax + r + 0.01])
 	for k in 19:
 		extra.append(lerpf(_z0(c), _z1(c), k / 18.0))
+	var tb := _tub(c)
+	for k in 13:
+		extra.append(lerpf(tb.x, tb.y, k / 12.0))
+	extra.append_array([tb.x - 0.008, tb.y + 0.008])
 	var zs := _zs(c, [c.top, c.bot], extra)
 	var rings: Array = []
 	var sharp: Array = []
 	for z: float in zs:
 		var yb := _yb(c, z)
 		var yt := _at(c.top, z)
-		var w := hw * _plan(c, z)
-		var ring := _sec(z, yb, yt, w - 0.02, w - 0.05, 0.06, 0.07)
+		var ring := _body_sec(c, z, z >= tb.x - 0.0001 and z <= tb.y + 0.0001)
 		if rings.is_empty():
 			rings.append(Loft.pt(Vector3(0, (yb + yt) / 2.0, z - 0.004), ring.size()))
 		for e: float in edges:
@@ -172,6 +175,7 @@ static func build(st: Street, root: Node3D, b: Node3D, kind: String, paint: Stan
 	var zl: float = zs[-1]
 	rings.append(Loft.pt(Vector3(0, (_yb(c, zl) + _at(c.top, zl)) / 2.0, zl + 0.004), (rings[-1] as PackedVector3Array).size()))
 	Mk.part(b, Loft.skin(rings, sharp), Vector3.ZERO, paint)
+	_liner(b, c, zs)
 	_cabin(b, c, paint, trim, chrome, kind)
 	_inside(b, c, plate)
 	_doors(b, c, chrome, kind, paint)
@@ -228,7 +232,7 @@ static func _cabin(b: Node3D, c: Dictionary, paint: Material, trim: Material, ch
 			rings.append(Loft.pt(Vector3(0, belt - 0.015, z - 0.002), ring.size()))
 		rings.append(ring)
 	rings.append(Loft.pt(Vector3(0, belt - 0.015, zb + 0.002), (rings[-1] as PackedVector3Array).size()))
-	Mk.part(b, Loft.skin(rings), Vector3.ZERO, glass())
+	Mk.part(b, Loft.skin(rings, [], false), Vector3.ZERO, glass())
 	# 지붕 판: 유리 위를 덮는다
 	var rz: Array = c.rz
 	var rr: Array = []
@@ -275,7 +279,92 @@ static func _cabin(b: Node3D, c: Dictionary, paint: Material, trim: Material, ch
 				Mk.box(b, Vector3(0.03, 0.06, 0.08), Vector3(x, top + 0.03, z), trim)
 
 
-## 안: 창 아래 덮개, 대시보드, 운전대, 의자 등받이와 머리 받침, 운전하는 사람
+## 1.24.4: 실내로 파인 구간 (뒤 창 밑 조금 앞 ~ 앞 유리 밑 조금 뒤)
+static func _tub(c: Dictionary) -> Vector2:
+	var roof: Array = c.roof
+	return Vector2(float(roof[0][0]) + 0.15, float(roof[-1][0]) - 0.1)
+
+
+## 문 안쪽 벽의 x (폭 w인 단면에서)
+static func _inner_x(c: Dictionary, w: float) -> float:
+	return minf(float(c.gw[0]) - 0.035, w - 0.124)
+
+
+## 바퀴 집 안쪽 벽의 x
+static func _well_x(c: Dictionary) -> float:
+	return float(c.hw) - 0.32
+
+
+## 실내 바닥 높이
+static func floor_y(c: Dictionary, z: float) -> float:
+	return _at(c.bot, z) + 0.15
+
+
+## 1.24.4: 몸통 단면: 바깥 둥근 네모에 (1) 위에서 실내로 파인 자리 (문 안쪽 벽 → 바퀴 집 위 → 바닥), (2) 아래 가운데가
+## 바퀴 사이로 내려온 차대 (바퀴 집은 양옆만 판다). 실내 밖에서는 파인 자리가 납작해진다 (점 수는 늘 같다)
+static func _body_sec(c: Dictionary, z: float, inside: bool) -> PackedVector3Array:
+	var yb := _yb(c, z)
+	var yt := _at(c.top, z)
+	var w := float(c.hw) * _plan(c, z)
+	var wb := w - 0.02
+	var wt := w - 0.05
+	var h := maxf(yt - yb, 0.0)
+	var rb := minf(0.06, minf(wb, h * 0.5))
+	var rt := minf(0.07, minf(wt, h * 0.5))
+	var x1 := minf(_inner_x(c, w), wt - rt - 0.004)
+	var xa := _well_x(c)
+	var xw := xa - 0.03
+	var ybf := _at(c.bot, z)
+	var fy := yt
+	var yw := yt
+	if inside:
+		fy = floor_y(c, z)
+		yw = maxf(yb + 0.05, fy)
+	var out := PackedVector3Array()
+	var cs: Array = [[Vector2(wb - rb, yb + rb), rb, -PI / 2.0], [Vector2(wt - rt, yt - rt), rt, 0.0], [Vector2(rt - wt, yt - rt), rt, PI / 2.0], [Vector2(rb - wb, yb + rb), rb, PI]]
+	for ci in 4:
+		var cc: Array = cs[ci]
+		var o: Vector2 = cc[0]
+		var r: float = cc[1]
+		for i in 5:
+			var t: float = float(cc[2]) + PI / 2.0 * float(i) / 4.0
+			out.append(Vector3(o.x + cos(t) * r, o.y + sin(t) * r, z))
+		if ci == 1:
+			for p: Vector2 in [Vector2(x1, yt), Vector2(x1, yw), Vector2(xw, yw), Vector2(xw, fy), Vector2(-xw, fy), Vector2(-xw, yw), Vector2(-x1, yw), Vector2(-x1, yt)]:
+				out.append(Vector3(p.x, p.y, z))
+	for p: Vector2 in [Vector2(-xa, yb), Vector2(-xa, ybf), Vector2(xa, ybf), Vector2(xa, yb)]:
+		out.append(Vector3(p.x, p.y, z))
+	out.reverse()
+	return out
+
+
+## 1.24.4: 실내 안쪽 면 (문 안쪽 · 바퀴 집 · 바닥): 몸통의 파인 자리 바로 안에 덮는 어두운 내장재
+static func _liner(b: Node3D, c: Dictionary, zs: Array) -> void:
+	var tb := _tub(c)
+	var rings: Array = []
+	var xa := _well_x(c)
+	var xw := xa - 0.03 - 0.004
+	for z: float in zs:
+		if z < tb.x - 0.0001 or z > tb.y + 0.0001:
+			continue
+		var yt := _at(c.top, z)
+		var w := float(c.hw) * _plan(c, z)
+		var x1 := minf(_inner_x(c, w), w - 0.05 - 0.07 - 0.004) - 0.004
+		var fy := floor_y(c, z) + 0.004
+		var yw := maxf(_yb(c, z) + 0.054, fy)
+		var ring := PackedVector3Array()
+		for p: Vector2 in [Vector2(x1 + 0.055, yt + 0.003), Vector2(x1, yt + 0.003), Vector2(x1, yw), Vector2(xw, yw), Vector2(xw, fy),
+				Vector2(-xw, fy), Vector2(-xw, yw), Vector2(-x1, yw), Vector2(-x1, yt + 0.003), Vector2(-x1 - 0.055, yt + 0.003)]:
+			ring.append(Vector3(p.x, p.y, z))
+		rings.append(ring)
+	var m := Mk.mat(Color("#2b2c30"), 0.85).duplicate() as StandardMaterial3D
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	Mk.part(b, Loft.skin(rings, [], false), Vector3.ZERO, m)
+
+
+## 1.24.4: 안: 대시보드 (계기판 · 송풍구 · 가운데 화면 · 글러브 박스), 운전대와 기둥, 가운데 콘솔 (기어 · 컵 홀더 · 팔걸이),
+## 앞 의자 둘 (받침 · 방석 · 등받이 · 머리 받침), 뒤 긴 의자, 문 안쪽 (팔걸이 · 손잡이 · 스피커 · 창 단추), 안전띠,
+## 천장 내장재 · 햇빛 가리개 · 룸미러, 뒤 선반 (승용) · 짐칸 바닥 (SUV), 운전하는 사람 (다리까지)
 static func _inside(b: Node3D, c: Dictionary, plate: String) -> void:
 	var belt: float = c.belt
 	var roof: Array = c.roof
@@ -283,38 +372,147 @@ static func _inside(b: Node3D, c: Dictionary, plate: String) -> void:
 	var zb: float = roof[-1][0]
 	var g0: float = c.gw[0]
 	var cab: bool = c.get("cab", false)
-	var top_y := _at(c.top, (za + zb) / 2.0)
+	var tb := _tub(c)
+	var x1 := _inner_x(c, float(c.hw)) - 0.008
+	var sh: float = c.get("sh", 0.2)
 	var dark := Mk.mat(Color("#2a2c30"), 0.85)
-	var seat := Mk.mat(Color("#3b3d42"), 0.9)
-	Mk.box(b, Vector3((g0 - 0.03) * 2.0, 0.01, zb - za - 0.08), Vector3(0, top_y + 0.004, (za + zb) / 2.0), dark)
-	# 대시보드와 가운데 화면
+	var trim := Mk.mat(Color("#1f2023"), 0.6)
+	var seat := Mk.fabric(Color("#3b3d42"))
+	var chrome := Mk.mat(Color("#b9bec3"), 0.25, 0.9)
+	var head_m := Mk.mat(Color("#c9c5bc"), 0.92)
+	var yt_f := _at(c.top, zb - 0.1)
+	var yt_r := _at(c.top, za + 0.1)
+	# 앞 유리 밑 덮개, 대시보드 위 · 아래, 가운데 기둥, 송풍구, 글러브 박스 선
+	Mk.box(b, Vector3(x1 * 2.0, 0.008, zb - (tb.y - 0.12)), Vector3(0, yt_f + 0.006, (zb + tb.y - 0.12) / 2.0), trim)
+	# 대시보드 아래는 발 놓는 자리 (앞 벽은 덮개로)
+	var fyd := floor_y(c, tb.y - 0.2)
+	var fz: float = c.seats[0]
+	var fy := floor_y(c, fz + 0.25)
+	var ys := fy + sh
+	var dy := minf(ys + 0.2, belt - 0.12)
+	Mk.box(b, Vector3(x1 * 2.0, belt - 0.01 - dy, tb.y - (zb - 0.45)), Vector3(0, (belt - 0.01 + dy) / 2.0, (tb.y + zb - 0.45) / 2.0 - 0.002), dark)
+	Mk.box(b, Vector3(x1 * 2.0, dy - fyd, 0.012), Vector3(0, (dy + fyd) / 2.0, tb.y - 0.008), dark)
+	Mk.box(b, Vector3(x1 * 2.0 - 0.02, 0.006, tb.y - (zb - 0.6)), Vector3(0, fyd + 0.008, (tb.y + zb - 0.6) / 2.0), Mk.mat(Color("#1b1c1f"), 0.95))
 	Mk.soft(b, Vector3((g0 - 0.06) * 2.0, 0.12, 0.3), Vector3(0, belt + 0.05, zb - 0.32), dark, 0.04)
+	Mk.box(b, Vector3(0.24, belt - 0.05 - (fyd + 0.2), 0.1), Vector3(0, (belt - 0.05 + fyd + 0.2) / 2.0, zb - 0.5), dark)
 	Mk.box(b, Vector3(0.22, 0.13, 0.012), Vector3(0, belt + 0.14, zb - 0.4), Mk.mat(Color("#0d1013"), 0.15), Vector3(-12, 0, 0))
-	# 운전대 (운전석은 왼쪽, +x). 트럭은 눕혀 있다.
-	var sw := Vector3(0.37, belt + (0.17 if cab else 0.12), zb - (0.52 if cab else 0.56))
+	Mk.box(b, Vector3(0.2, 0.11, 0.004), Vector3(0, belt + 0.141, zb - 0.407), Mk.glow(Color("#3a5a78"), 0.5), Vector3(-12, 0, 0))
+	for vx: float in [-0.56, -0.09, 0.09, 0.56]:
+		Mk.box(b, Vector3(0.12, 0.04, 0.012), Vector3(vx, belt + 0.03, zb - 0.474), trim)
+		for k in 3:
+			Mk.box(b, Vector3(0.11, 0.003, 0.004), Vector3(vx, belt + 0.018 + k * 0.012, zb - 0.481), Mk.mat(Color("#3c3e42"), 0.5))
+	Mk.box(b, Vector3(0.36, 0.004, 0.004), Vector3(-0.37, belt - 0.12, zb - 0.452), trim)
+	Mk.box(b, Vector3(0.05, 0.016, 0.01), Vector3(-0.37, belt - 0.15, zb - 0.456), chrome)
+	# 운전대 (운전석은 왼쪽, +x). 트럭은 눕혀 있다. 뒤에 계기판 덮개와 바늘 둘
+	var sw := Vector3(0.37, belt + (0.17 if cab else 0.02), zb - (0.52 if cab else 0.56))
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(50.0 if cab else 24.0))
 	var ring: Array = []
 	for k in 14:
 		var a := TAU * k / 14.0
 		ring.append(sw + tilt * Vector3(cos(a) * 0.17, sin(a) * 0.17, 0))
 	Mk.tube(b, ring, 0.016, dark, true)
-	Mk.tube(b, [sw, sw + tilt * Vector3(0, 0, 0.22)], 0.03, dark)
+	Mk.tube(b, [sw, sw + tilt * Vector3(0, 0, 0.3)], 0.03, dark)
 	Mk.tube(b, [sw + tilt * Vector3(-0.16, 0, 0), sw + tilt * Vector3(0.16, 0, 0)], 0.012, dark)
-	# 의자: 앞 두 자리, 뒤 긴 자리
-	var fz: float = c.seats[0]
+	Mk.cyl(b, 0.05, 0.03, sw + tilt * Vector3(0, 0, 0.01), trim, Vector3(rad_to_deg(tilt.get_euler().x) + 90.0, 0, 0), -1.0, 14)
+	Mk.soft(b, Vector3(0.36, 0.07, 0.14), Vector3(0.37, belt + 0.12, zb - 0.47), dark, 0.03)
+	Mk.box(b, Vector3(0.32, 0.08, 0.008), Vector3(0.37, belt + 0.06, zb - 0.478), Mk.mat(Color("#0c0e10"), 0.2))
+	for gx: float in [0.29, 0.45]:
+		Mk.cyl(b, 0.032, 0.004, Vector3(gx, belt + 0.06, zb - 0.483), Mk.glow(Color("#e6eef5"), 0.35), Vector3(90, 0, 0), -1.0, 16)
+		Mk.cyl(b, 0.026, 0.005, Vector3(gx, belt + 0.06, zb - 0.485), Mk.mat(Color("#101316"), 0.3), Vector3(90, 0, 0), -1.0, 16)
+		Mk.box(b, Vector3(0.003, 0.024, 0.003), Vector3(gx + 0.006, belt + 0.068, zb - 0.489), Mk.glow(Color("#ff6a3a"), 0.8), Vector3(0, 0, -30))
+	# 앞 의자
 	for q: float in [-1.0, 1.0]:
-		Mk.soft(b, Vector3(0.5, 0.6, 0.13), Vector3(q * 0.37, belt + 0.05, fz), seat, 0.05, Vector3(-12, 0, 0))
-		Mk.soft(b, Vector3(0.26, 0.17, 0.11), Vector3(q * 0.37, belt + 0.42, fz - 0.08), seat, 0.04, Vector3(-8, 0, 0))
+		var sx := q * 0.37
+		Mk.box(b, Vector3(0.36, ys - 0.1 - fy, 0.36), Vector3(sx, (ys - 0.1 + fy) / 2.0, fz + 0.26), trim)
+		for rx: float in [-0.15, 0.15]:
+			Mk.box(b, Vector3(0.03, 0.025, 0.56), Vector3(sx + rx, fy + 0.012, fz + 0.24), Mk.mat(Color("#4a4d52"), 0.4, 0.6))
+		Mk.soft(b, Vector3(0.5, 0.13, 0.5), Vector3(sx, ys - 0.065, fz + 0.25), seat, 0.05, Vector3(-4, 0, 0))
+		for bx: float in [-0.22, 0.22]:
+			Mk.soft(b, Vector3(0.08, 0.06, 0.46), Vector3(sx + bx, ys + 0.0, fz + 0.25), seat, 0.03, Vector3(-4, 0, 0))
+		Mk.soft(b, Vector3(0.5, 0.58, 0.13), Vector3(sx, ys + 0.29, fz), seat, 0.05, Vector3(-12, 0, 0))
+		for bx: float in [-0.21, 0.21]:
+			Mk.soft(b, Vector3(0.08, 0.46, 0.08), Vector3(sx + bx, ys + 0.26, fz + 0.04), seat, 0.03, Vector3(-12, 0, 0))
+		var hy := ys + 0.66
+		for px: float in [-0.06, 0.06]:
+			Mk.cyl(b, 0.007, 0.08, Vector3(sx + px, hy - 0.08, fz - 0.07), chrome, Vector3.ZERO, -1.0, 8)
+		Mk.soft(b, Vector3(0.26, 0.16, 0.1), Vector3(sx, hy, fz - 0.08), seat, 0.04, Vector3(-8, 0, 0))
+	# 가운데 콘솔: 기어 손잡이, 컵 홀더 둘, 팔걸이 (앞 의자 사이)
+	var cz0 := fz - 0.05
+	var cz1 := zb - 0.45
+	var cy := fy + sh + 0.06
+	Mk.box(b, Vector3(0.22, cy - fy, cz1 - cz0), Vector3(0, (cy + fy) / 2.0, (cz0 + cz1) / 2.0), dark)
+	Mk.soft(b, Vector3(0.22, 0.07, 0.3), Vector3(0, cy + 0.03, fz + 0.1), seat, 0.03)
+	for k in 2:
+		Mk.cyl(b, 0.035, 0.006, Vector3(-0.05 + k * 0.1, cy + 0.001, fz + 0.36), Mk.mat(Color("#0e0f11"), 0.5), Vector3.ZERO, -1.0, 14)
+	var gz := fz + 0.5
+	Mk.box(b, Vector3(0.1, 0.006, 0.14), Vector3(0, cy + 0.003, gz), trim)
+	Mk.cyl(b, 0.008, 0.1, Vector3(0, cy + 0.05, gz), chrome, Vector3(-10, 0, 0), -1.0, 8)
+	Mk.sph(b, 0.028, Vector3(0, cy + 0.1, gz - 0.01), trim, Vector3(1.0, 1.25, 1.0), 12)
+	# 뒤 긴 의자 (바퀴 집 사이)
 	if (c.seats as Array).size() > 1:
 		var rz: float = c.seats[1]
+		var fyr := floor_y(c, rz + 0.25)
+		var ysr := fyr + sh + 0.05
+		var bw := (_well_x(c) - 0.05) * 2.0
+		Mk.box(b, Vector3(bw, ysr - 0.12 - fyr, 0.36), Vector3(0, (ysr - 0.12 + fyr) / 2.0, rz + 0.24), trim)
+		Mk.soft(b, Vector3(bw, 0.14, 0.46), Vector3(0, ysr - 0.07, rz + 0.25), seat, 0.05, Vector3(-5, 0, 0))
+		for k in 2:
+			Mk.box(b, Vector3(0.004, 0.01, 0.42), Vector3(-bw / 6.0 + k * bw / 3.0, ysr - 0.001, rz + 0.25), dark)
+		var rh := minf(0.54, _at(roof, rz - 0.06) - 0.2 - ysr)
+		Mk.soft(b, Vector3(bw, rh, 0.13), Vector3(0, ysr + rh / 2.0, rz), seat, 0.05, Vector3(-14, 0, 0))
 		for q: float in [-1.0, 1.0]:
-			Mk.soft(b, Vector3(0.26, 0.16, 0.1), Vector3(q * 0.4, belt + 0.38, rz - 0.07), seat, 0.04, Vector3(-8, 0, 0))
-		Mk.soft(b, Vector3(1.36, 0.55, 0.13), Vector3(0, belt + 0.02, rz), seat, 0.05, Vector3(-14, 0, 0))
-	driver(b, Vector3(0.37, belt, fz + 0.15), sw, tilt, plate.hash())
+			Mk.soft(b, Vector3(0.24, 0.1, 0.09), Vector3(q * 0.36, ysr + rh + 0.03, rz - 0.07), seat, 0.04, Vector3(-10, 0, 0))
+		if float(c.belt) < 1.0:
+			# 승용: 뒤 창 밑 선반 (스피커 둘)
+			Mk.box(b, Vector3(x1 * 2.0, 0.012, rz - 0.08 - za), Vector3(0, yt_r + 0.006, (rz - 0.08 + za) / 2.0), trim)
+			for q: float in [-1.0, 1.0]:
+				Mk.cyl(b, 0.06, 0.004, Vector3(q * 0.45, yt_r + 0.014, (rz + za) / 2.0), Mk.mat(Color("#121315"), 0.7), Vector3.ZERO, -1.0, 16)
+		else:
+			# SUV: 짐칸 바닥 (바퀴 집 위), 뒤 벽 덮개
+			var cy2 := floor_y(c, rz) + 0.42
+			Mk.box(b, Vector3(x1 * 2.0, 0.02, rz - 0.1 - tb.x), Vector3(0, cy2, (rz - 0.1 + tb.x) / 2.0), Mk.mat(Color("#232427"), 0.95))
+			Mk.box(b, Vector3(x1 * 2.0, yt_r - cy2, 0.012), Vector3(0, (yt_r + cy2) / 2.0, tb.x + 0.008), dark)
+			Mk.box(b, Vector3(x1 * 2.0, 0.008, tb.x - za), Vector3(0, yt_r + 0.006, (tb.x + za) / 2.0), trim)
+	else:
+		# 트럭 앞머리: 뒤 벽 덮개
+		Mk.box(b, Vector3(x1 * 2.0, belt - floor_y(c, tb.x), 0.012), Vector3(0, (belt + floor_y(c, tb.x)) / 2.0, tb.x + 0.008), dark)
+		Mk.box(b, Vector3(x1 * 2.0, 0.008, tb.x - za + 0.02), Vector3(0, yt_r + 0.006, (tb.x + za) / 2.0), trim)
+	# 문 안쪽: 팔걸이, 당기는 손잡이, 스피커, 창 단추 (앞문 · 뒷문)
+	var doors: Array = [[fz - 0.1, zb - 0.5]]
+	if (c.seats as Array).size() > 1:
+		doors.append([float(c.seats[1]) + 0.3, fz - 0.16])
+	for q: float in [-1.0, 1.0]:
+		var wx := q * (x1 - 0.02)
+		for dr: Array in doors:
+			var d0: float = dr[0]
+			var d1: float = dr[1]
+			var ay := fy + sh + 0.2
+			Mk.soft(b, Vector3(0.07, 0.05, d1 - d0), Vector3(wx, ay, (d0 + d1) / 2.0), dark, 0.02)
+			Mk.box(b, Vector3(0.012, 0.004, d1 - d0 + 0.02), Vector3(q * (x1 - 0.004), ay + 0.12, (d0 + d1) / 2.0), chrome)
+			Mk.box(b, Vector3(0.02, 0.03, 0.1), Vector3(q * (x1 - 0.012), ay + 0.2, d1 - 0.12), chrome)
+			Mk.cyl(b, 0.065, 0.008, Vector3(q * (x1 - 0.002), fy + 0.14, d1 - 0.12), Mk.mat(Color("#121315"), 0.7), Vector3(0, 0, 90), -1.0, 18)
+			Mk.box(b, Vector3(0.05, 0.008, 0.09), Vector3(wx - q * 0.005, ay + 0.03, d1 - 0.1), trim)
+	# 안전띠: 운전석은 어깨에서 허리로, 옆자리는 기둥을 따라 늘어진다
+	var pz: float = (c.pillars as Array)[0] if not (c.pillars as Array).is_empty() else za + 0.08
+	var at := Vector3(0.37, ys + 0.17, fz + 0.15)
+	var belt_m := Mk.mat(Color("#2e3034"), 0.8)
+	Mk.tube(b, [Vector3(x1 - 0.03, belt + 0.3, pz), at + Vector3(0.14, 0.27, -0.06), at + Vector3(0.0, 0.12, 0.13), at + Vector3(-0.18, -0.1, 0.12)], 0.01, belt_m)
+	Mk.tube(b, [Vector3(-x1 + 0.03, belt + 0.3, pz), Vector3(-x1 + 0.05, ys + 0.05, pz + 0.03)], 0.01, belt_m)
+	# 천장 내장재, 햇빛 가리개 둘, 룸미러
+	var rz0: float = c.rz[0]
+	var rz1: float = c.rz[1]
+	var ry := minf(_at(roof, rz0), _at(roof, rz1))
+	Mk.box(b, Vector3((_gw(c, ry) - 0.05) * 2.0, 0.012, rz1 - rz0 + 0.1), Vector3(0, ry - 0.045, (rz0 + rz1) / 2.0), head_m)
+	for q: float in [-1.0, 1.0]:
+		Mk.box(b, Vector3(0.34, 0.016, 0.15), Vector3(q * 0.37, ry - 0.06, rz1 - 0.02), head_m, Vector3(6, 0, 0))
+	Mk.cyl(b, 0.008, 0.07, Vector3(0, ry - 0.07, rz1 + 0.06), trim, Vector3.ZERO, -1.0, 8)
+	Mk.soft(b, Vector3(0.24, 0.07, 0.03), Vector3(0, ry - 0.12, rz1 + 0.05), trim, 0.012)
+	Mk.box(b, Vector3(0.22, 0.055, 0.003), Vector3(0, ry - 0.12, rz1 + 0.034), Mk.mat(Color("#9aa7b1"), 0.05, 0.85))
+	driver(b, at, sw, tilt, plate.hash(), ys, fy)
 
 
 ## 운전하는 사람: 몸, 목, 머리와 머리카락, 운전대를 잡은 두 팔
-static func driver(b: Node3D, at: Vector3, sw: Vector3, tilt: Basis, seed: int) -> void:
+static func driver(b: Node3D, at: Vector3, sw: Vector3, tilt: Basis, seed: int, seat_y := -1.0, floor_y := -1.0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var coats := ["#2d3a4f", "#5a5f66", "#7a3b32", "#3f5a43", "#d9d4c7", "#22252a", "#8a6a45"]
@@ -332,6 +530,19 @@ static func driver(b: Node3D, at: Vector3, sw: Vector3, tilt: Basis, seed: int) 
 		var el := Vector3(at.x + q * 0.21, at.y + 0.08, lerpf(sh.z, hand.z, 0.55))
 		Mk.tube(b, [sh, el, hand], 0.042, coat)
 		Mk.sph(b, 0.035, hand, skin, Vector3.ONE, 10)
+	# 1.24.4: 앉은 다리 (의자와 바닥을 알면): 엉덩이, 허벅지, 정강이, 신발
+	if seat_y < 0.0:
+		return
+	var pants := Mk.mat(Color(["#2b2f38", "#3a3d44", "#4a4136", "#23262b"][rng.randi() % 4]), 0.85)
+	var shoe := Mk.mat(Color("#1a1b1d"), 0.6)
+	Mk.soft(b, Vector3(0.38, 0.15, 0.32), Vector3(at.x, seat_y + 0.07, at.z + 0.08), pants, 0.06)
+	for q: float in [-1.0, 1.0]:
+		var hip := Vector3(at.x + q * 0.1, seat_y + 0.08, at.z + 0.12)
+		var knee := Vector3(at.x + q * 0.11, seat_y + 0.13, at.z + 0.48)
+		var ank := Vector3(at.x + q * 0.11, floor_y + 0.09, at.z + 0.6)
+		Mk.tube(b, [hip, knee], 0.07, pants)
+		Mk.tube(b, [knee, ank], 0.05, pants)
+		Mk.soft(b, Vector3(0.1, 0.08, 0.24), ank + Vector3(0, -0.05, 0.07), shoe, 0.03)
 
 
 ## 문틈, 손잡이, 옆 거울

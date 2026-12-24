@@ -43,7 +43,16 @@ const X1 := 1310.0
 ## 지도: [이름, 길 지도의 층들, 보이는 범위 (x, z)]
 const MAPS := [["1층 · 골목", ["f1", "st"], Rect2(-12.3, -5.3, 21.2, 16.9)], ["2층", ["f2"], Rect2(32.0, -8.7, 12.4, 11.5)],
 	["3층", ["f3"], Rect2(70.6, -3.9, 22.8, 11.4)], ["지하", ["b1"], Rect2(-46.2, -7.6, 11.8, 11.6)],
-	["3.5층", ["f35"], Rect2(86.9, -5.4, 16.6, 11.8)]]
+	["3.5층", ["f35"], Rect2(86.9, -5.4, 35.0, 11.8)], ["문화회관", [], Rect2(141.5, -13.0, 46.5, 38.0)]]
+## 1.24.4: 문화회관은 층이 여럿 섞여 (무대 · 로비 · 소강당) 찍은 도면 대신 방 틀을 그린다: [이름, x0, z0, x1, z1, 색]
+const AUD_MAP := 5
+const AUD_X := 160.0  # Aud.O.x
+const AUD_ROOMS := [["로비", -10.0, 16.2, 26.9, 24.0, 0], ["대강당 객석", -10.0, -1.8, 10.0, 16.2, 1], ["대강당 무대", -10.0, -12.3, 10.0, -1.8, 2],
+	["옆 복도", 10.0, -2.95, 12.9, 16.2, 0], ["서쪽 복도", -12.0, -12.3, -10.3, -3.0, 3], ["공연자 화장실", -17.5, -12.3, -12.12, -8.66, 3],
+	["분장실", -17.5, -8.54, -12.12, -3.0, 3], ["동쪽 복도", 10.3, -12.3, 12.0, -3.0, 3], ["공연 준비실", 12.12, -12.3, 17.5, -7.46, 3],
+	["탈의실", 12.12, -7.34, 17.5, -3.0, 3], ["소강당", 13.1, -0.2, 26.9, 14.0, 1], ["소강당 무대 뒤", 13.1, -1.7, 26.9, -0.2, 3],
+	["준비실", 17.62, -8.0, 21.4, -1.82, 3], ["탈의실", 21.52, -8.0, 24.2, -1.82, 3], ["화장실", 24.32, -8.0, 26.9, -1.82, 3]]
+const AUD_COL := [Color("#ebe6dc"), Color("#e2d2c8"), Color("#d6c3a5"), Color("#dfe4e8")]
 const MAP_R := Rect2(458, 222, 560, 494)
 ## 바로 가는 곳: [이름, 지도, 서는 곳, 바라보는 방향]
 const GO := [["매장", 0, Vector3(1.0, 0, 2.6), 0.0], ["엘리베이터", 0, Vector3(4.0, 0, 0.4), 0.0], ["직원 통로", 0, Vector3(-1.4, 0, -1.62), 1.57], ["내 방", 0, Vector3(1.5, 0, -2.0), 0.0],
@@ -52,8 +61,12 @@ const GO := [["매장", 0, Vector3(1.0, 0, 2.6), 0.0], ["엘리베이터", 0, Ve
 	["홀", 1, Vector3(41.3, 0, 0.2), 1.57], ["엘리베이터", 1, Vector3(41.7, 0, 1.68), -PI / 2.0], ["쉼터", 1, Vector3(39.4, 0, 0.5), 0.0], ["놀이방", 1, Vector3(40.0, 0, -4.6), 0.0], ["화장실", 1, Vector3(36.6, 0, -1.4), 1.57],
 	["상황실", 2, Vector3(77.0, 0, 2.7), -0.5], ["홀", 2, Vector3(84.9, 0, 1.75), -0.3], ["서버실", 2, Vector3(89.2, 0, 0.7), 0.0], ["엘리베이터", 2, Vector3(89.9, 0, 2.1), PI],
 	["3.5층", 4, Vector3(90.2, 2.3, 2.2), 0.6], ["엘리베이터", 4, Vector3(89.95, 2.3, 2.6), PI],
-	["제1회의실", 4, Vector3(94.65, 2.3, 0.1), 0.0], ["제2회의실", 4, Vector3(100.05, 2.3, 0.1), 0.0], ["프로젝트실", 4, Vector3(100.35, 2.3, 3.0), PI], ["화장실", 2, Vector3(75.2, 0, 2.7), 1.57],
-	["창고", 3, Vector3(-38.9, 0, -0.4), 1.57], ["엘리베이터", 3, Vector3(-41.1, 0, 1.3), PI], ["EPS실", 3, Vector3(-36.1, 0, 0.6), 0.0], ["화장실", 3, Vector3(-38.6, 0, -3.0), 0.0]]
+	["제1회의실", 4, Vector3(94.65, 2.3, 0.1), 0.0], ["제2회의실", 4, Vector3(100.05, 2.3, 0.1), 0.0], ["프로젝트실", 4, Vector3(100.35, 2.3, 3.0), PI], ["세미나실", 4, Vector3(103.95, 2.3, 1.25), 0.0], ["대회의실", 4, Vector3(103.95, 2.3, 1.85), PI], ["창고", 4, Vector3(119.35, 2.3, 1.25), 0.0], ["화장실", 2, Vector3(75.2, 0, 2.7), 1.57],
+	["창고", 3, Vector3(-38.9, 0, -0.4), 1.57], ["엘리베이터", 3, Vector3(-41.1, 0, 1.3), PI], ["EPS실", 3, Vector3(-36.1, 0, 0.6), 0.0], ["화장실", 3, Vector3(-38.6, 0, -3.0), 0.0],
+	["로비", 5, Vector3(160.0, 2.25, 22.6), 0.0], ["대강당 객석", 5, Vector3(160.0, 2.25, 15.6), 0.0], ["대강당 무대", 5, Vector3(160.0, 1.0, -6.0), PI],
+	["분장실", 5, Vector3(146.8, 1.0, -5.5), PI / 2.0], ["서쪽 무대 뒤", 5, Vector3(149.15, 1.0, -6.0), 0.0], ["동쪽 무대 뒤", 5, Vector3(171.15, 1.0, -6.0), 0.0],
+	["공연 준비실", 5, Vector3(173.3, 1.0, -8.55), -PI / 2.0], ["소강당", 5, Vector3(180.0, 2.25, 13.2), 0.0], ["소강당 무대", 5, Vector3(180.0, 0.95, 0.6), PI],
+	["소강당 무대 뒤", 5, Vector3(177.0, 0.95, -0.95), -PI / 2.0]]
 const DOOR_NAME := {"staff": "직원 통로 문", "room": "내 방 문", "up": "2층으로 가는 문", "locker_door": "사물함 방 문", "eps": "EPS실 문", "dev": "창고 안쪽 문"}
 ## 도면: 바닥에서 이 높이에서 잘라 위에서 내려다본 그림. 1m가 PX점, 벽은 높은 막이에서 그린다
 const PX := 88.0
@@ -1157,6 +1170,8 @@ func _pair_b(id: String, at: Vector2, on: bool, a := "켜기", b := "끄기", w 
 # --- 지도 ----------------------------------------------------------------------------------------------
 
 func floor_of(p: Vector3) -> int:
+	if p.x > 140.0:
+		return AUD_MAP
 	var cr := _crew()
 	if cr == null:
 		return 0
@@ -1179,6 +1194,8 @@ func _free_at(r: String, p: Vector3) -> bool:
 
 ## 층마다 한 번, 천장을 걷어 낸 건물을 바로 위에서 찍어 도면으로 쓴다. 다 되기 전에는 null
 func _map_tex(i: int) -> ImageTexture:
+	if i == AUD_MAP:
+		return null
 	var key := "%d%s" % [i, "d" if bool(Save.data.dev) else ""]
 	var cr := _crew()
 	for r in MAPS[i][1]:
@@ -1279,6 +1296,32 @@ func _to_map(p: Vector3) -> Vector2:
 func _from_map(v: Vector2) -> Vector3:
 	var q := (v - MAP_R.get_center()) / _map_k() + _ctr
 	return Vector3(q.x, Annex.LOFT if _map_i == 4 else 0.0, q.y)
+
+
+## 1.24.4: 문화회관 도면: 방마다 칠한 틀 (지도 칸 밖은 잘라 낸다)과 방 이름
+func _aud_plan() -> void:
+	var clip := PackedVector2Array([MAP_R.position, Vector2(MAP_R.end.x, MAP_R.position.y), MAP_R.end, Vector2(MAP_R.position.x, MAP_R.end.y)])
+	for r: Array in AUD_ROOMS:
+		var o := AUD_X
+		var a := _to_map(Vector3(o + float(r[1]), 0, float(r[2])))
+		var b := _to_map(Vector3(o + float(r[3]), 0, float(r[4])))
+		var poly := PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)])
+		for q: PackedVector2Array in Geometry2D.intersect_polygons(poly, clip):
+			draw_colored_polygon(q, AUD_COL[int(r[5])])
+			var line := q.duplicate()
+			line.append(q[0])
+			draw_polyline(line, WALL, 2.0, true)
+	var named := []
+	for g: Array in GO:
+		if int(g[1]) == AUD_MAP:
+			named.append(str(g[0]))
+	if _map_k() > 9.0:
+		for r: Array in AUD_ROOMS:
+			if str(r[0]) in named:
+				continue
+			var c := _to_map(Vector3(AUD_X + (float(r[1]) + float(r[3])) / 2.0, 0, (float(r[2]) + float(r[4])) / 2.0))
+			if _on_map(c, 20.0):
+				_tx(c, str(r[0]), Mk.font_b, 13 if _map_k() < 16.0 else 15, Color("#5f6c77"), 1)
 
 
 ## 지도 밖으로 나간 표시는 그리지 않는다
@@ -1393,14 +1436,18 @@ func people() -> Array:
 
 func _map_tab() -> void:
 	for i in MAPS.size():
-		_hb("fl:%d" % i, Rect2(X0 + i * 84, Y0 - 6, 79, 36), MAPS[i][0], i == _map_i, true, 15)
+		# 1.24.4: 문화회관 단추가 생겨 여섯 개 (내 위치 글자와 겹치지 않게 조금 좁게)
+		_hb("fl:%d" % i, Rect2(X0 + i * 70, Y0 - 6, 66, 36), MAPS[i][0], i == _map_i, true, 14 if str(MAPS[i][0]).length() < 4 else 13)
 	var me: Vector3 = (main().player as Node3D).global_position
 	var mine := floor_of(me)
 	var here_t := "내 위치  %s" % MAPS[mine][0]
 	_tx(Vector2(X0 + 560, Y0 + 12), here_t, Mk.font_b, 15, MUTED, 2)
 	draw_rect(MAP_R, Color("#cfd6db"))
 	var tex := _map_tex(_map_i)
-	if tex == null:
+	if _map_i == AUD_MAP:
+		_aud_plan()
+		_marks()
+	elif tex == null:
 		_tx(MAP_R.get_center(), "지도를 그리는 중이에요", Mk.font_b, 18, MUTED, 1)
 	else:
 		# 지도 칸에 들어오는 만큼만 잘라 그린다
@@ -1488,17 +1535,25 @@ func _map_side(all: Array) -> void:
 	_pick = ""
 	_tx(Vector2(x, y), "바로 가기", Mk.font_b, 21, INK2)
 	y += 40.0
+	# 1.24.4: 장소가 많으면 줄 간격을 줄여 아래 표시 설명(668) 위에서 끝낸다. 전에는 11번째 줄이 겹쳤다
+	var n := 0
+	for g: Array in GO:
+		if int(g[1]) == _map_i:
+			n += 1
+	var step := minf(44.0, (646.0 - y) / maxf(1.0, float(n)))
+	var ph := minf(35.0, step - 4.0)
+	var bh := minf(33.0, step - 6.0)
 	for i in GO.size():
 		if int(GO[i][1]) != _map_i:
 			continue
-		draw_line(Vector2(x, y + 22), Vector2(X1, y + 22), LINE, 1.5)
+		draw_line(Vector2(x, y + step / 2.0), Vector2(X1, y + step / 2.0), LINE, 1.5)
 		var gp := MenuKit.pic("place/g%02d" % i)
 		if gp != null:
-			draw_texture_rect(gp, Rect2(x, y - 17, 56, 35), false)
-			draw_rect(Rect2(x, y - 17, 56, 35), Color(0, 0, 0, 0.12), false, 1.0)
-		_tx(Vector2(x + (66.0 if gp != null else 0.0), y), str(GO[i][0]), Mk.font_b, 18, INK2)
-		_hb("go:%d" % i, Rect2(X1 - 78, y - 16, 78, 33), "이동", false, true, 16)
-		y += 44.0
+			draw_texture_rect(gp, Rect2(x, y - ph / 2.0, ph * 1.6, ph), false)
+			draw_rect(Rect2(x, y - ph / 2.0, ph * 1.6, ph), Color(0, 0, 0, 0.12), false, 1.0)
+		_tx(Vector2(x + (ph * 1.6 + 10.0 if gp != null else 0.0), y), str(GO[i][0]), Mk.font_b, 18 if step >= 40.0 else 17, INK2)
+		_hb("go:%d" % i, Rect2(X1 - 78, y - bh / 2.0, 78, bh), "이동", false, true, 16 if step >= 40.0 else 15)
+		y += step
 	var lx := x
 	for g in [["전", "전화", Color("#2f8f5b")], ["소", "소화전", Color("#c5362c")], ["카", "카메라", Color("#5b6670")]]:
 		draw_circle(Vector2(lx + 8, 668), 8.2, g[2], true, -1.0, true)
@@ -1775,15 +1830,19 @@ func _cam_tab() -> void:
 	_hb("cam:prev", Rect2(X0, y + 78, 110, 40), "이전", false, true, 16)
 	_hb("cam:next", Rect2(X0 + 116, y + 78, 110, 40), "다음", false, true, 16)
 	var x := big.end.x + 18.0
+	# 1.24.4: 카메라가 많아져 두 줄로
+	var two := ControlRoom.CAMS.size() > 21
+	var per := ceili(ControlRoom.CAMS.size() / 2.0) if two else ControlRoom.CAMS.size()
+	var lw := (X1 - x) / (2.0 if two else 1.0)
 	for i in ControlRoom.CAMS.size():
-		var r := Rect2(x, Y0 - 4 + i * 26.0, X1 - x, 25)
+		var r := Rect2(x + int(i / per) * lw, Y0 - 4 + (i % per) * 26.0, lw - (3.0 if two else 0.0), 25)
 		var id := "cam:sel:%d" % i
 		if i == c.sel:
 			draw_rect(r, Color("#e3eefb"))
 			draw_rect(Rect2(r.position, Vector2(4, r.size.y)), BLUE)
 		elif _hover == id:
 			draw_rect(r, Color("#eef1f3"))
-		_tx(r.position + Vector2(14, 13), str(ControlRoom.CAMS[i][0]), Mk.font_b, 16, INK2 if i == c.sel else MUTED)
+		_tx(r.position + Vector2(10 if two else 14, 13), str(ControlRoom.CAMS[i][0]), Mk.font_b, 13 if two else 16, INK2 if i == c.sel else MUTED)
 		_hit(id, r)
 
 

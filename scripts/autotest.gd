@@ -218,6 +218,12 @@ func run(m: Node3D, args: Dictionary) -> void:
 				["대강당", Vector3(-10.2, -0.2, -4.0), Vector3(10.2, 11.2, 16.2)], ["소강당", Vector3(13.0, -0.2, 0.0), Vector3(27.0, 6.6, 14.0)]]:
 			print("OVL 구역 ", rg[0])
 			ovl_report(Vector3(160, 0, 0) + (rg[1] as Vector3), Vector3(160, 0, 0) + (rg[2] as Vector3))
+	if args.has("ovl1244"):
+		# 1.24.4: 새로 꾸민 내 방, 3.5층 동쪽 회의실들, 문화회관 유리문 안 전실
+		for rg: Array in [["내 방", Vector3(0.0, -0.1, -4.2), Vector3(3.2, 2.7, -1.1)], ["3.5층 동쪽", ControlRoom.O3 + Vector3(22.9, 2.2, -5.2), ControlRoom.O3 + Vector3(41.7, 4.8, 6.2)],
+				["문화회관 전실", Vector3(-7.4, -0.1, 12.55), Vector3(-3.7, 3.0, 14.2)], ["3.5층 프로젝트실", ControlRoom.O3 + Vector3(13.0, 2.2, -5.2), ControlRoom.O3 + Vector3(23.1, 4.8, 6.2)]]:
+			print("OVL 구역 ", rg[0])
+			ovl_report(rg[1] as Vector3, rg[2] as Vector3)
 	if args.has("ovl3"):
 		ovl_report(ControlRoom.O3 + Vector3(-4.1, -0.1, -3.6), ControlRoom.O3 + Vector3(4.1, 3.3, 3.6))
 	if args.has("f3"):
@@ -5396,6 +5402,51 @@ func _door_shots() -> void:
 		pv.rotation_degrees.y = float(e[3])
 
 
+## 1.24.4: 태블릿 문화회관 지도, 상황실의 문화회관 카메라, 대강당 뒷문이 열리고 닫힘
+func _aud244() -> void:
+	var fl: Floors = main.floors
+	var tb: Tablet = main.hud.tablet
+	main.tablet_test = true
+	main.open_tablet()
+	tb.tab = 0
+	tb._press("fl:%d" % Tablet.AUD_MAP)
+	await _frames(20)
+	await _shot("tab_aud")
+	tb._press("mz:in")
+	await _frames(8)
+	await _shot("tab_aud_z")
+	main.hud.act.emit("resume")
+	await _wait(0.5)
+	var o3 := ControlRoom.O3
+	main.player.global_position = o3 + Vector3(0, 0, 0.35)
+	_look(o3 + Vector3(0, 0, 0.35), 0.0)
+	await _wait(1.0)
+	fl.ctrl.set_active(true)
+	main._enter_inspect("cctv")
+	await _wait(1.2)
+	for i in [21, 24, 27, 28, 33, 35]:
+		fl.ctrl.select(i)
+		await _wait(1.0)
+		await _shot("cc_%d" % (i + 1))
+	main._set_mode("walk")
+	await _wait(0.4)
+	# 대강당 뒷문: 로비에서 걸어가면 열리고, 멀어지면 닫힌다
+	var a: Node3D = fl.get("aud")
+	var hd: Array = a.get("hall_doors")
+	_check(hd.size() >= 5, "대강당 뒷문 %d짝" % hd.size())
+	var c: Vector3 = hd[0][1]
+	main.player.global_position = c + Vector3(0, 0, 3.0)
+	await _wait(0.6)
+	_check(not bool(fl.doors[hd[0][0]].open), "멀리서는 닫혀 있음")
+	main.player.global_position = c + Vector3(0, 0, 1.0)
+	await _wait(1.2)
+	_check(bool(fl.doors[hd[0][0]].open), "가까이 가면 열림")
+	await _cam_shot(c + Vector3(0.0, 1.6, 2.6), c + Vector3(0, 1.1, 0), "hdoor_open", 70.0)
+	main.player.global_position = c + Vector3(0, 0, 5.0)
+	await _wait(2.0)
+	_check(not bool(fl.doors[hd[0][0]].open), "멀어지면 닫힘")
+
+
 ## 1.20.0 (--v120 [--only=look|walk])
 func v120(only := "") -> void:
 	main._start_walk()
@@ -5627,6 +5678,20 @@ func v123(only := "") -> void:
 			var r := cr.hear(ln, k)
 			print("TALK 나: %s\nTALK %s: %s" % [ln, Crew.NAMES[k] if k < Crew.NAMES.size() else str(k), r])
 			await _wait(1.2)
+	if only == "dex":
+		# 도감 묶음마다 한 장 (--dexown 이면 다 모은 상태로)
+		if "--dexown" in OS.get_cmdline_user_args():
+			for t in Plush.TYPES:
+				Save.data.owned[t.id] = 1 + randi() % 3
+		for cc: Array in Dex.cats():
+			main.dex.cat = str(cc[0])
+			main.dex.open()
+			await _wait(2.5)
+			await _shot("dex_" + str(cc[0]))
+			main.dex.close_dex()
+			await _wait(0.3)
+	if only == "aud244":
+		await _aud244()
 	if only == "shops":
 		await _shops124()
 	if only == "show":

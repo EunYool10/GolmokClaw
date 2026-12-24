@@ -282,16 +282,8 @@ static func street_end(fl: Floors, p: Node3D, x: float, s: float, seed_n: int) -
 	var walls := [["tile", 5.9, 3, -3.05, ["salon", "봄 미용실", "#b0607a"]], ["brick_b", 6.1, 4, 2.95, ["snack", "달빛 분식", "#c8502a"]]]
 	for b in walls:
 		_front(fl, n, str(b[0]), float(b[1]), int(b[2]), float(b[3]), rng, seed_n, b[4])
-	# 1.22: the cross street's own two ends: a house across each (with its pavement and kerb), so the
-	# street no longer runs out into the sky
-	for e in [-1.0, 1.0]:
-		var m := Node3D.new()
-		m.position = Vector3(e * 5.85, 0, 2.9)
-		m.rotation_degrees.y = -90.0 * e
-		n.add_child(m)
-		Mk.box(m, Vector3(5.1, 0.08, 1.1), Vector3(0.75 * e, 0.04, 0.55), pave)
-		Mk.box(m, Vector3(5.1, 0.1, 0.08), Vector3(0.75 * e, 0.05, 1.14), Mk.mat(Color("#6a6c70"), 0.7))
-		_front(fl, m, "brick_b" if (e > 0.0) == (s > 0.0) else "tile", 6.6, 3 if e > 0.0 else 2, 0.0, rng, seed_n + 50 + int(e))
+	# 1.22: the cross street's own two ends were closed by a house across each; 1.24.4: they run into a tunnel at
+	# each end instead, like the main road (Street._tunnels, Street.ETUN)
 
 
 ## One house front in n (local +z out of the front, x0 its middle): a stone ground floor with two shutters,
@@ -306,6 +298,13 @@ static func _front(fl: Floors, n: Node3D, tex: String, bw: float, nf: int, bx: f
 		Mk.box(n, Vector3(bw, 2.9, 0.2), Vector3(bx, 1.45, -0.1), stone)
 	Mk.box(n, Vector3(bw + 0.04, 0.3, 0.3), Vector3(bx, 2.9, 0.03), conc)
 	Mk.box(n, Vector3(bw + 0.04, 0.1, 0.34), Vector3(bx, h + 0.04, 0.0), conc)
+	# 1.24.4: 옆벽 둘과 지붕 (6 m 깊이). 길 끝이 터널로 트이면서 집 옆이 보인다
+	var dp := 6.0
+	var sm := Mk.tex_mat(fl._wall_tex(tex), 0.8, Vector3(dp / 0.45, h / 0.45, 1) if tex == "tile" else Vector3(dp, h, 1))
+	for sx: float in [bx - bw / 2.0 + 0.1, bx + bw / 2.0 - 0.1]:
+		Mk.box(n, Vector3(0.2, h, dp), Vector3(sx, h / 2.0, -0.2 - dp / 2.0), sm)
+	Mk.box(n, Vector3(bw - 0.4, 0.2, dp), Vector3(bx, h - 0.1, -0.2 - dp / 2.0), conc)
+	Mk.box(n, Vector3(bw, h, 0.2), Vector3(bx, h / 2.0, -0.2 - dp), sm)
 	Mk.cyl(n, 0.045, h - 0.2, Vector3(bx + bw / 2.0 - 0.16, (h - 0.2) / 2.0, 0.07), Mk.mat(Color("#9a958d"), 0.6), Vector3.ZERO, -1.0, 10)
 	for f in nf:
 		for c in 3:

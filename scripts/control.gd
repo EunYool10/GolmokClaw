@@ -40,7 +40,27 @@ const CAMS := [
 	["골목 슈퍼 안", "dome", Vector3(5.45, 2.19, 0.62), Vector3(0, -1, 0), Vector3(7.3, 0.8, 3.9), 170.0],
 	["3층 서버실", "dome", Vector3(91.0, 2.17, 1.12), Vector3(0, -1, 0), Vector3(90.8, 0.9, -2.2), 170.0],
 	["3.5층", "dome", Vector3(92.6, 4.59, 2.6), Vector3(0, -1, 0), Vector3(89.6, 2.9, -0.8), 170.0],
+	# 1.24.4: 골목 문화회관 (로비 · 대강당 · 무대 뒤 · 소강당). 그 화면을 그릴 때만 문화회관을 잠깐 보이게 한다 (_aud_need)
+	["문화회관 로비", "dome", Vector3(151.0, 11.0, 23.0), Vector3(0, -1, 0), Vector3(162.0, 2.25, 19.0), 170.0, 1.2],
+	["로비 정문 쪽", "bullet", Vector3(152.0, 4.6, 16.46), Vector3(0, 0, 1), Vector3(158.0, 2.25, 23.0), 60.0],
+	["로비 안내 데스크", "bullet", Vector3(168.0, 5.0, 23.98), Vector3(0, 0, -1), Vector3(165.5, 2.6, 21.5), 60.0],
+	["대강당 천장", "dome", Vector3(160.0, 11.0, 3.0), Vector3(0, -1, 0), Vector3(160.0, 0.5, 7.0), 170.0, 1.5],
+	["대강당 객석 왼쪽", "bullet", Vector3(150.7, 5.0, -3.98), Vector3(0, 0, 1), Vector3(157.0, 0.8, 9.0), 60.0],
+	["대강당 객석 오른쪽", "bullet", Vector3(169.3, 5.0, -3.98), Vector3(0, 0, 1), Vector3(163.0, 0.8, 9.0), 60.0],
+	["대강당 발코니", "bullet", Vector3(169.94, 8.95, 14.0), Vector3(-1, 0, 0), Vector3(160.0, 6.9, 9.0), 60.0],
+	["대강당 무대", "bullet", Vector3(168.5, 5.0, -4.42), Vector3(0, 0, -1), Vector3(159.0, 1.2, -9.0), 60.0],
+	["서쪽 무대 뒤", "dome", Vector3(148.85, 3.8, -11.7), Vector3(0, -1, 0), Vector3(148.85, 1.6, -4.0), 170.0],
+	["분장실", "dome", Vector3(147.5, 3.8, -3.4), Vector3(0, -1, 0), Vector3(143.5, 1.4, -7.5), 170.0],
+	["동쪽 무대 뒤", "dome", Vector3(171.15, 3.8, -11.7), Vector3(0, -1, 0), Vector3(171.15, 1.6, -4.0), 170.0],
+	["공연 준비실", "dome", Vector3(172.5, 3.8, -7.85), Vector3(0, -1, 0), Vector3(176.0, 1.4, -11.0), 170.0],
+	["소강당 무대", "dome", Vector3(180.0, 6.5, 4.0), Vector3(0, -1, 0), Vector3(180.0, 0.95, 1.0), 170.0, 0.6],
+	["소강당 객석", "dome", Vector3(180.0, 6.5, 10.0), Vector3(0, -1, 0), Vector3(180.0, 1.5, 6.0), 170.0, 0.6],
+	["소강당 무대 뒤", "dome", Vector3(186.4, 3.75, -0.95), Vector3(0, -1, 0), Vector3(176.0, 1.4, -0.95), 170.0],
+	["소강당 준비실", "dome", Vector3(178.0, 3.75, -2.2), Vector3(0, -1, 0), Vector3(181.0, 1.4, -6.5), 170.0],
 ]
+## 1.24.4: 문화회관 카메라인지 (문화회관은 그 안에 있을 때만 보인다)
+static func _is_aud(k: int) -> bool:
+	return k >= 0 and k < CAMS.size() and (CAMS[k][2] as Vector3).x > 140.0
 ## The remote panel at the fifth desk: rows 0-10 are the breakers of EPS실, then the fire alarm and the
 ## alarm valve test, then (1.11.0) open every door / shut every door.
 const BMS_ROWS := 15
@@ -408,6 +428,37 @@ func on_tablet(on: bool) -> void:
 	_aim(sel)
 
 
+## 1.24.4: 문화회관 카메라 화면을 그리는 동안만 문화회관을 보이게 한다 (안 움직이게: 소리 · 막 · 조명은 그대로)
+var _aud_hold := 0
+var _aud_peeked := false
+
+
+func _aud_need() -> void:
+	var a: Node3D = fl.get("aud")
+	if a == null:
+		return
+	_aud_hold = 2
+	if not a.visible:
+		a.visible = true
+		a.set_process(false)
+		_aud_peeked = true
+
+
+func _aud_tick() -> void:
+	if not _aud_peeked:
+		return
+	if _aud_hold > 0:
+		_aud_hold -= 1
+		return
+	_aud_peeked = false
+	var a: Node3D = fl.get("aud")
+	if a == null:
+		return
+	a.set_process(true)
+	if str(fl.get_parent().get("area")) != "aud":
+		a.visible = false
+
+
 func _size(i: int) -> void:
 	var f: Dictionary = feeds[i]
 	var vp: SubViewport = f.vp
@@ -449,6 +500,7 @@ func set_active(on: bool) -> void:
 	active = on
 	if on:
 		_feed_look()
+		_aud_need()
 	for f in feeds:
 		(f.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE if on else SubViewport.UPDATE_DISABLED
 	_ticker_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
@@ -707,6 +759,9 @@ func _follow_cam() -> void:
 
 
 func _process(dt: float) -> void:
+	_aud_tick()
+	if (ins or tab_on) and _is_aud(sel):
+		_aud_need()
 	if not active:
 		return
 	if rp:
@@ -727,6 +782,8 @@ func _process(dt: float) -> void:
 		var k := _next % feeds.size()
 		_next += 1
 		if not ((ins or tab_on) and k == sel):
+			if _is_aud(k):
+				_aud_need()
 			(feeds[k].vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 	if ins and not rp:
 		var h := Input.get_axis("m_left", "m_right")
@@ -836,40 +893,48 @@ func _draw_panel(cv: Control, kind: String) -> void:
 	cv.draw_string(f, Vector2(8, 15), _now().substr(11), HORIZONTAL_ALIGNMENT_RIGHT, 304, 12, Color("#9cc3e6"))
 	match kind:
 		"status":
-			var per := ceili(CAMS.size() / 2.0)
+			# 1.24.4: 카메라가 많으면 세 줄로
+			var cols := 3 if CAMS.size() > 24 else 2
+			var per := ceili(CAMS.size() / float(cols))
 			var dy := minf(18.0, 146.0 / per)
+			var cw := 312.0 / cols
+			var fs := 11 if dy >= 12.0 else 9
 			for i in CAMS.size():
-				var x0 := 8.0 + int(i / per) * 156.0
+				var x0 := 8.0 + int(i / per) * cw
 				var y := 33.0 + (i % per) * dy
-				cv.draw_circle(Vector2(x0 + 4, y - 4), 3.0, ok)
-				cv.draw_string(f, Vector2(x0 + 11, y), "%02d %s" % [i + 1, CAMS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, 142, 11, hi if i == sel else txt)
+				cv.draw_circle(Vector2(x0 + 4, y - 3), 2.5, ok)
+				cv.draw_string(f, Vector2(x0 + 10, y), "%02d %s" % [i + 1, CAMS[i][0]], HORIZONTAL_ALIGNMENT_LEFT, cw - 12.0, fs, hi if i == sel else txt)
 		"bms_e", "bms_m", "bms_f":
 			_draw_bms(cv, kind, f)
 		"map":
 			# floors one above another and the alley under 1층; dots on the same spot go side by side, and
 			# each number goes where it covers no other number or dot
-			var names := ["3층", "2층", "1층", "골목", "지하"]
-			for b in 5:
-				var by := 24.0 + b * 31.0
-				cv.draw_rect(Rect2(40, by, 272, 27), Color("#3c6a38") if b == 3 else Color("#2a5a80"), false, 1.0)
+			var names := ["3층", "2층", "1층", "골목", "지하", "문화회관"]
+			for b in 6:
+				var by := 24.0 + b * 26.0
+				cv.draw_rect(Rect2(40, by, 272, 23), Color("#3c6a38") if b == 3 else (Color("#6a4a80") if b == 5 else Color("#2a5a80")), false, 1.0)
 				cv.draw_string(f, Vector2(8, by + 18), names[b], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9cc3e6"))
 			var dots: Array = []
 			for i in CAMS.size():
 				var p: Vector3 = CAMS[i][2]
 				var b := 4
-				if p.x > 60.0:
+				if p.x > 140.0:
+					b = 5
+				elif p.x > 60.0:
 					b = 0
 				elif p.x > 20.0:
 					b = 1
 				elif p.x > -20.0:
 					b = 3 if p.z > 4.5 or p.x < -9.8 else 2
-				var by := 24.0 + b * 31.0
+				var by := 24.0 + b * 26.0
 				var pt: Vector2
-				if b == 3:
-					pt = Vector2(46.0 + clampf((p.x + 12.0) / 22.0, 0.0, 1.0) * 260.0, by + 6.0 + clampf((p.z - 4.5) / 7.0, 0.0, 1.0) * 15.0)
+				if b == 5:
+					pt = Vector2(46.0 + clampf((p.x - 141.5) / 46.5, 0.0, 1.0) * 260.0, by + 5.0 + clampf((p.z + 13.0) / 38.0, 0.0, 1.0) * 13.0)
+				elif b == 3:
+					pt = Vector2(46.0 + clampf((p.x + 12.0) / 22.0, 0.0, 1.0) * 260.0, by + 5.0 + clampf((p.z - 4.5) / 7.0, 0.0, 1.0) * 13.0)
 				else:
 					var lx: float = p.x - [80.0, 40.0, 0.0, 0.0, -40.0][b]
-					pt = Vector2(46.0 + clampf((p.z + 9.0) / 14.5, 0.0, 1.0) * 260.0, by + 6.0 + clampf((lx + 5.0) / 11.0, 0.0, 1.0) * 15.0)
+					pt = Vector2(46.0 + clampf((p.z + 9.0) / 14.5, 0.0, 1.0) * 260.0, by + 5.0 + clampf((lx + 5.0) / 11.0, 0.0, 1.0) * 13.0)
 				var moved := true
 				while moved:
 					moved = false

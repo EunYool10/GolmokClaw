@@ -7,7 +7,8 @@ extends Node3D
 
 const EXT := [["001", "3층 상황실"], ["002", "1층 매장"], ["003", "2층"], ["004", "지하 창고"], ["005", "EPS실"],
 	["006", "1층 화장실"], ["007", "2층 화장실"], ["008", "3층 화장실"], ["009", "지하 화장실"],
-	["010", "3.5층"], ["011", "서버실"]]
+	["010", "3.5층"], ["011", "서버실"], ["012", "대강당 무대 뒤"], ["013", "소강당 무대 뒤"]]
+## 1.24.4: 문화회관 무대 뒤 두 곳 (UP + 2, UP + 3). 아무도 안 받으면 상황실 자리로 넘어가고, 거기로 걸려 오는 전화는 없다
 ## 1.17.0: 화장실 전화는 지나가던 사람이 받을 수도 있지만, 보통은 아무도 받지 않는다
 ## 1.20.0: 3.5층과 서버실 전화. 아무도 안 받으면 상황실 자리로 넘어간다
 const UP := 9
@@ -95,6 +96,8 @@ func build() -> void:
 		_phone(5 + f, Restroom.xf(f) * Vector3(1.283, 1.42, 0.0), float(Restroom.AT[f][1]) + 90.0)
 	_phone(UP, ControlRoom.P(Vector3(10.75, Annex.LOFT + 1.42, 3.5)), 0.0)
 	_phone(UP + 1, ControlRoom.P(Vector3(10.8, 1.42, 3.5)), 0.0)
+	_phone(UP + 2, Vector3(148.0, 2.42, -7.65), -90.0)
+	_phone(UP + 3, Vector3(178.2, 2.37, -0.206), 0.0)
 	fl.wc.bell_rang.connect(func(i: int, k: int) -> void:
 		_bell_q.append([i, k])
 		if _bell_f < 0:
@@ -230,6 +233,8 @@ func _hum(nm: String) -> void:
 
 ## Which room a phone speaks for: the two new ones belong to 상황실.
 static func role(k: int) -> int:
+	if k >= UP + 2:
+		return -1  # 1.24.4: 문화회관은 어느 방 대신 받지도, 거기로 걸려 오지도 않는다
 	return 0 if k >= UP else k
 
 
@@ -381,7 +386,7 @@ func _call() -> void:
 	_hum("back")
 	_ring(e, true)
 	if _net() and e < UP:
-		_send({"op": "ring", "a": role(me), "b": e})
+		_send({"op": "ring", "a": role(me) if role(me) >= 0 else me, "b": e})
 		_pick_at = WAIT_FRIEND
 	else:
 		_pick_at = _rng.randf_range(3.3, 6.2) if e < 5 else (6.2 if e >= UP and role(me) != 0 else 9.0)
@@ -555,6 +560,12 @@ func incoming(k: int, from: int, id: int, more := {}) -> void:
 
 ## The phone of the place you are in, -1 in the street and the shops there.
 func near() -> int:
+	var pp := (main.player as Node3D).global_position
+	if pp.x > 140.0:
+		# 1.24.4: 문화회관: 소강당 쪽, 대강당 쪽 (로비는 전화가 없다)
+		if pp.x - 160.0 > 12.9 and pp.z < 14.0:
+			return UP + 3
+		return UP + 2 if pp.z < 16.2 else -1
 	var wf := Restroom.floor_at((main.player as Node3D).global_position)
 	if wf >= 0:
 		return 5 + wf

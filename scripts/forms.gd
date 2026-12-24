@@ -342,20 +342,27 @@ func _draw_map(cv: Control) -> void:
 	cv.draw_string(fb, Vector2(cx, 168), "카메라 설치 현황", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
 	cv.draw_rect(Rect2(cx, 182, cw, 3), ink)
 	var rh := 35.0
+	# 1.24.4: 카메라가 많으면 두 줄 (종류는 뺀다)
+	var two := ControlRoom.CAMS.size() > 20
+	var per := ceili(ControlRoom.CAMS.size() / 2.0) if two else ControlRoom.CAMS.size()
+	var cwc := cw / (2.0 if two else 1.0)
 	for i in ControlRoom.CAMS.size():
 		var cm: Array = ControlRoom.CAMS[i]
-		var y := 186.0 + i * rh
-		if i % 2 == 1:
-			cv.draw_rect(Rect2(cx, y, cw, rh), Color("#f1efe6"))
-		var cc := Vector2(cx + 22, y + rh * 0.5)
+		var y := 186.0 + (i % per) * rh
+		var cx2 := cx + int(i / per) * cwc
+		if (i % per) % 2 == 1:
+			cv.draw_rect(Rect2(cx2, y, cwc - (6.0 if two else 0.0), rh), Color("#f1efe6"))
+		var cc := Vector2(cx2 + 22, y + rh * 0.5)
 		cv.draw_circle(cc, 14, cam_c if on_map.has(i) else Color("#7c8592"))
 		cv.draw_string(fb, cc + Vector2(-15, 6), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 30, 15, Color.WHITE)
-		cv.draw_string(fr, Vector2(cx + 48, y + rh * 0.68), str(cm[0]), HORIZONTAL_ALIGNMENT_LEFT, 300, 21, ink)
+		cv.draw_string(fr, Vector2(cx2 + 48, y + rh * 0.68), str(cm[0]), HORIZONTAL_ALIGNMENT_LEFT, cwc - 56.0, 19 if two else 21, ink)
+		if two:
+			continue
 		var kind := str(CAM_KIND.get(str(cm[1]), "고정형"))
 		if float(cm[5]) > 0.0:
 			kind += " · 회전"
 		cv.draw_string(fr, Vector2(cx, y + rh * 0.68), kind, HORIZONTAL_ALIGNMENT_RIGHT, cw - 10, 18, muted)
-	var ly := 186.0 + ControlRoom.CAMS.size() * rh
+	var ly := 186.0 + per * rh
 	cv.draw_line(Vector2(cx, ly), Vector2(cx + cw, ly), ink, 2.0)
 	cv.draw_string(fr, Vector2(cx, ly + 26), "회색 번호는 다른 층 카메라예요", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, muted)
 	var lg := ly + 50.0

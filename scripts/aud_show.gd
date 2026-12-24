@@ -828,11 +828,11 @@ func _apply_small(s: Dictionary, ph: String, live: bool) -> void:
 	if talk and not _speaker.visible:
 		_speaker.visible = true
 		if live:
-			_sp_go([Vector3(26.4, FS, 2.25), Vector3(24.2, FS, 2.78), Vector3(18.3, FS, 2.78), Vector3(17.7, FS, 2.49)])
+			_sp_go([Vector3(26.4, FS, 2.25), Vector3(24.2, FS, 2.78), Vector3(18.75, FS, 2.78), Vector3(18.55, FS, 2.2), Vector3(18.17, FS, 2.24)])
 		else:
-			_sp_place(Vector3(17.7, FS, 2.49), deg_to_rad(-14.0))
+			_sp_place(Vector3(18.17, FS, 2.24), deg_to_rad(-14.0))
 	elif kind == "talk" and ph == "out" and live and _sp_path.is_empty():
-		_sp_go([Vector3(17.7, FS, 2.49), Vector3(18.3, FS, 2.78), Vector3(24.2, FS, 2.78), Vector3(26.4, FS, 2.25)], true)
+		_sp_go([Vector3(18.17, FS, 2.24), Vector3(18.55, FS, 2.2), Vector3(18.75, FS, 2.78), Vector3(24.2, FS, 2.78), Vector3(26.4, FS, 2.25)], true)
 	elif not talk:
 		_speaker.visible = false
 		_sp_path = []
@@ -901,7 +901,7 @@ func _tick_stage(dt: float) -> void:
 			if back:
 				_speaker.visible = false
 			else:
-				_sp_place(Vector3(17.7, FS, 2.49), deg_to_rad(-14.0))
+				_sp_place(Vector3(18.17, FS, 2.24), deg_to_rad(-14.0))
 		else:
 			var p0: Vector3 = _sp_path[_sp_i]
 			var p1: Vector3 = _sp_path[_sp_i + 1]

@@ -24,6 +24,12 @@ const ShopIn := preload("res://scripts/shopin.gd")
 const ZEBRA := Vector2(17.0, 20.2)
 ## 1.24: 큰길 양쪽 끝의 터널 입구 (z). 차는 어두운 터널에서 나와 반대쪽 터널로 들어간다
 const TUN := [-50.0, 62.0]
+## 1.24.4: 골목 동쪽 끝 작은 길 (z를 따라)의 양쪽 터널 입구 (z), 그 길의 치수. 예전에는 양쪽 끝을 집이 막고 있었다
+const ETUN := [0.0, 12.0]
+const ELANES := [10.6, 12.8]
+const EAST := {"x0": 9.3, "x1": 24.0, "ox0": 9.6, "ox1": 15.0, "k0": 9.6, "k1": 13.95, "oh": 4.6, "ys": 2.2, "rw": 0.3, "top": 6.6, "sign_left": false, "block": true,
+	"rows": [1.6, 3.2, 4.8], "jx": [17.4, 19.8, 22.2], "jx2": [11.3, 13.2], "plate_y": 5.72, "plate_w": 1.6, "name": "밤골 터널",
+	"len": "길이 180 m", "limit": "3.5m", "lanes": ELANES, "center": false, "hx0": 9.3, "hx1": 24.0, "trees": 7}
 
 static var _mats := {}
 ## 1.24: 들어갈 수 있는 가게의 안 (이름 → x, z 사각형)
@@ -272,132 +278,277 @@ func _rows() -> void:
 	Mk.merge(far)
 
 
-## 1.24: 큰길 양쪽 끝의 터널. 콘크리트 입구 벽과 앞으로 나온 테, 이름판, 높이 제한 표지, 들어가는 차로 위의 신호,
+## 1.24: 큰길 양쪽 끝의 터널 (1.24.4: 아치 입구로 다시, _tunnel). 콘크리트 입구 벽과 앞으로 나온 테, 이름판, 높이 제한 표지, 들어가는 차로 위의 신호,
 ## 위 난간과 뒤로 올라가는 언덕 · 소나무. 안쪽은 벽 · 천장 · 좁은 보도와 주황 등이 이어지다 깜깜해진다
+## 1.24.4: 골목 동쪽 끝 작은 길도 양쪽 끝이 터널이다 (EAST)
 func _tunnels() -> void:
 	for e in 2:
 		var b := Node3D.new()
 		add_child(b)
 		_tunnel(b, float(TUN[e]), -1.0 if e == 0 else 1.0, e)
 		Mk.merge(b)
+	for e in 2:
+		var b := Node3D.new()
+		add_child(b)
+		_tunnel(b, float(ETUN[e]), -1.0 if e == 0 else 1.0, 10 + e, EAST)
+		Mk.merge(b)
 
 
-## pz: 입구 앞면, s: 터널 안쪽으로 가는 z 방향
-func _tunnel(b: Node3D, pz: float, s: float, e: int) -> void:
+## pz: 입구 앞면, s: 터널 안쪽으로 가는 z 방향, g: 길마다 다른 치수 (없으면 큰길)
+## 1.24.4: 실제 터널처럼: 네모 구멍 대신 아치 입구 (벽은 ys까지 곧게, 그 위는 납작한 반원), 앞으로 나온 아치 테와 아래 받침,
+## 갓돌과 울타리, 검은 화강석 이름판, 높이 제한 표지와 보조판, CCTV. 안쪽은 밝은 벽 판과 아치 천장, 입구 쪽에 촘촘한 등,
+## 차로마다 신호 (들어가는 차로 초록 화살표 · 나오는 차로 빨간 X), 제트 팬, 시선 유도등 · 피난 유도등, 소화전함
+func _tunnel(b: Node3D, pz: float, s: float, e: int, g := {}) -> void:
 	var con := Floors._surf("", 1.0, 0.88, "paper_n", 0.35, "", Color("#a9a69d"))
-	var con2 := Floors._surf("", 1.0, 0.85, "paper_n", 0.3, "", Color("#bebbb2"))
+	var con2 := Floors._surf("", 1.0, 0.85, "paper_n", 0.3, "", Color("#c4c1b8"))
+	var base := Mk.mat(Color("#7c7973"), 0.9)
 	var joint := Mk.mat(Color("#77746d"), 0.9)
-	var x0 := -26.8
-	var x1 := CORNER + 0.3
-	var ox0 := KERB2 - 0.7
-	var ox1 := KERB + 0.7
-	var oh := 5.2
-	var top := 8.0
+	var rail := Mk.mat(Color("#8f989c"), 0.45, 0.6)
+	var x0: float = g.get("x0", -26.8)
+	var x1: float = g.get("x1", CORNER + 0.3)
+	var ox0: float = g.get("ox0", KERB2 - 0.7)
+	var ox1: float = g.get("ox1", KERB + 0.7)
+	var k0: float = g.get("k0", KERB2)
+	var k1: float = g.get("k1", KERB)
+	var oh: float = g.get("oh", 5.9)
+	var ys: float = g.get("ys", 2.7)
+	var rw: float = g.get("rw", 0.6)
+	var top: float = g.get("top", 8.8)
 	var th := 0.8
 	var yaw := 0.0 if s < 0.0 else 180.0
-	var front := pz - s * 0.001
+	var cx := (ox0 + ox1) / 2.0
+	var ax := (ox1 - ox0) / 2.0
+	var rv := oh - ys
 	var z_a := minf(pz, pz + s * th)
 	var z_b := maxf(pz, pz + s * th)
-	# 입구 벽 (구멍 둘레 세 조각)
-	bx(b, Vector3(x0, 0, z_a), Vector3(ox0, top, z_b), con)
+	var na := 40
+	# 입구 벽: 아치 양옆은 통으로, 아치 위는 아치를 따라 잘게 (계단 진 아랫면은 아치 테와 안쪽 천장이 덮는다)
+	if ox0 - x0 > 0.01:
+		bx(b, Vector3(x0, 0, z_a), Vector3(ox0, top, z_b), con)
 	bx(b, Vector3(ox1, 0, z_a), Vector3(x1, top, z_b), con)
-	bx(b, Vector3(ox0, oh, z_a), Vector3(ox1, top, z_b), con)
-	# 앞으로 나온 입구 테
-	var f0 := minf(pz, pz - s * 0.18)
-	var f1 := maxf(pz, pz - s * 0.18)
-	bx(b, Vector3(ox0 - 0.55, 0, f0), Vector3(ox0, oh + 0.55, f1), con2)
-	bx(b, Vector3(ox1, 0, f0), Vector3(ox1 + 0.55, oh + 0.55, f1), con2)
-	bx(b, Vector3(ox0, oh, f0), Vector3(ox1, oh + 0.55, f1), con2)
-	# 벽 판 이음매
+	for i in na:
+		var p0 := _apt(cx, ax, ys, rv, PI * i / na)
+		var p1 := _apt(cx, ax, ys, rv, PI * (i + 1) / na)
+		bx(b, Vector3(p0.x, maxf(p0.y, p1.y), z_a), Vector3(p1.x, top, z_b), con)
+	# 아치 테: 앞으로 25 cm 나온 띠 (양쪽은 땅까지 곧게), 아래는 짙은 받침
+	var f0 := minf(pz, pz - s * 0.25)
+	var f1 := maxf(pz, pz - s * 0.25)
+	for i in na:
+		_aseg(b, _apt(cx, ax, ys, rv, PI * i / na), _apt(cx, ax, ys, rv, PI * (i + 1) / na), rw, f0, f1, con2)
+	bx(b, Vector3(ox0 - rw, 0.45, f0), Vector3(ox0, ys, f1), con2)
+	bx(b, Vector3(ox1, 0.45, f0), Vector3(ox1 + rw, ys, f1), con2)
+	var g0 := minf(pz, pz - s * 0.3)
+	var g1 := maxf(pz, pz - s * 0.3)
+	bx(b, Vector3(ox0 - rw - 0.04, 0, g0), Vector3(ox0, 0.45, g1), base)
+	bx(b, Vector3(ox1, 0, g0), Vector3(ox1 + rw + 0.04, 0.45, g1), base)
+	# 벽 아래 받침 띠
+	var zf := minf(pz, pz - s * 0.05)
+	var zg := maxf(pz, pz - s * 0.05)
+	for sg: Array in [[x0, ox0 - rw - 0.04], [ox1 + rw + 0.04, x1]]:
+		if float(sg[1]) - float(sg[0]) > 0.05:
+			bx(b, Vector3(float(sg[0]), 0, zf), Vector3(float(sg[1]), 0.35, zg), base)
+	# 벽 판 이음매 (아치 테 밖에서만)
 	var jz := pz - s * 0.004
-	for y: float in [1.6, 3.2, 4.8, 6.4]:
-		for sg: Array in [[x0, ox0 - 0.55], [ox1 + 0.55, x1]]:
-			bx(b, Vector3(float(sg[0]), y - 0.012, jz - 0.002), Vector3(float(sg[1]), y + 0.012, jz + 0.002), joint)
-	for x: float in [-24.4, -22.0, -10.9]:
-		bx(b, Vector3(x - 0.012, 0.0, jz - 0.002), Vector3(x + 0.012, top, jz + 0.002), joint)
-	for x: float in [-18.6, -12.8]:
-		bx(b, Vector3(x - 0.012, oh + 0.55, jz - 0.002), Vector3(x + 0.012, top, jz + 0.002), joint)
-	# 위 난간 (낮은 콘크리트 턱과 쇠 난간)
+	var ra := ax + rw
+	var rb := rv + rw
+	for y: float in g.get("rows", [1.6, 3.2, 4.8, 6.4, 8.0]):
+		var xo := ra
+		if y > ys:
+			xo = ra * sqrt(maxf(0.0, 1.0 - pow((y - ys) / rb, 2.0)))
+		var segs: Array = [[x0, cx - xo], [cx + xo, x1]] if y < oh + rw else [[x0, x1]]
+		for sg: Array in segs:
+			if float(sg[1]) - float(sg[0]) > 0.1:
+				bx(b, Vector3(float(sg[0]), y - 0.012, jz - 0.002), Vector3(float(sg[1]), y + 0.012, jz + 0.002), joint)
+	for x: float in g.get("jx", [-24.4, -22.0, -10.6]):
+		bx(b, Vector3(x - 0.012, 0.35, jz - 0.002), Vector3(x + 0.012, top - 0.3, jz + 0.002), joint)
+	for x: float in g.get("jx2", [-18.6, -12.8]):
+		var yo := ys + rb * sqrt(maxf(0.0, 1.0 - pow((x - cx) / ra, 2.0)))
+		bx(b, Vector3(x - 0.012, yo, jz - 0.002), Vector3(x + 0.012, top - 0.3, jz + 0.002), joint)
+	# 갓돌 (앞으로 10 cm), 위 낮은 턱과 울타리 (기둥 · 두 줄 난간 · 촘촘한 살)
+	bx(b, Vector3(x0, top - 0.3, minf(pz - s * 0.1, pz + s * 0.35)), Vector3(x1, top, maxf(pz - s * 0.1, pz + s * 0.35)), con2)
 	var pa0 := minf(pz, pz + s * 0.35)
 	var pa1 := maxf(pz, pz + s * 0.35)
 	bx(b, Vector3(x0, top, pa0), Vector3(x1, top + 0.55, pa1), con2)
-	var rail := Mk.mat(Color("#8f989c"), 0.45, 0.6)
 	var rz := pz + s * 0.17
 	var n := int((x1 - x0) / 1.6)
 	for k in n + 1:
 		var x := lerpf(x0 + 0.2, x1 - 0.2, float(k) / n)
 		Mk.box(b, Vector3(0.06, 0.95, 0.06), Vector3(x, top + 0.55 + 0.475, rz), rail)
-	for y: float in [0.5, 0.92]:
-		Mk.cyl(b, 0.03, x1 - x0 - 0.3, Vector3((x0 + x1) / 2.0, top + 0.55 + y, rz), rail, Vector3(0, 0, 90), -1.0, 10)
-	# 이름판, 높이 제한 표지
-	var cx := (ox0 + ox1) / 2.0
-	var pf := pz - s * 0.05
-	bx(b, Vector3(cx - 2.2, 6.15, minf(pz, pf)), Vector3(cx + 2.2, 7.25, maxf(pz, pf)), Mk.mat(Color("#f2f2ee"), 0.5))
-	bx(b, Vector3(cx - 2.12, 6.23, minf(pz, pf - s * 0.01)), Vector3(cx + 2.12, 7.17, maxf(pz, pf - s * 0.01)), Mk.mat(Color("#1d5a3c"), 0.5))
-	fl._text(b, "솔고개 터널", Vector3(cx, 6.82, pf - s * 0.02), 200, Color("#f4f7f2"), Mk.font_b, 0.0028, yaw)
-	fl._text(b, "길이 420 m", Vector3(cx, 6.42, pf - s * 0.02), 96, Color("#d9e6dc"), Mk.font_b, 0.0022, yaw)
-	var hs := Vector3(ox0 - 0.275, 4.3, pz - s * 0.2)
-	Mk.cyl(b, 0.36, 0.03, hs, Mk.mat(Color("#d2232a"), 0.45), Vector3(90, 0, 0), -1.0, 28)
-	Mk.cyl(b, 0.29, 0.03, hs - Vector3(0, 0, s * 0.004), Mk.mat(Color("#f6f5f0"), 0.5), Vector3(90, 0, 0), -1.0, 28)
-	fl._text(b, "4.5m", hs - Vector3(0, 0, s * 0.022), 120, Color("#1b1b1b"), Mk.font_b, 0.0022, yaw)
-	# 들어가는 차로 위의 신호 (초록 화살표)
-	var lx: float = Traffic.LANES[1 if s < 0.0 else 0]
-	var sz := pz + s * 0.3
-	bx(b, Vector3(lx - 0.04, oh - 0.32, sz - 0.04), Vector3(lx + 0.04, oh, sz + 0.04), rail)
-	bx(b, Vector3(lx - 0.36, oh - 0.92, sz - 0.13), Vector3(lx + 0.36, oh - 0.32, sz + 0.13), Mk.mat(Color("#18191b"), 0.5))
-	var ar := Mk.glow(Color("#35d07f"), 2.4)
-	var az := sz - s * 0.135
-	bx(b, Vector3(lx - 0.035, oh - 0.74, az - 0.004), Vector3(lx + 0.035, oh - 0.46, az + 0.004), ar)
-	for sd: float in [-1.0, 1.0]:
-		Mk.box(b, Vector3(0.07, 0.2, 0.008), Vector3(lx + sd * 0.06, oh - 0.71, az), ar, Vector3(0, 0, sd * 40.0))
-	# 안쪽: 벽 · 천장 · 좁은 보도 · 어두워지는 길 (안으로 갈수록 짙은 색), 주황 등, 끝의 검은 막
+	for y: float in [0.12, 0.5, 0.92]:
+		Mk.cyl(b, 0.03 if y > 0.2 else 0.02, x1 - x0 - 0.3, Vector3((x0 + x1) / 2.0, top + 0.55 + y, rz), rail, Vector3(0, 0, 90), -1.0, 10)
+	var nb := int((x1 - x0 - 0.4) / 0.26)
+	for k in nb:
+		var x := x0 + 0.33 + k * 0.26
+		bx(b, Vector3(x - 0.01, top + 0.67, rz - 0.01), Vector3(x + 0.01, top + 1.47, rz + 0.01), rail)
+	# 이름판: 스테인리스 테 안의 검은 화강석, 흰 새김 글씨
+	var py: float = g.get("plate_y", 7.6)
+	var pw: float = g.get("plate_w", 2.2)
+	var pf := pz - s * 0.06
+	bx(b, Vector3(cx - pw - 0.06, py - 0.61, minf(pz, pf)), Vector3(cx + pw + 0.06, py + 0.61, maxf(pz, pf)), Mk.mat(Color("#9aa0a4"), 0.3, 0.7))
+	bx(b, Vector3(cx - pw, py - 0.55, minf(pz, pf - s * 0.012)), Vector3(cx + pw, py + 0.55, maxf(pz, pf - s * 0.012)), Mk.mat(Color("#2b2d30"), 0.18))
+	fl._text(b, str(g.get("name", "솔고개 터널")), Vector3(cx, py + 0.12, pf - s * 0.022), 200, Color("#f1eee6"), Mk.font_b, 0.0028 * pw / 2.2, yaw)
+	fl._text(b, str(g.get("len", "길이 420 m")), Vector3(cx, py - 0.3, pf - s * 0.022), 96, Color("#b8bbbe"), Mk.font_b, 0.0022 * pw / 2.2, yaw)
+	# 높이 제한 표지와 보조판 (아치 테 옆 벽에)
+	var sl: bool = g.get("sign_left", true)
+	var sr := 0.36 if sl else 0.25
+	var hs := Vector3(ox0 - rw - 0.65, ys + 1.1, pz - s * 0.03) if sl else Vector3(ox1 + rw + 0.45, ys + 1.0, pz - s * 0.03)
+	Mk.cyl(b, sr, 0.03, hs, Mk.mat(Color("#d2232a"), 0.45), Vector3(90, 0, 0), -1.0, 28)
+	Mk.cyl(b, sr * 0.8, 0.03, hs - Vector3(0, 0, s * 0.004), Mk.mat(Color("#f6f5f0"), 0.5), Vector3(90, 0, 0), -1.0, 28)
+	fl._text(b, str(g.get("limit", "4.5m")), hs - Vector3(0, 0, s * 0.022), 120, Color("#1b1b1b"), Mk.font_b, 0.0022 if sl else 0.0016, yaw)
+	var sp := hs - Vector3(0, sr + 0.24, 0)
+	var spw := 0.62 if sl else 0.46
+	bx(b, sp - Vector3(spw, 0.15, 0.012), sp + Vector3(spw, 0.15, 0.012), Mk.mat(Color("#f6f5f0"), 0.5))
+	bx(b, sp - Vector3(spw - 0.03, 0.12, 0.014), sp + Vector3(spw - 0.03, 0.12, 0.014), Mk.mat(Color("#1b1b1b"), 0.5))
+	bx(b, sp - Vector3(spw - 0.05, 0.1, 0.016), sp + Vector3(spw - 0.05, 0.1, 0.016), Mk.mat(Color("#f6f5f0"), 0.5))
+	fl._text(b, "터널 안 진로 변경 금지", sp - Vector3(0, 0, s * 0.02), 64, Color("#1b1b1b"), Mk.font_b, 0.0015 if sl else 0.0011, yaw)
+	# CCTV (아치 테 오른쪽 위, 들어오는 차를 내려다본다)
+	var cc := Vector3(ox1 + rw + 0.45, oh + 0.05, pz)
+	if not sl:
+		cc = Vector3(ox0 - rw - 0.45, oh + 0.05, pz) if ox0 - rw - x0 > 0.6 else Vector3(ox1 + rw + 0.45, oh + 0.35, pz)
+	var white := Mk.mat(Color("#e9e9e6"), 0.4)
+	bx(b, cc + Vector3(-0.08, -0.12, 0), cc + Vector3(0.08, 0.12, -s * 0.04), rail)
+	Mk.box(b, Vector3(0.04, 0.04, 0.3), cc + Vector3(0, 0, -s * 0.18), rail)
+	Mk.box(b, Vector3(0.15, 0.15, 0.36), cc + Vector3(0, -0.08, -s * 0.4), white, Vector3(-s * 20.0, 0, 0))
+	Mk.cyl(b, 0.05, 0.02, cc + Vector3(0, -0.15, -s * 0.58), Mk.mat(Color("#101214"), 0.2, 0.3), Vector3(90 - s * 20.0, 0, 0), -1.0, 14)
+	# 차로마다 신호: 들어가는 차로는 초록 아래 화살표, 나오는 차로는 빨간 X
+	var lanes: Array = g.get("lanes", Traffic.LANES)
+	var lin: float = lanes[1 if s < 0.0 else 0]
+	var sz := pz + s * 1.0
+	var house := Mk.mat(Color("#18191b"), 0.5)
+	var green := Mk.glow(Color("#35d07f"), 2.4)
+	var red := Mk.glow(Color("#ff3b30"), 2.4)
+	for lx: float in lanes:
+		var vy := _avy(cx, ax, ys, rv, lx)
+		var sy := vy - 0.67
+		bx(b, Vector3(lx - 0.03, sy + 0.38, sz - 0.03), Vector3(lx + 0.03, vy + 0.05, sz + 0.03), rail)
+		bx(b, Vector3(lx - 0.38, sy - 0.38, sz - 0.14), Vector3(lx + 0.38, sy + 0.38, sz + 0.14), house)
+		bx(b, Vector3(lx - 0.4, sy + 0.38, sz - 0.2), Vector3(lx + 0.4, sy + 0.41, sz + 0.16), house)
+		var fz := sz - s * 0.145
+		if is_equal_approx(lx, lin):
+			bx(b, Vector3(lx - 0.035, sy - 0.14, fz - 0.004), Vector3(lx + 0.035, sy + 0.24, fz + 0.004), green)
+			for sd: float in [-1.0, 1.0]:
+				Mk.box(b, Vector3(0.22, 0.07, 0.008), Vector3(lx + sd * 0.065, sy - 0.09, fz), green, Vector3(0, 0, sd * 54.0))
+		else:
+			for sd: float in [-1.0, 1.0]:
+				Mk.box(b, Vector3(0.5, 0.07, 0.008), Vector3(lx, sy, fz), red, Vector3(0, 0, sd * 45.0))
+	# 안쪽: 곧은 벽 (밝은 벽 판) · 아치 천장 · 관리용 보도 · 길. 안으로 갈수록 어두워진다, 끝은 검은 막
 	var depth := 22.0
-	var bands := [[th, 4.0, Color("#6b6964"), Color("#262627")], [4.0, 10.0, Color("#3b3a37"), Color("#141415")], [10.0, depth, Color("#161615"), Color("#070707")]]
+	var bands := [[0.0, 4.0, Color("#cfccc3"), Color("#64625d"), Color("#2a2a2c")], [4.0, 10.0, Color("#5a5955"), Color("#302f2d"), Color("#141415")],
+		[10.0, depth, Color("#1c1c1b"), Color("#131312"), Color("#070707")]]
 	for bd: Array in bands:
 		var za := minf(pz + s * float(bd[0]), pz + s * float(bd[1]))
 		var zb := maxf(pz + s * float(bd[0]), pz + s * float(bd[1]))
-		var wm := Mk.mat(bd[2], 0.9)
-		bx(b, Vector3(ox0 - 0.3, 0, za), Vector3(ox0, oh, zb), wm)
-		bx(b, Vector3(ox1, 0, za), Vector3(ox1 + 0.3, oh, zb), wm)
-		bx(b, Vector3(ox0 - 0.3, oh, za), Vector3(ox1 + 0.3, oh + 0.3, zb), Mk.mat((bd[2] as Color).darkened(0.35), 0.9))
-		bx(b, Vector3(ox0, 0, za), Vector3(KERB2, 0.25, zb), wm)
-		bx(b, Vector3(KERB, 0, za), Vector3(ox1, 0.25, zb), wm)
-		bx(b, Vector3(KERB2, 0.0, za), Vector3(KERB, 0.007, zb), Mk.mat(bd[3], 0.95))
-	var za0 := minf(pz, pz + s * 4.0)
-	bx(b, Vector3(KERB2, 0.0, minf(pz, pz + s * th)), Vector3(KERB, 0.007, maxf(pz, pz + s * th)), Mk.mat(Color("#2e2e30"), 0.95))
-	var mx := (KERB + KERB2) / 2.0
-	var yl := Mk.mat(Color("#6e5a22"), 0.8)
-	for o: float in [-0.12, 0.12]:
-		bx(b, Vector3(mx + o - 0.05, 0.007, za0), Vector3(mx + o + 0.05, 0.009, za0 + 4.0), yl)
-	var lamp := Mk.glow(Color("#ffad5c"), 2.2)
-	for k in 9:
-		var z := pz + s * (1.6 + k * 2.4)
-		for x: float in [ox0 + 0.05, ox1 - 0.05]:
-			Mk.box(b, Vector3(0.1, 0.12, 1.0), Vector3(x, 4.55, z), lamp)
+		var wm := Mk.mat(bd[2], 0.7)
+		var vm := Mk.mat(bd[3], 0.9)
+		bx(b, Vector3(ox0 - 0.3, 0, za), Vector3(ox0, ys, zb), wm)
+		bx(b, Vector3(ox1, 0, za), Vector3(ox1 + 0.3, ys, zb), wm)
+		for i in na:
+			_aseg(b, _apt(cx, ax, ys, rv, PI * i / na), _apt(cx, ax, ys, rv, PI * (i + 1) / na), 0.3, za, zb, vm)
+		var wk := Mk.mat((bd[3] as Color).lightened(0.08), 0.9)
+		if k0 - ox0 > 0.05:
+			bx(b, Vector3(ox0, 0, za), Vector3(k0, 0.25, zb), wk)
+		bx(b, Vector3(k1, 0, za), Vector3(ox1, 0.25, zb), wk)
+		bx(b, Vector3(maxf(k0, ox0), 0.0, za), Vector3(k1, 0.007, zb), Mk.mat(bd[4], 0.95))
+		# 벽 판 이음매, 판 위 끝의 띠
+		var dk := Mk.mat((bd[2] as Color).darkened(0.35), 0.8)
+		var zz := float(bd[0])
+		while zz < float(bd[1]) - 0.01:
+			var z := pz + s * zz
+			for xw: float in [ox0 + 0.002, ox1 - 0.002]:
+				bx(b, Vector3(xw - 0.004, 0.25, z - 0.01), Vector3(xw + 0.004, ys - 0.2, z + 0.01), dk)
+			zz += 1.25
+		for xw: float in [ox0, ox1]:
+			bx(b, Vector3(xw - 0.006, ys - 0.22, za), Vector3(xw + 0.006, ys - 0.14, zb), dk)
+	# 길 표시: 가장자리 흰 실선, 가운데 노란 두 줄 (안으로 갈수록 어둡게)
+	for bd: Array in [[0.0, 4.0, 1.0], [4.0, 10.0, 0.45], [10.0, depth, 0.15]]:
+		var za := minf(pz + s * float(bd[0]), pz + s * float(bd[1]))
+		var zb := maxf(pz + s * float(bd[0]), pz + s * float(bd[1]))
+		var lw := Mk.mat(Color("#d9d9d4").darkened(1.0 - float(bd[2])), 0.8)
+		for x: float in [maxf(k0, ox0) + 0.25, k1 - 0.25]:
+			bx(b, Vector3(x - 0.06, 0.007, za), Vector3(x + 0.06, 0.009, zb), lw)
+		if g.get("center", true):
+			var mx := (k1 + k0) / 2.0
+			var yl := Mk.mat(Color("#8a6f26").darkened(1.0 - float(bd[2])), 0.8)
+			for o: float in [-0.12, 0.12]:
+				bx(b, Vector3(mx + o - 0.05, 0.007, za), Vector3(mx + o + 0.05, 0.009, zb), yl)
+	# 등: 양 어깨의 줄 등, 입구 쪽 8 m는 두 배로 촘촘하게
+	var lamp := Mk.glow(Color("#ffe2b0"), 2.4)
+	var lamp_dark := Mk.mat(Color("#2a2b2d"), 0.6, 0.3)
+	var lz := 0.9
+	while lz < depth - 1.0:
+		for t: float in [0.3 * PI, 0.7 * PI]:
+			var p := _apt(cx, ax, ys, rv, t)
+			var d := Vector2(ax * sin(t), rv * cos(t)).normalized()
+			var inw := Vector2(d.y, -d.x)
+			var ang := rad_to_deg(atan2(d.y, d.x))
+			var z := pz + s * lz
+			Mk.box(b, Vector3(0.26, 0.06, 1.05), Vector3(p.x + inw.x * 0.03, p.y + inw.y * 0.03, z), lamp_dark, Vector3(0, 0, ang))
+			Mk.box(b, Vector3(0.18, 0.04, 0.95), Vector3(p.x + inw.x * 0.065, p.y + inw.y * 0.065, z), lamp, Vector3(0, 0, ang))
+		lz += 1.2 if lz < 8.0 else 2.4
+	# 제트 팬 (천장에 매단 원통, 큰 터널은 둘)
+	var fz0 := pz + s * 7.2
+	var fan := Mk.mat(Color("#74777a"), 0.4, 0.5)
+	var fan_rim := Mk.mat(Color("#45474a"), 0.5, 0.4)
+	var fxs: Array = [cx - 1.4, cx + 1.4] if ax > 3.5 else [cx]
+	for fx: float in fxs:
+		var vy := _avy(cx, ax, ys, rv, fx)
+		var fy := vy - 0.85
+		Mk.cyl(b, 0.42, 3.2, Vector3(fx, fy, fz0), fan, Vector3(90, 0, 0), -1.0, 20)
+		for sd: float in [-1.0, 1.0]:
+			Mk.cyl(b, 0.45, 0.14, Vector3(fx, fy, fz0 + sd * 1.55), fan_rim, Vector3(90, 0, 0), -1.0, 20)
+			Mk.cyl(b, 0.36, 0.02, Vector3(fx, fy, fz0 + sd * 1.63), Mk.mat(Color("#141516"), 0.8), Vector3(90, 0, 0), -1.0, 20)
+			bx(b, Vector3(fx - 0.035, fy + 0.4, fz0 + sd * 0.9 - 0.035), Vector3(fx + 0.035, vy + 0.05, fz0 + sd * 0.9 + 0.035), rail)
+			bx(b, Vector3(fx - 0.3, fy + 0.4, fz0 + sd * 0.9 - 0.04), Vector3(fx + 0.3, fy + 0.46, fz0 + sd * 0.9 + 0.04), rail)
+	# 벽의 시선 유도등 (호박색 작은 등), 피난 유도등 (초록)
+	var amber := Mk.glow(Color("#ffb347"), 1.8)
+	var exitg := Mk.glow(Color("#3fd27a"), 1.8)
+	for k in 7:
+		var z := pz + s * (3.0 + k * 3.0)
+		for xw: float in [ox0, ox1]:
+			var en := 1.0 if xw < cx else -1.0
+			bx(b, Vector3(xw, 1.15, z - 0.05), Vector3(xw + en * 0.025, 1.25, z + 0.05), amber)
+	for d: float in [9.0, 15.0, 21.0]:
+		var z := pz + s * d
+		for xw: float in [ox0, ox1]:
+			var en := 1.0 if xw < cx else -1.0
+			bx(b, Vector3(xw, 0.75, z - 0.28), Vector3(xw + en * 0.03, 0.98, z + 0.28), exitg)
 	var zend := pz + s * depth
-	bx(b, Vector3(ox0 - 0.3, 0, minf(zend, zend + s * 0.2)), Vector3(ox1 + 0.3, oh + 0.3, maxf(zend, zend + s * 0.2)), Mk.mat(Color.BLACK, 1.0))
-	# 비상 전화 · 소화기 상자 (입구 안 오른쪽 벽)
-	var ex := ox1 - 0.06 if s < 0.0 else ox0 + 0.06
-	var ez := pz + s * 2.4
-	bx(b, Vector3(ex - 0.06, 0.9, ez - 0.45), Vector3(ex + 0.06, 1.9, ez + 0.45), Mk.mat(Color("#e8e6e0"), 0.5))
-	bx(b, Vector3(ex - 0.07, 1.62, ez - 0.4), Vector3(ex + 0.07, 1.82, ez + 0.4), Mk.mat(Color("#c8281f"), 0.5))
+	bx(b, Vector3(ox0 - 0.3, 0, minf(zend, zend + s * 0.2)), Vector3(ox1 + 0.3, oh + 0.35, maxf(zend, zend + s * 0.2)), Mk.mat(Color.BLACK, 1.0))
+	# 소화전함 · 비상전화 (입구 안쪽 벽, 빨간 테 안의 흰 문 둘, 위 빨간 띠와 표시등)
+	var ex := ox1 if s < 0.0 else ox0
+	var en2 := -1.0 if s < 0.0 else 1.0
+	var ez := pz + s * 2.6
+	bx(b, Vector3(ex, 0.75, ez - 0.5), Vector3(ex + en2 * 0.1, 1.95, ez + 0.5), Mk.mat(Color("#c8281f"), 0.5))
+	bx(b, Vector3(ex, 0.8, ez - 0.45), Vector3(ex + en2 * 0.115, 1.58, ez + 0.45), Mk.mat(Color("#eceae4"), 0.45))
+	bx(b, Vector3(ex, 1.62, ez - 0.45), Vector3(ex + en2 * 0.115, 1.9, ez + 0.45), Mk.mat(Color("#d63a2c"), 0.45))
+	bx(b, Vector3(ex + en2 * 0.112, 0.82, ez - 0.004), Vector3(ex + en2 * 0.12, 1.56, ez + 0.004), Mk.mat(Color("#55585c"), 0.6))
+	for sd: float in [-1.0, 1.0]:
+		bx(b, Vector3(ex + en2 * 0.115, 1.15, ez + sd * 0.06 - 0.012), Vector3(ex + en2 * 0.135, 1.27, ez + sd * 0.06 + 0.012), rail)
+	fl._text(b, "소화전 · 비상전화", Vector3(ex + en2 * 0.12, 1.76, ez), 64, Color("#ffffff"), Mk.font_b, 0.0015, 90.0 * en2)
+	fl._text(b, "119", Vector3(ex + en2 * 0.12, 1.3, ez - 0.25), 56, Color("#c8281f"), Mk.font_b, 0.0021, 90.0 * en2)
+	Mk.sph(b, 0.05, Vector3(ex + en2 * 0.07, 2.02, ez), Mk.glow(Color("#ff4030"), 2.6))
+	# 동쪽 작은 길은 사람이 걸어 들어올 수 있다: 입구 안 1.5 m에서 막는다
+	if g.get("block", false):
+		fl._block(Vector3(ox1 - x0, 3.0, 0.3), Vector3((x0 + ox1) / 2.0, 1.5, pz + s * 1.5))
 	# 위 언덕: 입구 위에서 뒤로 올라가는 겨울 풀 비탈 (눈이 오면 흰 덮개), 소나무
+	var hx0: float = g.get("hx0", x0)
+	var hx1: float = g.get("hx1", x1)
 	var hl := 24.0
 	var rise := 9.0
 	var ang := atan2(rise, hl)
 	var hlen := sqrt(hl * hl + rise * rise)
 	var rot := Vector3(rad_to_deg(-s * ang), 0, 0)
-	var hc := Vector3((x0 + x1) / 2.0, top + 0.55 + rise / 2.0 - 0.5, pz + s * (0.35 + hl / 2.0))
-	Mk.box(b, Vector3(x1 - x0, 1.0, hlen), hc, Mk.mat(Color("#5f5b43"), 0.95), rot)
+	var hc := Vector3((hx0 + hx1) / 2.0, top + 0.55 + rise / 2.0 - 0.5, pz + s * (0.35 + hl / 2.0))
+	Mk.box(b, Vector3(hx1 - hx0, 1.0, hlen), hc, Mk.mat(Color("#5f5b43"), 0.95), rot)
 	var nrm := Basis.from_euler(Vector3(deg_to_rad(rot.x), 0, 0)) * Vector3.UP
-	fl.snow_cover.append(Mk.box(self, Vector3(x1 - x0, 0.02, hlen), hc + nrm * 0.515, Mk.mat(Color("#e8edf4"), 0.9), rot))
+	fl.snow_cover.append(Mk.box(self, Vector3(hx1 - hx0, 0.02, hlen), hc + nrm * 0.515, Mk.mat(Color("#e8edf4"), 0.9), rot))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 501 + e
 	var pine := Mk.mat(Color("#2c4632"), 0.85)
 	var bark := Mk.mat(Color("#4a3426"), 0.9)
-	for k in 16:
+	for k in int(g.get("trees", 16)):
 		var t := rng.randf_range(0.12, 0.95)
-		var x := rng.randf_range(x0 + 0.8, x1 - 0.6)
+		var x := rng.randf_range(hx0 + 0.8, hx1 - 0.6)
 		var gy := top + 0.55 + t * rise
 		var p := Vector3(x, gy, pz + s * (0.35 + t * hl))
 		var h := rng.randf_range(3.2, 5.6)
@@ -406,6 +557,26 @@ func _tunnel(b: Node3D, pz: float, s: float, e: int) -> void:
 			var cy := h * (0.3 + c * 0.22)
 			var cr := h * (0.26 - c * 0.06)
 			Mk.cyl(b, 0.0, h * 0.34, p + Vector3(0, cy + h * 0.17, 0), pine, Vector3(0, rng.randf() * 60.0, 0), cr, 10)
+
+
+## 1.24.4: 터널 아치 위의 점 (t 0: 왼쪽 벽 위 끝, PI: 오른쪽). 가로 반지름 ax, 세로 rv, 벽이 곧게 서는 높이 ys
+func _apt(cx: float, ax: float, ys: float, rv: float, t: float) -> Vector2:
+	return Vector2(cx - ax * cos(t), ys + rv * sin(t))
+
+
+## 1.24.4: x에서의 아치 천장 높이
+func _avy(cx: float, ax: float, ys: float, rv: float, x: float) -> float:
+	return ys + rv * sqrt(maxf(0.0, 1.0 - pow((x - cx) / ax, 2.0)))
+
+
+## 1.24.4: 아치 한 토막: p0 → p1 줄에서 바깥으로 두께 t, z0..z1
+func _aseg(b: Node3D, p0: Vector2, p1: Vector2, t: float, z0: float, z1: float, m: Material) -> void:
+	var d := p1 - p0
+	var ln := d.length()
+	d = d / ln
+	var nn := Vector2(-d.y, d.x)
+	var c := (p0 + p1) / 2.0 + nn * t / 2.0
+	Mk.box(b, Vector3(ln + 0.03, t, absf(z1 - z0)), Vector3(c.x, c.y, (z0 + z1) / 2.0), m, Vector3(0, 0, rad_to_deg(atan2(d.y, d.x))))
 
 
 ## 멀리 있는 집의 벽: 창이 그려진 그림, 몇은 불이 켜져 있다
@@ -926,8 +1097,11 @@ static func _two(m: StandardMaterial3D) -> StandardMaterial3D:
 func _sky() -> void:
 	# 하늘: 방향으로 칠하는 재질이라 벽을 어디에 세워도 이어져 보인다 (다른 층의 방은 이 바깥에 있다)
 	# 1.24: 동쪽 벽은 x 18.8, 골목 끝 집 1층 가게 안(깊이 3.4)보다 뒤에 선다
+	# 1.24.4: 동쪽 끝 작은 길이 터널로 이어지면서 x 24, 남북 z -27 · 41까지 물렸다 (x 9.3 서쪽은 그대로)
 	for q: Array in [[Vector3(0.1, 34, 176), Vector3(-27.0, 13, 7)], [Vector3(20, 34, 0.1), Vector3(-18.0, 13, Z0 - 4.0)], [Vector3(20, 34, 0.1), Vector3(-18.0, 13, Z1 + 4.0)], [Vector3(47, 0.1, 176), Vector3(-4.6, 26, 7)],
-			[Vector3(28.9, 34, 0.1), Vector3(4.35, 13, 14.2)], [Vector3(0.1, 34, 17.0), Vector3(18.8, 13, 6.0)], [Vector3(29.2, 20, 0.1), Vector3(4.2, 16.8, 0.0)], [Vector3(9.4, 8.8, 0.1), Vector3(14.1, 2.4, 0.0)],
+			[Vector3(19.4, 34, 0.1), Vector3(-0.4, 13, 14.2)], [Vector3(19.7, 20, 0.1), Vector3(-0.55, 16.8, 0.0)],
+			[Vector3(0.1, 34, 68.0), Vector3(24.0, 13, 7.0)], [Vector3(14.8, 34, 0.1), Vector3(16.65, 13, -27.0)], [Vector3(14.8, 34, 0.1), Vector3(16.65, 13, 41.0)],
+			[Vector3(0.1, 30, 27.0), Vector3(9.3, 19, -13.5)], [Vector3(0.1, 30, 26.8), Vector3(9.3, 19, 27.6)],
 			[Vector3(0.1, 20, 76), Vector3(-9.6, 21.6, -37.8)], [Vector3(0.1, 20, 74), Vector3(-9.6, 21.6, 51.0)]]:
 		var sb := Mk.box(self, q[0], q[1], Mk.glow(fl._sky_col(), 0.35))
 		sb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

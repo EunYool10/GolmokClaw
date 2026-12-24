@@ -1,6 +1,7 @@
 extends SceneTree
 ## Makes the surface textures in assets/tex (wallpaper, wood floor, furniture wood, wear).
 ## Run: godot --headless --path . --script res://tools/make_textures.gd
+## Only the herringbone floor of 내 방: add  -- --herring
 ## All of them tile without seams. Sizes: paper 1.6 m, floor 1.6 m, furniture wood 0.8 m.
 
 const OUT := "res://assets/tex/"
@@ -8,6 +9,11 @@ const OUT := "res://assets/tex/"
 
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	if "--herring" in OS.get_cmdline_user_args():
+		_herring()
+		print("herring done")
+		quit()
+		return
 	var fib := _fibres(512, 11, 2600)
 	_paper(fib)
 	_dots(fib)
@@ -240,6 +246,100 @@ func _floor() -> void:
 	_save(n, "floor_wood_n")
 	rough.resize(512, 512, Image.INTERPOLATE_BILINEAR)
 	_save(rough, "floor_wood_r")
+
+
+## 내 방 floor: oak herringbone, boards 0.5 × 0.1 m laid at 45°. The pattern repeats every
+## 0.5·√2 m along both axes; the picture holds two of those (1.414 m), 1024 px.
+func _herring() -> void:
+	var px := 1024
+	const L := 0.5
+	const W := 0.1
+	const K := 2
+	var tile := K * L * sqrt(2.0)
+	var ppm := px / tile
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 47
+	var tints: Array = []
+	var frs: Array = []
+	for k in 64:
+		var c := Color("#a9784c").lerp(Color("#c69a6a") if rng.randf() < 0.55 else Color("#8f6340"), rng.randf_range(0.0, 0.75))
+		tints.append(c.lerp(Color("#9c8a76"), rng.randf_range(0.0, 0.12)))
+		frs.append(rng.randf_range(10.0, 16.0))
+	var order: Array = []
+	for k in 64:
+		order.append(k)
+	for k in range(63, 0, -1):
+		var j := rng.randi() % (k + 1)
+		var tmp: int = order[k]
+		order[k] = order[j]
+		order[j] = tmp
+	var low := _noise(px, 300.0, 53, 2)
+	var wob := _noise(px, 70.0, 59, 3)
+	var img := Image.create(px, px, false, Image.FORMAT_RGB8)
+	var hgt := PackedFloat32Array()
+	hgt.resize(px * px)
+	var rough := Image.create(px, px, false, Image.FORMAT_L8)
+	var gap := Color("#3f2c1f")
+	var miss := 0
+	for y in px:
+		for x in px:
+			var u := (x + 0.5) / ppm
+			var v := (y + 0.5) / ppm
+			var a := (u + v) / sqrt(2.0)
+			var b := (v - u) / sqrt(2.0)
+			var s0 := floori((a - b) / (2.0 * L))
+			var found := false
+			var along := 0.0
+			var across := 0.0
+			var id := 0
+			for ds in [0, 1, -1, 2]:
+				var st: int = s0 + ds
+				var a2 := a - st * L
+				var b2 := b + st * L
+				var n := floori(b2 / W)
+				if a2 >= n * W and a2 < n * W + L:
+					along = a2 - n * W
+					across = b2 - n * W
+					id = posmod(st, K) * 5 * K + posmod(n, 5 * K)
+					found = true
+					break
+				n = floori(a2 / W)
+				if b2 >= n * W + W and b2 < n * W + W + L:
+					along = b2 - n * W - W
+					across = a2 - n * W
+					id = 5 * K * K + posmod(st, K) * 5 * K + posmod(n, 5 * K)
+					found = true
+					break
+			if not found:
+				miss += 1
+			var sd: int = order[id % 64]
+			var i := y * px + x
+			var g := _grain(across / W, along / L, sd + 100, frs[sd], (wob[i] - 0.5) * 2.0)
+			var c: Color = tints[sd]
+			var shade := 1.0 - 0.12 * g + (low[i] - 0.5) * 0.05
+			c = Color(c.r * shade, c.g * shade, c.b * shade * 0.97)
+			var h := 0.62 - 0.05 * g
+			var rv := 0.3 + 0.08 * g + (0.5 - low[i]) * 0.08
+			# small bevel on every board, a thin dark joint
+			var e := minf(minf(across, W - across), minf(along, L - along)) * ppm
+			if e < 0.8:
+				c = c.lerp(gap, 0.65)
+				h = 0.0
+				rv = 0.85
+			elif e < 3.0:
+				var f := (e - 0.8) / 2.2
+				c = c.darkened(0.07 * (1.0 - f))
+				h = lerpf(0.25, h, f)
+			img.set_pixel(x, y, c)
+			hgt[i] = h
+			rough.set_pixel(x, y, Color(rv, rv, rv))
+	print("herring gaps: ", miss)
+	_save(img, "floor_herring")
+	var nm := _normal(hgt, px, 3.0)
+	nm.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+	_save(nm, "floor_herring_n")
+	rough.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+	_save(rough, "floor_herring_r")
 
 
 ## Light oak furniture board (edge-glued 0.1 m strips, no gaps), 512 px for 0.8 m.

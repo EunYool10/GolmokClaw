@@ -177,7 +177,7 @@ func _bus(b: Node3D, root: Node3D, paint: Material, plate: String, rim: Material
 	var pole := Mk.mat(Color("#d9b53a"), 0.35, 0.5)
 	var seat := Mk.mat(Color("#2f4f7f"), 0.85)
 	var fz := 5.2
-	_loft(b, "car_b1", [[2.38, 10.3, 0.25, 0.3, 0.0], [2.48, 10.4, 0.3, 0.42, 0.0], [2.48, 10.4, 0.3, 1.3, 0.0]], true, paint)
+	_loft(b, "car_b1", [[2.38, 10.3, 0.25, 0.3, 0.0], [2.48, 10.4, 0.3, 0.42, 0.0], [2.48, 10.4, 0.3, 1.3, 0.0]], false, paint)
 	_loft(b, "car_b2", [[2.48, 10.4, 0.3, 2.36, 0.0], [2.48, 10.4, 0.3, 2.6, 0.0], [2.4, 10.3, 0.34, 2.86, 0.0], [2.1, 9.9, 0.34, 2.98, 0.0]], true, paint)
 	_loft(b, "car_bg2", [[2.47, 10.39, 0.3, 1.3, 0.0], [2.47, 10.39, 0.3, 2.36, 0.0]], false, CarBody.glass())
 	_loft(b, "car_bs", [[2.492, 10.412, 0.305, 0.95, 0.0], [2.492, 10.412, 0.305, 1.06, 0.0]], false, Mk.mat(Color("#f1f0ea"), 0.4))
@@ -188,47 +188,123 @@ func _bus(b: Node3D, root: Node3D, paint: Material, plate: String, rim: Material
 			if q < 0.0 and absf(z) < 0.3:
 				continue
 			Mk.box(b, Vector3(0.012, 1.06, 0.07), Vector3(q * 1.249, 1.83, z), paint)
-	# 안: 바닥 덮개, 천장, 밤에 켜지는 천장 등
-	Mk.box(b, Vector3(2.36, 0.01, 10.0), Vector3(0, 1.305, 0), Mk.mat(Color("#3a3c40"), 0.9))
+	# 1.24.4: 안 (낮은 바닥 버스): 밑판, 바닥과 문 앞 노란 띠, 안쪽 벽 (문 자리는 비운다), 앞 · 뒤 벽, 천장, 천장 등,
+	# 바퀴 집, 뒤쪽 높은 단과 계단 끝 띠
+	var FLOOR := 0.56
+	var wall := Mk.mat(Color("#cfd2d6"), 0.7)
+	var deck := Mk.mat(Color("#4a4d52"), 0.95)
+	var yel := Mk.mat(Color("#e8b923"), 0.7)
+	Mk.box(b, Vector3(2.3, 0.03, 10.0), Vector3(0, 0.27, 0), blk)
+	Mk.box(b, Vector3(2.42, 0.02, 9.8), Vector3(0, FLOOR - 0.01, 0), deck)
+	Mk.box(b, Vector3(1.88, 0.02, 0.3), Vector3(0, FLOOR - 0.01, 5.03), deck)
+	for dz: float in [4.45, 0.0]:
+		Mk.box(b, Vector3(0.06, 0.004, 1.0), Vector3(-1.18, FLOOR + 0.002, dz), yel)
+	var spans: Array = [[-1.0, [[-4.9, -0.5], [0.5, 3.95]]], [1.0, [[-4.9, 4.9]]]]
+	for sp: Array in spans:
+		var q: float = sp[0]
+		for zr: Array in sp[1]:
+			var z0: float = zr[0]
+			var z1: float = zr[1]
+			Mk.box(b, Vector3(0.02, 1.3 - FLOOR, z1 - z0), Vector3(q * 1.215, (1.3 + FLOOR) / 2.0, (z0 + z1) / 2.0), wall)
+			Mk.box(b, Vector3(0.05, 0.03, z1 - z0), Vector3(q * 1.2, 1.29, (z0 + z1) / 2.0), Mk.mat(Color("#8c9096"), 0.5))
+	for e: float in [-1.0, 1.0]:
+		Mk.box(b, Vector3(1.88, 1.3 - FLOOR, 0.02), Vector3(0, (1.3 + FLOOR) / 2.0, e * 5.17), wall)
+		for q: float in [-1.0, 1.0]:
+			Mk.box(b, Vector3(0.43, 1.3 - FLOOR, 0.02), Vector3(q * 1.078, (1.3 + FLOOR) / 2.0, e * 5.038), wall, Vector3(0, -45.0 * q * e, 0))
 	Mk.box(b, Vector3(2.36, 0.01, 10.0), Vector3(0, 2.355, 0), Mk.mat(Color("#dcdcd6"), 0.7))
 	for x: float in [-0.62, 0.62]:
 		Mk.box(b, Vector3(0.1, 0.015, 8.8), Vector3(x, 2.34, -0.2), st.night_glow(Color("#fff1d6"), 1.2))
-	# 좌석: 가운데 통로 양쪽으로 두 자리씩, 문 자리는 비운다
+	var RISE := 0.28
+	Mk.box(b, Vector3(2.42, RISE, 2.7), Vector3(0, FLOOR + RISE / 2.0, -3.55), deck)
+	Mk.box(b, Vector3(1.88, RISE, 0.3), Vector3(0, FLOOR + RISE / 2.0, -5.03), deck)
+	Mk.box(b, Vector3(2.4, 0.004, 0.06), Vector3(0, FLOOR + RISE + 0.002, -2.23), yel)
+	for q: float in [-1.0, 1.0]:
+		Mk.box(b, Vector3(0.5, 1.0 - FLOOR, 1.16), Vector3(q * 0.965, (1.0 + FLOOR) / 2.0, -2.9), wall)
+	Mk.box(b, Vector3(0.5, 0.98 - FLOOR, 0.92), Vector3(-0.965, (0.98 + FLOOR) / 2.0, 3.46), wall)
+	# 의자: 가운데 통로 양쪽으로 두 자리씩 (문 자리는 비운다). 벽 받침과 다리, 방석, 플라스틱 등판, 등받이 위 손잡이.
+	# 앞쪽 두 줄은 분홍 교통약자석. 뒤쪽 세 줄은 높은 단 위
 	var rng := RandomNumberGenerator.new()
 	rng.seed = plate.hash()
+	var shell := Mk.mat(Color("#2a3a55"), 0.5)
+	var frame := Mk.mat(Color("#9aa0a6"), 0.35, 0.7)
+	var pink := Mk.fabric(Color("#c25a7c"))
 	var rows: Array = []
 	for k in 9:
 		rows.append(-4.5 + k * 0.82)
 	for z: float in rows:
+		var fy := FLOOR + (RISE if z < -2.2 else 0.0)
+		var cy := fy + 0.44
 		for q: float in [-1.0, 1.0]:
 			if q < 0.0 and z > -0.9 and z < 0.8:
 				continue
+			var sm: Material = pink if z > 1.0 else seat
 			for x: float in [0.82, 0.38]:
-				Mk.soft(b, Vector3(0.42, 0.48, 0.08), Vector3(q * x, 1.42, z), seat, 0.04, Vector3(-8, 0, 0))
+				var sx := q * x
+				Mk.soft(b, Vector3(0.42, 0.1, 0.4), Vector3(sx, cy - 0.05, z + 0.24), sm, 0.04, Vector3(-3, 0, 0))
+				Mk.soft(b, Vector3(0.42, 0.56, 0.05), Vector3(sx, cy + 0.3, z + 0.02), sm, 0.04, Vector3(-8, 0, 0))
+				Mk.soft(b, Vector3(0.44, 0.6, 0.03), Vector3(sx, cy + 0.3, z - 0.025), shell, 0.03, Vector3(-8, 0, 0))
+				Mk.box(b, Vector3(0.36, 0.035, 0.34), Vector3(sx, cy - 0.115, z + 0.24), frame)
 				if rng.randf() < 0.22:
-					_rider(b, Vector3(q * x, 1.3, z + 0.16), rng)
-	# 손잡이 기둥(노랑), 천장 난간과 손잡이 끈
-	for z: float in [-3.7, -1.3, 1.1, 3.2]:
+					_rider(b, Vector3(sx, cy + 0.11, z + 0.16), rng, fy)
+			# 통로 쪽 다리 하나와 벽 받침, 통로 쪽 등받이 위 손잡이
+			Mk.cyl(b, 0.02, cy - 0.13 - fy, Vector3(q * 0.24, (cy - 0.13 + fy) / 2.0, z + 0.3), frame, Vector3.ZERO, -1.0, 10)
+			Mk.box(b, Vector3(0.1, 0.01, 0.12), Vector3(q * 0.24, fy + 0.005, z + 0.3), frame)
+			Mk.box(b, Vector3(0.12, 0.08, 0.3), Vector3(q * 1.15, cy - 0.12, z + 0.24), frame)
+			Mk.tube(b, [Vector3(q * 0.2, cy + 0.56, z - 0.01), Vector3(q * 0.2, cy + 0.66, z - 0.03), Vector3(q * 0.34, cy + 0.66, z - 0.03), Vector3(q * 0.34, cy + 0.6, z - 0.02)], 0.012, frame)
+	# 손잡이 기둥(노랑)은 바닥에서 천장까지, 기둥마다 빨간 하차 벨. 천장 난간과 손잡이 끈
+	for z: float in [-1.3, 1.1, 3.0]:
 		for q: float in [-1.0, 1.0]:
-			Mk.cyl(b, 0.018, 1.05, Vector3(q * 0.2, 1.83, z), pole, Vector3.ZERO, -1.0, 10)
+			Mk.cyl(b, 0.018, 2.355 - FLOOR, Vector3(q * 0.15, (2.355 + FLOOR) / 2.0, z), pole, Vector3.ZERO, -1.0, 10)
+			Mk.box(b, Vector3(0.05, 0.08, 0.035), Vector3(q * 0.15, 1.35, z + 0.02), Mk.mat(Color("#b8221c"), 0.5))
+			Mk.cyl(b, 0.013, 0.006, Vector3(q * 0.15, 1.36, z + 0.039), st.night_glow(Color("#ff4a3a"), 1.0), Vector3(90, 0, 0), -1.0, 12)
+	for z: float in [-3.7, -2.4]:
+		for q: float in [-1.0, 1.0]:
+			Mk.cyl(b, 0.018, 2.355 - FLOOR - RISE, Vector3(q * 0.15, (2.355 + FLOOR + RISE) / 2.0, z), pole, Vector3.ZERO, -1.0, 10)
 	for q: float in [-1.0, 1.0]:
 		Mk.tube(b, [Vector3(q * 0.32, 2.22, -4.6), Vector3(q * 0.32, 2.22, 3.6)], 0.014, pole)
 		for k in 14:
 			var z := -4.4 + k * 0.6
 			Mk.box(b, Vector3(0.012, 0.16, 0.012), Vector3(q * 0.32, 2.13, z), blk)
 			Mk.box(b, Vector3(0.012, 0.012, 0.08), Vector3(q * 0.32, 2.05, z), blk)
-	# 운전석: 의자, 눕힌 운전대, 계기판, 운전자
-	var sw := Vector3(0.68, 1.5, 4.5)
+	# 문 옆 카드 단말기 (기둥에 달린 상자와 초록 화면) 둘
+	for p: Vector3 in [Vector3(-0.62, 0, 3.85), Vector3(-0.86, 0, 0.62)]:
+		Mk.cyl(b, 0.02, 1.25 - FLOOR, Vector3(p.x, (1.25 + FLOOR) / 2.0, p.z), pole, Vector3.ZERO, -1.0, 10)
+		Mk.soft(b, Vector3(0.13, 0.18, 0.07), Vector3(p.x, 1.32, p.z), Mk.mat(Color("#2b2d31"), 0.5), 0.015, Vector3(0, -90, 0))
+		Mk.box(b, Vector3(0.004, 0.06, 0.08), Vector3(p.x - 0.037, 1.36, p.z), st.night_glow(Color("#4adf8a"), 0.9))
+		Mk.box(b, Vector3(0.004, 0.05, 0.09), Vector3(p.x - 0.037, 1.27, p.z), Mk.mat(Color("#3a3d42"), 0.4))
+	# 앞 안내 화면 (다음 정류장)
+	Mk.box(b, Vector3(1.0, 0.13, 0.05), Vector3(0, 2.25, 4.8), Mk.mat(Color("#0c0d0f"), 0.4))
+	fl._text(root, "다음 정류장  골목 시장", Vector3(0, 2.25, 4.772), 80, Color("#ff9a2a"), Mk.font_b, 0.0011, 180.0, false)
+	# 운전석: 높은 단, 칸막이 (유리와 테), 요금함, 의자 (방석 · 등받이), 눕힌 운전대, 계기판, 운전자
+	var dk := FLOOR + 0.38
+	Mk.box(b, Vector3(0.95, dk - FLOOR, 1.9), Vector3(0.74, (dk + FLOOR) / 2.0, 4.05), wall)
+	Mk.box(b, Vector3(0.95, 0.004, 0.05), Vector3(0.74, dk + 0.002, 3.12), yel)
+	Mk.box(b, Vector3(0.03, 1.2, 0.03), Vector3(0.28, 1.25, 3.12), frame)
+	Mk.box(b, Vector3(0.9, 0.03, 0.03), Vector3(0.73, 1.85, 3.12), frame)
+	Mk.box(b, Vector3(0.88, 0.85, 0.008), Vector3(0.73, 1.42, 3.12), CarBody.glass())
+	Mk.box(b, Vector3(0.9, 0.38, 0.02), Vector3(0.73, FLOOR + 0.6, 3.12), frame)
+	Mk.box(b, Vector3(0.22, 0.6, 0.22), Vector3(0.12, FLOOR + 0.3, 4.55), Mk.mat(Color("#33363b"), 0.45, 0.4))
+	Mk.box(b, Vector3(0.12, 0.05, 0.004), Vector3(0.12, FLOOR + 0.55, 4.438), st.night_glow(Color("#4adf8a"), 0.8))
+	Mk.box(b, Vector3(0.14, 0.012, 0.06), Vector3(0.12, FLOOR + 0.61, 4.53), blk)
+	var sw := Vector3(0.68, dk + 0.62, 4.5)
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(62.0))
-	Mk.soft(b, Vector3(0.5, 0.62, 0.12), Vector3(0.68, 1.5, 3.82), Mk.mat(Color("#2a2c30"), 0.85), 0.05, Vector3(-10, 0, 0))
+	var dseat := Mk.mat(Color("#2a2c30"), 0.85)
+	Mk.cyl(b, 0.05, 0.22, Vector3(0.68, dk + 0.11, 4.0), frame, Vector3.ZERO, -1.0, 12)
+	Mk.soft(b, Vector3(0.5, 0.12, 0.48), Vector3(0.68, dk + 0.27, 4.02), dseat, 0.05, Vector3(-3, 0, 0))
+	Mk.soft(b, Vector3(0.5, 0.64, 0.12), Vector3(0.68, dk + 0.64, 3.78), dseat, 0.05, Vector3(-10, 0, 0))
+	Mk.soft(b, Vector3(0.28, 0.16, 0.1), Vector3(0.68, dk + 1.04, 3.72), dseat, 0.04, Vector3(-8, 0, 0))
 	var ring: Array = []
 	for k in 16:
 		var a := TAU * k / 16.0
 		ring.append(sw + tilt * Vector3(cos(a) * 0.22, sin(a) * 0.22, 0))
 	Mk.tube(b, ring, 0.018, blk, true)
 	Mk.tube(b, [sw, sw + tilt * Vector3(0, 0, 0.3)], 0.035, blk)
+	Mk.tube(b, [sw + tilt * Vector3(-0.2, 0, 0), sw + tilt * Vector3(0.2, 0, 0)], 0.014, blk)
 	Mk.soft(b, Vector3(2.3, 0.16, 0.42), Vector3(0, 1.36, 4.98), Mk.mat(Color("#2a2c30"), 0.85), 0.05)
-	CarBody.driver(b, Vector3(0.68, 1.32, 3.97), sw, tilt, plate.hash() + 7)
+	Mk.box(b, Vector3(0.5, 0.14, 0.01), Vector3(0.68, 1.47, 4.76), Mk.mat(Color("#0c0e10"), 0.2), Vector3(-25, 0, 0))
+	for gx: float in [0.56, 0.8]:
+		Mk.cyl(b, 0.04, 0.004, Vector3(gx, 1.47, 4.753), Mk.glow(Color("#e6eef5"), 0.35), Vector3(65, 0, 0), -1.0, 16)
+	CarBody.driver(b, Vector3(0.68, dk + 0.33 + 0.17, 3.97), sw, tilt, plate.hash() + 7, dk + 0.33, dk)
 	# 오른쪽(-x) 문 두 곳: 검은 테 안의 유리 두 짝
 	for dz: float in [4.45, 0.0]:
 		for p: Array in [[Vector3(0.016, 2.0, 0.05), Vector3(-1.252, 1.36, dz - 0.5)], [Vector3(0.016, 2.0, 0.05), Vector3(-1.252, 1.36, dz + 0.5)], [Vector3(0.016, 2.0, 0.03), Vector3(-1.253, 1.36, dz)], [Vector3(0.016, 0.06, 1.0), Vector3(-1.252, 2.33, dz)], [Vector3(0.016, 0.3, 1.0), Vector3(-1.252, 0.5, dz)]]:
@@ -262,13 +338,24 @@ func _bus(b: Node3D, root: Node3D, paint: Material, plate: String, rim: Material
 
 
 ## 버스 승객: 앉은 몸과 머리
-func _rider(b: Node3D, at: Vector3, rng: RandomNumberGenerator) -> void:
+func _rider(b: Node3D, at: Vector3, rng: RandomNumberGenerator, floor_y := -1.0) -> void:
 	var coats := ["#2d3a4f", "#5a5f66", "#7a3b32", "#3f5a43", "#d9d4c7", "#22252a", "#8a6a45", "#b55a6a"]
 	var hairs := ["#1c1814", "#2b211a", "#4a3a2c", "#8d8a86"]
 	var coat := Mk.mat(Color(coats[rng.randi() % coats.size()]), 0.85)
 	Mk.soft(b, Vector3(0.36, 0.42, 0.2), at + Vector3(0, 0.1, 0.0), coat, 0.07)
 	Mk.sph(b, 0.095, at + Vector3(0, 0.44, 0.02), Mk.mat(Color("#e0b592"), 0.7), Vector3(0.9, 1.05, 1.0), 14)
 	Mk.sph(b, 0.1, at + Vector3(0, 0.47, -0.01), Mk.mat(Color(hairs[rng.randi() % hairs.size()]), 0.9), Vector3(0.95, 0.85, 1.0), 14)
+	# 1.24.4: 앉은 다리 (허벅지는 앞으로, 정강이는 바닥으로)
+	if floor_y < 0.0:
+		return
+	var pants := Mk.mat(Color(["#2b2f38", "#3a3d44", "#4a4136", "#23262b", "#5a6a80"][rng.randi() % 5]), 0.85)
+	for q: float in [-1.0, 1.0]:
+		var hip := at + Vector3(q * 0.09, -0.06, 0.06)
+		var knee := at + Vector3(q * 0.1, -0.03, 0.42)
+		var ank := Vector3(at.x + q * 0.1, floor_y + 0.08, at.z + 0.46)
+		Mk.tube(b, [hip, knee], 0.065, pants)
+		Mk.tube(b, [knee, ank], 0.048, pants)
+		Mk.soft(b, Vector3(0.09, 0.07, 0.22), ank + Vector3(0, -0.045, 0.04), Mk.mat(Color("#1a1b1d"), 0.6), 0.03)
 
 
 ## 위에서 본 둥근 네모를 높이마다 이어 붙인 모양. rings: [폭, 길이, 모서리, 높이, 앞뒤로 밀기]

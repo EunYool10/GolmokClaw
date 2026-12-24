@@ -207,6 +207,18 @@ func _restroom() -> void:
 		var t := float(i) / RATE
 		a[i] = tanh(2.2 * sin(TAU * (960.0 if fmod(t, 0.3) < 0.15 else 770.0) * t)) * 0.2 * clampf((0.9 - t) * 30.0, 0.0, 1.0) * clampf(t * 200.0, 0.0, 1.0)
 	streams["wcbell"] = _wav(a)
+	# 1.24.4: 도감 책장 넘기는 소리 (종이가 스치고, 끝에 살짝 내려앉는다)
+	a = _buf(0.34)
+	lo = 0.0
+	hi = 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		var w := _noise()
+		lo += (w - lo) * 0.18
+		hi += (w - hi) * 0.6
+		var sw := sin(PI * minf(1.0, t / 0.26)) * (0.6 + 0.4 * sin(TAU * 23.0 * t))
+		a[i] = ((hi - lo) * 0.3 + lo * 0.16) * sw + _dark(0.08) * 0.35 * exp(-absf(t - 0.27) * 60.0)
+	streams["page"] = _wav(a)
 
 
 ## One-pole low-pass noise; k near 0 = darker.

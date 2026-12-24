@@ -730,8 +730,9 @@ func _card(t: Tel, mob: bool) -> void:
 		var mine := i == t.me
 		if _hover == id and not mine:
 			draw_rect(Rect2(-w / 2.0 + 24, y - step / 2.0 + 2.0, w - 48, step - 4.0), Color(0, 0, 0, 0.05))
-		_tx(Vector2(-w / 2.0 + 40, y), str(Tel.EXT[i][0]), Mk.font_b, 28, Color("#a9a596") if mine else BLUE)
-		_tx(Vector2(-w / 2.0 + 130, y), str(Tel.EXT[i][1]), Mk.font_b, 25, Color("#a9a596") if mine else INK)
+		var fs := int(minf(28.0, step * 0.82))
+		_tx(Vector2(-w / 2.0 + 40, y), str(Tel.EXT[i][0]), Mk.font_b, fs, Color("#a9a596") if mine else BLUE)
+		_tx(Vector2(-w / 2.0 + 130, y), str(Tel.EXT[i][1]), Mk.font_b, fs - 3, Color("#a9a596") if mine else INK)
 		if mine:
 			_tx(Vector2(w / 2.0 - 40, y), "여기", Mk.font_b, 20, Color("#a9a596"), 2)
 		else:
