@@ -1,17 +1,17 @@
 {
-  "version": "1.24.3",
+  "version": "1.24.4",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "운영진이 모르는 말을 위키백과에서 찾아 대답하는 기능이 오늘부터 켜졌어요. 설정에서 끌 수 있어요.",
+  "notes": "도감이 책 모양으로 바뀌고, 내 방과 3.5층 회의실 · 문화회관 입구가 새로 생겼어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.3/GolmokClaw-1.24.3-windows.zip",
-      "sha256": "17c365614094fd63ea38e3a6d59dfddbe04d0c887bce23cf05b16a7ea50d3622",
-      "size": 74668080
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.4/GolmokClaw-1.24.4-windows.zip",
+      "sha256": "1b9dff1b2872f41bb7d677b985fce830c7bd0741f438c1023576ee7fb46620f5",
+      "size": 76505703
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.3/GolmokClaw-1.24.3.apk",
-      "sha256": "fada893ea81887c1c1204e91753e8e650fe335433fdee0abd33c50d1c989da4b",
-      "size": 64392075
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.4/GolmokClaw-1.24.4.apk",
+      "sha256": "0e2e58ccf6e483a867b3b5117cb937900cb7a151e1ea0ed48b0353cc660ba683",
+      "size": 66260568
     }
   }
 }
