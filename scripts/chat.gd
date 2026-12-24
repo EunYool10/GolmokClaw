@@ -227,6 +227,9 @@ static func kind(text: String) -> String:
 		return "violent"
 	# 같은 말을 되풀이하거나 끝에 요를 붙인 짧은 말 (ㅇㅋㅇㅋ, 네네네, 넵요)
 	var one := [s, _unit(s), _unit(s.trim_suffix("요"))]
+	# 1.24.2: "잘 있어"는 헤어지는 인사다 ("잘 있어?"처럼 물으면 안부)
+	if not ("?" in text) and _rx("^(그럼|이제|그럼이만|나|저|난|전)?(잘있어|잘있어요|잘있으세요|잘있거라|잘계세요|잘계셔|잘계십시오)(요|~)?$").search(s) != null:
+		return "bye"
 	for e: Array in KINDS:
 		if str(e[2]) != "":
 			var ex := str(e[2]).split("|")

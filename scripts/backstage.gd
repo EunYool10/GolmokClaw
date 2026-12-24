@@ -57,11 +57,18 @@ var ink := Color("#24282d")
 static var _texs := {}
 
 
-func build() -> void:
+## 1.24.2: 재료와 문 노드만 먼저 (문화회관 로비 · 강당 · 부조종실이 무대 뒤 부품을 쓴다)
+func prep() -> void:
+	if _dn != null:
+		return
 	_q = int(Save.data.quality)
 	_mats()
 	_dn = Node3D.new()
 	add_child(_dn)
+
+
+func build() -> void:
+	prep()
 	_west()
 	_east()
 	_small()
@@ -1528,9 +1535,19 @@ func _wire_shelf(p: Node3D, at: Vector3, yaw: float, l: float, d: float, h: floa
 						Mk.box(k, Vector3(0.012, bh + 0.004, d - 0.055), bc + Vector3(ex * (bw / 2.0 - 0.006), 0, 0), alu)
 					Mk.box(k, Vector3(0.05, 0.03, 0.012), bc + Vector3(0, bh * 0.2, -(d - 0.06) / 2.0 - 0.006), chrome)
 				1:
+					# 1.24.2: 케이블 릴 (축이 옆으로 누워 앞에서 감긴 줄이 보인다): 양쪽 날개판, 감긴 줄과 홈, 축, 늘어진 끝과 단자
 					var rr := minf(bh, 0.28) / 2.0
-					Mk.cyl(k, rr, 0.12, bc + Vector3(0, rr - bh / 2.0, 0), Mk.mat(Color("#2a2b2e"), 0.6), Vector3(90, 0, 0), -1.0, 20)
-					Mk.cyl(k, rr - 0.03, 0.1, bc + Vector3(0, rr - bh / 2.0, 0), Mk.mat(Color("#e0b43a"), 0.6), Vector3(90, 0, 0), -1.0, 20)
+					var rc := bc + Vector3(0, rr - bh / 2.0, 0)
+					var fl_m := Mk.mat(Color("#b8323a") if rng.randf() < 0.5 else Color("#2b5a9a"), 0.5)
+					var cab_m := Mk.mat(Color("#e2a531") if rng.randf() < 0.5 else Color("#1b1c1f"), 0.65)
+					for fx: float in [-1.0, 1.0]:
+						Mk.cyl(k, rr, 0.012, rc + Vector3(fx * 0.066, 0, 0), fl_m, Vector3(0, 0, 90), -1.0, 22)
+					Mk.cyl(k, rr - 0.022, 0.12, rc, cab_m, Vector3(0, 0, 90), -1.0, 22)
+					for g in 5:
+						Mk.cyl(k, rr - 0.021, 0.003, rc + Vector3(-0.048 + g * 0.024, 0, 0), Mk.mat(Color(0, 0, 0, 1).lerp(cab_m.albedo_color, 0.6), 0.7), Vector3(0, 0, 90), -1.0, 22)
+					Mk.cyl(k, 0.018, 0.16, rc, chrome, Vector3(0, 0, 90), -1.0, 10)
+					Mk.tube(k, [rc + Vector3(0.03, rr - 0.025, 0.0), rc + Vector3(0.04, rr - 0.01, -rr * 0.7), rc + Vector3(0.045, -rr * 0.2, -rr - 0.015), rc + Vector3(0.05, -rr + 0.02, -rr - 0.02)], 0.006, cab_m)
+					Mk.cyl(k, 0.011, 0.05, rc + Vector3(0.05, -rr + 0.0, -rr - 0.02), Mk.mat(Color("#2a2b2e"), 0.5), Vector3.ZERO, -1.0, 10)
 				_:
 					Mk.box(k, Vector3(bw, bh, d - 0.08), bc, Mk.mat(Color("#b98e5e"), 0.85))
 					Mk.box(k, Vector3(bw + 0.002, 0.04, d - 0.078), bc + Vector3(0, bh / 2.0 - 0.05, 0), Mk.mat(Color("#cdb48a"), 0.7))
@@ -1807,7 +1824,7 @@ func _east() -> void:
 	_chair(gr, Vector3(14.1, y, -8.45), -PI / 2.0, Mk.fabric(Color("#a86a4a")), Vector3(13.5, y, -8.45))
 	_chair(gr, Vector3(15.4, y, -8.45), PI / 2.0, Mk.fabric(Color("#a86a4a")), Vector3(16.0, y, -8.45))
 	_whiteboard(gr, Vector3(16.2, y + 1.5, -7.466), Vector3(0, 0, -1), 1.2, 0.9, "오늘 순서", "6:30  출연자 모두 도착\n7:00  분장 · 옷 끝\n7:20  무대 뒤 대기\n7:30  공연 시작\n9:00  끝 인사")
-	_hooks(gr, Vector3(12.9, y + 1.7, -7.466), Vector3(0, 0, -1), 0.9, ["coat", "tote", ""])
+	_hooks(gr, Vector3(12.9, y + 1.7, -7.466), Vector3(0, 0, -1), 0.9, ["coat", "", "tote"])
 	var before := fl.get_child_count()
 	fl._plant(O + Vector3(17.15, y, -7.85))
 	_adopt(gr, before)
@@ -1886,9 +1903,9 @@ func _small() -> void:
 	_plaque(cr, Vector3(22.75, y + 1.5, -1.7), Vector3(0, 0, 1), "탈의실")
 	_plaque(cr, Vector3(24.86, y + 1.5, -1.7), Vector3(0, 0, 1), "공연자 화장실")
 	_notice(cr, Vector3(16.3, y + 1.45, -0.206), Vector3(0, 0, -1), "무대 출입 안내", "강연 중에는 조용히 다녀 주세요\n무대에 오를 때는 신호를 기다려요\n휴대폰은 무음으로 바꿔 주세요", Color("#2f4f6f"), 0.3, 0.36)
-	_wire_shelf(cr, Vector3(15.9, y, -1.475), 0.0, 1.2, 0.45, 1.8, 31)
+	_wire_shelf(cr, Vector3(15.9, y, -1.44), PI, 1.2, 0.45, 1.8, 31)
 	_folded_chairs(cr, Vector3(16.95, y, -1.7), Vector3(0, 0, 1), 4)
-	_wedge(cr, Vector3(14.75, y, -1.42), PI + 0.25, false)
+	_wedge(cr, Vector3(14.8, y, -1.45), PI, false)
 	_ext_cab(cr, Vector3(14.1, y, -1.7), Vector3(0, 0, 1))
 	_exit_door(cr, Vector3(13.1, y, -0.95), Vector3(1, 0, 0))
 	_guide(cr, Vector3(20.6, y + 0.75, -1.7), Vector3(0, 0, 1), "←")

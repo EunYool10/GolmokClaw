@@ -502,8 +502,9 @@ func _path(h: int, k: int) -> Array:
 		var side := -1.0 if st.x < 0.0 else 1.0
 		if sit.y > 4.0:
 			# 발코니: 서쪽 계단으로 2층에 올라가 복도에서 문으로
-			pts = [Vector3(-1.0, L, 23.6), Vector3(-1.0, L, 22.3), Vector3(-7.9, L, 22.3), Vector3(-7.9, L, 23.65), Vector3(-9.15, L, 23.65),
-				Vector3(-9.15, M, 17.5), Vector3(-8.0, M, 17.1), Vector3(5.5 * side, M, 17.1), Vector3(5.5 * side, M, 12.8), Vector3(st.x, M, 12.8)]
+			# 1.24.2: ㄱ자 계단 (남쪽 벽을 따라 서쪽으로 오르고, 참에서 꺾어 북쪽으로)
+			pts = [Vector3(-1.0, L, 23.6), Vector3(-2.6, L, 23.25), Vector3(-9.2, L, 23.25),
+				Vector3(-9.2, M, 17.5), Vector3(-8.0, M, 17.1), Vector3(5.5 * side, M, 17.1), Vector3(5.5 * side, M, 12.8), Vector3(st.x, M, 12.8)]
 		else:
 			pts = [Vector3(side, L, 23.6), Vector3(side, L, 19.2), Vector3(5.5 * side, L, 18.2), Vector3(5.5 * side, L, 15.3), Vector3(st.x, L, 15.3)]
 		pts.append(st + fwd * 0.47)

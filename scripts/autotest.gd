@@ -211,6 +211,13 @@ func run(m: Node3D, args: Dictionary) -> void:
 		# 1.23: 지하 개발자 방, 그리고 창고 선반
 		ovl_report(Floors.OB + Vector3(-6.65, -0.1, -1.9), Floors.OB + Vector3(-3.05, 3.0, 1.9))
 		ovl_report(Floors.OB + Vector3(-2.95, -0.1, -2.6), Floors.OB + Vector3(0.95, 3.0, -1.4))
+	if args.has("ovlaud"):
+		# 1.24.2: 골목 문화회관 (로비 · 복도 · 부조종실 · 무대 뒤 · 소강당)
+		for rg: Array in [["로비", Vector3(-10.4, 2.0, 16.1), Vector3(10.4, 11.5, 24.4)], ["복도", Vector3(10.0, 2.0, 11.7), Vector3(13.2, 6.0, 21.3)], ["부조종실", Vector3(-2.7, 6.5, 13.0), Vector3(2.7, 9.5, 16.3)],
+				["무대 뒤 서쪽", Vector3(-17.6, 0.9, -12.4), Vector3(-10.2, 4.2, -2.9)], ["무대 뒤 동쪽", Vector3(10.2, 0.9, -12.4), Vector3(17.6, 4.2, -2.9)], ["소강당 뒤", Vector3(13.0, 0.3, -8.2), Vector3(27.0, 3.6, -0.1)],
+				["대강당", Vector3(-10.2, -0.2, -4.0), Vector3(10.2, 11.2, 16.2)], ["소강당", Vector3(13.0, -0.2, 0.0), Vector3(27.0, 6.6, 14.0)]]:
+			print("OVL 구역 ", rg[0])
+			ovl_report(Vector3(160, 0, 0) + (rg[1] as Vector3), Vector3(160, 0, 0) + (rg[2] as Vector3))
 	if args.has("ovl3"):
 		ovl_report(ControlRoom.O3 + Vector3(-4.1, -0.1, -3.6), ControlRoom.O3 + Vector3(4.1, 3.3, 3.6))
 	if args.has("f3"):
@@ -1395,6 +1402,15 @@ func v163() -> void:
 	var oc := OS.get_environment("GOLMOK_OWNER_CODE")
 	if oc != "":
 		_check(Save.owner_code(" " + oc.to_lower() + " "), "owner code accepted")
+		# 1.24.2: 운영진 인형과 음식까지
+		var rest := true
+		for t in Plush.STAFF:
+			if Dex.have(t) <= 0:
+				rest = false
+		for t in Food.ITEMS:
+			if Food.count(str(t.id)) <= 0:
+				rest = false
+		_check(rest, "owner code fills 운영진 and 음식 too")
 	else:
 		Save.data.free = true
 		for st in Plush.SETS:
@@ -5590,6 +5606,27 @@ func v123(only := "") -> void:
 		await _route123()
 	if only == "fps":
 		await _fps123()
+	if only == "audwalk":
+		await _audwalk()
+	if only == "talk":
+		# 운영진에게 말을 걸어 대답을 그대로 찍는다 (--talk=<한 줄에 한 마디인 파일>, --k=운영진 번호)
+		var cr: Crew = main.crew
+		var k := 0
+		var lines: PackedStringArray = []
+		for ua: String in OS.get_cmdline_user_args():
+			if ua.begins_with("--k="):
+				k = int(ua.get_slice("=", 1))
+			if ua.begins_with("--talk="):
+				lines = FileAccess.get_file_as_string(ua.substr(7)).split("\n")
+		for ln: String in lines:
+			ln = ln.strip_edges()
+			if ln == "":
+				continue
+			var n: Node3D = cr.c[k].n
+			main.player.global_position = n.global_position + Vector3(1.2, 0, 0)
+			var r := cr.hear(ln, k)
+			print("TALK 나: %s\nTALK %s: %s" % [ln, Crew.NAMES[k] if k < Crew.NAMES.size() else str(k), r])
+			await _wait(1.2)
 	if only == "shops":
 		await _shops124()
 	if only == "show":
@@ -5787,6 +5824,104 @@ func _breakdown(tag: String) -> void:
 
 
 ## 자리마다 3초 동안의 화면 수와 그리는 횟수
+## 1.24.2: 문화회관 로비 계단으로 2층에 올라가 부조종실과 발코니에 걸어 들어간다
+func _audwalk() -> void:
+	var O := Vector3(160, 0, 0)
+	var L := 2.25
+	var M := 6.65
+	var awt := ""
+	for ua: String in OS.get_cmdline_user_args():
+		if ua.begins_with("--awtag="):
+			awt = ua.substr(8)
+	var go := func(pts: Array, tag: String) -> void:
+		if awt != "" and not tag.begins_with(awt):
+			return
+		main.player.global_position = O + (pts[0] as Vector3)
+		await _wait(0.3)
+		for i in range(1, pts.size()):
+			var to: Vector3 = O + (pts[i] as Vector3)
+			main.yaw = atan2(-(to.x - main.player.global_position.x), -(to.z - main.player.global_position.z))
+			Input.action_press("fwd")
+			var t := 0.0
+			while t < 14.0 and Vector2(main.player.global_position.x - to.x, main.player.global_position.z - to.z).length() > 0.3:
+				main.yaw = atan2(-(to.x - main.player.global_position.x), -(to.z - main.player.global_position.z))
+				await get_tree().physics_frame
+				t += 1.0 / 60.0
+			Input.action_release("fwd")
+			var ok := t < 14.0 and absf(main.player.global_position.y - to.y) < 0.5
+			_check(ok, "%s %d번째 점 %s까지 (지금 %s)" % [tag, i, str(to - O), str((main.player.global_position - O).snapped(Vector3.ONE * 0.01))])
+			if not ok:
+				var pb := main.player as CharacterBody3D
+				print("MASK ", pb.collision_mask, " layer ", pb.collision_layer, " shapes ", pb.get_child_count())
+				for ch in pb.get_children():
+					if ch is CollisionShape3D:
+						print("SHAPE ", (ch as CollisionShape3D).shape, " ", (ch as CollisionShape3D).position, " dis ", (ch as CollisionShape3D).disabled)
+				var kc := pb.move_and_collide(Vector3(to.x - pb.global_position.x, -0.01, to.z - pb.global_position.z).normalized() * 0.1 + Vector3(0, -0.15, 0), true)
+				if kc != null:
+					var cc: Object = kc.get_collider()
+					print("KC ", cc, " ", (cc as Node).get_path() if cc is Node else "", " at ", kc.get_position() - O, " n ", kc.get_normal())
+					if cc is CollisionObject3D:
+						for ch in (cc as Node).get_children():
+							if ch is CollisionShape3D:
+								print("  KS ", (ch as CollisionShape3D).shape, " ", ((ch as CollisionShape3D).shape as BoxShape3D).size if (ch as CollisionShape3D).shape is BoxShape3D else Vector3.ZERO, " at ", (ch as CollisionShape3D).global_position - O)
+				var ss: PhysicsDirectSpaceState3D = (main.player as Node3D).get_world_3d().direct_space_state
+				var qp := PhysicsShapeQueryParameters3D.new()
+				var cap := CapsuleShape3D.new()
+				cap.radius = 0.24
+				cap.height = 1.6
+				qp.shape = cap
+				qp.collision_mask = 8 | 64
+				qp.transform = Transform3D(Basis.IDENTITY, main.player.global_position + Vector3(0, 0.79, -0.05))
+				for hit: Dictionary in ss.intersect_shape(qp, 16):
+					var co: Object = hit.collider
+					var desc := str(co)
+					if co is CollisionObject3D:
+						var cb := co as CollisionObject3D
+						desc += " at %s" % str(cb.global_position - O)
+						for ch in cb.get_children():
+							if ch is CollisionShape3D and (ch as CollisionShape3D).shape is BoxShape3D:
+								desc += " box %s pos %s" % [str(((ch as CollisionShape3D).shape as BoxShape3D).size), str((ch as CollisionShape3D).global_position - O)]
+					print("HIT ", desc)
+				return
+	await go.call([Vector3(-4.0, L, 21.0), Vector3(-4.0, L, 23.25), Vector3(-9.2, L + 1.36, 23.25), Vector3(-9.2, M, 17.6), Vector3(-8.0, M, 17.1)], "로비 계단")
+	# 1.24.2: 계단 옆이나 밑으로는 못 들어간다 (1층에서 계단 옆판 · 밑 막음벽에 막힌다)
+	var stop := func(from: Vector3, to: Vector3, tag: String, ok: Callable) -> void:
+		main.player.global_position = O + from
+		await _wait(0.3)
+		main.yaw = atan2(-(to.x - from.x), -(to.z - from.z))
+		Input.action_press("fwd")
+		await _wait(2.5)
+		Input.action_release("fwd")
+		var at: Vector3 = main.player.global_position - O
+		_check(bool(ok.call(at)), "%s (지금 %s)" % [tag, str(at.snapped(Vector3.ONE * 0.01))])
+	await stop.call(Vector3(-7.4, L, 21.6), Vector3(-7.4, L, 23.6), "1층에서 계단 옆판에 막힘", func(p: Vector3) -> bool: return p.z < 22.45 and p.y < L + 0.05)
+	await stop.call(Vector3(-9.2, L, 17.0), Vector3(-9.2, L, 19.0), "1층에서 계단 밑 막음벽에 막힘", func(p: Vector3) -> bool: return p.z < 17.8 and p.y < L + 0.05)
+	await go.call([Vector3(-2.0, M, 17.1), Vector3(0.0, M, 17.1), Vector3(0.0, M, 15.6), Vector3(0.0, M, 14.4)], "부조종실")
+	await go.call([Vector3(-5.5, M, 17.1), Vector3(-5.5, M, 15.6), Vector3(-5.5, M, 13.2)], "발코니 서쪽")
+	await go.call([Vector3(5.5, M, 17.1), Vector3(5.5, M, 15.6), Vector3(5.5, M, 13.2)], "발코니 동쪽")
+	await go.call([Vector3(-5.5, L, 21.0), Vector3(-5.5, L, 17.0), Vector3(-5.5, L, 14.0)], "1층 서쪽 문")
+	# 1.24.2: 객석 통로를 내려가 앞 통로로, 무대 옆 계단을 올라 바닥 모니터 뒤로 무대 가운데까지
+	await go.call([Vector3(-1.9, L, 14.8), Vector3(-1.9, 1.0, 6.4), Vector3(-1.9, 0.0, -1.5), Vector3(3.5, 0.0, -1.5), Vector3(9.0, 0.0, -1.5), Vector3(9.0, 1.0, -3.4), Vector3(7.0, 1.0, -4.1), Vector3(3.5, 1.0, -4.1)], "대강당 통로에서 무대")
+	# 로비 → 복도 → 소강당 문 → 뒤 통로 → 가운데 통로를 내려가 둥근 무대까지
+	await go.call([Vector3(8.0, L, 18.8), Vector3(11.6, L, 18.8), Vector3(11.6, L, 13.2), Vector3(13.8, L, 13.2), Vector3(17.24, L, 11.21), Vector3(18.81, 0.45, 5.73), Vector3(19.31, 0.95, 4.0)], "소강당")
+	# 무대 뒤 방: 문을 모두 열고 복도에서 방 안으로 (대강당 서쪽 · 동쪽, 소강당 뒤)
+	for id: String in ["bw_stage", "bw_wc", "bw_mk", "be_stage", "be_gr", "be_lk", "bs_w", "bs_e", "bs_gr", "bs_lk", "bs_wc"]:
+		main.floors.open_door("bdoor:" + id, true)
+	await _wait(1.2)
+	var rooms := [["대강당 서쪽 무대 문", Vector3(-11.2, 1.0, -10.0), Vector3(-8.8, 1.0, -10.0)],
+		["공연자 화장실", Vector3(-11.2, 1.0, -9.5), Vector3(-13.1, 1.0, -9.5)],
+		["분장실", Vector3(-11.2, 1.0, -5.5), Vector3(-13.1, 1.0, -5.5)],
+		["대강당 동쪽 무대 문", Vector3(11.2, 1.0, -10.0), Vector3(8.8, 1.0, -10.0)],
+		["공연 준비실", Vector3(11.2, 1.0, -8.55), Vector3(13.1, 1.0, -8.55)],
+		["동쪽 탈의실", Vector3(11.2, 1.0, -5.5), Vector3(13.1, 1.0, -5.5)],
+		["소강당 서쪽 무대 문", Vector3(14.65, 0.95, -0.7), Vector3(14.65, 0.95, 0.9)],
+		["소강당 동쪽 무대 문", Vector3(25.35, 0.95, -0.7), Vector3(25.35, 0.95, 0.9)],
+		["소강당 준비실", Vector3(19.35, 0.95, -0.9), Vector3(19.35, 0.95, -2.8)],
+		["소강당 탈의실", Vector3(23.5, 0.95, -0.9), Vector3(23.5, 0.95, -2.8)],
+		["소강당 화장실", Vector3(25.7, 0.95, -0.9), Vector3(25.7, 0.95, -2.8)]]
+	for rm: Array in rooms:
+		await go.call([rm[1], rm[2]], str(rm[0]))
+
 func _fps123() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	# 1.24.1: --showmin=분: 문화회관 일정 시각 (객석 손님이 찬 채로 잴 때)

@@ -1073,6 +1073,7 @@ func parse_coin_gift(code: String) -> Dictionary:
 
 
 ## The owner's code (only its hash is kept here): coins never run out, and every plush is in the 도감.
+## 1.24.2: 운영진 인형과 음식까지 전체 도감을 모두 채운다.
 const OWNER_CODE := "2a69a025f678000276e6a69186836774d5f2dcdf0fb814d4448ec6b788fe70d1"
 
 
@@ -1090,6 +1091,15 @@ func owner_code(code: String) -> bool:
 				data.first[t.id] = date_of(today())
 		if not data.done.has(s):
 			data.done.append(s)
+	for t in Plush.STAFF:
+		if int(data.staff_got.get(t.id, 0)) <= 0:
+			data.staff_got[t.id] = 1
+	for t in Food.ITEMS:
+		if int(data.food.get(t.id, 0)) <= 0:
+			data.food[t.id] = 1
+	for m in FOOD_MILES:  # 코인은 이미 무한이라 음식 도감 보상은 받은 것으로
+		if not data.food_mile.has(int(m[0])):
+			data.food_mile.append(int(m[0]))
 	save()
 	changed.emit()
 	return true

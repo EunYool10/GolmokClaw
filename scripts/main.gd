@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.24.1"
+const VERSION := "1.24.2"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -1837,7 +1837,7 @@ func _fly_step(dt: float) -> void:
 	var low := Annex.ground(p)
 	if not flying and was.y <= Annex.ground(was) + 0.03:
 		p.y = low
-	if p.y <= low:
+	if p.y <= low + 0.001:  # 1.24.2: 6.65 같은 높이는 float32로 바꾸면 조금 위라 늘 떨어지는 중이 됐다 (2층 문에 걸림)
 		p.y = low
 		if flying and _fly_v < -0.5:
 			flying = false
@@ -3202,8 +3202,8 @@ func _frame_load() -> void:
 func _redeem(code: String, from: String) -> void:
 	if Save.owner_code(code):
 		Sfx.play("win")
-		hud.page_note = "코인이 무한으로 바뀌고 도감이 모두 채워졌어요."
-		hud.toast_msg("코인 무한 · 도감 모두 채움", 3.5)
+		hud.page_note = "코인이 무한으로 바뀌고 전체 도감(인형 · 운영진 · 음식)이 모두 채워졌어요."
+		hud.toast_msg("코인 무한 · 전체 도감 모두 채움", 3.5)
 		hud.show_menu("giftbox", "", from)
 		return
 	var cg := Save.parse_coin_gift(code)

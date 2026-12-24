@@ -23,7 +23,7 @@ const ROAD := [
 	["포장마차|분식|오뎅집|떡볶이집", 4, "포장마차", "가게 앞 골목 건너편에 있어요"], ["네컷|사진부스|사진찍는", 1, "골목 네컷", "2층 놀이방 안쪽에 있어요"],
 	["펀치", 1, "펀치 기계", "2층 놀이방 벽 쪽에 있어요"], ["박자|리듬", 1, "박자 맞추기", "2층 놀이방, 펀치 기계 옆에 있어요"], ["캡슐", 1, "캡슐 뽑기", "2층 놀이방 들어가는 쪽에 있어요"],
 	["경품|교환소", 1, "경품 교환소", "2층 놀이방 안쪽에 있어요"], ["놀이방", 1, "놀이방", "2층 홀에서 바로 이어져요"], ["쉼터|소파|쉴곳|쉬는곳", 1, "쉼터", "2층 홀 옆, 자판기와 소파가 있는 곳이에요"],
-	["사물함|락커", 1, "사물함 방", "2층 안쪽에 있어요"], ["한정", 1, "한정 기계", "2층 홀에 있는 5번 기계예요"], ["자판기", 4, "자판기", "가게 앞에 하나, 2층 쉼터에 하나 있어요"],
+	["사물함|락커", 1, "사물함 방", "2층 안쪽에 있어요"], ["한정", 1, "한정 기계", "2층 홀에 있는 5번 기계예요"], ["인형뽑기|뽑기기계|뽑기는|뽑기를|뽑기하|뽑기할|뽑는곳|뽑는데", 0, "뽑기 기계", ""], ["자판기", 4, "자판기", "가게 앞에 하나, 2층 쉼터에 하나 있어요"],
 	["상황실|관제", 2, "상황실", "3층에 올라오면 바로예요"], ["서버", 2, "서버실", "3층 상황실 홀을 지나 유리문 안이에요"], ["3층반|지도탁자|35층", 2, "3.5층", "3층 홀의 계단으로 올라가면 돼요"],
 	["창고", 3, "창고", "지하로 내려오면 바로예요"], ["전기실|eps|차단기", 3, "EPS실", "지하 창고 옆이에요. 운영진만 들어가요"], ["소화전|소화기|비상벨|발신기", 9, "소화전", ""],
 	["출구|나가는|밖으로|밖에어떻게", 9, "출구", ""], ["1층|일층|매장", 0, "1층 매장", "뽑기 기계들이 있는 곳이에요"], ["2층|이층", 1, "2층", "한정 기계와 놀이방이 있어요"],
@@ -35,6 +35,10 @@ const NEAR := {
 	"화장실": ["1층 화장실은 들어와서 왼쪽 벽에 있어요.", "2층 화장실은 홀 끝이에요. 표지판을 따라가세요.", "3층은 상황실 안쪽, 소화전 벽을 따라 끝까지 가면 나와요.", "지하 화장실은 창고 안쪽이에요.", "가게로 들어가서 왼쪽 벽이에요."],
 	"출구": ["앞쪽 자동문으로 나가면 골목이에요.", "1층으로 내려가서 앞쪽 자동문으로 나가세요.", "엘리베이터로 1층에 가서 앞쪽 자동문으로 나가세요.", "1층으로 올라가서 앞쪽 자동문으로 나가세요.", "이미 밖이에요, 하하."],
 }
+
+## 1.24.2: 운영진이 좋아하는 것 · 요즘 재미있어하는 것을 묻는 말 (무엇을 좋아하는지 콕 집지 않았을 때)
+const LIKE_Q := "좋아하는거|좋아하는게|좋아하는것|좋아하는건|(뭐|뭘|무엇|뭐가|무엇을)(제일|가장|젤)?좋아|최애(가|는)?뭐"
+const FUN_Q := "(뭐가|뭐|뭘|무슨|어떤거|어떤게)(제일|가장|요즘|젤)?(재밌|재미있|재미나|빠져)|재밌는(거|게)(있|뭐|없)|재미있는(거|게)(있|뭐|없)|요즘(뭐에|무슨거에)?빠진"
 
 ## 글을 받아 말할 때 쓰지 않는 낱말
 const SKIP := ["오늘", "내일", "어제", "지금", "아까", "나는", "저는", "내가", "제가", "그냥", "진짜", "정말", "너무", "많이", "조금", "그거", "이거", "저거", "그게", "이게", "여기", "거기", "우리", "당신", "운영진", "근데", "그런데", "그리고", "그래서",
@@ -129,6 +133,12 @@ func answer(k: int, ch: String, text: String) -> String:
 		return r
 	if ch == "" and text.length() < 8 and cr.pick_in(text) >= 0:
 		return ""  # 이름만 불렀다
+	# 1.24.2: "좋아하는 거 뭐야?" "요즘 뭐가 재밌어?"는 운영진 자기 이야기로 (무엇인지 콕 집었으면 아래 ABOUT)
+	if not ch.begins_with("me_") and not _about_in(s):
+		var key := _like_key(k, ["food", "doll", "hobby", "music", "movie", "color", "season"]) if _has(s, LIKE_Q) else (_like_key(k, ["hobby", "movie"]) if _has(s, FUN_Q) else "")
+		for e: Array in TalkTopics.ABOUT:
+			if key != "" and str(e[0]) == key:
+				return _about(k, e, "" if _has(s, LIKE_Q) else "요즘은 ")
 	for e: Array in TalkTopics.ABOUT:
 		if _has(s, e[1]) and not (e[0] in ["season", "hobby", "dream"] and not asks and s.length() > 9):
 			return _about(k, e)
@@ -154,13 +164,39 @@ func _pers(k: int, key: String) -> PackedStringArray:
 	return str(TalkTopics.PERSONA[k][key]).split("|")
 
 
-func _about(k: int, e: Array) -> String:
+func _about(k: int, e: Array, lead := "") -> String:
 	var p := _pers(k, e[0])
 	if p.is_empty():
 		return ""
 	var ask := str(e[2])
 	_hold(k, ("you:" + str(e[0])) if ask != "" else "", p[1] if p.size() > 1 else "", [], str(e[0]))
-	return p[0] if ask == "" or p[0].length() > 34 else p[0] + " " + ask
+	return lead + (p[0] if ask == "" or p[0].length() > 34 else p[0] + " " + ask)
+
+
+func _about_in(s: String) -> bool:
+	for e: Array in TalkTopics.ABOUT:
+		if _has(s, e[1]):
+			return true
+	return false
+
+
+## 좋아하는 것을 물을 때마다 다른 이야기를 꺼낸다 (그 운영진에게 있는 것만)
+func _like_key(k: int, keys: Array) -> String:
+	var ok: Array = []
+	for x: String in keys:
+		if not _pers(k, x).is_empty():
+			ok.append(x)
+	if ok.is_empty():
+		return ""
+	var m := _mem(k)
+	var i := (int(m.get("li", -1)) + 1) % ok.size()
+	m["li"] = i
+	return ok[i]
+
+
+## 짧게 알았다고만 한 말 (ㅇㅋㅇㅋ, 응응, 알겠어)
+static func _ack(s: String) -> bool:
+	return s.length() <= 8 and _has(s, "^((ㅇㅋ|ㅇㅇ|응|웅|엉|네|넵|넹|예|옙|어|ㅇ|오키|오케이|오케|콜|굿|ㄱㄱ)+(요)?|(알겠|알았)(어|어요|습니다|음|당)?|그래(요)?|좋아(요)?|그러자|ㅇㅋㄷㅋ)$")
 
 
 func _topic(k: int, t: Array, s: String) -> String:
@@ -229,6 +265,8 @@ func _topic_on(k: int, id: String, s: String, asks: bool) -> String:
 			m.t = _now()
 			return hit
 		m.ask = ""
+		if _ack(s):  # 1.24.2: 알았다고만 하면 이야기를 억지로 잇지 않는다
+			return Chat.pick("ack_t", ["네! 또 이야기해 주세요.", "알겠어요. 생각나면 언제든 말 걸어 주세요.", "네, 그럼 편하게 놀다 가세요."])
 		return Chat.pick("e_" + id, t[4])
 	return ""
 
@@ -249,6 +287,8 @@ func _yours(k: int, key: String, s: String, text: String) -> String:
 			return "그런 날도 있죠. 남은 하루는 편안했으면 좋겠어요."
 		"find":
 			return "알겠어요. 필요하면 어디 있는지 물어보세요. 길은 제가 다 알아요."
+	if _ack(s):  # 1.24.2
+		return Chat.pick("ack_y", ["네! 생각나면 알려 주세요.", "알겠어요. 다음에 꼭 들려주세요."])
 	if _has(s, "^(아니|없|몰라|모르|글쎄|딱히|별로|그냥|안$|음$)"):
 		return Chat.pick("y_none", ["그럴 수 있죠. 생각나면 말해 주세요.", "천천히 찾아도 돼요. 저도 한참 걸렸어요."])
 	if key == "doll":
@@ -306,6 +346,9 @@ func facts(k: int, s: String, text: String, asks: bool) -> String:
 		if g.is_empty():
 			return "지금은 손님이 안 보이네요. 기계를 마음껏 쓰셔도 돼요."
 		return "지금 손님이 %d명 계세요. 한 분은 %s이에요." % [g.size(), str(g[0][3])]
+	var inside := _floor_has(s)
+	if inside != "":
+		return inside
 	var road := _road(s)
 	if road != "":
 		return road
@@ -530,6 +573,28 @@ func floor_here() -> int:
 	return f if f >= 0 else int(FLOOR_OF.get(fl.area_of(me), 0))
 
 
+## 1.24.2: "2층에 뭐 있어?" 그 층에 있는 것들
+func _floor_has(s: String) -> String:
+	var q := Chat._rx("(지하|1층|일층|2층|이층|3층반|35층|3층|삼층|골목|밖)(에|엔|에는|은|는|쪽에|쪽엔|쪽은)?(뭐|무엇|뭣|뭐가|무엇이|어떤게|어떤거|뭐뭐)(가|이)?(있|들어있)").search(s)
+	if q == null:
+		return ""
+	var w := q.get_string(1)
+	var f := 3 if w == "지하" else (0 if w in ["1층", "일층"] else (1 if w in ["2층", "이층"] else (2 if w in ["3층", "삼층", "3층반", "35층"] else 4)))
+	var t: String = [
+		"1층은 인형 뽑기 기계가 쭉 놓인 매장이에요. 동전 교환기와 도감 진열장이 있고, 직원 통로 안쪽에 내 방이 있어요.",
+		"2층에는 한정 기계가 있는 홀, 펀치 기계와 골목 네컷이 있는 놀이방, 자판기와 소파가 있는 쉼터, 사물함 방이 있어요. 화장실도 있고요.",
+		"3층은 저희 상황실이에요. 화면이 가득한 홀을 지나면 유리문 안에 서버실이 있고, 계단으로 올라가면 3.5층이에요.",
+		"지하에는 창고가 있어요. 옆의 EPS실은 전기를 다루는 곳이라 운영진만 들어가요.",
+		"골목에는 골목 슈퍼, 세탁소, 포장마차, 자판기가 있어요. 큰길로 나가면 빵집, 꽃집, 모퉁이 국수, 골목 문화회관도 있고요."][f]
+	if w in ["3층반", "35층"]:
+		t = "3.5층은 3층 홀의 계단으로 올라가요. 회의실 두 곳과 프로젝트실이 있어요."
+	if f in [1, 2, 3]:
+		var g := "down" if f == 3 else "up"
+		if not Save.gate_open(g) and not main.may_open(g):
+			t += " 도감 %d종부터 갈 수 있는데, %d종 남았어요." % [int(Save.GATES[g]), int(Save.GATES[g]) - Save.kinds()]
+	return t
+
+
 func _road(s: String) -> String:
 	if not _has(s, "어디|어딨|어떻게가|어떻게올라|어떻게내려|어떻게나가|가는길|나가는길|위치|길알려|길좀알|가고싶|가려면|가려고|올라가려|마려|못찾겠"):
 		return ""
@@ -541,6 +606,10 @@ func _road(s: String) -> String:
 		var nm: String = r[2]
 		if nm == "계단":
 			return "계단은 1층 직원 통로 안쪽에 있어요. 왼쪽으로 내려가면 지하, 올라가면 2층이에요."
+		if nm == "뽑기 기계":  # 1.24.2
+			var td: Machine = main.machines[main.today_idx]
+			var up: bool = Save.gate_open("up") or main.may_open("up")
+			return "인형 뽑기 기계는 1층 매장에 쭉 놓여 있어요. 오늘의 기계는 %d번이에요." % int(td.th.no) + (" 2층 홀에는 한정 기계도 있어요." if up else "")
 		if nm == "소화전":
 			return "빨간 소화전함은 층마다 벽에 있어요. 위쪽 동그란 발신기를 누르면 상황실로 바로 알려져요."
 		if NEAR.has(nm):
