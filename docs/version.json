@@ -1,7 +1,7 @@
 {
   "version": "1.24.2",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "골목 문화회관을 새로 꾸몄어요. 로비 계단과 좌석 번호, 부조종실이 생기고, 운영진이 층마다 있는 곳을 알려 줘요.",
+  "notes": "골목 문화회관을 새로 꾸몄어요. 로비 계단과 좌석 번호가 생기고 부조종실이 새로워졌어요. 운영진이 층마다 있는 곳도 알려 줘요.",
   "files": {
     "windows": {
       "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.2/GolmokClaw-1.24.2-windows.zip",
