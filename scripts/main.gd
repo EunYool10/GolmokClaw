@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.24.4"
+const VERSION := "1.25.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -12,6 +12,7 @@ const WALK_SPEED := 1.5
 ## 1.24: Shift를 누르고 걸으면 이만큼 빨리 달린다 (날 때는 Shift가 아래로)
 const RUN_X := 2.2
 const START_POS := Vector3(0.35, 0.0, 3.0)
+const Lux := preload("res://scripts/lux.gd")
 const SENS := [0.0013, 0.0021, 0.0032]
 const TOUCH_SENS := [0.0035, 0.0055, 0.008]
 ## Camera spots relative to the machine in use (side comes from the machine's theme).
@@ -356,7 +357,7 @@ func _ready() -> void:
 	shelf.build()
 	shelf.refresh()
 	eggbook = EggBook.new()
-	eggbook.position = Vector3(-4.52, 0, 2.17)
+	eggbook.position = Vector3(-4.52, 0.08, 2.17)
 	eggbook.rotation_degrees.y = 90.0
 	add_child(eggbook)
 	eggbook.build()
@@ -544,17 +545,13 @@ func _build_room() -> void:
 	pm.size = Vector2(9.6, 5.7)
 	floor_mi.mesh = pm
 	floor_mi.position = Vector3(0.2, 0, 1.69)
-	var fm := Mk.tex_mat(Mk.tiles(Color("#bab5aa"), Color("#918c82"), Color("#6f6b63")), 0.4, Vector3(19.2, 11.4, 1))
-	fm.clearcoat_enabled = true
-	fm.clearcoat = 0.6
-	fm.clearcoat_roughness = 0.12
-	floor_mi.material_override = fm
+	# 1.25.0: 윤이 나는 테라조, 1.2 m 판마다 황동 줄눈 (assets/tex/floor_terrazzo*, tools/make_textures.gd --terrazzo)
+	floor_mi.material_override = Floors._surf("floor_terrazzo", 1.0 / 1.2, 0.3, "floor_terrazzo_n", 0.3, "floor_terrazzo_r", Color.WHITE, 0.45)
 	add_child(floor_mi)
 	Mk.probe(self, Vector3(0.15, 1.55, 1.69), Vector3(9.5, 3.1, 5.62))
 
-	var wall := Mk.mat(Color("#34475b"), 0.85)
-	var low := Mk.mat(Color("#25313f"), 0.7)
-	var rail := Mk.mat(Color("#d8d1c4"), 0.6)
+	# 1.25.0: 따뜻한 회벽. 아래쪽은 호두나무 판벽 (_shop_lux)
+	var wall := Lux.plaster(Color("#d3c8b6"))
 	# back wall, with the STAFF door's opening at x -2.55 … -1.85
 	# (the wall's ends stop inside the steel frame, so their faces never meet the frame's inner faces)
 	Mk.box(self, Vector3(2.43, 3.2, 0.1), Vector3(-3.785, 1.6, -1.12), wall)
@@ -563,36 +560,22 @@ func _build_room() -> void:
 	Mk.box(self, Vector3(0.37, 3.2, 0.1), Vector3(4.815, 1.6, -1.12), wall)
 	Mk.box(self, Vector3(0.86, 1.12, 0.1), Vector3(4.2, 2.64, -1.12), wall)
 	Mk.box(self, Vector3(0.74, 1.13, 0.1), Vector3(-2.2, 2.635, -1.12), wall)
-	Mk.box(self, Vector3(2.38, 0.9, 0.02), Vector3(-3.81, 0.45, -1.06), low)
-	Mk.box(self, Vector3(5.51, 0.9, 0.02), Vector3(0.975, 0.45, -1.06), low)
-	Mk.box(self, Vector3(0.33, 0.9, 0.02), Vector3(4.835, 0.45, -1.06), low)
-	Mk.box(self, Vector3(2.38, 0.03, 0.03), Vector3(-3.81, 0.915, -1.055), rail)
-	Mk.box(self, Vector3(5.51, 0.03, 0.03), Vector3(0.975, 0.915, -1.055), rail)
-	Mk.box(self, Vector3(0.33, 0.03, 0.03), Vector3(4.835, 0.915, -1.055), rail)
 	# 1.17.0: the way to the 화장실 (z -1.03..-0.17)
 	Mk.box(self, Vector3(0.1, 3.2, 0.09), Vector3(-4.6, 1.6, -1.075), wall)
 	Mk.box(self, Vector3(0.1, 3.2, 4.72), Vector3(-4.6, 1.6, 2.19), wall)
 	Mk.box(self, Vector3(0.1, 1.07, 0.86), Vector3(-4.6, 2.665, -0.6), wall)
-	Mk.box(self, Vector3(0.02, 0.9, 4.67), Vector3(-4.54, 0.45, 2.165), low)
 	Mk.box(self, Vector3(0.1, 3.2, 5.67), Vector3(4.9, 1.6, 1.715), wall)
-	Mk.box(self, Vector3(0.02, 0.9, 5.6), Vector3(4.84, 0.45, 1.7), low)
 	Mk.box(self, Vector3(6.4, 3.2, 0.1), Vector3(-1.8, 1.6, 4.5), wall)
 	Mk.box(self, Vector3(2.6, 3.2, 0.1), Vector3(3.7, 1.6, 4.5), wall)
 	Mk.box(self, Vector3(1.0, 1.0, 0.1), Vector3(1.9, 2.7, 4.5), wall)
-	Mk.box(self, Vector3(6.4, 0.9, 0.02), Vector3(-1.8, 0.45, 4.44), low)
-	Mk.box(self, Vector3(2.6, 0.9, 0.02), Vector3(3.7, 0.45, 4.44), low)
-	Mk.box(self, Vector3(9.5, 0.1, 5.67), Vector3(0.15, 3.05, 1.715), Mk.mat(Color("#1b1e24"), 0.9))
-	ceil_glow = Mk.glow(Color("#f4f7ff"), 2.4).duplicate() as StandardMaterial3D
+	# 1.25.0: 배관이 드러난 검은 천장 대신 흰 회벽 천장 (아래면 2.95). 보 · 조명 · 몰딩은 _shop_lux
+	Mk.box(self, Vector3(9.5, 0.1, 5.67), Vector3(0.15, 3.0, 1.715), Lux.plaster(Color("#efebe3")))
+	ceil_glow = Mk.glow(Color("#fff6ea"), 2.4).duplicate() as StandardMaterial3D
 	# 1.21.0: 두 줄로 반듯하게, 같은 간격으로
 	for p in [Vector3(-3.45, 2.98, 0.18), Vector3(-1.65, 2.98, 0.18), Vector3(0.15, 2.98, 0.18), Vector3(1.95, 2.98, 0.18), Vector3(3.75, 2.98, 0.18),
 			Vector3(-3.45, 2.98, 3.2), Vector3(-1.65, 2.98, 3.2), Vector3(0.15, 2.98, 3.2), Vector3(1.95, 2.98, 3.2), Vector3(3.75, 2.98, 3.2)]:
-		# linear LED pendants on two wires (the ceiling is open, painted dark)
-		var hp: Vector3 = p + Vector3(0, -0.36, 0)
-		Mk.box(self, Vector3(1.2, 0.05, 0.07), hp, Mk.mat(Color("#1c1d20"), 0.45, 0.5))
-		Mk.box(self, Vector3(1.16, 0.006, 0.05), hp + Vector3(0, -0.027, 0), ceil_glow)
-		for sx in [-0.5, 0.5]:
-			Mk.cyl(self, 0.0025, 0.39, hp + Vector3(sx, 0.22, 0), Mk.mat(Color("#2a2c31"), 0.5, 0.5), Vector3.ZERO, -1.0, 6)
-			Mk.cyl(self, 0.022, 0.012, Vector3(p.x + sx, 2.994, p.z), Mk.mat(Color("#1c1d20"), 0.45, 0.5), Vector3.ZERO, -1.0, 12)
+		# 1.25.0: 천장에 묻힌 줄 조명 (전에는 두 줄에 매단 LED 등)
+		Lux.slot_light(self, Vector3(p.x, 2.95, p.z), 1.16, ceil_glow, 0.06)
 	for l in [[Vector3(0, 2.6, 1.1), 6.0, 0.8, Color(1.0, 0.97, 0.92)], [Vector3(1.3, 2.45, 0.1), 3.2, 0.75, Color.WHITE],
 			[Vector3(-2.0, 2.0, 1.6), 4.0, 0.3, Color("#86a7ff")], [Vector3(0.4, 2.6, 2.9), 5.0, 0.55, Color(1.0, 0.97, 0.92)], [Vector3(-1.5, 2.6, 2.8), 3.5, 0.5, Color(1.0, 0.97, 0.92)]]:
 		var om := OmniLight3D.new()
@@ -609,10 +592,9 @@ func _build_room() -> void:
 			shop_light = om
 	# the wider side bays and the elevator door: a downlight each (spot lights, so phones keep their 8 omni lights per mesh)
 	for dl: Vector2 in [Vector2(-3.3, 2.0), Vector2(3.6, 2.0), Vector2(4.2, -0.4)]:
-		Mk.cyl(self, 0.1, 0.03, Vector3(dl.x, 2.985, dl.y), Mk.mat(Color("#cfd2d6"), 0.5), Vector3.ZERO, -1.0, 24)
-		Mk.cyl(self, 0.075, 0.004, Vector3(dl.x, 2.968, dl.y), Mk.glow(Color("#fff4e2"), 2.2), Vector3.ZERO, -1.0, 24)
+		Lux.downlight(self, Vector3(dl.x, 2.95, dl.y), Mk.glow(Color("#fff4e2"), 2.2), 0.065)
 		var sp := SpotLight3D.new()
-		sp.position = Vector3(dl.x, 2.94, dl.y)
+		sp.position = Vector3(dl.x, 2.92, dl.y)
 		sp.rotation_degrees = Vector3(-90, 0, 0)
 		sp.spot_range = 4.4
 		sp.spot_angle = 64.0
@@ -622,12 +604,17 @@ func _build_room() -> void:
 		add_child(sp)
 
 	# painted sign above the machines, rules poster
-	Mk.box(self, Vector3(1.4, 0.32, 0.03), Vector3(1.3, 2.56, -1.055), Mk.mat(Color("#2f5d50"), 0.8))
-	var sg := Mk.label(self, "골목 뽑기방", Vector3(1.3, 2.56, -1.038), 180, Color("#f5efe2"), Mk.font_pen, 0.0011)
+	# 1.25.0: 기계 뒤 짙은 녹색 홈 판 위의 황동 글자, 뒤로 은은한 빛
+	var halo := Mk.label(self, "골목 뽑기방", Vector3(1.3, 2.52, -1.041), 190, Color(1.0, 0.86, 0.6, 0.22), Mk.font_b, 0.0011)
+	halo.outline_size = 40
+	halo.outline_modulate = Color(1.0, 0.8, 0.5, 0.12)
+	var sg := Mk.label(self, "골목 뽑기방", Vector3(1.3, 2.52, -1.036), 190, Color("#d2ad62"), Mk.font_b, 0.0011)
 	sg.shaded = true
+	sg.outline_size = 6
+	sg.outline_modulate = Color("#6b5228")
 
 	# front door (night outside)
-	var frame := Mk.mat(Color("#5d6168"), 0.4, 0.6)
+	var frame := Mk.mat(Color("#5a4632"), 0.32, 0.7)
 	# the door's frame is a ring, so the street outside shows through its glass
 	Mk.box(self, Vector3(0.06, 2.2, 0.12), Vector3(1.43, 1.1, 4.45), frame)
 	Mk.box(self, Vector3(0.06, 2.2, 0.12), Vector3(2.37, 1.1, 4.45), frame)
@@ -693,10 +680,18 @@ func _build_room() -> void:
 	Mk.box(ch, Vector3(0.19, 0.03, 0.006), Vector3(0, 0.302, 0.253), Mk.chrome())
 	var cu := Mk.label(ch, "동전 나오는 곳", Vector3(0, 0.455, 0.197), 28, Color("#3a3833"), Mk.dot_b, 0.0005)
 	cu.shaded = true
+	# 1.25.0: 교환기를 감싸는 호두나무 틀 (옆판 둘과 머리판, 머리판 아래 숨은 빛)
+	var nw := Lux.walnut_dark()
+	for sz in [-0.335, 0.335]:
+		Mk.box(self, Vector3(0.4, 1.86, 0.05), Vector3(4.65, 0.93, 1.6 + sz), nw)
+		Mk.box(self, Vector3(0.012, 1.86, 0.054), Vector3(4.444, 0.93, 1.6 + sz), Lux.brass())
+	Mk.box(self, Vector3(0.4, 0.1, 0.72), Vector3(4.65, 1.81, 1.6), nw)
+	Mk.box(self, Vector3(0.012, 0.1, 0.724), Vector3(4.444, 1.81, 1.6), Lux.brass())
+	Mk.box(self, Vector3(0.3, 0.004, 0.6), Vector3(4.66, 1.758, 1.6), Mk.glow(Color("#ffe2b0"), 1.2))
 
-	# bench by the right wall
+	# 1.25.0: 가죽 벤치 둘 (앞벽에 등을 댄다)
 	for cx in [-0.9, 3.85]:
-		Floors.make_bench(self, Vector3(cx, 0, 4.18), 1.3)
+		Lux.bench(self, Vector3(cx, 0, 4.2), 1.3)
 
 
 func _block(size: Vector3, pos: Vector3, rot := 0.0) -> void:
@@ -728,6 +723,8 @@ func _build_blockers() -> void:
 		_usable("door:%d" % i, Vector3(0.26, 0.26, 0.12), mx * Vector3(-0.31, 0.51, 0.5), ry)
 	_block(Vector3(0.34, 2.4, 1.62), Vector3(-4.35, 1.2, 0.72))
 	_block(Vector3(0.38, 1.4, 0.54), Vector3(4.6, 0.7, 1.6))
+	for sz in [-0.335, 0.335]:
+		_block(Vector3(0.4, 1.86, 0.06), Vector3(4.65, 0.93, 1.6 + sz))
 	_block(Vector3(1.32, 0.5, 0.42), Vector3(-0.9, 0.25, 4.18))
 	_block(Vector3(1.32, 0.5, 0.42), Vector3(3.85, 0.25, 4.18))
 	_usable("eggbook", Vector3(0.1, 1.0, 1.1), Vector3(-4.47, 1.45, 2.17))

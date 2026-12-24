@@ -2,6 +2,7 @@ extends SceneTree
 ## Makes the surface textures in assets/tex (wallpaper, wood floor, furniture wood, wear).
 ## Run: godot --headless --path . --script res://tools/make_textures.gd
 ## Only the herringbone floor of 내 방: add  -- --herring
+## Only the terrazzo floor of the 1층 shop (1.25.0): add  -- --terrazzo
 ## All of them tile without seams. Sizes: paper 1.6 m, floor 1.6 m, furniture wood 0.8 m.
 
 const OUT := "res://assets/tex/"
@@ -9,6 +10,11 @@ const OUT := "res://assets/tex/"
 
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	if "--terrazzo" in OS.get_cmdline_user_args():
+		_terrazzo()
+		print("terrazzo done")
+		quit()
+		return
 	if "--herring" in OS.get_cmdline_user_args():
 		_herring()
 		print("herring done")
@@ -340,6 +346,90 @@ func _herring() -> void:
 	_save(nm, "floor_herring_n")
 	rough.resize(512, 512, Image.INTERPOLATE_BILINEAR)
 	_save(rough, "floor_herring_r")
+
+
+## 1.25.0 1층 floor: polished terrazzo, one 1.2 m panel per tile with a brass divider strip on its edges.
+## Cream matrix, marble chips of six colours (white, warm grey, green, terracotta, charcoal, pale gold).
+func _terrazzo() -> void:
+	var px := 1024
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 71
+	var low := _noise(px, 260.0, 73, 2)
+	var fine := _noise(px, 9.0, 79, 2)
+	var img := Image.create(px, px, false, Image.FORMAT_RGB8)
+	var rough := PackedFloat32Array()
+	rough.resize(px * px)
+	var hgt := PackedFloat32Array()
+	hgt.resize(px * px)
+	for y in px:
+		for x in px:
+			var i := y * px + x
+			var k := (low[i] - 0.5) * 0.06 + (fine[i] - 0.5) * 0.03
+			img.set_pixel(x, y, Color(0.925 + k, 0.895 + k, 0.835 + k * 0.9))
+			rough[i] = 0.2 + (0.5 - low[i]) * 0.08
+			hgt[i] = 0.5 + (fine[i] - 0.5) * 0.04
+	var cols := [[Color("#f6f2ea"), 40], [Color("#c4bcaf"), 20], [Color("#4c6a5d"), 9], [Color("#bf8466"), 9], [Color("#3b3a37"), 4], [Color("#d9c294"), 12]]
+	var bag: Array = []
+	for c: Array in cols:
+		for n in int(c[1]):
+			bag.append(c[0])
+	for pass_i in 3:
+		var count: int = [480, 3600, 12000][pass_i]
+		var r0: float = [7.0, 2.6, 0.9][pass_i]
+		var r1: float = [12.0, 6.5, 2.0][pass_i]
+		for n in count:
+			var cx := rng.randf() * px
+			var cy := rng.randf() * px
+			var r := rng.randf_range(r0, r1)
+			var asp := rng.randf_range(0.6, 1.0)
+			var rot := rng.randf() * TAU
+			var p1 := rng.randf() * TAU
+			var p2 := rng.randf() * TAU
+			var base: Color = bag[rng.randi() % bag.size()]
+			var c := base.lerp(Color.WHITE if rng.randf() < 0.5 else Color.BLACK, rng.randf_range(0.0, 0.12))
+			var vein := rng.randf() < 0.3
+			var ri := int(ceil(r)) + 1
+			for dy in range(-ri, ri + 1):
+				for dx in range(-ri, ri + 1):
+					var lx := dx * cos(rot) + dy * sin(rot)
+					var ly := (-dx * sin(rot) + dy * cos(rot)) / asp
+					var d := sqrt(lx * lx + ly * ly)
+					var t := atan2(ly, lx)
+					var edge := r * (1.0 + 0.22 * sin(3.0 * t + p1) + 0.12 * sin(5.0 * t + p2))
+					if d > edge:
+						continue
+					var xx := posmod(int(cx) + dx, px)
+					var yy := posmod(int(cy) + dy, px)
+					var j := yy * px + xx
+					var cc := c
+					if vein and absf(sin(lx * 0.9 + ly * 0.4 + p1)) < 0.12:
+						cc = cc.darkened(0.18)
+					if d > edge - 0.8:
+						cc = cc.darkened(0.08)
+					img.set_pixel(xx, yy, cc)
+					rough[j] = 0.16 + rng.randf() * 0.04
+					hgt[j] = 0.5
+	# brass divider strip on the panel edges (3 px of 1.2 m, about 3.5 mm), a hair of dark joint either side
+	for y in px:
+		for x in px:
+			var e := mini(mini(x, px - 1 - x), mini(y, px - 1 - y))
+			if e <= 1:
+				var g := 0.5 + 0.5 * sin((x + y) * 0.21)
+				img.set_pixel(x, y, Color("#b48f4c").lerp(Color("#d9b86e"), g * 0.6))
+				rough[y * px + x] = 0.14
+				hgt[y * px + x] = 0.52
+			elif e == 2:
+				img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.25))
+				hgt[y * px + x] = 0.47
+	_save(img, "floor_terrazzo")
+	var nm := _normal(hgt, px, 2.0)
+	nm.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+	_save(nm, "floor_terrazzo_n")
+	var rimg := Image.create(px, px, false, Image.FORMAT_L8)
+	for i in px * px:
+		rimg.set_pixel(i % px, i / px, Color(rough[i], rough[i], rough[i]))
+	rimg.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+	_save(rimg, "floor_terrazzo_r")
 
 
 ## Light oak furniture board (edge-glued 0.1 m strips, no gaps), 512 px for 0.8 m.

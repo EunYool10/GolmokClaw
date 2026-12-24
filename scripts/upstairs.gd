@@ -9,6 +9,7 @@ const BOOTH_BG := [["#f6c3d1", "#fff6f8"], ["#a9d8f5", "#ffffff"], ["#bfe8d6", "
 ## Whose locker each one is (for the prompt) and the name card on its door.
 const LOCKER_WHO := ["내", "점장님", "주말 알바", "청소 도구", "정비 도구", "빈"]
 const LOCKER_TAG := ["알바생", "점장", "주말 알바", "청소", "정비", ""]
+const Lux := preload("res://scripts/lux.gd")
 
 var fl: Floors
 var caps: Array = []
@@ -72,27 +73,24 @@ func refresh() -> void:
 # --- 놀이방 shell -------------------------------------------------------------------------
 
 func _hall() -> void:
-	var wall := Mk.mat(Color("#2f4a45"), 0.85)
-	var low := Mk.mat(Color("#22352f"), 0.7)
+	var wall := Lux.plaster(Color("#2f4a45"))
 	Mk.box(_st, Vector3(0.1, 2.8, 6.05), P(Vector3(-2.65, 1.4, -5.475)), wall)
 	Mk.box(_st, Vector3(5.4, 2.8, 0.1), P(Vector3(0, 1.4, -8.5)), wall)
 	Mk.box(_st, Vector3(0.1, 2.8, 1.9), P(Vector3(2.65, 1.4, -7.55)), wall)
 	Mk.box(_st, Vector3(0.1, 2.8, 3.35), P(Vector3(2.65, 1.4, -4.125)), wall)
 	Mk.box(_st, Vector3(0.1, 0.75, 0.8), P(Vector3(2.65, 2.425, -6.2)), wall)
-	Mk.box(_st, Vector3(5.4, 0.06, 6.05), P(Vector3(0, 2.83, -5.475)), Mk.mat(Color("#1b1e24"), 0.9))
-	var flm := Mk.tex_mat(Mk.tiles(Color("#a77b4f"), Color("#9a7047"), Color("#6f4e31")), 0.6, Vector3(6, 6, 1))
-	flm.uv1_triplanar = true
-	flm.uv1_world_triplanar = true
-	flm.uv1_scale = Vector3(0.55, 0.55, 0.55)
+	# 1.25.0: 흰 우물 천장, 참나무 헤링본 바닥, 호두나무 판벽 (기계 · 사진관 · 경품 벽 · 소화전함 · 문 뒤는 비운다)
+	Mk.box(_st, Vector3(5.4, 0.06, 6.05), P(Vector3(0, 2.83, -5.475)), Lux.plaster(Color("#efebe3")))
+	var flm := Floors._surf("floor_herring", 0.9, 0.42, "floor_herring_n", 0.6, "floor_herring_r", Color("#d6c0a4"), 0.35)
 	Mk.box(_st, Vector3(5.2, 0.02, 5.9), P(Vector3(0, -0.01, -5.45)), flm)
 	Mk.box(_st, Vector3(1.1, 0.02, 0.1), P(Vector3(-1.9, -0.01, -2.45)), flm)
-	# low painted band all round
-	Mk.box(_st, Vector3(0.02, 0.8, 5.92), P(Vector3(-2.59, 0.4, -5.47)), low)
-	Mk.box(_st, Vector3(5.16, 0.8, 0.02), P(Vector3(0, 0.4, -8.44)), low)
-	Mk.box(_st, Vector3(0.02, 0.8, 1.83), P(Vector3(2.59, 0.4, -7.515)), low)
-	Mk.box(_st, Vector3(0.02, 0.8, 3.29), P(Vector3(2.59, 0.4, -4.155)), low)
-	Mk.box(_st, Vector3(0.13, 0.8, 0.02), P(Vector3(-2.515, 0.4, -2.51)), low)
-	Mk.box(_st, Vector3(3.93, 0.8, 0.02), P(Vector3(0.615, 0.4, -2.51)), low)
+	for w: Array in [[Vector3(-2.6, 0, -2.5), Vector3(-2.46, 0, -2.5), Vector3.FORWARD], [Vector3(-1.34, 0, -2.5), Vector3(-0.14, 0, -2.5), Vector3.FORWARD],
+			[Vector3(0.74, 0, -2.5), Vector3(2.6, 0, -2.5), Vector3.FORWARD],
+			[Vector3(2.6, 0, -2.545), Vector3(2.6, 0, -3.0), Vector3.LEFT], [Vector3(2.6, 0, -3.9), Vector3(2.6, 0, -4.4), Vector3.LEFT],
+			[Vector3(2.6, 0, -5.3), Vector3(2.6, 0, -5.75), Vector3.LEFT], [Vector3(2.6, 0, -6.65), Vector3(2.6, 0, -8.405), Vector3.LEFT],
+			[Vector3(1.17, 0, -8.45), Vector3(2.6, 0, -8.45), Vector3.BACK],
+			[Vector3(-2.6, 0, -2.545), Vector3(-2.6, 0, -3.0), Vector3.RIGHT], [Vector3(-2.6, 0, -5.25), Vector3(-2.6, 0, -7.0), Vector3.RIGHT]]:
+		Lux.wainscot(_st, P(w[0]), P(w[1]), w[2], 0.86, (w[0] as Vector3).distance_to(w[1]) > 0.5)
 	Mk.probe(self, P(Vector3(0, 1.45, -5.45)), Vector3(5.2, 2.9, 6.0))
 	fl._block(Vector3(0.2, 3.0, 6.2), P(Vector3(-2.7, 1.5, -5.45)))
 	fl._block(Vector3(5.6, 3.0, 0.2), P(Vector3(0, 1.5, -8.55)))
@@ -563,9 +561,9 @@ func _counter() -> void:
 	for i in 8:
 		var tier := int(i / 4.0)
 		Mk.cyl(_st, 0.17, 0.03, s + Vector3(-0.72 + (i % 4) * 0.48, [1.1, 1.7325][tier] + 0.015, 0.02), cream, Vector3.ZERO, -1.0, 32)
-	Mk.box(_st, Vector3(1.6, 0.24, 0.02), P(Vector3(0.05, 2.62, -8.44)), Mk.mat(Color("#fbfaf6"), 0.9))
-	var tl := fl._text(self, "경품 교환소", P(Vector3(0.05, 2.62, -8.428)), 150, Color("#e8665a"), Mk.font_pen, 0.0006)
-	tl.modulate = Color("#e8665a")
+	# (1.25.0: 황동 테 나무 간판, 우물 천장 띠 아래로 내림)
+	fl._brass_sign(P(Vector3(0.05, 2.545, -8.45)), 0.0, 1.5, 0.2)
+	fl._text(self, "경품 교환소", P(Vector3(0.05, 2.545, -8.431)), 130, Color("#d9b36a"), Mk.font_b, 0.0006)
 	big_root = Node3D.new()
 	add_child(big_root)
 	fl._block(Vector3(2.2, 2.4, 0.55), s + Vector3(0, 1.2, 0))
@@ -868,24 +866,26 @@ func press_btn(i: int) -> void:
 # --- 직원 사물함 방 (through the door in the 놀이방's right wall) ---------------------------------
 
 func _locker_room() -> void:
-	var wall := Mk.mat(Color("#cfd3d1"), 0.9)
+	# 1.25.0: 따뜻한 회벽, 참나무 바닥, 크림색 천장에 묻힌 줄 조명, 호두나무 의자
+	var wall := Lux.plaster(Color("#d8d0c3"))
 	Mk.box(_st, Vector3(0.1, 2.8, 3.1), P(Vector3(5.45, 1.4, -7.0)), wall)
 	Mk.box(_st, Vector3(2.8, 2.8, 0.1), P(Vector3(4.1, 1.4, -8.5)), wall)
 	Mk.box(_st, Vector3(2.8, 2.8, 0.1), P(Vector3(4.1, 1.4, -5.5)), wall)
 	Mk.box(_st, Vector3(0.01, 2.8, 1.85), P(Vector3(2.705, 1.4, -7.525)), wall)
 	Mk.box(_st, Vector3(0.01, 2.8, 0.25), P(Vector3(2.705, 1.4, -5.675)), wall)
 	Mk.box(_st, Vector3(0.01, 0.75, 0.8), P(Vector3(2.705, 2.425, -6.2)), wall)
-	Mk.box(_st, Vector3(2.8, 0.06, 3.1), P(Vector3(4.1, 2.83, -7.0)), Mk.mat(Color("#e4e6e3"), 0.9))
-	Mk.box(_st, Vector3(2.7, 0.02, 2.9), P(Vector3(4.05, -0.01, -7.0)), Mk.tex_mat(Mk.tiles(Color("#a4abae"), Color("#9aa1a4"), Color("#7d8487")), 0.7, Vector3(5, 5, 1)))
-	Mk.box(_st, Vector3(0.1, 0.02, 0.8), P(Vector3(2.65, -0.009, -6.2)), Mk.mat(Color("#b9bdc2"), 0.35, 0.8))
-	Mk.box(_st, Vector3(0.6, 0.03, 0.6), P(Vector3(4.05, 2.785, -7.0)), Mk.glow(Color("#f4f7ff"), 2.0))
+	Mk.box(_st, Vector3(2.8, 0.06, 3.1), P(Vector3(4.1, 2.83, -7.0)), Lux.plaster(Color("#efebe3")))
+	Mk.box(_st, Vector3(2.7, 0.02, 2.9), P(Vector3(4.05, -0.01, -7.0)), Floors._surf("floor_wood", 0.8, 0.45, "floor_wood_n", 0.5, "floor_wood_r", Color("#e0c9a8"), 0.3))
+	Mk.box(_st, Vector3(0.1, 0.02, 0.8), P(Vector3(2.65, -0.009, -6.2)), Lux.brass())
+	for x in [3.55, 4.55]:
+		Lux.slot_light(_st, P(Vector3(x, 2.8, -7.0)), 1.4, Mk.glow(Color("#fff4e4"), 2.2), 0.06, 90.0)
 	fl._light(P(Vector3(4.05, 2.45, -7.0)), 3.6, 0.7, Color(1.0, 0.98, 0.95))
 	Mk.probe(self, P(Vector3(4.05, 1.4, -7.0)), Vector3(2.7, 2.8, 2.9))
 	fl._block(Vector3(0.2, 3.0, 3.2), P(Vector3(5.5, 1.5, -7.0)))
 	fl._block(Vector3(3.0, 3.0, 0.2), P(Vector3(4.1, 1.5, -8.55)))
 	fl._block(Vector3(3.0, 3.0, 0.2), P(Vector3(4.1, 1.5, -5.45)))
 	# the door from the 놀이방
-	var pv := fl._door("locker_door", P(Vector3(2.65, 0, -5.8)), 0.8, 2.05, 90.0, -95.0, Mk.mat(Color("#e3ded2"), 0.6))
+	var pv := fl._door("locker_door", P(Vector3(2.65, 0, -5.8)), 0.8, 2.05, 90.0, -95.0, Lux.walnut())
 	Mk.box(pv, Vector3(0.34, 0.1, 0.004), Vector3(0.4, 1.55, -0.0245), Mk.mat(Color("#2f4a45"), 0.6))
 	var dl := Mk.label(pv, "직원 사물함", Vector3(0.4, 1.55, -0.027), 64, Color("#fff7ea"), Mk.font_b, 0.0005)
 	dl.rotation_degrees.y = 180.0
@@ -894,9 +894,9 @@ func _locker_room() -> void:
 	fl.doors["locker_door"].block = fl._block(Vector3(0.1, 2.1, 0.8), P(Vector3(2.65, 1.05, -6.2)))
 	fl._usable("locker_door", Vector3(0.14, 1.6, 0.76), P(Vector3(2.58, 1.0, -6.2)))
 	# six lockers on the far wall, a bench, a mirror, aprons on hooks
-	var steel := Mk.mat(Color("#7d8f99"), 0.45, 0.3)
-	var inside := Mk.mat(Color("#55626a"), 0.7, 0.2)
-	var dmat := Mk.mat(Color("#8a9ca6"), 0.45, 0.3)
+	var steel := Mk.mat(Color("#3f5149"), 0.45, 0.3)
+	var inside := Mk.mat(Color("#2f3a35"), 0.7, 0.2)
+	var dmat := Mk.mat(Color("#4a5d54"), 0.45, 0.3)
 	var cream := Mk.mat(Color("#fbfaf6"), 0.9)
 	for i in 6:
 		var zc := -8.15 + 0.42 * i
@@ -934,7 +934,7 @@ func _locker_room() -> void:
 		lockers.append({"door": dpv, "open": false, "env": env})
 		fl._usable("locker:%d" % i, Vector3(0.1, 1.7, 0.38), P(Vector3(4.86, 0.97, zc)))
 	fl._block(Vector3(0.52, 1.9, 2.54), P(Vector3(5.16, 0.95, -7.1)))
-	var wood := Mk.mat(Color("#b07e4f"), 0.6)
+	var wood := Lux.walnut()
 	Mk.box(_st, Vector3(0.36, 0.05, 1.5), P(Vector3(4.0, 0.43, -7.1)), wood)
 	for z in [-7.75, -6.45]:
 		Mk.box(_st, Vector3(0.3, 0.405, 0.05), P(Vector3(4.0, 0.2025, z)), Mk.mat(Color("#2a2c31"), 0.5, 0.5))
@@ -1039,10 +1039,11 @@ func _lounge() -> void:
 	fl._block(Vector3(0.38, 1.5, 0.36), P(Vector3(0.14, 0.75, -2.2)))
 	fl._usable("water", Vector3(0.3, 0.4, 0.1), P(Vector3(0.17, 0.8, -1.99)))
 	# sofa: base, two seat and two back cushions, rounded arms, short legs, two throw pillows
-	var s := P(Vector3(1.02, 0, -1.98))
-	var fab := Mk.fabric(Color("#6f7b86"))
-	var fab2 := Mk.fabric(Color("#5f6a74"))
-	var legm := Mk.mat(Color("#4a3428"), 0.5)
+	# (1.25.0: 짙은 갈색 가죽, 판벽 앞으로 조금 당김)
+	var s := P(Vector3(1.02, 0, -1.94))
+	var fab := Mk.mat(Color("#7a4a2e"), 0.5)
+	var fab2 := Mk.mat(Color("#6a3f27"), 0.52)
+	var legm := Lux.brass()
 	Mk.soft(_st, Vector3(1.36, 0.2, 0.78), s + Vector3(0, 0.19, 0), fab2, 0.04)
 	for x in [-0.29, 0.29]:
 		Mk.soft(_st, Vector3(0.57, 0.15, 0.6), s + Vector3(x, 0.36, 0.07), fab, 0.045, Vector3.ZERO, 0.012)
@@ -1065,7 +1066,8 @@ func _lounge() -> void:
 	fl._usable("sofa", Vector3(1.3, 0.6, 0.7), s + Vector3(0, 0.55, 0))
 	# low table, rug, two pendant lamps over the table (on the 2층 switch)
 	var t := P(Vector3(1.02, 0, -1.0))
-	var oak := Mk.mat(Color("#a7774a"), 0.5)
+	var oak := Lux.walnut()
+	steel = Lux.brass()
 	Mk.soft(_st, Vector3(0.9, 0.035, 0.46), t + Vector3(0, 0.4, 0), oak, 0.012)
 	Mk.box(_st, Vector3(0.82, 0.018, 0.38), t + Vector3(0, 0.13, 0), oak)
 	for x in [-0.42, 0.42]:
@@ -1079,13 +1081,17 @@ func _lounge() -> void:
 	Mk.cyl(_st, 0.045, 0.004, t + Vector3(0.24, 0.4195, 0.06), Mk.mat(Color("#6b4a32"), 0.8), Vector3.ZERO, -1.0, 20)
 	fl._block(Vector3(0.92, 0.45, 0.48), t + Vector3(0, 0.22, 0))
 	Mk.box(_st, Vector3(1.5, 0.006, 1.25), P(Vector3(0.95, 0.003, -1.35)), Mk.tex_mat(Mk.dots(Color("#d9c6a3"), Color("#c4ad86"), 128), 0.95, Vector3(3, 3, 1)))
+	var edge := Mk.mat(Color("#3a2a21"), 0.9)
+	for r: Array in [[Vector3(1.5, 0.002, 0.05), Vector3(0.95, 0.0065, -1.95)], [Vector3(1.5, 0.002, 0.05), Vector3(0.95, 0.0065, -0.75)],
+			[Vector3(0.05, 0.002, 1.15), Vector3(0.225, 0.0065, -1.35)], [Vector3(0.05, 0.002, 1.15), Vector3(1.675, 0.0065, -1.35)]]:
+		Mk.box(_st, r[0], r[1], edge)
 	var pm := Mk.glow(Color("#ffe2b0"), 2.4).duplicate() as StandardMaterial3D
 	fl.lamp_add("f2", pm)
 	for x in [0.8, 1.24]:
 		var pp := P(Vector3(x, 0, -1.0))
 		Mk.cyl(_st, 0.03, 0.012, pp + Vector3(0, 2.794, 0), steel, Vector3.ZERO, -1.0, 14)
 		Mk.cyl(_st, 0.002, 0.99, pp + Vector3(0, 2.295, 0), Mk.mat(Color("#111111"), 0.6), Vector3.ZERO, -1.0, 6)
-		Mk.cyl(_st, 0.045, 0.16, pp + Vector3(0, 1.72, 0), Mk.mat(Color("#2b2e33"), 0.5, 0.4), Vector3.ZERO, 0.13, 24)
+		Mk.cyl(_st, 0.045, 0.16, pp + Vector3(0, 1.72, 0), Lux.brass(), Vector3.ZERO, 0.13, 24)
 		Mk.cyl(_st, 0.125, 0.004, pp + Vector3(0, 1.638, 0), pm, Vector3.ZERO, -1.0, 24)
 		var om := OmniLight3D.new()
 		om.position = pp + Vector3(0, 1.5, 0)
@@ -1101,8 +1107,8 @@ func _lounge() -> void:
 	Vendor.bins(fl, bn, 0.184, 0.88, 0.3)
 	fl._block(Vector3(0.38, 0.9, 0.32), P(Vector3(-1.146, 0.45, -2.23)))
 	# sign over the drink machine
-	Mk.box(_st, Vector3(0.5, 0.16, 0.012), P(Vector3(-0.5, 2.2, -2.394)), Mk.mat(Color("#fbfaf6"), 0.9))
-	fl._text(self, "쉼터", P(Vector3(-0.5, 2.2, -2.386)), 150, Color("#2b2723"), Mk.font_pen, 0.0006)
+	fl._brass_sign(P(Vector3(-0.5, 2.22, -2.4)), 0.0, 0.46, 0.17)
+	fl._text(self, "쉼터", P(Vector3(-0.5, 2.22, -2.381)), 130, Color("#d9b36a"), Mk.font_b, 0.0006)
 
 
 ## What you bought drops behind the machine's flap, the flap is pushed in for a moment, then it is in
@@ -1132,10 +1138,45 @@ func vend_drop(id: String) -> void:
 ## a cable tray on the right, hung LED lights on a two-gang switch by the stair door (2층 · 놀이방),
 ## smoke detectors, and a cassette air conditioner in each room run by one controller.
 func _ceiling() -> void:
+	var white := Mk.mat(Color("#eceae4"), 0.55)
+	# 1.25.0: 드러난 덕트 · 배관 · 전선 받침을 걷고 놀이방도 홀처럼 우물 천장으로. 스프링클러는 흰 덮개만 보인다
+	Lux.cove(_st, self, P(Vector3.ZERO).x - 2.6, P(Vector3.ZERO).x + 2.6, -8.45, -2.5, 2.8, 0.4, fl.lamp_glow("play", Color("#ffe6c4"), 2.2), Lux.wash_mat(fl.lamp_glow("play", Color("#ffe2bc"), 0.55)))
+	var cover := Mk.mat(Color("#f1eee8"), 0.5)
+	for z in [-0.35, -3.85, -6.65]:
+		for x in [-1.45, 0.1, 1.65]:
+			fl.heads.append(P(Vector3(x, 2.79, z)))
+			Mk.cyl(_st, 0.04, 0.004, P(Vector3(x, 2.798, z)), cover, Vector3.ZERO, -1.0, 20)
+	# lights in the ceiling (1.25.0: 묻힌 줄 조명, 자리는 그대로)
+	for z in [1.62, -1.25]:
+		_led_fixture(P(Vector3(-0.85, 2.8, z)), "f2", 0.85)
+		_led_fixture(P(Vector3(0.85, 2.8, z)), "f2", 9.0)
+	for z in [-3.2, -5.6]:
+		_led_fixture(P(Vector3(-0.85, 2.8, z)), "play", 0.85)
+		_led_fixture(P(Vector3(0.85, 2.8, z)), "play", 9.0)
+	_led_fixture(P(Vector3(0.05, 2.8, -7.35)), "play")
+	# smoke detectors
+	for p in [Vector3(0.0, 2.785, -1.75), Vector3(-1.0, 2.785, -5.0)]:
+		Mk.cyl(_st, 0.055, 0.03, P(p), white, Vector3.ZERO, -1.0, 24)
+		Mk.sph(_st, 0.004, P(p) + Vector3(0.03, -0.017, 0), Mk.glow(Color("#ff3b30"), 2.0), Vector3.ONE, 6)
+	# air conditioning: one cassette in each room, set into the ceiling (1.25.0), one controller by the stair door (zone 2)
+	fl.ac_new_zone()
+	fl._ac_unit(P(Vector3(0.5, 0, 0.6)), 0.0725)
+	fl._ac_unit(P(Vector3(1.1, 0, -4.6)), 0.0725)
+	fl._ac_controller(P(Vector3(2.6, 1.53, 1.05)), -90.0, "ac2")
+	fl.ac_zone_set(0)
+	# the two-gang light switch under it: 2층 and 놀이방
+	var rk: Array = fl._plate(P(Vector3(2.6, 1.25, 1.05)), "switch2", 90.0)
+	fl.lamp_rocker("f2", rk[0])
+	fl.lamp_rocker("play", rk[1])
+	fl._usable("sw_f2", Vector3(0.06, 0.12, 0.026), P(Vector3(2.57, 1.25, 1.036)))
+	fl._usable("sw_play", Vector3(0.06, 0.12, 0.026), P(Vector3(2.57, 1.25, 1.064)))
+
+
+## 1.8 ~ 1.24: 드러난 천장 (덕트 · 빨간 스프링클러 배관 · 전선 받침). 1.25.0부터 쓰지 않는다.
+func _old_ceiling() -> void:
 	var galv := Mk.mat(Color("#a9adb1"), 0.38, 0.75)
 	var red := Mk.mat(Color("#b8322e"), 0.45, 0.2)
 	var black := Mk.mat(Color("#1c1d20"), 0.45, 0.5)
-	var white := Mk.mat(Color("#eceae4"), 0.55)
 	var brass := Mk.mat(Color("#c9a24a"), 0.3, 0.8)
 	# supply duct z 2.3 → -7.8, seams every metre, straps, round diffusers under it
 	Mk.cyl(_st, 0.12, 10.1, P(Vector3(-2.2, 2.62, -2.75)), galv, Vector3(90, 0, 0), -1.0, 24)
@@ -1173,48 +1214,20 @@ func _ceiling() -> void:
 		Mk.box(_st, Vector3(0.36, 0.01, 0.025), P(Vector3(2.2, 2.691, z)), black)
 		for sx in [-0.17, 0.17]:
 			Mk.cyl(_st, 0.004, 0.11, P(Vector3(2.2 + sx, 2.745, z)), black, Vector3.ZERO, -1.0, 6)
-	# hung LED lights
-	# (1.21.0: in pairs, in straight rows; one light for each pair)
-	for z in [1.62, -1.25]:
-		_led_fixture(P(Vector3(-0.85, 2.45, z)), "f2", 0.85)
-		_led_fixture(P(Vector3(0.85, 2.45, z)), "f2", 9.0)
-	for z in [-3.2, -5.6]:
-		_led_fixture(P(Vector3(-0.85, 2.45, z)), "play", 0.85)
-		_led_fixture(P(Vector3(0.85, 2.45, z)), "play", 9.0)
-	_led_fixture(P(Vector3(0.05, 2.45, -7.35)), "play")
-	# smoke detectors
-	for p in [Vector3(0.0, 2.785, -1.75), Vector3(-1.0, 2.785, -5.0)]:
-		Mk.cyl(_st, 0.055, 0.03, P(p), white, Vector3.ZERO, -1.0, 24)
-		Mk.sph(_st, 0.004, P(p) + Vector3(0.03, -0.017, 0), Mk.glow(Color("#ff3b30"), 2.0), Vector3.ONE, 6)
-	# air conditioning: one cassette in each room, one controller by the stair door (zone 2)
-	fl.ac_new_zone()
-	fl._ac_unit(P(Vector3(0.5, 0, 0.6)), -0.2)
-	fl._ac_unit(P(Vector3(1.1, 0, -4.6)), -0.2)
-	fl._ac_controller(P(Vector3(2.6, 1.53, 1.05)), -90.0, "ac2")
-	fl.ac_zone_set(0)
-	# the two-gang light switch under it: 2층 and 놀이방
-	var rk: Array = fl._plate(P(Vector3(2.6, 1.25, 1.05)), "switch2", 90.0)
-	fl.lamp_rocker("f2", rk[0])
-	fl.lamp_rocker("play", rk[1])
-	fl._usable("sw_f2", Vector3(0.06, 0.12, 0.026), P(Vector3(2.57, 1.25, 1.036)))
-	fl._usable("sw_play", Vector3(0.06, 0.12, 0.026), P(Vector3(2.57, 1.25, 1.064)))
 
 
 ## light_x: 불빛의 중심을 등 옆으로 옮긴 만큼 (9보다 크거나 같으면 등만 달고 불빛은 만들지 않는다)
+## (1.25.0: 천장에 묻힌 줄 조명. p.y는 천장 아래면, 불빛은 전처럼 2.2 높이)
 func _led_fixture(p: Vector3, grp: String, light_x := 0.0) -> void:
-	var gm: StandardMaterial3D = fl.lamp_glow(grp, Color("#f4f7ff"), 2.4)
-	Mk.box(_st, Vector3(1.2, 0.045, 0.07), p, Mk.mat(Color("#2a2c31"), 0.4, 0.5))
-	Mk.box(_st, Vector3(1.18, 0.01, 0.055), p + Vector3(0, -0.027, 0), gm)
-	for sx in [-0.5, 0.5]:
-		Mk.cyl(_st, 0.0015, 2.8 - p.y, p + Vector3(sx, (2.8 - p.y) / 2.0, 0), Mk.mat(Color("#9ea4a8"), 0.3, 0.8), Vector3.ZERO, -1.0, 6)
-		Mk.cyl(_st, 0.02, 0.01, Vector3(p.x + sx, 2.795, p.z), Mk.mat(Color("#dfe2e4"), 0.4), Vector3.ZERO, -1.0, 12)
+	var gm: StandardMaterial3D = fl.lamp_glow(grp, Color("#fff4e4"), 2.4)
+	Lux.slot_light(_st, p, 1.2, gm, 0.06)
 	if light_x >= 9.0:
 		return
 	var om := OmniLight3D.new()
-	om.position = p + Vector3(light_x, -0.25, 0)
+	om.position = Vector3(p.x + light_x, 2.2, p.z)
 	om.omni_range = 4.5
 	om.light_energy = 0.6
-	om.light_color = Color(1.0, 0.97, 0.92)
+	om.light_color = Color(1.0, 0.94, 0.86)
 	add_child(om)
 	fl.lamp_add(grp, om)
 

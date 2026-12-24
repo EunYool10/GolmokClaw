@@ -1,5 +1,6 @@
 class_name ControlRoom
 extends Node3D
+const Lux := preload("res://scripts/lux.gd")
 ## 3층 상황실 (1.8). CCTV cameras all round the building, a video wall that shows them live and the
 ## operator's console, where one camera at a time can be turned and zoomed. Each camera is a
 ## SubViewport with its own Camera3D. While you are on 3층 they are redrawn one per frame; the one
@@ -23,8 +24,8 @@ const CAMS := [
 	["1층 매장 안쪽", "dome", Vector3(-4.1, 2.72, 2.5), Vector3(0, -1, 0), Vector3(0.8, 0.9, -0.3), 170.0, 0.8],
 	["직원 통로", "dome", Vector3(-1.5, 2.9, -3.55), Vector3(0, -1, 0), Vector3(-1.1, 0.9, -1.3), 170.0],
 	["지하 창고", "bullet", Vector3(-42.998, 2.3, -1.95), Vector3(1, 0, 0), Vector3(-38.6, 0.6, 1.2), 60.0],
-	["2층 쉼터", "turret", Vector3(42.3, 2.8, 2.1), Vector3(0, -1, 0), Vector3(39.0, 0.8, -1.6), 170.0],
-	["2층 놀이방", "dome", Vector3(39.3, 2.8, -8.15), Vector3(0, -1, 0), Vector3(41.0, 0.8, -4.0), 170.0],
+	["2층 쉼터", "turret", Vector3(42.3, 2.7, 2.1), Vector3(0, -1, 0), Vector3(39.0, 0.8, -1.6), 170.0],
+	["2층 놀이방", "dome", Vector3(39.3, 2.7, -8.15), Vector3(0, -1, 0), Vector3(41.0, 0.8, -4.0), 170.0],
 	["경품 카운터", "pinhole", Vector3(41.55, 2.3, -8.448), Vector3(0, 0, 1), Vector3(40.0, 1.0, -6.6), 0.0],
 	["가게 앞 골목", "housing", Vector3(4.3, 2.95, 4.578), Vector3(0, 0, 1), Vector3(-2.5, 0.6, 7.2), 70.0],
 	["골목 전봇대", "bullet", Vector3(-0.045, 2.95, 5.6), Vector3(-1, 0, 0), Vector3(-6.5, 0.5, 6.6), 60.0],
@@ -32,7 +33,7 @@ const CAMS := [
 	["3층 상황실", "dome", Vector3(83.4, 3.0, 2.9), Vector3(0, -1, 0), Vector3(80.0, 1.0, -2.0), 170.0],
 	["지하 계단", "dome", Vector3(-38.1, 2.6, 0.3), Vector3(0, -1, 0), Vector3(-37.4, 1.0, -1.3), 170.0],
 	["지하 창고 안쪽", "bullet", Vector3(-38.0, 2.3, 2.198), Vector3(0, 0, -1), Vector3(-41.5, 0.6, -0.8), 60.0],
-	["2층 계단", "dome", Vector3(41.3, 2.8, -2.1), Vector3(0, -1, 0), Vector3(42.2, 0.5, -1.4), 170.0],
+	["2층 계단", "dome", Vector3(41.3, 2.7, -2.1), Vector3(0, -1, 0), Vector3(42.2, 0.5, -1.4), 170.0],
 	["골목 오른쪽", "bullet", Vector3(0.045, 2.95, 5.6), Vector3(1, 0, 0), Vector3(6.5, 0.5, 6.6), 60.0],
 	["골목 슈퍼 앞", "housing", Vector3(8.82, 2.98, 4.86), Vector3(0, 0, 1), Vector3(4.0, 0.6, 7.6), 60.0],
 	["세탁소 앞", "housing", Vector3(-8.0, 2.98, 4.86), Vector3(0, 0, 1), Vector3(-2.2, 0.6, 7.8), 60.0],
@@ -2538,15 +2539,16 @@ func _leaf(hinge: Vector3, rot_y: float, w: float, h: float, m: Material, sign_t
 
 func _stair_doors() -> void:
 	var steel := Mk.mat(Color("#8e979d"), 0.45, 0.35)
-	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
+	var trim: Material = Mk.mat(Color("#e9e4d8"), 0.6)
 	var o2 := Floors.O2
-	# 2층: in the right wall by the stairs down, opening into the room
+	# 2층: in the right wall by the stairs down, opening into the room (1.25.0: 호두나무 문과 문틀)
+	trim = Floors._surf("wood", 0.8, 0.45, "wood_n", 0.5, "", Color("#4d3324"), 0.3)
 	for z in [-0.075, 0.775]:
 		Mk.box(self, Vector3(0.1, 2.1, 0.05), o2 + Vector3(2.65, 1.05, z), trim)
 	for z in [-0.085, 0.785]:
 		Mk.box(self, Vector3(0.02, 2.17, 0.07), o2 + Vector3(2.59, 1.085, z), trim)
 	Mk.box(self, Vector3(0.02, 0.07, 1.04), o2 + Vector3(2.59, 2.135, 0.35), trim)
-	_doors["a"] = [_leaf(o2 + Vector3(2.6, 0, 0.75), 90.0, 0.8, 2.08, steel, "3층 상황실"), 90.0]
+	_doors["a"] = [_leaf(o2 + Vector3(2.6, 0, 0.75), 90.0, 0.8, 2.08, Floors._surf("wood", 0.8, 0.42, "wood_n", 0.5, "", Color("#6e4c36"), 0.35), "3층 상황실"), 90.0]
 	Mk.box(self, Vector3(0.006, 0.17, 0.56), o2 + Vector3(2.597, 2.4, 0.35), Mk.mat(Color("#fbfaf6"), 0.8))
 	fl._text(self, "3층 상황실 ↑", o2 + Vector3(2.592, 2.4, 0.35), 76, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
 	stairwell(fl, o2 + Vector3(2.7, 0, 0.35), 0.0, true)
@@ -2571,12 +2573,13 @@ static func stairwell(fl: Node3D, at: Vector3, rot: float, up: bool, w := 1.0, X
 	if names.is_empty():
 		names = ["3층 상황실", "2", "3"] if up else ["2층 홀", "3", "2"]
 	var hw := w / 2.0
-	var conc := Mk.mat(Color("#8f8e89"), 0.85)
-	var tread := Mk.mat(Color("#a3a19b"), 0.8)
-	var cream := Mk.mat(Color("#dcd8cc"), 0.9)
-	var green := Mk.mat(Color("#7f9488"), 0.75)
-	var nose := Mk.mat(Color("#d9b43a"), 0.6)
-	var rail := Mk.mat(Color("#8a5a35"), 0.45)
+	# 1.25.0: 밝은 돌 계단에 황동 코, 크림색 회벽에 호두나무 띠와 황동 줄, 호두나무 손잡이
+	var conc := Mk.mat(Color("#c9c1b2"), 0.55)
+	var tread := Mk.mat(Color("#d6cfc2"), 0.45)
+	var cream := Lux.plaster(Color("#e6dfd2"))
+	var green := Lux.walnut_dark()
+	var nose := Lux.brass()
+	var rail := Lux.walnut()
 	var sg := 1.0 if up else -1.0
 	var top := sg * RISE * N
 	var x1 := X0 + RUN * (N - 1)
@@ -2605,7 +2608,7 @@ static func stairwell(fl: Node3D, at: Vector3, rot: float, up: bool, w := 1.0, X
 		for k in 3:
 			Mk.part(n, _sheet([Vector3(band[k].x, band[k].y, zi), Vector3(band[k + 1].x, band[k + 1].y, zi), Vector3(foot[k + 1].x, foot[k + 1].y, zi), Vector3(foot[k].x, foot[k].y, zi)], Vector3(0, 0, side)), Vector3.ZERO, green)
 			var stripe: Array = line.call(1.13)
-			Mk.part(n, _sheet([Vector3(stripe[k].x, stripe[k].y, zi), Vector3(stripe[k + 1].x, stripe[k + 1].y, zi), Vector3(band[k + 1].x, band[k + 1].y, zi), Vector3(band[k].x, band[k].y, zi)], Vector3(0, 0, side)), Vector3.ZERO, Mk.mat(Color("#55685d"), 0.75))
+			Mk.part(n, _sheet([Vector3(stripe[k].x, stripe[k].y, zi), Vector3(stripe[k + 1].x, stripe[k + 1].y, zi), Vector3(band[k + 1].x, band[k + 1].y, zi), Vector3(band[k].x, band[k].y, zi)], Vector3(0, 0, side)), Vector3.ZERO, Lux.brass())
 		# the rail, 6 cm off the wall
 		var zr: float = z + side * 0.115
 		var rl: Array = line.call(0.88)
@@ -2616,8 +2619,8 @@ static func stairwell(fl: Node3D, at: Vector3, rot: float, up: bool, w := 1.0, X
 			var t := (k + 0.5) / 6.0
 			var bx := maxf(lerpf(0.25, x2 - 0.2, t), r0 + 0.05)
 			var by := 0.88 + (0.0 if bx < X0 else (top if bx > x1 else sg * RISE * N * (bx - X0) / (x1 - X0)))
-			Mk.cyl(n, 0.006, 0.06, Vector3(bx, by - 0.03, zr - side * 0.028), Mk.chrome(), Vector3(62.0 * side, 0, 0), -1.0, 8)
-			Mk.cyl(n, 0.02, 0.005, Vector3(bx, by - 0.045, zi + side * 0.0025), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
+			Mk.cyl(n, 0.006, 0.06, Vector3(bx, by - 0.03, zr - side * 0.028), Lux.brass(), Vector3(62.0 * side, 0, 0), -1.0, 8)
+			Mk.cyl(n, 0.02, 0.005, Vector3(bx, by - 0.045, zi + side * 0.0025), Lux.brass(), Vector3(90, 0, 0), -1.0, 12)
 	# the ceiling follows the steps
 	var h0 := 2.5
 	var cl: Array = [Vector2(-0.02, h0), Vector2(X0 + (0.0 if up else 0.5), h0), Vector2(x1 + (-0.3 if up else 0.0), top + h0), Vector2(x2 + 0.1, top + h0)]
@@ -2630,22 +2633,22 @@ static func stairwell(fl: Node3D, at: Vector3, rot: float, up: bool, w := 1.0, X
 	# the far landing's end wall with the other floor's door
 	var ex := Vector3(x2, top, 0)
 	Mk.box(n, Vector3(0.1, 3.0, w + 0.2), ex + Vector3(0.05, 1.3, 0), cream)
-	var steel := Mk.mat(Color("#8e979d"), 0.45, 0.35)
-	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
+	var steel := Lux.walnut()
+	var trim := Lux.walnut_dark()
 	var dw := minf(0.79, w - 0.16)
 	for z: float in [-dw / 2.0 - 0.035, dw / 2.0 + 0.035]:
 		Mk.box(n, Vector3(0.05, 2.1, 0.06), ex + Vector3(-0.025, 1.05, z), trim)
 	Mk.box(n, Vector3(0.05, 0.06, dw + 0.13), ex + Vector3(-0.025, 2.11, 0), trim)
 	Mk.box(n, Vector3(0.03, 2.06, dw), ex + Vector3(-0.015, 1.04, 0), steel)
-	Mk.box(n, Vector3(0.006, 0.2, dw - 0.07), ex + Vector3(-0.033, 0.14, 0), Mk.mat(Color("#b8bdc2"), 0.3, 0.8))
-	Mk.box(n, Vector3(0.008, 0.2, 0.045), ex + Vector3(-0.034, 1.0, dw / 2.0 - 0.095), Mk.chrome())
-	Mk.cyl(n, 0.009, 0.05, ex + Vector3(-0.06, 1.04, dw / 2.0 - 0.095), Mk.chrome(), Vector3(0, 0, 90), -1.0, 12)
-	Mk.box(n, Vector3(0.016, 0.016, 0.12), ex + Vector3(-0.085, 1.04, dw / 2.0 - 0.145), Mk.chrome())
-	Mk.box(n, Vector3(0.004, 0.12, 0.36), ex + Vector3(-0.032, 1.55, 0), Mk.mat(Color("#f4f1e6"), 0.6))
+	Mk.box(n, Vector3(0.006, 0.2, dw - 0.07), ex + Vector3(-0.033, 0.14, 0), Lux.brass())
+	Mk.box(n, Vector3(0.008, 0.2, 0.045), ex + Vector3(-0.034, 1.0, dw / 2.0 - 0.095), Lux.brass())
+	Mk.cyl(n, 0.009, 0.05, ex + Vector3(-0.06, 1.04, dw / 2.0 - 0.095), Lux.brass(), Vector3(0, 0, 90), -1.0, 12)
+	Mk.box(n, Vector3(0.016, 0.016, 0.12), ex + Vector3(-0.085, 1.04, dw / 2.0 - 0.145), Lux.brass())
+	Mk.box(n, Vector3(0.004, 0.12, 0.36), ex + Vector3(-0.032, 1.55, 0), Mk.mat(Color("#c9a663"), 0.4, 0.5))
 	(fl as Floors)._text(n, str(names[0]), ex + Vector3(-0.0345, 1.55, 0), 60, Color("#2b2723"), Mk.font_b, 0.0009, -90.0)
 	# the floor's number, painted large on the wall of each landing
 	for e: Array in [[names[1], Vector3(0.25, 1.62, -hw + 0.0065) if X0 < 0.6 else Vector3(X0 - 0.3, 1.62, hw - 0.0065), 0.0 if X0 < 0.6 else 180.0], [names[2], Vector3(x1 + 0.5, top + 1.62, -hw + 0.0065), 0.0]]:
-		(fl as Floors)._text(n, str(e[0]) + "층", e[1], 120, Color("#55685d"), Mk.font_sign, 0.0014, float(e[2]))
+		(fl as Floors)._text(n, str(e[0]) + "층", e[1], 120, Color("#8a6a3a"), Mk.font_sign, 0.0014, float(e[2]))
 	for lp: Vector3 in [Vector3(0.5, h0 - 0.25, 0), Vector3(x1 + 0.2, top + h0 - 0.3, 0)]:
 		var l := OmniLight3D.new()
 		l.position = lp

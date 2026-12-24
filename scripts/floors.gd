@@ -11,6 +11,7 @@ const O2 := Vector3(40, 0, 0)
 ## 1.23.1: 골목 문화회관 (대강당 · 소강당 · 부조종실, x 160에 따로)
 const Aud := preload("res://scripts/auditorium.gd")
 const OB := Vector3(-40, 0, 0)
+const Lux := preload("res://scripts/lux.gd")
 const GATE_TEXT := {
 	"staff": "도감 %d종을 모으면 열려요",
 	"down": "도감 %d종부터 내려갈 수 있어요",
@@ -536,18 +537,23 @@ var _fx_q := 1.0
 
 
 func _staff_door() -> void:
-	var metal := Mk.mat(Color("#4a4f57"), 0.45, 0.4)
+	# 1.25.0: 호두나무 문틀과 문, 황동 손잡이 · 발판 · 이름판
+	var metal := Lux.walnut_dark()
 	for x in [-2.585, -1.815]:
 		Mk.box(self, Vector3(0.07, 2.12, 0.16), Vector3(x, 1.06, -1.12), metal)
 	Mk.box(self, Vector3(0.84, 0.07, 0.16), Vector3(-2.2, 2.085, -1.12), metal)
 	# the leaf turns on the corridor face of the frame, so it never swings through the jamb (1.8)
-	var pv := _door("staff", Vector3(-2.55, 0, -1.2), 0.7, 2.04, 0.0, 90.0, Mk.mat(Color("#5d6b7a"), 0.5, 0.25), 0.0225)
-	Mk.box(pv, Vector3(0.66, 0.2, 0.004), Vector3(0.35, 0.12, 0.0475), Mk.chrome())
-	Mk.box(pv, Vector3(0.38, 0.17, 0.006), Vector3(0.35, 1.62, 0.0485), Mk.mat(Color("#fbfaf6"), 0.8))
-	_text(pv, "STAFF ONLY", Vector3(0.35, 1.645, 0.0525), 72, Color("#c8323d"), Mk.dot_b, 0.0006)
-	_text(pv, "직원 전용", Vector3(0.35, 1.585, 0.0525), 48, Color("#2b2723"), Mk.dot, 0.0006)
+	var pv := _door("staff", Vector3(-2.55, 0, -1.2), 0.7, 2.04, 0.0, 90.0, Lux.walnut(), 0.0225)
+	Mk.box(pv, Vector3(0.66, 0.2, 0.004), Vector3(0.35, 0.12, 0.0475), Lux.brass())
 	for sd in [1.0, -1.0]:
-		Mk.box(pv, Vector3(0.03, 0.2, 0.04), Vector3(0.62, 1.0, 0.0225 + sd * 0.042), Mk.chrome())
+		for r: Array in [[Vector3(0.5, 0.02, 0.006), Vector3(0.35, 1.84, 0.0475)], [Vector3(0.5, 0.02, 0.006), Vector3(0.35, 0.36, 0.0475)],
+				[Vector3(0.02, 1.46, 0.006), Vector3(0.11, 1.1, 0.0475)], [Vector3(0.02, 1.46, 0.006), Vector3(0.59, 1.1, 0.0475)]]:
+			Mk.box(pv, r[0], Vector3((r[1] as Vector3).x, (r[1] as Vector3).y, 0.0225 + sd * ((r[1] as Vector3).z - 0.0225)), Lux.walnut_dark())
+	Mk.box(pv, Vector3(0.36, 0.13, 0.005), Vector3(0.35, 1.62, 0.0525), Mk.mat(Color("#c9a663"), 0.28, 0.85))
+	_text(pv, "STAFF ONLY", Vector3(0.35, 1.64, 0.0555), 64, Color("#2b1f12"), Mk.font_b, 0.0006)
+	_text(pv, "직원 전용", Vector3(0.35, 1.595, 0.0555), 44, Color("#3d2c1a"), Mk.font_b, 0.0006)
+	for sd in [1.0, -1.0]:
+		Mk.box(pv, Vector3(0.03, 0.2, 0.04), Vector3(0.62, 1.0, 0.0225 + sd * 0.042), Lux.brass())
 	_lock(pv, "staff", 0.62, 1.0, 0.0225)
 	_note(pv, "staff", Vector3(0.33, 1.3, 0.0485), 0.0, 0.34)
 	var blk := _block(Vector3(0.7, 2.1, 0.2), Vector3(-2.2, 1.05, -1.16))
@@ -556,7 +562,8 @@ func _staff_door() -> void:
 
 
 func _corridor() -> void:
-	var cw := Mk.mat(Color("#6b7480"), 0.9)
+	# 1.25.0: 따뜻한 회벽, 가게와 같은 돌 바닥, 호두나무 판벽, 크림색 천장에 묻힌 등
+	var cw := Lux.plaster(Color("#cdc3b2"))
 	var concrete := Mk.mat(Color("#7c7a75"), 0.85)
 	var dark := Mk.mat(Color("#0b0c0e"), 1.0)
 	Mk.box(self, Vector3(0.1, 2.9, 2.75), Vector3(-2.75, 1.45, -2.495), cw)
@@ -565,10 +572,16 @@ func _corridor() -> void:
 	Mk.box(self, Vector3(0.1, 2.9, 2.0), Vector3(0.05, 1.45, -2.87), cw)
 	Mk.box(self, Vector3(0.1, 0.9, 0.665), Vector3(0.05, 2.45, -1.5375), cw)
 	Mk.box(self, Vector3(1.94, 2.9, 0.1), Vector3(-1.83, 1.45, -3.87), cw)
-	var ceil := Mk.mat(Color("#2a2d33"), 0.9)
+	var ceil := Lux.plaster(Color("#efebe3"))
 	Mk.box(self, Vector3(1.82, 0.06, 2.65), Vector3(-1.79, 2.93, -2.495), ceil)
 	Mk.box(self, Vector3(0.85, 0.06, 1.38), Vector3(-0.425, 2.93, -1.86), ceil)
-	var fl := Mk.tex_mat(Mk.tiles(Color("#8d8a84"), Color("#827f79"), Color("#5f5c57")), 0.75, Vector3(4, 2, 1))
+	var fl := _surf("floor_terrazzo", 1.0 / 1.2, 0.3, "floor_terrazzo_n", 0.3, "floor_terrazzo_r", Color.WHITE, 0.45)
+	var lx := Node3D.new()
+	add_child(lx)
+	for w: Array in [[Vector3(-1.76, 0, -1.17), Vector3(-0.045, 0, -1.17), Vector3.FORWARD], [Vector3(-2.7, 0, -1.17), Vector3(-2.7, 0, -1.62), Vector3.RIGHT],
+			[Vector3(-1.86, 0, -3.82), Vector3(-0.9, 0, -3.82), Vector3.BACK], [Vector3(-0.9, 0, -1.99), Vector3(-0.9, 0, -3.778), Vector3.LEFT]]:
+		Lux.wainscot(lx, w[0], w[1], w[2], 0.9, (w[0] as Vector3).distance_to(w[1]) > 0.5)
+	Mk.merge(lx)
 	Mk.box(self, Vector3(2.7, 0.02, 0.78), Vector3(-1.35, -0.01, -1.56), fl)
 	Mk.box(self, Vector3(1.9, 0.02, 1.87), Vector3(-0.95, -0.01, -2.885), fl)
 
@@ -591,8 +604,8 @@ func _corridor() -> void:
 	notes["down"] = [_text(chain, "", Vector3(-2.3, 0.6, -1.96), 40, Color("#1b1c1f"), Mk.dot, 0.0006), null]
 	down_sign = Node3D.new()
 	add_child(down_sign)
-	Mk.box(self, Vector3(0.006, 0.18, 0.5), Vector3(-2.697, 1.95, -2.5), Mk.mat(Color("#fbfaf6"), 0.8))
-	_text(self, "B1 지하 창고 ↓", Vector3(-2.692, 1.95, -2.5), 72, Color("#2b2723"), Mk.dot_b, 0.0006, 90.0)
+	_brass_sign(Vector3(-2.7, 1.95, -2.5), 90.0, 0.52, 0.16)
+	_text(self, "B1 지하 창고 ↓", Vector3(-2.681, 1.95, -2.5), 72, Color("#d9b36a"), Mk.font_b, 0.0006, 90.0)
 	_block(Vector3(0.82, 2.0, 1.9), Vector3(-2.3, 1.0, -2.88))
 	_usable("down", Vector3(0.78, 1.0, 1.8), Vector3(-2.3, 0.35, -2.87))
 
@@ -605,18 +618,18 @@ func _corridor() -> void:
 	# 1.17.0: a whole flight up behind it, to 2층's own door (there were nine steps and a wall)
 	ControlRoom.stairwell(self, Vector3(-0.41, 0, -1.98), 90.0, true, 0.74, 0.74, ["2층 홀", "1", "2"])
 	# (it opens to 88°: at 95° the leaf went 3 cm into the stairwell's wall)
-	var pv := _door("up", Vector3(-0.75, 0, -1.95), 0.65, 2.0, 0.0, 88.0, Mk.mat(Color("#6e5a48"), 0.6))
-	Mk.box(pv, Vector3(0.34, 0.2, 0.006), Vector3(0.325, 1.6, 0.026), Mk.mat(Color("#fbfaf6"), 0.8))
-	_text(pv, "2층", Vector3(0.325, 1.64, 0.03), 96, Color("#2b2723"), Mk.dot_b, 0.0006)
-	_text(pv, "STAFF ONLY", Vector3(0.325, 1.56, 0.03), 40, Color("#c8323d"), Mk.dot_b, 0.0006)
-	Mk.box(pv, Vector3(0.03, 0.2, 0.04), Vector3(0.58, 1.0, 0.042), Mk.chrome())
+	var pv := _door("up", Vector3(-0.75, 0, -1.95), 0.65, 2.0, 0.0, 88.0, Lux.walnut())
+	Mk.box(pv, Vector3(0.34, 0.2, 0.006), Vector3(0.325, 1.6, 0.026), Mk.mat(Color("#c9a663"), 0.4, 0.5))
+	_text(pv, "2층", Vector3(0.325, 1.64, 0.03), 96, Color("#2b2117"), Mk.font_b, 0.0006)
+	_text(pv, "STAFF ONLY", Vector3(0.325, 1.56, 0.03), 40, Color("#2b2117"), Mk.font_b, 0.0006)
+	Mk.box(pv, Vector3(0.03, 0.2, 0.04), Vector3(0.58, 1.0, 0.042), Lux.brass())
 	_lock(pv, "up", 0.58)
 	_note(pv, "up", Vector3(0.3, 1.33, 0.026), 0.0, 0.32)
 	_block(Vector3(0.86, 2.0, 1.92), Vector3(-0.45, 1.0, -2.89))
 	_usable("up", Vector3(0.65, 2.0, 0.12), Vector3(-0.425, 1.0, -1.92))
 
 	# back wall: staff notices, a mop bucket with its wringer, a string mop, the fuse box
-	Mk.box(self, Vector3(0.56, 0.42, 0.02), Vector3(-1.37, 1.45, -3.81), Mk.mat(Color("#6c4a2d"), 0.7))
+	Mk.box(self, Vector3(0.56, 0.42, 0.02), Vector3(-1.37, 1.45, -3.81), Lux.walnut_dark())
 	Mk.box(self, Vector3(0.5, 0.36, 0.01), Vector3(-1.37, 1.45, -3.797), Mk.mat(Color("#c49a66"), 0.95))
 	Mk.box(self, Vector3(0.4, 0.28, 0.003), Vector3(-1.37, 1.45, -3.79), Mk.mat(Color("#fbfaf6"), 0.95), Vector3(0, 0, -1.5))
 	_text(self, "직원 안내", Vector3(-1.37, 1.535, -3.786), 84, Color("#c8323d"), Mk.font_pen, 0.0006)
@@ -631,9 +644,10 @@ func _corridor() -> void:
 	_block(Vector3(0.42, 1.0, 0.32), Vector3(-1.1, 0.5, -3.57))
 	_fuse_box()
 
-	# one bare bulb
-	Mk.cyl(self, 0.006, 0.18, Vector3(-1.35, 2.81, -2.5), Mk.mat(Color("#1b1c1f"), 0.5))
-	Mk.sph(self, 0.035, Vector3(-1.35, 2.69, -2.5), lamp_glow("hall", Color("#ffe2b0"), 3.0), Vector3(1, 1.2, 1), 12)
+	# 1.25.0: 맨 전구 대신 천장에 묻힌 둥근 등 셋 (불빛은 전과 같은 자리)
+	var hg := lamp_glow("hall", Color("#fff0d8"), 2.6)
+	for p in [Vector3(-1.35, 2.9, -1.56), Vector3(-1.35, 2.9, -2.9), Vector3(-0.42, 2.9, -1.56)]:
+		Lux.downlight(self, p, hg, 0.05)
 	_bulb = _light(Vector3(-1.35, 2.55, -2.5), 3.8, 0.72, Color(1.0, 0.88, 0.7))
 	lamp_add("hall", _bulb)
 
@@ -1331,14 +1345,15 @@ func _flight_down(o: Vector3, X: float, s: float, Z0: float, ZB: float, lamp: St
 	var n := Node3D.new()
 	n.position = o
 	add_child(n)
-	var conc := Mk.mat(Color("#8f8e89"), 0.85)
-	var tread := Mk.mat(Color("#a3a19b"), 0.8)
-	var cream := Mk.mat(Color("#dcd8cc"), 0.9)
-	var green := Mk.mat(Color("#7f9488"), 0.75)
-	var line := Mk.mat(Color("#55685d"), 0.75)
-	var nose := Mk.mat(Color("#d9b43a"), 0.6)
-	var wood := Mk.mat(Color("#8a5a35"), 0.45)
-	var iron := Mk.mat(Color("#3a3d44"), 0.4, 0.5)
+	# 1.25.0: 밝은 돌 계단에 황동 코, 크림색 회벽에 호두나무 띠와 황동 줄, 호두나무 손잡이
+	var conc := Mk.mat(Color("#c9c1b2"), 0.55)
+	var tread := Mk.mat(Color("#d6cfc2"), 0.45)
+	var cream := Lux.plaster(Color("#e6dfd2"))
+	var green := Lux.walnut_dark()
+	var line := Lux.brass()
+	var nose := Lux.brass()
+	var wood := Lux.walnut()
+	var iron := Mk.mat(Color("#3b3026"), 0.35, 0.6)
 	var z1 := Z0 - RUN * (N - 1)
 	var z2 := z1 - 0.98
 	var bot := -RISE * N
@@ -1383,8 +1398,8 @@ func _flight_down(o: Vector3, X: float, s: float, Z0: float, ZB: float, lamp: St
 	for k in 6:
 		var bz := lerpf(Z0 + 0.15, z2 + 0.25, k / 5.0)
 		var by: float = ry.call(bz)
-		Mk.cyl(n, 0.006, 0.07, Vector3(X + s * 0.352, by - 0.032, bz), Mk.chrome(), Vector3(0, 0, -62 * s), -1.0, 8)
-		Mk.cyl(n, 0.02, 0.005, Vector3(X + s * (0.378 if by > 0.0 and low != null else 0.3965), by - 0.05, bz), Mk.chrome(), Vector3(0, 0, 90), -1.0, 12)
+		Mk.cyl(n, 0.006, 0.07, Vector3(X + s * 0.352, by - 0.032, bz), Lux.brass(), Vector3(0, 0, -62 * s), -1.0, 8)
+		Mk.cyl(n, 0.02, 0.005, Vector3(X + s * (0.378 if by > 0.0 and low != null else 0.3965), by - 0.05, bz), Lux.brass(), Vector3(0, 0, 90), -1.0, 12)
 	# round the opening: two posts, a wooden hand rail, a bottom rail and balusters between them
 	Mk.box(n, Vector3(0.04, 0.02, Z0 - ZB + 0.046), Vector3(X - s * 0.394, 0.006, (Z0 + ZB) / 2.0), Mk.mat(Color("#5a5d62"), 0.4, 0.6))
 	var za := Z0 - 0.03
@@ -1400,18 +1415,18 @@ func _flight_down(o: Vector3, X: float, s: float, Z0: float, ZB: float, lamp: St
 	# the landing's end: the corridor's steel door in its frame, a sign over it, the floor's name on the wall
 	var ex := Vector3(X, bot, z2)
 	Mk.box(n, Vector3(0.9, 2.4, 0.1), ex + Vector3(0, 1.05, -0.05), cream)
-	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
+	var trim := Lux.walnut_dark()
 	for sx in [-0.365, 0.365]:
 		Mk.box(n, Vector3(0.05, 1.86, 0.05), ex + Vector3(sx, 0.93, 0.025), trim)
 	Mk.box(n, Vector3(0.78, 0.05, 0.05), ex + Vector3(0, 1.875, 0.025), trim)
-	Mk.box(n, Vector3(0.68, 1.84, 0.03), ex + Vector3(0, 0.925, 0.015), Mk.mat(Color("#6e5a48"), 0.6))
-	Mk.box(n, Vector3(0.62, 0.18, 0.005), ex + Vector3(0, 0.13, 0.0325), Mk.mat(Color("#b8bdc2"), 0.3, 0.8))
-	Mk.box(n, Vector3(0.045, 0.2, 0.008), ex + Vector3(0.27, 1.0, 0.034), Mk.chrome())
-	Mk.cyl(n, 0.009, 0.05, ex + Vector3(0.27, 1.04, 0.06), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
-	Mk.box(n, Vector3(0.12, 0.016, 0.016), ex + Vector3(0.22, 1.04, 0.085), Mk.chrome())
-	Mk.box(n, Vector3(0.4, 0.14, 0.005), ex + Vector3(0, 1.5, 0.033), Mk.mat(Color("#f4f1e6"), 0.6))
+	Mk.box(n, Vector3(0.68, 1.84, 0.03), ex + Vector3(0, 0.925, 0.015), Lux.walnut())
+	Mk.box(n, Vector3(0.62, 0.18, 0.005), ex + Vector3(0, 0.13, 0.0325), Lux.brass())
+	Mk.box(n, Vector3(0.045, 0.2, 0.008), ex + Vector3(0.27, 1.0, 0.034), Lux.brass())
+	Mk.cyl(n, 0.009, 0.05, ex + Vector3(0.27, 1.04, 0.06), Lux.brass(), Vector3(90, 0, 0), -1.0, 12)
+	Mk.box(n, Vector3(0.12, 0.016, 0.016), ex + Vector3(0.22, 1.04, 0.085), Lux.brass())
+	Mk.box(n, Vector3(0.4, 0.14, 0.005), ex + Vector3(0, 1.5, 0.033), Mk.mat(Color("#c9a663"), 0.4, 0.5))
 	Loft.text(n, str(names[0]), ex + Vector3(0, 1.5, 0.0365), 0.34, 0.09, Color("#2b2723"), Mk.font_b)
-	_text(n, str(names[1]), Vector3(X + s * 0.3965, bot + 1.55, z1 - 0.42), 120, Color("#55685d"), Mk.font_sign, 0.0014, -90.0 * s)
+	_text(n, str(names[1]), Vector3(X + s * 0.3965, bot + 1.55, z1 - 0.42), 120, Color("#8a6a3a"), Mk.font_sign, 0.0014, -90.0 * s)
 	# a lamp on the ceiling over the landing; it goes out with the room's lights
 	Mk.box(n, Vector3(0.5, 0.03, 0.13), Vector3(X, -0.737, z2 + 0.46), Mk.mat(Color("#f4f4f0"), 0.5))
 	Mk.box(n, Vector3(0.46, 0.012, 0.09), Vector3(X, -0.756, z2 + 0.46), lamp_glow(lamp, Color("#fff4dc"), 2.2))
@@ -1427,21 +1442,20 @@ func _flight_down(o: Vector3, X: float, s: float, Z0: float, ZB: float, lamp: St
 
 
 func _second_floor() -> void:
-	var wall := Mk.mat(Color("#2f4a45"), 0.85)
-	var low := Mk.mat(Color("#22352f"), 0.7)
+	var wall := Lux.plaster(Color("#2f4a45"))
 	var o := O2
 	# back wall with the way into the 놀이방 (x -2.45..-1.35)
 	Mk.box(self, Vector3(0.2, 2.8, 0.1), o + Vector3(-2.55, 1.4, -2.45), wall)
 	Mk.box(self, Vector3(4.0, 2.8, 0.1), o + Vector3(0.65, 1.4, -2.45), wall)
 	Mk.box(self, Vector3(1.1, 0.7, 0.1), o + Vector3(-1.9, 2.45, -2.45), wall)
-	var trim := Mk.mat(Color("#e9e4d8"), 0.6)
+	# 1.25.0: 짙은 호두나무 문틀, 황동 테를 두른 나무 간판에 황동 글씨
+	var trim := Lux.walnut_dark()
 	for x in [-2.43, -1.37]:
 		Mk.box(self, Vector3(0.04, 2.08, 0.15), o + Vector3(x, 1.04, -2.45), trim)
 	Mk.box(self, Vector3(1.14, 0.04, 0.15), o + Vector3(-1.9, 2.1, -2.45), trim)
-	# under the duct's wall collar (which comes down to y 2.46)
-	Mk.box(self, Vector3(1.0, 0.2, 0.02), o + Vector3(-1.9, 2.285, -2.39), Mk.mat(Color("#fbfaf6"), 0.9))
-	_text(self, "놀이방", o + Vector3(-1.9, 2.32, -2.379), 165, Color("#2b2723"), Mk.font_pen, 0.0006)
-	_text(self, "캡슐 · 사진 · 경품 · 게임", o + Vector3(-1.9, 2.222, -2.379), 62, Color("#2b2723"), Mk.font_b, 0.0005)
+	_brass_sign(o + Vector3(-1.9, 2.36, -2.4), 0.0, 0.96, 0.24)
+	_text(self, "놀이방", o + Vector3(-1.9, 2.39, -2.381), 150, Color("#d9b36a"), Mk.font_b, 0.0006)
+	_text(self, "캡슐 · 사진 · 경품 · 게임", o + Vector3(-1.9, 2.29, -2.381), 56, Color("#cdb17a"), Mk.font_b, 0.0005)
 	# 1.17.0: the way to the 화장실 (z -1.83..-0.97)
 	Mk.box(self, Vector3(0.1, 2.8, 0.62), o + Vector3(-2.65, 1.4, -2.14), wall)
 	Mk.box(self, Vector3(0.1, 2.8, 3.42), o + Vector3(-2.65, 1.4, 0.74), wall)
@@ -1457,31 +1471,31 @@ func _second_floor() -> void:
 	Mk.box(self, Vector3(2.65, 2.8, 0.1), o + Vector3(1.325, 1.4, 2.45), wall)
 	Mk.box(self, Vector3(1.2, 0.9, 0.1), o + Vector3(-0.6, 0.45, 2.45), wall)
 	Mk.box(self, Vector3(1.2, 0.9, 0.1), o + Vector3(-0.6, 2.35, 2.45), wall)
-	Mk.box(self, Vector3(0.15, 0.8, 0.02), o + Vector3(-2.525, 0.4, -2.39), low)
-	Mk.box(self, Vector3(3.13, 0.8, 0.02), o + Vector3(0.215, 0.4, -2.39), low)
-	Mk.box(self, Vector3(5.2, 0.8, 0.02), o + Vector3(0, 0.4, 2.39), low)
-	Mk.box(self, Vector3(0.02, 0.8, 0.57), o + Vector3(-2.59, 0.4, -2.115), low)
-	Mk.box(self, Vector3(0.02, 0.8, 3.37), o + Vector3(-2.59, 0.4, 0.715), low)
-	Mk.box(self, Vector3(0.02, 0.8, 0.43), o + Vector3(2.59, 0.4, -0.335), low)
-	Mk.box(self, Vector3(0.02, 0.8, 0.39), o + Vector3(2.59, 0.4, 1.015), low)
-	Mk.box(self, Vector3(0.02, 0.8, 0.25), o + Vector3(2.59, 0.4, 2.275), low)
-	Mk.box(self, Vector3(5.3, 0.06, 4.9), o + Vector3(0, 2.83, 0), Mk.mat(Color("#1b1e24"), 0.9))
-	var fl := Mk.tex_mat(Mk.tiles(Color("#a77b4f"), Color("#9a7047"), Color("#6f4e31")), 0.6, Vector3(6, 6, 1))
-	fl.uv1_triplanar = true
-	fl.uv1_world_triplanar = true
-	fl.uv1_scale = Vector3(0.55, 0.55, 0.55)
+	# 1.25.0: 호두나무 판벽 (문 · 계단 · 진열장 · 자판기 · 정수기 뒤는 비운다), 흰 우물 천장, 참나무 헤링본 바닥
+	var lx := Node3D.new()
+	add_child(lx)
+	for w: Array in [[Vector3(-2.6, 0, -2.4), Vector3(-2.46, 0, -2.4), Vector3.BACK], [Vector3(0.37, 0, -2.4), Vector3(1.75, 0, -2.4), Vector3.BACK],
+			[Vector3(-2.6, 0, 2.4), Vector3(2.6, 0, 2.4), Vector3.FORWARD],
+			[Vector3(-2.6, 0, -2.355), Vector3(-2.6, 0, -1.88), Vector3.RIGHT], [Vector3(-2.6, 0, -0.92), Vector3(-2.6, 0, -0.26), Vector3.RIGHT],
+			[Vector3(-2.6, 0, 1.46), Vector3(-2.6, 0, 2.355), Vector3.RIGHT],
+			[Vector3(2.6, 0, 0.84), Vector3(2.6, 0, 1.19), Vector3.LEFT], [Vector3(2.6, 0, 2.17), Vector3(2.6, 0, 2.355), Vector3.LEFT]]:
+		Lux.wainscot(lx, o + (w[0] as Vector3), o + (w[1] as Vector3), w[2], 0.86, (w[0] as Vector3).distance_to(w[1]) > 0.5)
+	Mk.box(self, Vector3(5.3, 0.06, 4.9), o + Vector3(0, 2.83, 0), Lux.plaster(Color("#efebe3")))
+	Lux.cove(lx, self, o.x - 2.6, o.x + 2.6, -2.4, 2.4, 2.8, 0.4, lamp_glow("f2", Color("#ffe6c4"), 2.2), Lux.wash_mat(lamp_glow("f2", Color("#ffe2bc"), 0.55)))
+	Mk.merge(lx)
+	var fl := _surf("floor_herring", 0.9, 0.42, "floor_herring_n", 0.6, "floor_herring_r", Color("#d6c0a4"), 0.35)
 	Mk.box(self, Vector3(4.4, 0.02, 4.8), o + Vector3(-0.4, -0.01, 0), fl)
 	Mk.probe(self, o + Vector3(-0.4, 1.45, 0), Vector3(4.4, 2.9, 4.8))
 	Mk.box(self, Vector3(0.8, 0.02, 3.0), o + Vector3(2.2, -0.01, 0.9), fl)
 
-	_flight_down(o, 2.2, 1.0, -0.6, -2.4, "f2", ["1층 직원 통로", "1층"], low)
-	Mk.box(self, Vector3(0.006, 0.18, 0.4), o + Vector3(2.597, 1.9, -1.5), Mk.mat(Color("#fbfaf6"), 0.8))
-	_text(self, "1층 ↓", o + Vector3(2.592, 1.9, -1.5), 80, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
+	_flight_down(o, 2.2, 1.0, -0.6, -2.4, "f2", ["1층 직원 통로", "1층"], null)
+	_brass_sign(o + Vector3(2.6, 1.9, -1.5), -90.0, 0.42, 0.18)
+	_text(self, "1층 ↓", o + Vector3(2.581, 1.9, -1.5), 80, Color("#d9b36a"), Mk.font_b, 0.0006, -90.0)
 	_block(Vector3(0.86, 2.0, 1.86), o + Vector3(2.22, 1.0, -1.5))
 	_usable("f2_down", Vector3(0.8, 1.0, 1.8), o + Vector3(2.2, 0.35, -1.5))
 
 	# this turn's board
-	var wood := Mk.mat(Color("#8a5f3c"), 0.7)
+	var wood := Lux.walnut()
 	ltd_board_l = _chalkboard(o + Vector3(0.8, 1.62, -2.385), 0.0, 0.96, 0.76, 100)
 	ltd_board_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ltd_board_l.position.x = 0.0
@@ -1489,15 +1503,15 @@ func _second_floor() -> void:
 
 	# display of every limited plush (1.22: 다시 만듦): a cupboard base with two doors, four shelves with deep
 	# front rails that carry the name cards, a light under each shelf, side boards to the floor, a crown
-	var dkw := Mk.mat(Color("#6c4a2d"), 0.75)
+	var dkw := Lux.walnut_dark()
 	Mk.box(self, Vector3(0.012, 1.8, 1.6), o + Vector3(-2.574, 1.33, 0.6), Mk.mat(Color("#efe6d6"), 0.9))
 	for zz in [-0.215, 1.415]:
 		Mk.box(self, Vector3(0.28, 2.22, 0.03), o + Vector3(-2.45, 1.11, zz), dkw)
 	Mk.box(self, Vector3(0.25, 0.37, 1.6), o + Vector3(-2.465, 0.225, 0.6), wood)
 	Mk.box(self, Vector3(0.012, 0.04, 1.6), o + Vector3(-2.35, 0.02, 0.6), dkw)
 	for dz in [0.2, 1.0]:
-		Mk.box(self, Vector3(0.012, 0.26, 0.78), o + Vector3(-2.334, 0.215, dz), Mk.mat(Color("#a87a4f"), 0.6))
-		Mk.box(self, Vector3(0.016, 0.012, 0.12), o + Vector3(-2.322, 0.3, dz + (0.3 if dz < 0.6 else -0.3)), Mk.chrome())
+		Mk.box(self, Vector3(0.012, 0.26, 0.78), o + Vector3(-2.334, 0.215, dz), Lux.walnut())
+		Mk.box(self, Vector3(0.016, 0.012, 0.12), o + Vector3(-2.322, 0.3, dz + (0.3 if dz < 0.6 else -0.3)), Lux.brass())
 	for y in [0.42, 0.86, 1.3, 1.74]:
 		Mk.box(self, Vector3(0.26, 0.025, 1.6), o + Vector3(-2.46, y, 0.6), wood)
 		Mk.box(self, Vector3(0.012, 0.07, 1.6), o + Vector3(-2.341, y - 0.0225, 0.6), dkw)
@@ -1505,15 +1519,15 @@ func _second_floor() -> void:
 			Mk.box(self, Vector3(0.012, 0.005, 1.54), o + Vector3(-2.37, y - 0.0155, 0.6), Mk.glow(Color("#fff0d0"), 1.2))
 	Mk.box(self, Vector3(0.012, 0.005, 1.54), o + Vector3(-2.37, 2.2175, 0.6), Mk.glow(Color("#fff0d0"), 1.2))
 	Mk.box(self, Vector3(0.3, 0.035, 1.68), o + Vector3(-2.45, 2.2375, 0.6), dkw)
-	Mk.box(self, Vector3(0.012, 0.13, 0.5), o + Vector3(-2.575, 2.37, 0.6), Mk.mat(Color("#fbfaf6"), 0.95))
-	_text(self, "한정 인형", o + Vector3(-2.567, 2.37, 0.6), 110, Color("#2b2723"), Mk.font_sign, 0.0006, 90.0)
+	_brass_sign(o + Vector3(-2.6, 2.42, 0.6), 90.0, 0.6, 0.16)
+	_text(self, "한정 인형", o + Vector3(-2.581, 2.42, 0.6), 110, Color("#d9b36a"), Mk.font_b, 0.0006, 90.0)
 	ltd_root = Node3D.new()
 	add_child(ltd_root)
 	_block(Vector3(0.4, 2.0, 1.7), o + Vector3(-2.45, 1.0, 0.6))
 	_usable("ltdshelf", Vector3(0.3, 1.9, 1.6), o + Vector3(-2.4, 1.2, 0.6))
 
 	# window with the street below
-	var frame := Mk.mat(Color("#e9e4d8"), 0.6)
+	var frame := Lux.walnut_dark()
 	Mk.box(self, Vector3(1.26, 0.06, 0.14), o + Vector3(-0.6, 0.9, 2.42), frame)
 	Mk.box(self, Vector3(1.26, 0.05, 0.12), o + Vector3(-0.6, 1.9, 2.42), frame)
 	for x in [-1.2, 0.0, -0.6]:
@@ -1529,7 +1543,7 @@ func _second_floor() -> void:
 	_outside_only(out2)
 
 	# bench under the window, a plant in the corner
-	make_bench(self, o + Vector3(-0.6, 0, 2.1), 1.1)
+	Lux.bench(self, o + Vector3(-0.6, 0, 2.1), 1.1)
 	_block(Vector3(1.14, 1.0, 0.44), o + Vector3(-0.6, 0.5, 2.12))
 	_plant(o + Vector3(-2.25, 0, 2.05))
 	_block(Vector3(0.4, 1.0, 0.4), o + Vector3(-2.25, 0.5, 2.05))
@@ -1542,6 +1556,20 @@ func _second_floor() -> void:
 	_block(Vector3(0.2, 3.0, 3.76), o + Vector3(2.7, 1.5, -0.62))
 	_block(Vector3(0.2, 3.0, 0.4), o + Vector3(2.7, 1.5, 2.3))
 	_block(Vector3(0.2, 0.9, 0.84), o + Vector3(2.7, 2.55, 1.68))
+
+
+## 1.25.0: 짙은 호두나무 판에 황동 테를 두른 간판 (글씨는 따로). p는 벽면 위 가운데, rot_y 0이면 +z를 본다.
+func _brass_sign(p: Vector3, rot_y: float, w: float, h: float) -> void:
+	var q := Node3D.new()
+	q.position = p
+	q.rotation_degrees.y = rot_y
+	add_child(q)
+	Mk.box(q, Vector3(w, h, 0.016), Vector3(0, 0, 0.008), Lux.walnut_dark())
+	var br := Lux.brass()
+	for sy in [-1.0, 1.0]:
+		Mk.box(q, Vector3(w + 0.012, 0.008, 0.02), Vector3(0, sy * (h / 2.0 + 0.002), 0.01), br)
+	for sx in [-1.0, 1.0]:
+		Mk.box(q, Vector3(0.008, h + 0.004, 0.02), Vector3(sx * (w / 2.0 + 0.002), 0, 0.01), br)
 
 
 ## A rubber plant in a terracotta pot: saucer, rolled rim, soil, five stems with glossy oval leaves.
@@ -1622,7 +1650,8 @@ func _leaf_mesh() -> ArrayMesh:
 
 func _storage() -> void:
 	var o := OB
-	var wall := Mk.mat(Color("#6a6d6f"), 0.95)
+	# 1.25.0: 새로 지음. 짙은 남색 회벽, 호두나무 판벽과 보관장, 짙은 돌 바닥, 크림색 격자 천장에 묻힌 등
+	var wall := Lux.plaster(Color("#2a3440"))
 	# 1.17.0: the way to the 화장실 (x 0.97..1.83)
 	Mk.box(self, Vector3(4.02, 2.6, 0.1), o + Vector3(-1.04, 1.3, -2.25), wall)
 	Mk.box(self, Vector3(1.22, 2.6, 0.1), o + Vector3(2.44, 1.3, -2.25), wall)
@@ -1637,161 +1666,85 @@ func _storage() -> void:
 	Mk.box(self, Vector3(0.1, 2.6, 1.9), o + Vector3(-3.05, 1.3, -1.3), wall)
 	Mk.box(self, Vector3(0.1, 2.6, 1.9), o + Vector3(-3.05, 1.3, 1.3), wall)
 	Mk.box(self, Vector3(0.1, 0.58, 0.7), o + Vector3(-3.05, 2.31, 0), wall)
-	var ceil := Mk.mat(Color("#3a3c3f"), 0.95)
+	var ceil := Lux.plaster(Color("#ece7dd"))
 	Mk.box(self, Vector3(5.2, 0.06, 4.5), o + Vector3(-0.4, 2.63, 0), ceil)
 	Mk.box(self, Vector3(0.8, 0.06, 2.8), o + Vector3(2.6, 2.63, 0.8), ceil)
-	var fl := Mk.tex_mat(Mk.tiles(Color("#5c5e60"), Color("#56585a"), Color("#3d3f41")), 0.8, Vector3(6, 4, 1))
+	var fl := _surf("floor_terrazzo", 1.0 / 1.2, 0.22, "floor_terrazzo_n", 0.3, "floor_terrazzo_r", Color("#7b766f"), 0.6)
 	Mk.box(self, Vector3(6.0, 0.02, 4.5), o + Vector3(0, -0.01, 0), fl)
+	_b1_lux(o)
 
-	# stairs up to the corridor
-	var concrete := Mk.mat(Color("#7c7a75"), 0.85)
+	# stairs up to the corridor (1.25.0: 밝은 돌 계단에 황동 코, 호두나무 손잡이)
+	var concrete := Mk.mat(Color("#cfc7b8"), 0.5)
 	for i in 10:
 		var top := 0.2 * (i + 1)
 		Mk.box(self, Vector3(0.8, top, 0.17), o + Vector3(2.6, top / 2.0, -0.5 - 0.17 * i - 0.085), concrete)
-		Mk.box(self, Vector3(0.8, 0.012, 0.03), o + Vector3(2.6, top + 0.006, -0.5 - 0.17 * i - 0.015), Mk.mat(Color("#d9b43a"), 0.6))
+		Mk.box(self, Vector3(0.8, 0.008, 0.024), o + Vector3(2.6, top + 0.004, -0.5 - 0.17 * i - 0.014), Lux.brass())
+		# 방 쪽 옆면은 호두나무로 감싼다
+		Mk.box(self, Vector3(0.012, top, 0.17), o + Vector3(2.194, top / 2.0, -0.5 - 0.17 * i - 0.085), Lux.walnut_dark())
 	Mk.box(self, Vector3(0.1, 1.5, 1.7), o + Vector3(3.05, 3.35, -1.4), wall)
 	Mk.box(self, Vector3(0.06, 1.485, 1.7), o + Vector3(2.18, 3.3575, -1.4), wall)
 	Mk.box(self, Vector3(0.88, 0.04, 1.78), o + Vector3(2.6, 4.1, -1.4), ceil)
 	# the stairwell is closed: a wall over the opening, and at the top the steel door to the corridor
 	Mk.box(self, Vector3(0.92, 1.44, 0.04), o + Vector3(2.6, 3.38, -0.53), wall)
 	Mk.box(self, Vector3(0.92, 1.5, 0.06), o + Vector3(2.6, 3.35, -2.27), wall)
-	Mk.box(self, Vector3(0.82, 2.06, 0.03), o + Vector3(2.6, 3.03, -2.205), Mk.mat(Color("#4a4e54"), 0.5, 0.4))
-	Mk.box(self, Vector3(0.72, 1.98, 0.035), o + Vector3(2.6, 2.99, -2.19), Mk.mat(Color("#6c7177"), 0.45, 0.45))
-	Mk.cyl(self, 0.025, 0.012, o + Vector3(2.88, 3.0, -2.168), Mk.chrome(), Vector3(90, 0, 0), -1.0, 14)
-	Mk.box(self, Vector3(0.11, 0.018, 0.016), o + Vector3(2.835, 3.0, -2.156), Mk.chrome())
-	Mk.box(self, Vector3(0.26, 0.09, 0.004), o + Vector3(2.6, 3.55, -2.171), Mk.mat(Color("#fbfaf6"), 0.8))
-	_text(self, "1층 통로", o + Vector3(2.6, 3.55, -2.168), 60, Color("#2b2723"), Mk.dot_b, 0.0006)
+	Mk.box(self, Vector3(0.82, 2.06, 0.03), o + Vector3(2.6, 3.03, -2.205), Lux.walnut_dark())
+	Mk.box(self, Vector3(0.72, 1.98, 0.035), o + Vector3(2.6, 2.99, -2.19), Lux.walnut())
+	Mk.cyl(self, 0.025, 0.012, o + Vector3(2.88, 3.0, -2.168), Lux.brass(), Vector3(90, 0, 0), -1.0, 14)
+	Mk.box(self, Vector3(0.11, 0.018, 0.016), o + Vector3(2.835, 3.0, -2.156), Lux.brass())
+	_brass_sign(o + Vector3(2.6, 3.55, -2.1725), 0.0, 0.3, 0.1)
+	_text(self, "1층 통로", o + Vector3(2.6, 3.55, -2.154), 60, Color("#d9b36a"), Mk.font_b, 0.0006)
 	_light(o + Vector3(2.6, 3.3, -1.6), 2.2, 0.5, Color(1.0, 0.86, 0.65))
 	# handrails that follow the pitch of the nosings (0.2 up for every 0.17 along): on the open side a
 	# newel post at the foot, posts on the treads, a top rail and a knee rail; on the wall a rail on
 	# brackets
-	var rail := Mk.mat(Color("#3a3d44"), 0.4, 0.5)
+	var rail := Mk.mat(Color("#3b3026"), 0.35, 0.6)
+	var hand := Lux.walnut()
 	var pitch := func(z: float) -> float: return 0.2 + (-0.5 - z) / 0.17 * 0.2
 	var za := -0.42
 	var zb := -2.03
 	var ya: float = pitch.call(za) + 0.9
 	var yb: float = pitch.call(zb) + 0.9
 	var rx := 2.245
-	Mk.box(self, Vector3(0.05, ya, 0.05), o + Vector3(rx, ya / 2.0, za), rail)
-	Mk.box(self, Vector3(0.06, 0.02, 0.06), o + Vector3(rx, ya + 0.01, za), rail)
+	Mk.box(self, Vector3(0.05, ya, 0.05), o + Vector3(rx, ya / 2.0, za), Lux.walnut_dark())
+	Mk.box(self, Vector3(0.06, 0.02, 0.06), o + Vector3(rx, ya + 0.01, za), Lux.brass())
 	Mk.cyl(self, 0.02, 0.9, o + Vector3(rx, 2.0 + 0.45, zb), rail, Vector3.ZERO, -1.0, 12)
 	for i in [3, 6]:
 		var zc: float = -0.5 - 0.17 * i - 0.085
 		var y0: float = 0.2 * (i + 1)
 		var y1: float = pitch.call(zc) + 0.9
 		Mk.cyl(self, 0.016, y1 - y0, o + Vector3(rx, (y0 + y1) / 2.0, zc), rail, Vector3.ZERO, -1.0, 12)
-	Mk.tube(self, [o + Vector3(rx, ya + 0.02, za), o + Vector3(rx, yb, zb)], 0.021, rail)
+	Mk.tube(self, [o + Vector3(rx, ya + 0.02, za), o + Vector3(rx, yb, zb)], 0.021, hand)
 	Mk.tube(self, [o + Vector3(rx, ya - 0.45, za), o + Vector3(rx, yb - 0.45, zb)], 0.013, rail)
-	Mk.sph(self, 0.021, o + Vector3(rx, yb, zb), rail, Vector3.ONE, 12)
+	Mk.sph(self, 0.021, o + Vector3(rx, yb, zb), hand, Vector3.ONE, 12)
 	var wx := 2.93
-	Mk.tube(self, [o + Vector3(wx, ya - 0.05, za - 0.05), o + Vector3(wx, yb - 0.05, zb)], 0.018, rail)
+	Mk.tube(self, [o + Vector3(wx, ya - 0.05, za - 0.05), o + Vector3(wx, yb - 0.05, zb)], 0.018, hand)
 	for k in 4:
 		var bz := lerpf(za - 0.15, zb + 0.1, k / 3.0)
 		var by: float = pitch.call(bz) + 0.85
-		Mk.cyl(self, 0.007, 0.07, o + Vector3(wx + 0.035, by - 0.03, bz), rail, Vector3(0, 0, 90), -1.0, 8)
-		Mk.cyl(self, 0.022, 0.008, o + Vector3(2.996, by - 0.03, bz), rail, Vector3(0, 0, 90), -1.0, 14)
-	Mk.box(self, Vector3(0.4, 0.16, 0.006), o + Vector3(2.6, 2.32, -0.44), Mk.mat(Color("#fbfaf6"), 0.8))
-	_text(self, "1층 ↑", o + Vector3(2.6, 2.32, -0.435), 80, Color("#2b2723"), Mk.dot_b, 0.0006)
+		Mk.cyl(self, 0.007, 0.07, o + Vector3(wx + 0.035, by - 0.03, bz), Lux.brass(), Vector3(0, 0, 90), -1.0, 8)
+		Mk.cyl(self, 0.022, 0.008, o + Vector3(2.996, by - 0.03, bz), Lux.brass(), Vector3(0, 0, 90), -1.0, 14)
+	_brass_sign(o + Vector3(2.6, 2.32, -0.448), 0.0, 0.4, 0.15)
+	_text(self, "1층 ↑", o + Vector3(2.6, 2.32, -0.429), 80, Color("#d9b36a"), Mk.font_b, 0.0006)
 	for sx in [-0.16, 0.16]:
-		Mk.cyl(self, 0.003, 0.2, o + Vector3(2.6 + sx, 2.5, -0.44), Mk.chrome(), Vector3.ZERO, -1.0, 6)
+		Mk.cyl(self, 0.003, 0.2, o + Vector3(2.6 + sx, 2.5, -0.44), Lux.brass(), Vector3.ZERO, -1.0, 6)
 	_block(Vector3(0.86, 2.0, 1.8), o + Vector3(2.62, 1.0, -1.35))
 	_usable("b1_up", Vector3(0.8, 2.0, 1.7), o + Vector3(2.6, 1.0, -1.35))
 
-	# 1.23: the racks of boxes, renewed: slotted blue-grey posts, orange step beams, wire decks, X braces on
-	# the sides, cartons taped shut and plastic bins with label holders. Each rack is one merged mesh.
+	# 1.25.0: 철제 선반 대신 호두나무 보관장 둘 (자리 · 크기 그대로). 아래는 닫힌 문, 위는 불이 들어오는 칸에 보관 상자
 	var names := [["골목 친구들 예비", "바다 친구들 예비", "계란이 예비", "겨울 친구들"], ["골목 간식", "계란 302종 1", "계란 302종 2", "집게 부품"]]
-	var post := Mk.mat(Color("#4b5a6b"), 0.5, 0.5)
-	var hole := Mk.mat(Color("#1d2228"), 0.8)
-	var beam := Mk.mat(Color("#d9662b"), 0.45, 0.3)
-	var deck := Mk.mat(Color("#b9bec4"), 0.4, 0.6)
-	var card := Mk.mat(Color("#b98c5a"), 0.9)
-	var card2 := Mk.mat(Color("#a87b4c"), 0.9)
-	var cards := [card, card2, Mk.mat(Color("#c39a68"), 0.9)]
-	var tape := Mk.mat(Color("#c9a76a"), 0.35)
-	var bins := [Mk.mat(Color("#3f6f9e"), 0.55), Mk.mat(Color("#8a9097"), 0.55)]
-	var inside := Mk.mat(Color("#1c2026"), 0.9)
-	var paper := Mk.mat(Color("#fbfaf6"), 0.95)
-	var levels := [0.12, 0.62, 1.12, 1.62]
 	for k in 2:
-		var cx: float = [-1.9, -0.1][k]
-		var r := Node3D.new()
-		r.position = o + Vector3(cx, 0, -2.0)
-		add_child(r)
-		for sx in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:
-				var pp := Vector3(sx * 0.78, 0, sz * 0.2)
-				Mk.box(r, Vector3(0.045, 2.0, 0.004), pp + Vector3(-sx * 0.0205, 1.0, sz * 0.02), post)
-				Mk.box(r, Vector3(0.004, 2.0, 0.045), pp + Vector3(-sx * 0.0005, 1.0, 0), post)
-				Mk.box(r, Vector3(0.07, 0.006, 0.07), pp + Vector3(-sx * 0.012, 0.003, 0), post)
-				if sz > 0.0:
-					for h in 38:
-						Mk.box(r, Vector3(0.008, 0.02, 0.001), pp + Vector3(-sx * 0.022, 0.07 + h * 0.05, sz * 0.0225), hole)
-			# X braces between the levels on each side
-			for li in 3:
-				var y0: float = levels[li]
-				var y1: float = levels[li + 1]
-				var dy := y1 - y0
-				var ln := sqrt(dy * dy + 0.4 * 0.4)
-				var ang := rad_to_deg(atan2(0.4, dy))
-				for d in [-1.0, 1.0]:
-					Mk.box(r, Vector3(0.01, ln, 0.012), Vector3(sx * 0.783, (y0 + y1) / 2.0, 0), post, Vector3(d * ang, 0, 0))
-		for li in levels.size():
-			var y: float = levels[li]
-			for sz in [-1.0, 1.0]:
-				Mk.box(r, Vector3(1.52, 0.055, 0.03), Vector3(0, y - 0.03, sz * 0.205), beam)
-				Mk.box(r, Vector3(1.52, 0.012, 0.012), Vector3(0, y + 0.002, sz * 0.19), beam)
-			Mk.box(r, Vector3(1.5, 0.006, 0.38), Vector3(0, y + 0.004, 0), deck)
-			for w in 16:
-				Mk.box(r, Vector3(0.006, 0.01, 0.38), Vector3(-0.72 + w * 0.096, y + 0.012, 0), deck)
-		Mk.box(r, Vector3(1.52, 0.04, 0.03), Vector3(0, 1.985, 0.205), beam)
-		Mk.box(r, Vector3(1.52, 0.04, 0.03), Vector3(0, 1.985, -0.205), beam)
-		# what is on the shelves: [level, x, kind, size, yaw]
-		var stock := [[0, -0.4, "bin", Vector3(0.52, 0.26, 0.36), 0.0],
-			[1, -0.4, "box" if k == 0 else "bin", Vector3(0.56, 0.32, 0.38), -2.0], [1, 0.36, "box", Vector3(0.46, 0.27, 0.34), 3.0],
-			[2, -0.4, "bin" if k == 0 else "box", Vector3(0.56, 0.3, 0.38), 1.5], [2, 0.32, "box", Vector3(0.36, 0.22, 0.3), -4.0], [2, 0.34, "box2", Vector3(0.3, 0.16, 0.26), 6.0],
-			[3, -0.4, "box", Vector3(0.58, 0.29, 0.38), 0.0], [3, 0.36, "bin", Vector3(0.48, 0.24, 0.34), -1.0]]
-		var labels: Array = []
-		for i in stock.size():
-			var q: Array = stock[i]
-			var sz3: Vector3 = q[3]
-			var base: float = levels[int(q[0])] + 0.017
-			if str(q[2]) == "box2":
-				base += 0.22  # on top of the box before it
-			var it := Node3D.new()
-			it.position = Vector3(float(q[1]), base, 0.0)
-			it.rotation_degrees.y = float(q[4])
-			r.add_child(it)
-			if str(q[2]).begins_with("box"):
-				Mk.box(it, sz3, Vector3(0, sz3.y / 2.0, 0), cards[(i + k) % 3])
-				Mk.box(it, Vector3(sz3.x + 0.002, 0.002, 0.05), Vector3(0, sz3.y + 0.001, 0), tape)
-				Mk.box(it, Vector3(0.05, sz3.y * 0.35, 0.002), Vector3(0, sz3.y * 0.825, sz3.z / 2.0 + 0.001), tape)
-			else:
-				var bm: Material = bins[(i + k) % 2]
-				Mk.box(it, sz3 - Vector3(0.02, 0, 0.02), Vector3(0, sz3.y / 2.0, 0), bm)
-				Mk.box(it, Vector3(sz3.x, 0.018, sz3.z), Vector3(0, sz3.y - 0.009, 0), bm)
-				Mk.box(it, Vector3(sz3.x - 0.05, 0.003, sz3.z - 0.05), Vector3(0, sz3.y + 0.0005, 0), inside)
-				Mk.box(it, Vector3(0.2, 0.075, 0.004), Vector3(0, sz3.y * 0.55, sz3.z / 2.0 - 0.008), Mk.mat(Color("#2a2e33"), 0.5))
-			if float(q[1]) < 0.0 or int(q[0]) == 0:
-				var fz := sz3.z / 2.0 + (0.002 if str(q[2]).begins_with("box") else -0.004)
-				var ly := sz3.y * (0.45 if str(q[2]).begins_with("box") else 0.55)
-				Mk.box(it, Vector3(0.18 if str(q[2]) == "bin" else 0.3, 0.06 if str(q[2]) == "bin" else 0.085, 0.002), Vector3(0, ly, fz + 0.001), paper)
-				labels.append([it, Vector3(0, ly, fz + 0.0035), names[k][3] if int(q[0]) == 0 else names[k][int(q[0]) - 1], str(q[2]) == "bin"])
-		# the labels go on the scene (text does not merge); place them from each item's transform first
-		var placed: Array = []
-		for l: Array in labels:
-			var itn: Node3D = l[0]
-			placed.append([r.transform * itn.transform * (l[1] as Vector3), itn.rotation_degrees.y, l[2], l[3]])
-		Mk.merge(r)
-		for l: Array in placed:
-			_text(self, str(l[2]), l[0], 40 if bool(l[3]) else 56, Color("#2b2723"), Mk.font_pen, 0.0005, float(l[1]))
-		_block(Vector3(1.7, 2.0, 0.6), o + Vector3(cx, 1.0, -2.0))
-	var coin_box := Mk.box(self, Vector3(0.3, 0.2, 0.25), o + Vector3(-1.5, 0.24, -1.98), Mk.mat(Color("#5d6b7a"), 0.5, 0.3))
+		_b1_cabinet(o + Vector3([-1.9, -0.1][k], 0, -2.0), k, names[k])
+		_block(Vector3(1.7, 2.0, 0.6), o + Vector3([-1.9, -0.1][k], 1.0, -2.0))
+	var coin_box := Mk.box(self, Vector3(0.3, 0.2, 0.25), o + Vector3(-1.35, 0.978, -1.98), Mk.mat(Color("#3e4652"), 0.35, 0.6))
 	coin_box.name = "CoinBox"
-	_text(self, "코인 통", o + Vector3(-1.5, 0.27, -1.854), 40, Color("#f2efe6"), Mk.dot_b, 0.0005)
+	Mk.box(self, Vector3(0.12, 0.012, 0.03), o + Vector3(-1.35, 1.084, -1.98), Lux.brass())
+	_text(self, "코인 통", o + Vector3(-1.35, 1.0, -1.854), 40, Color("#e9dcc0"), Mk.font_b, 0.0005)
 
 	# the old machine under a sheet, a hand truck, loose boxes
-	var sheet := Mk.fabric(Color("#cfcbc2"))
-	var cm := o + Vector3(1.4, 0, 1.66)
+	var card := Mk.mat(Color("#b98c5a"), 0.9)
+	var card2 := Mk.mat(Color("#a87b4c"), 0.9)
+	var sheet := Mk.fabric(Color("#e2dccf"))
+	var cm := o + Vector3(1.4, 0, 1.63)
 	Mk.box(self, Vector3(0.96, 1.62, 0.92), cm + Vector3(0, 0.83, 0), sheet)
 	Mk.box(self, Vector3(1.04, 0.1, 0.98), cm + Vector3(0, 1.66, 0), sheet)
 	Mk.box(self, Vector3(0.98, 0.28, 0.66), cm + Vector3(0, 1.84, 0.08), sheet)
@@ -1824,23 +1777,10 @@ func _storage() -> void:
 	Mk.box(ht, Vector3(0.38, 0.3, 0.3), Vector3(0, 0.186, -0.16), card)
 	Mk.box(ht, Vector3(0.33, 0.26, 0.27), Vector3(0, 0.468, -0.15), card2)
 	_block(Vector3(0.6, 1.2, 0.5), o + Vector3(2.45, 0.6, 1.86))
-	Mk.box(self, Vector3(0.5, 0.36, 0.42), o + Vector3(-2.5, 0.18, 1.8), card)
-	Mk.box(self, Vector3(0.42, 0.3, 0.38), o + Vector3(-2.45, 0.51, 1.82), card2)
+	_b1_box(self, o + Vector3(-2.5, 0, 1.8), Vector3(0.5, 0.34, 0.4), 2.0, Color("#d9d0bf"), "")
+	_b1_box(self, o + Vector3(-2.46, 0.34, 1.82), Vector3(0.42, 0.3, 0.36), -4.0, Color("#3b3b3d"), "")
 	_block(Vector3(0.6, 1.0, 0.55), o + Vector3(-2.5, 0.5, 1.8))
 
-	# pipes, one bulb
-	# the two mains come through the left wall, run on hangers and turn up into the slab before the stairs
-	for pz in [-1.75, -1.55]:
-		var pmat := Mk.mat(Color("#8b9098") if pz < -1.6 else Color("#9a3b36"), 0.5, 0.4)
-		Mk.cyl(self, 0.045, 5.1, o + Vector3(-0.45, 2.45, pz), pmat, Vector3(0, 0, 90))
-		Mk.cyl(self, 0.065, 0.02, o + Vector3(-2.99, 2.45, pz), pmat, Vector3(0, 0, 90))
-		Mk.sph(self, 0.05, o + Vector3(2.1, 2.45, pz), pmat, Vector3.ONE, 14)
-		Mk.cyl(self, 0.045, 0.2, o + Vector3(2.1, 2.55, pz), pmat)
-		Mk.cyl(self, 0.065, 0.02, o + Vector3(2.1, 2.6, pz), pmat)
-		for hx in [-2.2, -0.6, 1.0]:
-			Mk.box(self, Vector3(0.02, 0.11, 0.02), o + Vector3(hx, 2.55, pz), Mk.mat(Color("#2c2f36"), 0.5, 0.4))
-	Mk.cyl(self, 0.006, 0.36, o + Vector3(0, 2.43, 0), Mk.mat(Color("#1b1c1f"), 0.5))
-	Mk.sph(self, 0.04, o + Vector3(0, 2.22, 0), lamp_glow("b1", Color("#ffe2b0"), 3.0), Vector3(1, 1.2, 1), 12)
 	lamp_add("b1", _light(o + Vector3(0, 2.05, 0), 5.5, 0.75, Color(1.0, 0.88, 0.7)))
 	Mk.probe(self, o + Vector3(0, 1.3, 0), Vector3(6.0, 2.6, 4.5))
 	lamp_add("b1", _light(o + Vector3(-2.4, 1.9, 0), 2.5, 0.25, Color(1.0, 0.85, 0.7)))
@@ -1863,7 +1803,7 @@ func _storage() -> void:
 	doors.dev.block = blk
 	_usable("dev", Vector3(0.12, 2.0, 0.7), o + Vector3(-2.98, 1.0, 0))
 	# 1.22: 창고 쪽에도 문틀을 두른다 (벽이 뚫린 자리가 그대로 보여 문이 벽 속에 파묻힌 것처럼 보였다)
-	var dtrim := Mk.mat(Color("#5b4636"), 0.6)
+	var dtrim := Lux.walnut_dark()
 	for jz in [-0.38, 0.38]:
 		Mk.box(self, Vector3(0.022, 2.07, 0.07), o + Vector3(-2.988, 1.035, jz), dtrim)
 	Mk.box(self, Vector3(0.022, 0.07, 0.83), o + Vector3(-2.988, 2.055, 0.0), dtrim)
@@ -1880,6 +1820,131 @@ func _storage() -> void:
 	_block(Vector3(0.2, 3.0, 1.13), o + Vector3(3.1, 1.5, 1.735))
 	_block(Vector3(0.2, 3.0, 1.9), o + Vector3(-3.1, 1.5, -1.3))
 	_block(Vector3(0.2, 3.0, 1.9), o + Vector3(-3.1, 1.5, 1.3))
+
+
+## 1.25.0: 지하 창고의 판벽 · 격자 천장 · 묻힌 등. 방 벽 안쪽 x -3 … 3, z -2.2 … 2.2, 천장 아래면 2.6.
+func _b1_lux(o: Vector3) -> void:
+	var lx := Node3D.new()
+	add_child(lx)
+	var C := 2.6
+	# 판벽: 엘리베이터 · 소화전함 · 문 · 계단 · 보관장 뒤는 비운다
+	for w: Array in [[Vector3(-3.0, 0, 2.2), Vector3(-1.6, 0, 2.2), Vector3.FORWARD], [Vector3(-0.6, 0, 2.2), Vector3(-0.24, 0, 2.2), Vector3.FORWARD],
+			[Vector3(0.64, 0, 2.2), Vector3(3.0, 0, 2.2), Vector3.FORWARD],
+			[Vector3(3.0, 0, -0.45), Vector3(3.0, 0, 0.28), Vector3.LEFT], [Vector3(3.0, 0, 1.22), Vector3(3.0, 0, 2.155), Vector3.LEFT],
+			[Vector3(-3.0, 0, -2.2), Vector3(-3.0, 0, -0.43), Vector3.RIGHT], [Vector3(-3.0, 0, 0.43), Vector3(-3.0, 0, 2.155), Vector3.RIGHT]]:
+		Lux.wainscot(lx, o + (w[0] as Vector3), o + (w[1] as Vector3), w[2], 0.9, (w[0] as Vector3).distance_to(w[1]) > 0.5)
+	# 격자 천장: 앞뒤로 두 줄, 옆으로 한 줄 (가운데에서 끊어 붙인다), 둘레 몰딩
+	for x in [-1.0, 1.0]:
+		Lux.beam(lx, o + Vector3(x, 0, -2.2), o + Vector3(x, 0, 2.2), C, 0.16, 0.1)
+	for r: Array in [[-3.0, -1.08], [-0.92, 0.92], [1.08, 3.0]]:
+		Lux.beam(lx, o + Vector3(r[0], 0, 0), o + Vector3(r[1], 0, 0), C, 0.16, 0.1)
+	var pl := Lux.plaster(Color("#ece7dd"))
+	Mk.box(lx, Vector3(6.0, 0.05, 0.05), o + Vector3(0, C - 0.025, 2.175), pl)
+	Mk.box(lx, Vector3(5.2, 0.05, 0.05), o + Vector3(-0.4, C - 0.025, -2.175), pl)
+	Mk.box(lx, Vector3(0.05, 0.05, 4.3), o + Vector3(-2.975, C - 0.025, 0), pl)
+	Mk.box(lx, Vector3(0.05, 0.05, 1.55), o + Vector3(2.975, C - 0.025, 1.375), pl)
+	Mk.merge(lx)
+	# 칸마다 하나씩 묻힌 둥근 등 (지하 스위치)
+	var g := lamp_glow("b1", Color("#fff0d8"), 2.6)
+	for x in [-2.0, 0.0, 2.0]:
+		for z in [-1.1, 1.1]:
+			Lux.downlight(self, o + Vector3(x, C, z), g, 0.055)
+	lamp_add("b1", _light(o + Vector3(-2.0, 2.1, 1.1), 3.2, 0.35, Color(1.0, 0.9, 0.76)))
+	lamp_add("b1", _light(o + Vector3(2.0, 2.1, 1.1), 3.2, 0.35, Color(1.0, 0.9, 0.76)))
+
+
+## 1.25.0: 지하 보관장 하나 (가운데 아래 c, 등은 -z 벽 쪽). 폭 1.64, 높이 2.02, 깊이 z -0.195 … 0.24.
+## 아래는 두 문짝의 닫힌 장, 가운데 선반 위로 두 칸이 열려 있고 칸마다 숨은 등. 칸에는 보관 상자와 이름표.
+func _b1_cabinet(c: Vector3, k: int, names: Array) -> void:
+	var r := Node3D.new()
+	r.position = c
+	add_child(r)
+	var w := Lux.walnut()
+	var wd := Lux.walnut_dark()
+	var br := Lux.brass()
+	var W := 1.64
+	var z0 := -0.195
+	var z1 := 0.22
+	var D := z1 - z0
+	var zc := (z0 + z1) / 2.0
+	Mk.box(r, Vector3(W - 0.06, 0.08, D - 0.04), Vector3(0, 0.04, zc - 0.02), Mk.mat(Color("#141516"), 0.6))
+	for sx in [-1.0, 1.0]:
+		Mk.box(r, Vector3(0.03, 1.9, D), Vector3(sx * (W / 2.0 - 0.015), 1.03, zc), w)
+	Mk.box(r, Vector3(W + 0.03, 0.04, D + 0.03), Vector3(0, 2.0, zc + 0.015), wd)
+	Mk.box(r, Vector3(W + 0.034, 0.008, 0.008), Vector3(0, 1.984, z1 + 0.034), br)
+	Mk.box(r, Vector3(W - 0.06, 1.9, 0.012), Vector3(0, 1.03, z0 + 0.006), wd)
+	Mk.box(r, Vector3(W - 0.06, 0.02, D), Vector3(0, 0.09, zc), w)
+	# 아래 문 두 짝: 틀을 두른 판, 가운데 쪽에 황동 손잡이
+	var dw := (W - 0.06) / 2.0 - 0.004
+	for sx in [-1.0, 1.0]:
+		var dx: float = sx * (dw / 2.0 + 0.002)
+		Mk.box(r, Vector3(dw, 0.74, 0.02), Vector3(dx, 0.47, z1 + 0.01), w)
+		for e: Array in [[Vector3(dw - 0.1, 0.025, 0.008), Vector3(dx, 0.79, z1 + 0.024)], [Vector3(dw - 0.1, 0.025, 0.008), Vector3(dx, 0.15, z1 + 0.024)],
+				[Vector3(0.025, 0.615, 0.008), Vector3(dx - (dw / 2.0 - 0.0625), 0.47, z1 + 0.024)], [Vector3(0.025, 0.615, 0.008), Vector3(dx + (dw / 2.0 - 0.0625), 0.47, z1 + 0.024)]]:
+			Mk.box(r, e[0], e[1], wd)
+		Mk.cyl(r, 0.007, 0.16, Vector3(sx * 0.05, 0.62, z1 + 0.042), br, Vector3.ZERO, -1.0, 10)
+		for ey in [0.55, 0.69]:
+			Mk.cyl(r, 0.005, 0.022, Vector3(sx * 0.05, ey, z1 + 0.031), br, Vector3(90, 0, 0), -1.0, 8)
+	# 가운데 선반 (앞에 황동 띠), 위 선반, 칸마다 숨은 등
+	Mk.box(r, Vector3(W - 0.06, 0.035, D + 0.035), Vector3(0, 0.86, zc + 0.0175), wd)
+	Mk.box(r, Vector3(W - 0.06, 0.006, 0.004), Vector3(0, 0.86, z1 + 0.037), br)
+	var levels := [0.8775, 1.3425]
+	for y in [1.33]:
+		Mk.box(r, Vector3(W - 0.06, 0.025, D - 0.01), Vector3(0, y, zc - 0.005), w)
+		Mk.box(r, Vector3(W - 0.06, 0.012, 0.004), Vector3(0, y, z1 - 0.008), br)
+	var g := lamp_glow("b1", Color("#ffe8c8"), 1.6)
+	for y in [1.3175 - 0.002, 1.98 - 0.002]:
+		Mk.box(r, Vector3(W - 0.12, 0.004, 0.012), Vector3(0, y, z1 - 0.05), g)
+	# 보관 상자: [칸, x, 크기, 돌림, 색, 이름표 번호 (-1 없음)]
+	var cols := [Color("#d9d0bf"), Color("#3b3b3d"), Color("#8b927d"), Color("#2d3a4a")]
+	var stock := [[0, -0.44, Vector3(0.5, 0.3, 0.34), -1.5, 0, 0], [0, 0.16, Vector3(0.4, 0.26, 0.32), 2.0, 1 + k, -1], [0, 0.56, Vector3(0.3, 0.2, 0.3), -3.0, 2, -1],
+		[1, -0.4, Vector3(0.52, 0.3, 0.34), 1.0, 3 - k, 1], [1, 0.3, Vector3(0.46, 0.28, 0.34), -2.0, 0, 2], [1, 0.3, Vector3(0.38, 0.16, 0.3), 4.0, 2, -1]]
+	var labels: Array = []
+	for i in stock.size():
+		if k == 0 and i == 2:
+			continue  # 코인 통 자리
+		var q: Array = stock[i]
+		var base: float = levels[int(q[0])]
+		if i == 5:
+			base += 0.28
+		var col: Color = cols[int(q[4]) % 4]
+		var lb := "" if int(q[5]) < 0 else str(names[int(q[5])])
+		var at := Vector3(float(q[1]), base, 0.0)
+		labels.append(_b1_box(r, at, q[2], float(q[3]), col, lb, true))
+	var placed: Array = []
+	for l: Array in labels:
+		if l.is_empty():
+			continue
+		placed.append([r.transform * (l[0] as Vector3), l[1], l[2]])
+	# 문의 이름판
+	Mk.box(r, Vector3(0.36, 0.07, 0.004), Vector3(-(dw / 2.0 + 0.002), 0.7, z1 + 0.0225), br)
+	placed.append([r.transform * Vector3(-(dw / 2.0 + 0.002), 0.7, z1 + 0.026), 0.0, str(names[3])])
+	Mk.merge(r)
+	for l: Array in placed:
+		_text(self, str(l[2]), l[0], 48, Color("#2b2723"), Mk.font_b, 0.0005, float(l[1]))
+
+
+## 1.25.0: 뚜껑이 있는 천 보관 상자 (바닥 가운데 at, 크기 sz, 돌림 yaw). 이름이 있으면 앞에 황동 이름표 틀.
+## in_node면 글씨 자리를 [위치 (부모 안), 돌림, 글]로 돌려준다 (글씨는 합치지 않으므로); 아니면 바로 단다.
+func _b1_box(p: Node3D, at: Vector3, sz: Vector3, yaw: float, col: Color, label: String, in_node := false) -> Array:
+	var it := Node3D.new()
+	it.position = at
+	it.rotation_degrees.y = yaw
+	p.add_child(it)
+	var m := Mk.mat(col, 0.85)
+	Mk.box(it, sz - Vector3(0.006, 0.03, 0.006), Vector3(0, (sz.y - 0.03) / 2.0, 0), m)
+	Mk.box(it, Vector3(sz.x, 0.034, sz.z), Vector3(0, sz.y - 0.017, 0), Mk.mat(col.darkened(0.12), 0.8))
+	if label == "":
+		return []
+	var fz := sz.z / 2.0 - 0.003
+	var ly := sz.y * 0.5
+	Mk.box(it, Vector3(0.2, 0.07, 0.004), Vector3(0, ly, fz + 0.002), Lux.brass())
+	Mk.box(it, Vector3(0.18, 0.054, 0.002), Vector3(0, ly, fz + 0.004), Mk.mat(Color("#f4efe4"), 0.9))
+	var tp := it.transform * Vector3(0, ly, fz + 0.0058)
+	if in_node:
+		return [tp, yaw, label]
+	_text(self, label, p.transform * tp, 40, Color("#2b2723"), Mk.font_b, 0.0005, yaw)
+	return []
 
 
 # --- 개발자 방 ---------------------------------------------------------------------------
@@ -3494,14 +3559,13 @@ func _refresh_limited() -> void:
 func _shop_details() -> void:
 	var white := Mk.mat(Color("#e9e6df"), 0.6)
 	var dark := Mk.mat(Color("#2a2c31"), 0.5)
-	# ceiling: open and painted dark, with its services showing (see _open_ceiling); smoke detector, speakers, a cable duct
-	_open_ceiling()
-	Mk.cyl(self, 0.06, 0.03, Vector3(0.2, 2.985, 1.2), white)
-	Mk.sph(self, 0.006, Vector3(0.22, 2.968, 1.2), Mk.glow(Color("#ff4a3d"), 2.0), Vector3.ONE, 6)
-	for p in [Vector3(-4.15, 2.99, 3.9), Vector3(4.45, 2.99, 0.0)]:
+	# 1.25.0: 흰 천장과 보, 판벽 · 홈 판 (_shop_lux); 연기 감지기와 스피커는 천장에 붙인다
+	_shop_lux()
+	Mk.cyl(self, 0.06, 0.03, Vector3(0.2, 2.935, 1.2), white)
+	Mk.sph(self, 0.006, Vector3(0.22, 2.918, 1.2), Mk.glow(Color("#ff4a3d"), 2.0), Vector3.ONE, 6)
+	for p in [Vector3(-4.15, 2.94, 3.9), Vector3(4.45, 2.94, 0.0)]:
 		Mk.cyl(self, 0.09, 0.02, p, white)
 		Mk.cyl(self, 0.075, 0.004, p + Vector3(0, -0.012, 0), Mk.mat(Color("#8d9096"), 0.8))
-	Mk.box(self, Vector3(0.06, 0.05, 5.4), Vector3(-4.52, 2.93, 1.8), white)
 	# exit sign over the door, a clock, a light switch
 	Mk.box(self, Vector3(0.4, 0.15, 0.05), Vector3(1.9, 2.42, 4.42), Mk.mat(Color("#e9e6df"), 0.5))
 	Mk.box(self, Vector3(0.36, 0.11, 0.005), Vector3(1.9, 2.42, 4.393), Mk.glow(Color("#2fbf71"), 1.6))
@@ -3520,13 +3584,17 @@ func _shop_details() -> void:
 	_usable("sw_ceil", Vector3(0.028, 0.1, 0.06), Vector3(1.294, 1.25, 4.43))
 	_usable("sw_spot", Vector3(0.028, 0.1, 0.06), Vector3(1.266, 1.25, 4.43))
 	# door mat, bin, fire extinguisher, plant, camera
-	Mk.box(self, Vector3(1.0, 0.012, 0.62), Vector3(1.9, 0.006, 4.06), Mk.mat(Color("#3a3d44"), 0.95))
+	Mk.box(self, Vector3(1.0, 0.012, 0.62), Vector3(1.9, 0.006, 4.06), Mk.mat(Color("#2f2b28"), 0.95))
+	# 1.25.0: 매트 둘레 황동 테
+	for r: Array in [[Vector3(1.03, 0.014, 0.015), Vector3(1.9, 0.007, 3.7425)], [Vector3(1.03, 0.014, 0.015), Vector3(1.9, 0.007, 4.3775)],
+			[Vector3(0.015, 0.014, 0.62), Vector3(1.3925, 0.007, 4.06)], [Vector3(0.015, 0.014, 0.62), Vector3(2.4075, 0.007, 4.06)]]:
+		Mk.box(self, r[0], r[1], Lux.brass())
 	var mat_l := Mk.label(self, "어서 오세요", Vector3(1.9, 0.0135, 4.06), 110, Color("#c8bfa8"), Mk.font_b, 0.0008)
 	mat_l.rotation_degrees = Vector3(-90, 180, 0)
 	mat_l.shaded = true
 	# a brushed-steel pedal bin: black base ring, the liner folded over the rim, a domed lid, the pedal, a sticker
 	var bp := Vector3(0.12, 0, 4.18)
-	var brushed := Mk.mat(Color("#b9bcc0"), 0.26, 0.85)
+	var brushed := Mk.mat(Color("#a8844a"), 0.3, 0.85)
 	Mk.cyl(self, 0.142, 0.03, bp + Vector3(0, 0.015, 0), Mk.mat(Color("#1d1e21"), 0.7), Vector3.ZERO, 0.138, 32)
 	Mk.cyl(self, 0.15, 0.42, bp + Vector3(0, 0.24, 0), brushed, Vector3.ZERO, 0.14, 32)
 	Mk.cyl(self, 0.153, 0.014, bp + Vector3(0, 0.447, 0), Mk.mat(Color("#141518"), 0.8), Vector3.ZERO, -1.0, 32)
@@ -3551,7 +3619,7 @@ func _bulletin() -> void:
 	add_child(n)
 	var w := 1.25
 	var h := 0.82
-	var alu := Mk.mat(Color("#b9bdc2"), 0.3, 0.8)
+	var alu := Lux.walnut_dark()
 	Mk.box(n, Vector3(w - 0.02, h - 0.02, 0.014), Vector3(0, 0, 0.007), _cork_mat())
 	for sg in [-1.0, 1.0]:
 		Mk.box(n, Vector3(w, 0.024, 0.026), Vector3(0, sg * (h - 0.024) / 2.0, 0.013), alu)
@@ -3654,8 +3722,62 @@ static func make_bench(parent: Node3D, c: Vector3, l: float) -> void:
 		Mk.soft(parent, Vector3(l, 0.075, 0.022), c + Vector3(0, y, post.call(y) - 0.02), wood, 0.008, Vector3(8.8, 0, 0))
 
 
-## The shop's open ceiling: a round supply duct, red sprinkler mains with pendant heads, a cable tray,
-## a spotlight track and a four-way cassette air conditioner.
+## 1.25.0: 1층 가게를 고급스럽게: 흰 천장을 세로 보 넷으로 나누고 (보 아래 황동 줄), 천장 둘레 몰딩,
+## 숨은 스프링클러 (흰 덮개), 기계를 비추는 묻힌 스포트등, 천장에 묻은 에어컨, 앞쪽 줄 모양 급기구.
+## 벽 아래는 호두나무 판벽과 황동 띠, 기계 뒤는 짙은 녹색 세로 홈 판. 다 한 번에 그린다 (Mk.merge).
+func _shop_lux() -> void:
+	var sh := Node3D.new()
+	sh.name = "ShopLux"
+	add_child(sh)
+	var C := 2.95
+	for x in [-2.55, -0.75, 1.05, 2.85]:
+		Lux.beam(sh, Vector3(x, 0, -1.02), Vector3(x, 0, 4.40), C)
+	var pl := Mk.mat(Color("#ece7dd"), 0.85)
+	# 둘레 몰딩: 앞뒤 벽은 끝까지, 옆벽은 그 사이
+	for r: Array in [[Vector3(0.15, C - 0.025, -1.045), Vector3(9.4, 0.05, 0.05)], [Vector3(0.15, C - 0.025, 4.425), Vector3(9.4, 0.05, 0.05)],
+			[Vector3(-4.525, C - 0.025, 1.69), Vector3(0.05, 0.05, 5.42)], [Vector3(4.825, C - 0.025, 1.69), Vector3(0.05, 0.05, 5.42)]]:
+		Mk.box(sh, r[1], r[0], pl)
+	# 판벽 (벽면 위의 두 점, 방 쪽). 캡슐 기계 · STAFF 문 · 엘리베이터 · 선반 · 소화전함 · 출입문 뒤는 비운다
+	for w: Array in [[Vector3(-4.55, 0, -1.07), Vector3(-3.45, 0, -1.07), Vector3.BACK], [Vector3(-1.78, 0, -1.07), Vector3(-0.8, 0, -1.07), Vector3.BACK],
+			[Vector3(3.4, 0, -1.07), Vector3(3.7, 0, -1.07), Vector3.BACK], [Vector3(4.7, 0, -1.07), Vector3(4.85, 0, -1.07), Vector3.BACK],
+			[Vector3(4.85, 0, -1.025), Vector3(4.85, 0, 4.405), Vector3.LEFT],
+			[Vector3(4.85, 0, 4.45), Vector3(2.47, 0, 4.45), Vector3.FORWARD], [Vector3(1.33, 0, 4.45), Vector3(-2.78, 0, 4.45), Vector3.FORWARD],
+			[Vector3(-3.62, 0, 4.45), Vector3(-4.55, 0, 4.45), Vector3.FORWARD],
+			[Vector3(-4.55, 0, 3.95), Vector3(-4.55, 0, 1.6), Vector3.RIGHT]]:
+		Lux.wainscot(sh, w[0], w[1], w[2], 0.95, (w[0] as Vector3).distance_to(w[1]) > 0.5)
+	# 기계 뒤: 짙은 녹색 홈 판, 위에 숨은 빛
+	var green := Mk.mat(Color("#25403a"), 0.4, 0.05)
+	Lux.fluted(sh, Vector3(-0.8, 0, -1.07), Vector3(3.4, 0, -1.07), Vector3.BACK, 0.0, 2.8, green, Mk.mat(Color("#2b4943"), 0.35, 0.05))
+	Mk.box(sh, Vector3(4.2, 0.006, 0.02), Vector3(1.3, 2.778, -1.035), Mk.glow(Color("#ffe2b0"), 1.4))
+	# 숨은 스프링클러: 천장에 흰 덮개만 보인다 (불이 나면 덮개가 떨어지고 물이 나온다)
+	var white := Mk.mat(Color("#f1eee8"), 0.5)
+	for z in [0.62, 2.78]:
+		for x in [-3.45, -1.05, 1.35, 3.75]:
+			heads.append(Vector3(x, C - 0.01, z))
+			Mk.cyl(sh, 0.04, 0.004, Vector3(x, C - 0.002, z), white, Vector3.ZERO, -1.0, 20)
+	# 앞쪽 줄 모양 급기구 둘
+	for x in [-1.65, 1.95]:
+		Mk.box(sh, Vector3(1.0, 0.008, 0.09), Vector3(x, C - 0.004, 3.95), white)
+		Mk.box(sh, Vector3(0.96, 0.004, 0.05), Vector3(x, C - 0.009, 3.95), Mk.mat(Color("#2a2b2d"), 0.7))
+	Mk.merge(sh)
+	# 기계를 비추는 묻힌 스포트등 (스위치로 켜고 끄는 빛 재질은 그대로)
+	spot_glow = Mk.glow(Color("#fff2dc"), 2.0).duplicate() as StandardMaterial3D
+	var black := Mk.mat(Color("#1c1d20"), 0.45, 0.5)
+	for t in [[Vector3(0.15, C, 0.75), Vector3(0.0, 1.3, -0.45)], [Vector3(1.3, C, 0.75), Vector3(1.3, 1.3, -0.45)], [Vector3(2.45, C, 0.75), Vector3(2.6, 1.3, -0.45)], [Vector3(3.9, C, 2.3), Vector3(4.2, 1.3, 3.2)]]:
+		var hp: Vector3 = t[0]
+		Mk.cyl(self, 0.07, 0.008, hp + Vector3(0, -0.004, 0), Lux.brass(), Vector3.ZERO, -1.0, 24)
+		Mk.cyl(self, 0.055, 0.004, hp + Vector3(0, -0.009, 0), black, Vector3.ZERO, -1.0, 24)
+		var sp := Node3D.new()
+		sp.position = hp + Vector3(0, -0.012, 0)
+		add_child(sp)
+		sp.basis = Basis.looking_at((t[1] as Vector3) - sp.position, Vector3.UP)
+		Mk.cyl(sp, 0.032, 0.02, Vector3(0, 0, -0.004), black, Vector3(90, 0, 0), -1.0, 18)
+		Mk.cyl(sp, 0.026, 0.003, Vector3(0, 0, -0.0155), spot_glow, Vector3(90, 0, 0), -1.0, 18)
+	# 네 방향 에어컨: 천장에 묻어 앞면만 (보 사이 가운데로 옮김)
+	_ac_unit(Vector3(0.15, 0, 1.9), 0.2225)
+
+
+## (1.24 까지의 1층 천장: 드러난 배관. 이제 쓰지 않는다)
 func _open_ceiling() -> void:
 	var white := Mk.mat(Color("#eceae4"), 0.55)
 	var galv := Mk.mat(Color("#a9adb1"), 0.38, 0.75)
