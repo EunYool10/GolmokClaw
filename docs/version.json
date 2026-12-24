@@ -1,17 +1,17 @@
 {
-  "version": "1.24.1",
+  "version": "1.24.2",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "긴급 수정: 로그인을 마쳐도 게임으로 돌아오지 않던 문제를 고쳤어요. 문화회관 공연과 모퉁이 국수가 생기고, 휴대폰에서 더 가벼워졌어요.",
+  "notes": "골목 문화회관을 새로 꾸몄어요. 로비 계단과 좌석 번호, 부조종실이 생기고, 운영진이 층마다 있는 곳을 알려 줘요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.1/GolmokClaw-1.24.1-windows.zip",
-      "sha256": "88db8ef207be96f92f4ec884c5d59eaeea7a083b253259c28223fe4f44f2024b",
-      "size": 74609711
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.2/GolmokClaw-1.24.2-windows.zip",
+      "sha256": "2920f04dc2c37434a33b3847c8c85bfb6e7f1d892178de3a3cb85cd05768f081",
+      "size": 74667863
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.1/GolmokClaw-1.24.1.apk",
-      "sha256": "88560cba6c139f1870a75f880402b352f86fa9a21793e65d00eb83c34fd717f7",
-      "size": 64330489
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.2/GolmokClaw-1.24.2.apk",
+      "sha256": "5eeaab8a5b78d91bdcdc022f260e122200d801231eada7070ffff5cab1dad86c",
+      "size": 64387906
     }
   }
 }
