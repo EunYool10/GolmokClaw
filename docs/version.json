@@ -1,17 +1,17 @@
 {
-  "version": "1.24.4",
+  "version": "1.25.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "도감이 책 모양으로 바뀌고, 내 방과 3.5층 회의실 · 문화회관 입구가 새로 생겼어요.",
+  "notes": "1층 · 2층 · 지하 · 통로를 고급스럽게 새로 꾸몄어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.4/GolmokClaw-1.24.4-windows.zip",
-      "sha256": "1b9dff1b2872f41bb7d677b985fce830c7bd0741f438c1023576ee7fb46620f5",
-      "size": 76505703
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.25.0/GolmokClaw-1.25.0-windows.zip",
+      "sha256": "2188b944057b3c01fddbb588ae9d97bfe9979479bed2fdcfe5f5abbd1ffe35fd",
+      "size": 78014309
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.24.4/GolmokClaw-1.24.4.apk",
-      "sha256": "0e2e58ccf6e483a867b3b5117cb937900cb7a151e1ea0ed48b0353cc660ba683",
-      "size": 66260568
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.25.0/GolmokClaw-1.25.0.apk",
+      "sha256": "09754c9b18f39a37d3142fd30735772d12b405427640c0927bf35598781d702d",
+      "size": 67772856
     }
   }
 }
