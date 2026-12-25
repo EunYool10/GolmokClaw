@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.26.1"
+const VERSION := "1.26.2"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -1990,6 +1990,8 @@ func _update_focus() -> void:
 		hud.set_prompt(key, "냉장고 열기")
 	elif kind == "fx":
 		hud.set_prompt(key, floors.fx_prompt(focus))
+	elif kind == "eps_pdoor" or (kind == "eps_panel" and not floors.eps.pd_open):
+		hud.set_prompt(key, "분전반 문 닫기" if floors.eps.pd_open else "분전반 문 열기")
 	elif PROMPTS.has(kind):
 		hud.set_prompt(key, PROMPTS[kind][1])
 	else:
@@ -2329,6 +2331,10 @@ func _use(id: String) -> void:
 		var said := floors.fx_use(id)
 		if said != "":
 			hud.toast_msg(said, 2.5)
+		return
+	# 1.26.2: 분전반 문 (닫혀 있으면 차단기를 보기 전에 먼저 연다)
+	if kind == "eps_pdoor" or (kind == "eps_panel" and not floors.eps.pd_open):
+		floors.eps.pdoor()
 		return
 	match kind:
 		"sit":

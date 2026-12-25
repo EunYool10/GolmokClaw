@@ -245,6 +245,11 @@ func run(m: Node3D, args: Dictionary) -> void:
 				["3층 홀 천장", ControlRoom.O3 + Vector3(4.0, 3.0, -3.7), ControlRoom.O3 + Vector3(13.2, 5.6, 3.7)]]:
 			print("OVL 구역 ", rg[0])
 			ovl_report(rg[1] as Vector3, rg[2] as Vector3)
+	if args.has("alarmt"):
+		await alarm_test()
+	if args.has("zfall"):
+		# 1.26.2: 게임 전체에서 같은 면에 겹친 다른 색 상자 (깜빡이는 곳)
+		zf_all()
 	if args.has("ovl3"):
 		ovl_report(ControlRoom.O3 + Vector3(-4.1, -0.1, -3.6), ControlRoom.O3 + Vector3(4.1, 3.3, 3.6))
 	if args.has("f3"):
@@ -3023,6 +3028,117 @@ func mp3(code_file: String) -> void:
 	_check(heard and FileAccess.get_file_as_string(code_file + ".eat").contains("food_kimbap:true"), "내 한턱이 친구에게 감")
 	tg.leave()
 
+## 1.26.2: 상황실이 이상을 알고 대답하고 원격으로 끄는지 (ACB · 집수정 · 화장실 비상벨)
+func alarm_test() -> void:
+	var al: RefCounted = main.comms.alarms()
+	var e2: Floors.Eps2 = main.floors.eps2
+	print("AL 0 ", al.answer("EPS실 문제 있는거 같아 확인해줘"))
+	e2._acb_use()
+	await _wait(1.0)
+	print("AL watch ", al.watch())
+	var a1: String = al.answer("EPS실 문제 있는거 같아 확인해줘")
+	print("AL 1 ", a1)
+	_check(a1.contains("ACB"), "ACB 이상을 안다")
+	print("AL 2 ", al.answer("꺼 줘"))
+	await _wait(2.5)
+	_check(e2.acb, "ACB 원격 투입")
+	e2.level = 90.0
+	e2.pump_on = false
+	print("AL 3 ", al.answer("집수정 경보 울려"))
+	print("AL 4 ", al.answer("응"))
+	_check(e2.pump_on, "펌프 원격 운전")
+	print("AL 5 ", al.answer("화장실 비상벨 울려?"))
+	print("AL 6 ", al.answer("오늘 점심 뭐야"))
+
+
+## 1.26.2: 게임 전체의 깜빡이는 면. 바로 선 상자끼리 같은 면에 다른 색이 겹치고, 그 면 바로 앞이
+## 다른 상자 속(벽 · 바닥에 묻힘)이 아닌 곳만. 가까운 것끼리 묶어 0.5 m 칸마다 한 줄.
+func zf_all() -> void:
+	var items: Array = []
+	for r: Array in Mk.rec:
+		if str(r[2]) != "box" or r.size() < 5:
+			continue
+		var bb: AABB = r[0]
+		if absf(bb.get_volume() - float(r[4])) > maxf(1e-7, float(r[4]) * 0.01):
+			continue
+		items.append(r)
+	var grid := {}
+	var big: Array = []
+	for i in items.size():
+		var bb: AABB = items[i][0]
+		var c0 := Vector3i((bb.position).floor())
+		var c1 := Vector3i((bb.end).floor())
+		var n := (c1.x - c0.x + 1) * (c1.y - c0.y + 1) * (c1.z - c0.z + 1)
+		if n > 64:
+			big.append(i)
+			continue
+		for x in range(c0.x, c1.x + 1):
+			for y in range(c0.y, c1.y + 1):
+				for z in range(c0.z, c1.z + 1):
+					var key := Vector3i(x, y, z)
+					if not grid.has(key):
+						grid[key] = []
+					(grid[key] as Array).append(i)
+	var buried := func(p: Vector3, ia: int, ic: int) -> bool:
+		var key := Vector3i(p.floor())
+		for j: int in (grid.get(key, []) as Array) + big:
+			if j == ia or j == ic:
+				continue
+			var bb: AABB = items[j][0]
+			if bb.grow(0.0002).has_point(p):
+				return true
+		return false
+	var order: Array = range(items.size())
+	order.sort_custom(func(p: int, q: int) -> bool: return (items[p][0] as AABB).position.x < (items[q][0] as AABB).position.x)
+	var spots := {}
+	for oi in order.size():
+		var i: int = order[oi]
+		var a: AABB = items[i][0]
+		var oj := oi + 1
+		while oj < order.size() and (items[order[oj]][0] as AABB).position.x <= a.end.x + 0.001:
+			var j: int = order[oj]
+			oj += 1
+			var c: AABB = items[j][0]
+			if str(items[i][1]) == str(items[j][1]):
+				continue
+			for ax in 3:
+				var u := (ax + 1) % 3
+				var w := (ax + 2) % 3
+				var u0 := maxf(a.position[u], c.position[u])
+				var u1 := minf(a.end[u], c.end[u])
+				var w0 := maxf(a.position[w], c.position[w])
+				var w1 := minf(a.end[w], c.end[w])
+				if u1 - u0 <= 0.004 or w1 - w0 <= 0.004:
+					continue
+				for sd in 2:
+					var fa: float = a.end[ax] if sd == 1 else a.position[ax]
+					var fc: float = c.end[ax] if sd == 1 else c.position[ax]
+					if absf(fa - fc) >= 0.0006:
+						continue
+					var seen := false
+					for t: Vector2 in [Vector2(0.5, 0.5), Vector2(0.15, 0.15), Vector2(0.85, 0.15), Vector2(0.15, 0.85), Vector2(0.85, 0.85)]:
+						var p := Vector3.ZERO
+						p[ax] = fa + (0.003 if sd == 1 else -0.003)
+						p[u] = lerpf(u0, u1, t.x)
+						p[w] = lerpf(w0, w1, t.y)
+						if not buried.call(p, i, j):
+							seen = true
+							break
+					if not seen:
+						continue
+					var mid := Vector3.ZERO
+					mid[ax] = fa
+					mid[u] = (u0 + u1) / 2.0
+					mid[w] = (w0 + w1) / 2.0
+					var key := Vector3i((mid * 2.0).floor())
+					var area := (u1 - u0) * (w1 - w0)
+					if not spots.has(key) or float(spots[key][0]) < area:
+						spots[key] = [area, "ZFA ax%d%s %s  area %.4f  %s %s #%s  x  %s %s #%s" % [ax, "+" if sd == 1 else "-", str(mid.snapped(Vector3.ONE * 0.001)), area, str(a.get_center().snapped(Vector3.ONE * 0.001)), str(a.size.snapped(Vector3.ONE * 0.001)), items[i][1], str(c.get_center().snapped(Vector3.ONE * 0.001)), str(c.size.snapped(Vector3.ONE * 0.001)), items[j][1]]]
+	for key in spots:
+		print(spots[key][1])
+	print("ZFA total %d spots of %d boxes · 자동으로 들인 면 %d (%d ms · 합치기 전체 %d ms)" % [spots.size(), items.size(), Mk.unfight_n, Mk.unfight_us / 1000, Mk.merge_us / 1000])
+
+
 ## 1.14.2: every merged part's world box (Mk.rec, recorded with --ovl) inside [lo, hi]; prints the pairs
 ## that go into each other (not just touching, and not one hidden whole inside the other).
 func ovl_report(lo: Vector3, hi: Vector3) -> int:
@@ -3035,7 +3151,7 @@ func ovl_report(lo: Vector3, hi: Vector3) -> int:
 	return _ovl_pairs(items)
 
 
-func _ovl_pairs(items: Array, tag := "") -> int:
+func _ovl_pairs(items: Array, tag := "", zf_only := false) -> int:
 	items.sort_custom(func(p, q): return (p[0] as AABB).position.x < (q[0] as AABB).position.x)
 	var hits := 0
 	var zf := 0
@@ -3060,8 +3176,8 @@ func _ovl_pairs(items: Array, tag := "") -> int:
 						var fc: float = c.end[ax] if sd == 1 else c.position[ax]
 						if absf(fa - fc) < 0.0006:
 							zf += 1
-							print("ZF ax%d%s %.3f  %s %s #%s  x  %s %s #%s" % [ax, "+" if sd == 1 else "-", fa, str(a.get_center().snapped(Vector3.ONE * 0.001)), str(a.size.snapped(Vector3.ONE * 0.001)), items[i][1], str(c.get_center().snapped(Vector3.ONE * 0.001)), str(c.size.snapped(Vector3.ONE * 0.001)), rb[1]])
-			if not a.intersects(c):
+							print(tag + "ZF ax%d%s %.3f  %s %s #%s  x  %s %s #%s" % [ax, "+" if sd == 1 else "-", fa, str(a.get_center().snapped(Vector3.ONE * 0.001)), str(a.size.snapped(Vector3.ONE * 0.001)), items[i][1], str(c.get_center().snapped(Vector3.ONE * 0.001)), str(c.size.snapped(Vector3.ONE * 0.001)), rb[1]])
+			if zf_only or not a.intersects(c):
 				continue
 			var o := a.intersection(c)
 			var deep := true

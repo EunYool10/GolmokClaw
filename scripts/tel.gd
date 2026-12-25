@@ -91,7 +91,8 @@ func build() -> void:
 	_phone(1, Vector3(-3.94, 1.42, 4.45), 0.0)
 	_phone(2, Floors.O2 + Vector3(2.6, 1.42, -0.37), 90.0)
 	_phone(3, Floors.OB + Vector3(-1.95, 1.42, 2.2), 0.0)
-	_phone(4, Floors.OB + Vector3(4.56, 1.42, -0.45), 180.0)
+	# 1.26.2: EPS실을 넓히면서 옛 북쪽 벽이 없어져 전화기가 허공 (배전반 앞)에 떠 있었다: 문 옆 서쪽 벽으로
+	_phone(4, Floors.OB + Vector3(3.1, 1.42, -0.3), -90.0)
 	for f in 4:
 		_phone(5 + f, Restroom.xf(f) * Vector3(1.283, 1.42, 0.0), float(Restroom.AT[f][1]) + 90.0)
 	_phone(UP, ControlRoom.P(Vector3(10.75, Annex.LOFT + 1.42, 3.5)), 0.0)

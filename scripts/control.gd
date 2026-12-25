@@ -92,9 +92,6 @@ void fragment() {
 	vec3 c = texture(feed, UV).rgb;
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(vec3(l), c, 0.82);
-	vec2 g = floor(UV * vec2(320.0, 180.0));
-	float n = fract(sin(dot(g + vec2(floor(TIME * 20.0) * 3.17, seed), vec2(12.9898, 78.233))) * 43758.5453);
-	c *= 1.0 + (n - 0.5) * 0.08;
 	vec2 d = UV - 0.5;
 	c *= 1.0 - dot(d, d) * 0.4;
 	ALBEDO = c * lit;

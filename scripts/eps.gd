@@ -30,6 +30,9 @@ var alarm_valve := false
 ## Where the alarm was pressed: -1 here (or the remote panel), otherwise a FireSys cabinet.
 var alarm_at := -1
 var hyd_open := false
+var pd_open := true
+var _pd: Node3D
+var _pd_o := Vector3.ZERO
 var valve_open := false
 var kwh := 4821.7
 ## 1.26.1: 위쪽 전원 (저압 배전반 ACB · 비상 발전기, Eps2). 끊기면 차단기가 올라가 있어도 전기가 들어오지 않는다.
@@ -108,10 +111,15 @@ func _panel(o: Vector3) -> void:
 		Mk.box(pn, Vector3(0.568, 0.006, 0.16), Vector3(0, sy, 0.08), pm)
 	fl._panel_guts(pn, 0.56, 0.8, 3, 11, true, CIRCUITS.size())
 	# the door, hinged on the side away from the hydrant cabinet and standing open
+	# (1.26.2: 열고 닫는다. 합치는 상자 밖에 따로 두고 pdoor()로 돌린다)
+	var dq := Node3D.new()
+	dq.transform = pn.transform
+	add_child(dq)
 	var pd := Node3D.new()
 	pd.position = Vector3(-0.29, -0.41, 0.16)
 	pd.rotation_degrees.y = -105.0
-	pn.add_child(pd)
+	dq.add_child(pd)
+	_pd = pd
 	Mk.box(pd, Vector3(0.58, 0.82, 0.014), Vector3(0.29, 0.41, 0.007), pm)
 	for hy in [0.12, 0.7]:
 		Mk.cyl(pd, 0.006, 0.06, Vector3(0.0, hy, 0.007), Mk.chrome(), Vector3.ZERO, -1.0, 8)
@@ -128,6 +136,7 @@ func _panel(o: Vector3) -> void:
 		rows += "\n%-2d %s" % [k, CIRCUITS[k]]
 	var sch := fl._text(pd, rows, Vector3(0.428, 0.38, -0.0035), 32, Color("#2b2723"), Mk.dot, 0.0006, 180.0)
 	sch.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	Mk.merge(pd)
 	Mk.merge(pn)
 	# breaker levers that move, outside the merged panel
 	var lv := Node3D.new()
@@ -144,6 +153,9 @@ func _panel(o: Vector3) -> void:
 	_hi = Mk.box(lv, Vector3(0.05, 0.004, 0.004), Vector3(MAIN_X, ROW_Y - 0.06, 0.072), Mk.glow(Color("#ff9a2a"), 2.4))
 	_hi.visible = false
 	fl._usable("eps_panel", Vector3(0.14, 0.82, 0.58), o + Vector3(4.99, 1.45, 1.25))
+	# 문 (열린 채로 시작): 열린 문짝 바깥쪽 절반에서 닫고, 닫히면 손잡이 쪽에서 연다
+	_pd_o = o
+	fl._usable("eps_pdoor", Vector3(0.36, 0.7, 0.08), o + PD_OPEN_AT, -15.0)
 
 
 func on_mode(m: String, what: String) -> void:
@@ -325,6 +337,22 @@ func _hydrant(hy: Vector3) -> void:
 	_bell.volume_db = -4.0
 	_bell.stream = _bell_wav()
 	add_child(_bell)
+
+
+## 1.26.2: 분전반 문 열고 닫기 (닫혀 있으면 차단기를 볼 수 없다)
+const PD_OPEN_AT := Vector3(4.55, 1.45, 0.86)
+const PD_SHUT_AT := Vector3(4.9, 1.45, 1.44)
+
+
+func pdoor() -> void:
+	pd_open = not pd_open
+	var tw := create_tween()
+	tw.tween_property(_pd, "rotation_degrees:y", -105.0 if pd_open else 0.0, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	Sfx.play("door", -8.0, 1.5)
+	var u: Node3D = fl.usables.get("eps_pdoor")
+	if u != null:
+		u.position = _pd_o + (PD_OPEN_AT if pd_open else PD_SHUT_AT)
+		u.rotation_degrees.y = -15.0 if pd_open else 90.0
 
 
 func hydrant() -> void:

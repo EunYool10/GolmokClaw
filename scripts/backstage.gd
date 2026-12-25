@@ -441,9 +441,10 @@ func _register(id: String, pv: Node3D, ry: float, swing: float, w: float, h: flo
 func _door(p: Node3D, id: String, c: Vector3, t: Vector3, o: Vector3, w: float, h: float, th: float, hinge: float, kind: String, name := "", frame := true) -> void:
 	var fw := 0.05
 	if kind != "stall" and frame:
+		# 1.26.2: 문틀 안쪽 면이 벽 구멍 면과 같은 자리라 깜빡였다 → 문틀을 구멍 쪽으로 1.3 mm 내민다
 		for sd: float in [-1.0, 1.0]:
-			Mk.box(p, _ax(t, fw) + _ax(o, th + 0.03) + Vector3(0, h + fw, 0), c + t * (sd * (w / 2.0 + fw / 2.0)) + Vector3(0, (h + fw) / 2.0, 0), frame_m)
-		Mk.box(p, _ax(t, w + fw * 2.0) + _ax(o, th + 0.03) + Vector3(0, fw, 0), c + Vector3(0, h + fw / 2.0, 0), frame_m)
+			Mk.box(p, _ax(t, fw + 0.0013) + _ax(o, th + 0.03) + Vector3(0, h + fw, 0), c + t * (sd * (w / 2.0 + fw / 2.0 - 0.00065)) + Vector3(0, (h + fw) / 2.0, 0), frame_m)
+		Mk.box(p, _ax(t, w + fw * 2.0) + _ax(o, th + 0.03) + Vector3(0, fw + 0.0013, 0), c + Vector3(0, h + fw / 2.0 - 0.00065, 0), frame_m)
 		# 문이 닿는 턱 (안쪽 둘레의 가는 띠)
 		for sd: float in [-1.0, 1.0]:
 			Mk.box(p, _ax(t, 0.015) + _ax(o, 0.03) + Vector3(0, h, 0), c + t * (sd * (w / 2.0 - 0.0075)) - o * (th / 2.0 - 0.04) + Vector3(0, h / 2.0, 0), frame_m)

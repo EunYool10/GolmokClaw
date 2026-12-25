@@ -220,6 +220,11 @@ static func part(parent: Node3D, mesh: Mesh, pos: Vector3, m: Material, rot := V
 ## Boxes get chamfered edges (so their outline catches the light); very thin parts and
 ## UV-textured ones stay plain.
 static func box(parent: Node3D, size: Vector3, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	# 1.26.2: 끝을 거꾸로 준 상자 (크기가 음수)는 면이 뒤집혀 뒤의 판과 깜빡였다 (문화회관 계단 옆 걸레받이)
+	if size.x < 0.0 or size.y < 0.0 or size.z < 0.0:
+		if recording:
+			print("NEG box %s at %s" % [str(size.snapped(Vector3.ONE * 0.001)), str(pos.snapped(Vector3.ONE * 0.001))])
+		size = size.abs()
 	var thin := minf(size.x, minf(size.y, size.z))
 	var bv := bevel_of(thin)
 	# 벽 조각 (8–20 cm 두께의 넓은 판)은 모서리를 깎지 않는다: 문 위아래로 이어 붙인 자리에 줄이 보였다 (1.19.0)
@@ -862,6 +867,10 @@ static func merge(root: Node3D) -> MeshInstance3D:
 		var none := MeshInstance3D.new()
 		root.add_child(none)
 		return none
+	var t0 := Time.get_ticks_usec()
+	if not unfight_off:
+		_unfight(kids)
+	unfight_us += Time.get_ticks_usec() - t0
 	for k in kids:
 		var mi: MeshInstance3D = k[0]
 		var m: Material = mi.material_override
@@ -883,16 +892,153 @@ static func merge(root: Node3D) -> MeshInstance3D:
 		for k in kids:
 			var mi: MeshInstance3D = k[0]
 			var sm := mi.material_override as BaseMaterial3D
-			rec.append([(w * (k[1] as Transform3D)) * mi.get_aabb(), sm.albedo_color.to_html(false) if sm != null else "?", str(mi.mesh.get_class()) if not mi.has_meta("box") else "box", false])
+			var wt := w * (k[1] as Transform3D)
+			rec.append([wt * mi.get_aabb(), sm.albedo_color.to_html(false) if sm != null else "?", str(mi.mesh.get_class()) if not mi.has_meta("box") else "box", false, mi.get_aabb().get_volume() * absf(wt.basis.determinant())])
 	for i in range(kids.size() - 1, -1, -1):
 		(kids[i][0] as Node).free()
 	var am := ArrayMesh.new()
 	for id in groups:
 		(groups[id] as Batch).put(am)
+	merge_us += Time.get_ticks_usec() - t0
 	var out := MeshInstance3D.new()
 	out.mesh = am
 	root.add_child(out)
 	return out
+
+
+## 1.26.2: 합치는 상자 가운데 색이 다른 둘이 같은 평면에 같은 쪽을 보는 면을 겹쳐 가지면 (벽 위 띠,
+## 판에 박은 줄 같은 것) 화면에서 서로 깜빡인다. 그 면을 가진 두꺼운 쪽 상자의 면만 FIGHT_D 안으로
+## 들여서 얇은 쪽이 앞에 보이게 한다. 바로 선 상자 (돌려도 90도씩)만 본다.
+const FIGHT_D := 0.0013
+static var unfight_n := 0
+static var unfight_us := 0
+static var merge_us := 0
+static var unfight_off := OS.get_cmdline_user_args().has("--nounfight")
+
+
+static func _unfight(kids: Array) -> void:
+	var bbs: Array[AABB] = []
+	var mats: Array = []
+	var who: PackedInt32Array = []
+	for i in kids.size():
+		var mi: MeshInstance3D = kids[i][0]
+		if not mi.has_meta("box"):
+			continue
+		var t: Transform3D = kids[i][1]
+		var la := mi.get_aabb()
+		var bb := t * la
+		var v := la.get_volume() * absf(t.basis.determinant())
+		if v <= 0.0 or absf(bb.get_volume() - v) > v * 0.002:
+			continue
+		bbs.append(bb)
+		mats.append(mi.material_override)
+		who.append(i)
+	if bbs.size() < 2:
+		return
+	# 면마다 평면 칸 (축 · 쪽 · 0.6 mm 칸)에 넣고, 같은 칸과 옆 칸끼리만 본다
+	# 면마다 열쇠 (0.6 mm 평면 칸 * 8 + 축 * 2 + 쪽)와 상자 번호를 한 정수에 담아 엔진이 정렬한다.
+	# 같은 열쇠 줄과 바로 다음 칸 줄끼리만 견준다.
+	var keys := PackedInt64Array()
+	keys.resize(bbs.size() * 6)
+	var n := 0
+	for b in bbs.size():
+		var bb: AABB = bbs[b]
+		var p0 := bb.position
+		var p1 := bb.end
+		for ax in 3:
+			keys[n] = ((floori(p0[ax] / 0.0006) * 8 + ax * 2) << 20) | b
+			keys[n + 1] = ((floori(p1[ax] / 0.0006) * 8 + ax * 2 + 1) << 20) | b
+			n += 2
+	keys.sort()
+	var cut := {}
+	var lst: Array[int] = []
+	var i := 0
+	var m := keys.size()
+	while i < m:
+		var key := keys[i] >> 20
+		var j := i
+		while j < m and keys[j] >> 20 == key:
+			j += 1
+		# 바로 다음 칸 (같은 축 · 쪽) 줄: 사이에 다른 축 열쇠가 끼므로 찾아서
+		var s1 := keys.bsearch((key + 8) << 20)
+		var e1 := s1
+		while e1 < m and keys[e1] >> 20 == key + 8:
+			e1 += 1
+		if j - i + e1 - s1 < 2:
+			i = j
+			continue
+		lst.clear()
+		for q in range(i, j):
+			lst.append(keys[q] & 0xFFFFF)
+		for q in range(s1, e1):
+			lst.append(keys[q] & 0xFFFFF)
+		i = j
+		var ax := (key & 7) >> 1
+		var sd := key & 1
+		var u := (ax + 1) % 3
+		var w := (ax + 2) % 3
+		# 많으면 u로 줄 세워 겹치는 것끼리만
+		var big := lst.size() > 16
+		if big:
+			lst.sort_custom(func(p: int, q: int) -> bool: return bbs[p].position[u] < bbs[q].position[u])
+		for p in lst.size():
+			var ia: int = lst[p]
+			var a: AABB = bbs[ia]
+			for q in range(p + 1, lst.size()):
+				var ic: int = lst[q]
+				var c: AABB = bbs[ic]
+				if big and c.position[u] >= a.end[u] - 0.004:
+					break
+				if ic == ia:
+					continue
+				if minf(a.end[u], c.end[u]) - maxf(a.position[u], c.position[u]) <= 0.004 or minf(a.end[w], c.end[w]) - maxf(a.position[w], c.position[w]) <= 0.004:
+					continue
+				var fa: float = a.end[ax] if sd == 1 else a.position[ax]
+				var fc: float = c.end[ax] if sd == 1 else c.position[ax]
+				if absf(fa - fc) >= 0.0006:
+					continue
+				var ma: Material = mats[ia]
+				var mb: Material = mats[ic]
+				if ma == mb:
+					continue
+				var sa := ma as StandardMaterial3D
+				var sb := mb as StandardMaterial3D
+				if sa != null and sb != null and sa.albedo_color.is_equal_approx(sb.albedo_color) and sa.albedo_texture == sb.albedo_texture:
+					continue
+				# 두꺼운 쪽 (같으면 면이 넓은 쪽)을 들인다
+				var ta := a.size[ax]
+				var tc := c.size[ax]
+				var pick_a := ta > tc + 0.0001 or (absf(ta - tc) <= 0.0001 and a.size[u] * a.size[w] >= c.size[u] * c.size[w])
+				if (ta if pick_a else tc) < FIGHT_D * 4.0:
+					continue
+				cut[Vector2i(who[ia] if pick_a else who[ic], ax * 2 + sd)] = true
+	for key: Vector2i in cut:
+		var k: Array = kids[key.x]
+		var mi: MeshInstance3D = k[0]
+		var t: Transform3D = k[1]
+		var ax := key.y / 2
+		var sd := key.y % 2
+		var la := mi.get_aabb()
+		# 이 세계 축을 맡은 상자의 축
+		var j := 0
+		var best := 0.0
+		for q in 3:
+			var col: Vector3 = t.basis[q]
+			if absf(col[ax]) > best:
+				best = absf(col[ax])
+				j = q
+		var len_w := la.size[j] * best
+		if len_w <= FIGHT_D * 2.0:
+			continue
+		var f := (len_w - FIGHT_D) / len_w
+		# 상자는 가운데가 원점이라 늘리면 양쪽이 같이 줄어든다: 남길 쪽으로 반만큼 민다
+		var mid_l := la.get_center()[j]
+		t.basis[j] = t.basis[j] * f
+		var shift := Vector3.ZERO
+		shift[ax] = (FIGHT_D / 2.0) * (-1.0 if sd == 1 else 1.0)
+		t.origin += shift + (t.basis[j] / f - t.basis[j]) * mid_l
+		k[1] = t
+		unfight_n += 1
 
 
 ## A node's world transform from its parents, in the tree or not.

@@ -16,6 +16,8 @@ const ZS := 9.0
 const CN := 0.7
 const CS := 2.4
 const DH := 2.25
+## 1.26.2: 층 안내도 자리 (복도 남쪽 벽)
+const GUIDE_X := 14.4
 const WH := TOP - LOFT + 0.02
 ## 방: [열쇠, 이름, x0, x1, 쪽 (북 -1 · 남 1), 문들 [[문 왼쪽 x, 폭, 종류, 경첩 (서 -1 · 동 1)]], 바닥, 벽 색, 천장]
 const ROOMS := [
@@ -881,6 +883,9 @@ func _corridor() -> void:
 		for i in k:
 			var x := a + (L - k * 2.6) / 2.0 + 1.3 + i * 2.6
 			Lux.slot_light(n, Vector3(x, TOP - 0.01, 1.55), 1.7, _cor_lamp, 0.06)
+			# 1.26.2: 복도 동쪽 끝 벽(x 52)에 걸리는 마지막 짝은 뺀다 (반쯤 벽에 묻혀 보였다)
+			if x + 1.3 > X1 - 0.4:
+				continue
 			for z: float in [0.98, 2.12]:
 				Lux.downlight(n, Vector3(x + 1.3, TOP - 0.01, z), _cor_lamp, 0.045)
 		for i in int(ceil(L / 6.5)):
@@ -934,24 +939,27 @@ func _corridor() -> void:
 		var zf := CN + 0.05 if side < 0 else CS - 0.05
 		var yaw := 0.0 if side < 0 else 180.0
 		var n: Node3D = ns[0] if hx < 26.0 else (ns[1] if hx < 39.0 else ns[2])
+		# 예약 화면 가운데 높이 (1.26.2: 제2회의실도 유리 벽에 붙인 화면을 단다. 이름은 젖빛 띠 위에 있다)
+		var sy := LOFT + 1.35
 		if str(d.key) == "m2":
-			continue
-		var q := _on_wall(n, Vector3(hx, LOFT + 1.55, zf), yaw)
-		Mk.box(q, Vector3(0.38, 0.13, 0.012), Vector3(0, 0, 0.006), Lux.walnut_dark())
-		Mk.box(q, Vector3(0.35, 0.1, 0.004), Vector3(0, 0, 0.014), Lux.brass())
-		var tq := _on_wall(live, Vector3(hx, LOFT + 1.55, zf), yaw)
-		fl._text(tq, str(d.name), Vector3(0, 0, 0.0165), 64, Color("#2a2118"), Mk.font_b, 0.001)
+			zf = CN + 0.006
+			sy = LOFT + 1.12
+		else:
+			var q := _on_wall(n, Vector3(hx, LOFT + 1.55, zf), yaw)
+			Mk.box(q, Vector3(0.38, 0.13, 0.012), Vector3(0, 0, 0.006), Lux.walnut_dark())
+			Mk.box(q, Vector3(0.35, 0.1, 0.004), Vector3(0, 0, 0.014), Lux.brass())
+			var tq := _on_wall(live, Vector3(hx, LOFT + 1.55, zf), yaw)
+			fl._text(tq, str(d.name), Vector3(0, 0, 0.0165), 64, Color("#2a2118"), Mk.font_b, 0.001)
 		# 예약 화면: 짙은 유리, 위에 색 띠, 글
-		Mk.box(q, Vector3(0.22, 0.13, 0.014), Vector3(0, -0.2, 0.007), Mk.mat(Color("#0d0f12"), 0.12, 0.3))
+		var q2 := _on_wall(n, Vector3(hx, sy, zf), yaw)
+		Mk.box(q2, Vector3(0.22, 0.13, 0.014), Vector3(0, 0, 0.007), Mk.mat(Color("#0d0f12"), 0.12, 0.3))
+		var tq2 := _on_wall(live, Vector3(hx, sy, zf), yaw)
 		var sm := Mk.glow(Color("#2fbf71"), 1.4).duplicate() as StandardMaterial3D
-		Mk.box(tq, Vector3(0.2, 0.008, 0.002), Vector3(0, -0.145, 0.0152), sm)
-		var sl := fl._text(tq, "비어 있음", Vector3(0, -0.2, 0.0152), 40, Color("#dff5e8"), Mk.font_b, 0.0008)
+		Mk.box(tq2, Vector3(0.2, 0.008, 0.002), Vector3(0, 0.055, 0.0152), sm)
+		var sl := fl._text(tq2, "비어 있음", Vector3(0, 0, 0.0152), 40, Color("#dff5e8"), Mk.font_b, 0.0008)
 		sl.shaded = false
 		d.sign = sl
 		d.sign_m = sm
-	# 제2회의실 이름 (유리 띠 위)
-	var m2: Dictionary = R["m2"]
-	m2.sign = null
 	# 액자 (문 사이 벽): [x, 쪽, 색]
 	var arts := [[17.2, -1, [Color("#d8c9a8"), Color("#2f5f7a"), Color("#c8523d")]], [29.6, -1, [Color("#e3e0d6"), Color("#4b7a55")]],
 		[43.9, -1, [Color("#d6dde3"), Color("#8a3a3a"), Color("#2b2e33")]], [17.0, 1, [Color("#e6dccb"), Color("#3f6f9a")]],
@@ -962,16 +970,17 @@ func _corridor() -> void:
 		var sd := int(a[1])
 		var n: Node3D = ns[0] if x < 26.0 else (ns[1] if x < 39.0 else ns[2])
 		_art(n, Vector3(x, LOFT + 1.6, CN + 0.05 if sd < 0 else CS - 0.05), 0.0 if sd < 0 else 180.0, 0.9, 0.66, a[2])
-	# 안내판 (들어오자마자 남쪽 벽)
-	var gq := _on_wall(ns[0], Vector3(14.3, LOFT + 1.5, CS - 0.05), 180.0)
-	Mk.box(gq, Vector3(1.1, 0.8, 0.02), Vector3(0, 0, 0.01), Mk.mat(Color("#23262b"), 0.4))
-	Mk.box(gq, Vector3(1.04, 0.004, 0.004), Vector3(0, 0.25, 0.022), Lux.brass())
-	var gt := _on_wall(live, Vector3(14.3, LOFT + 1.5, CS - 0.05), 180.0)
-	fl._text(gt, "3.5층 회의 구역", Vector3(0, 0.31, 0.022), 72, Color("#f1e6cf"), Mk.font_b, 0.001)
-	var lines := "북쪽  제1 · 제2회의실 · 세미나실\n        회의실 3 · 4 · 8 · 창고\n남쪽  프로젝트실 · 탕비실 · 대회의실\n        회의실 5 · 6 · 7\n\n나갈 때 불과 화면을 꺼 주세요"
-	var gl := fl._text(gt, lines, Vector3(-0.46, 0.19, 0.022), 30, Color("#c9d1d8"), Mk.font_b, 0.001)
-	gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	gl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	# 안내판 (들어오자마자 남쪽 벽). 1.26.2: 글 목록 대신 실제 배치를 그린 층 안내도 (_sl_guide). 보는 쪽(남쪽)이 위,
+	# 지금 서 있는 곳 · 문 · 소화기 · 정수기 · 나가는 문, 방마다 지금 회의 중인지 (방 안 제어기 · 화면에 따라 다시 그린다)
+	var gq := _on_wall(ns[0], Vector3(GUIDE_X, LOFT + 1.5, CS - 0.05), 180.0)
+	Mk.box(gq, Vector3(1.62, 1.0, 0.03), Vector3(0, 0, 0.015), Lux.walnut_dark())
+	Mk.box(gq, Vector3(1.56, 0.94, 0.004), Vector3(0, 0, 0.031), Mk.mat(Color("#15171a"), 0.3))
+	Mk.box(gq, Vector3(0.3, 0.012, 0.012), Vector3(0, -0.506, 0.024), Lux.brass())
+	var gt := _on_wall(live, Vector3(GUIDE_X, LOFT + 1.5, CS - 0.05), 180.0)
+	_slide("guide", _sl_guide)
+	var gqm := QuadMesh.new()
+	gqm.size = Vector2(1.52, 0.855)
+	Mk.part(gt, gqm, Vector3(0, 0, 0.0345), slides["guide"])
 	# 3.5층 홀에서 들어오는 문 (x 13.05, z 0.9–2.2): 문틀과 문턱
 	an._dframe(ns[0], Vector3(13.05, LOFT, 1.55), true, 1.3, 2.05, 0.1, Mk.mat(Color("#2b2e33"), 0.45, 0.4))
 	Mk.box(ns[0], Vector3(0.12, 0.01, 1.3), Vector3(13.05, LOFT - 0.001, 1.55), border)
@@ -1018,7 +1027,18 @@ func _slide(key: String, draw: Callable) -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = vp.get_texture()
+	m.set_meta("vp", vp)
+	m.set_meta("cv", cv)
 	slides[key] = m
+
+
+## 1.26.2: 그림 화면을 다시 그린다 (안내도의 방 표시가 바뀔 때)
+func _redraw(key: String) -> void:
+	var m: StandardMaterial3D = slides.get(key)
+	if m == null:
+		return
+	(m.get_meta("cv") as Control).queue_redraw()
+	(m.get_meta("vp") as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _slides() -> void:
@@ -1172,6 +1192,118 @@ func _sl_floor(cv: Control) -> void:
 	cv.draw_string(Mk.font_b, Vector2(ox + 6, oy + (1.55 - ZN) * kz + 6), "← 상황실", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, S_MUTED)
 
 
+## 1.26.2: 층 안내도 (복도 남쪽 벽, GUIDE_X). 보는 사람이 남쪽을 보고 서므로 남쪽이 위, 동쪽이 왼쪽 (실제 자리와 같은 비율).
+## 방마다 지금 회의 중인지, 문과 여는 쪽, 지금 있는 곳, 소화기 · 정수기, 3.5층 홀로 나가는 문.
+const GK := 19.0
+const GOX := 92.0
+const GOY := 108.0
+
+
+func _gu(x: float) -> float:
+	return GOX + (X1 - x) * GK
+
+
+func _gv(z: float) -> float:
+	return GOY + (ZS - z) * GK
+
+
+func _sl_guide(cv: Control) -> void:
+	var ink := Color("#23262b")
+	var red := Color("#d63a3a")
+	var green := Color("#2a9d5c")
+	var cor := Color("#e9e2d6")
+	cv.draw_rect(Rect2(0, 0, SW, SH), Color("#f6f4ef"))
+	cv.draw_rect(Rect2(0, 0, SW, 84), ink)
+	cv.draw_rect(Rect2(0, 84, SW, 4), Color("#b08d4a"))
+	cv.draw_string(Mk.font_b, Vector2(40, 57), "3.5층 회의 구역", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("#f1e6cf"))
+	cv.draw_string(Mk.font_b, Vector2(SW - 440, 55), "층 안내 · 지금 보는 쪽이 위 (남쪽)", HORIZONTAL_ALIGNMENT_RIGHT, 400, 20, Color("#c9c3b6"))
+	var mw := (X1 - X0) * GK
+	var mh := (ZS - ZN) * GK
+	cv.draw_rect(Rect2(GOX, GOY, mw, mh), Color("#ffffff"))
+	# 복도
+	cv.draw_rect(Rect2(GOX, _gv(CS), mw, (CS - CN) * GK), cor)
+	# 방: 바탕 (회의 중이면 붉게), 테두리, 이름과 지금 상태
+	for r: Array in ROOMS:
+		var key := str(r[0])
+		var d: Dictionary = R[key]
+		var side := int(r[4])
+		var z0 := ZN if side < 0 else CS
+		var z1 := CN if side < 0 else ZS
+		var rr := Rect2(_gu(float(r[3])), _gv(z1), (float(r[3]) - float(r[2])) * GK, (z1 - z0) * GK)
+		var busy := bool(d.get("busy", false))
+		var fill := Color("#fde3e1") if busy else (Color("#ebe8e2") if key == "st" else (Color("#eaf1e6") if key == "pan" else Color("#ffffff")))
+		cv.draw_rect(rr, fill)
+		cv.draw_rect(rr, ink, false, 2.0)
+		var narrow := rr.size.x < 90.0
+		var cy := rr.get_center().y
+		cv.draw_string(Mk.font_b, Vector2(rr.position.x, cy - 2), str(r[1]), HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 15 if narrow else 18, ink)
+		var st := "회의 중" if busy else "비어 있음"
+		cv.draw_circle(Vector2(rr.get_center().x - (24.0 if narrow else 30.0), cy + 17), 4.5, red if busy else green)
+		cv.draw_string(Mk.font_b, Vector2(rr.position.x + 10, cy + 22), st, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x - 4, 13 if narrow else 14, red if busy else green)
+		# 복도 쪽 벽: 제2회의실은 유리 (파란 두 줄)
+		var vw := _gv(CN) if side < 0 else _gv(CS)
+		if key == "m2":
+			cv.draw_line(Vector2(rr.position.x, vw - 2), Vector2(rr.end.x, vw - 2), Color("#8fb3cf"), 2.0)
+			cv.draw_line(Vector2(rr.position.x, vw + 2), Vector2(rr.end.x, vw + 2), Color("#8fb3cf"), 2.0)
+		# 문: 벽을 끊고, 문짝과 여는 쪽 (방 안으로)
+		for dr: Array in r[5]:
+			var dx := float(dr[0])
+			var w := float(dr[1])
+			var hinge := dx if float(dr[3]) < 0.0 else dx + w
+			cv.draw_rect(Rect2(_gu(dx + w), vw - 3, w * GK, 6), cor)
+			var su := -1.0 if float(dr[3]) < 0.0 else 1.0
+			var dv := 1.0 if side < 0 else -1.0
+			var c := Vector2(_gu(hinge), vw)
+			var aw := 0.0 if su > 0.0 else PI
+			var ar := PI / 2.0 * dv
+			if su < 0.0 and dv < 0.0:
+				ar = 1.5 * PI
+			cv.draw_arc(c, w * GK, minf(aw, ar), maxf(aw, ar), 12, S_MUTED, 1.2)
+			cv.draw_line(c, c + Vector2(0, dv * w * GK), ink, 2.0)
+	cv.draw_rect(Rect2(GOX, GOY, mw, mh), ink, false, 3.0)
+	# 3.5층 홀로 나가는 문 (서쪽 끝 = 오른쪽)
+	var ev := _gv(1.55)
+	cv.draw_rect(Rect2(GOX + mw - 2, _gv(2.2), 5, 1.3 * GK), cor)
+	cv.draw_rect(Rect2(GOX + mw + 10, ev - 16, 150, 32), Color("#1fa356"))
+	cv.draw_string(Mk.font_b, Vector2(GOX + mw + 10, ev + 6), "3.5층 홀 · 나가는 곳 →", HORIZONTAL_ALIGNMENT_CENTER, 150, 14, Color("#ffffff"))
+	# 소화기 · 정수기
+	for x: float in [30.0, 42.8]:
+		cv.draw_rect(Rect2(_gu(x) - 5, _gv(CN + 0.05) - 11, 10, 10), red)
+	cv.draw_circle(Vector2(_gu(X1 - 0.22), ev), 6.0, Color("#2f6fd0"))
+	# 지금 있는 곳
+	var me := Vector2(_gu(GUIDE_X), _gv(CS - 0.35))
+	cv.draw_circle(me, 10.0, Color("#ffffff"))
+	cv.draw_circle(me, 7.5, red)
+	cv.draw_string(Mk.font_b, me + Vector2(-130, 26), "지금 있는 곳", HORIZONTAL_ALIGNMENT_RIGHT, 118, 15, red)
+	# 방위 (북쪽이 아래)
+	var np := Vector2(GOX + mw + 85, GOY + mh - 40)
+	cv.draw_circle(np, 22.0, Color("#ffffff"))
+	cv.draw_arc(np, 22.0, 0.0, TAU, 32, ink, 1.5)
+	cv.draw_colored_polygon(PackedVector2Array([np + Vector2(-7, -6), np + Vector2(7, -6), np + Vector2(0, 14)]), ink)
+	cv.draw_string(Mk.font_b, np + Vector2(-20, 42), "북", HORIZONTAL_ALIGNMENT_CENTER, 40, 15, ink)
+	# 보기
+	var ly := GOY + mh + 40.0
+	var lx := GOX
+	cv.draw_circle(Vector2(lx + 7, ly - 6), 7.0, red)
+	cv.draw_string(Mk.font_b, Vector2(lx + 20, ly), "지금 있는 곳", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+	lx += 140.0
+	cv.draw_rect(Rect2(lx, ly - 18, 22, 16), Color("#fde3e1"))
+	cv.draw_rect(Rect2(lx, ly - 18, 22, 16), ink, false, 1.5)
+	cv.draw_string(Mk.font_b, Vector2(lx + 30, ly), "회의 중", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+	lx += 110.0
+	cv.draw_rect(Rect2(lx, ly - 18, 22, 16), Color("#ffffff"))
+	cv.draw_rect(Rect2(lx, ly - 18, 22, 16), ink, false, 1.5)
+	cv.draw_string(Mk.font_b, Vector2(lx + 30, ly), "비어 있음", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+	lx += 125.0
+	cv.draw_rect(Rect2(lx, ly - 16, 12, 12), red)
+	cv.draw_string(Mk.font_b, Vector2(lx + 20, ly), "소화기", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+	lx += 95.0
+	cv.draw_circle(Vector2(lx + 6, ly - 6), 6.0, Color("#2f6fd0"))
+	cv.draw_string(Mk.font_b, Vector2(lx + 20, ly), "정수기", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+	cv.draw_string(Mk.font_b, Vector2(SW - 440, ly), "나갈 때 불과 화면을 꺼 주세요", HORIZONTAL_ALIGNMENT_RIGHT, 400, 16, S_MUTED)
+	cv.draw_string(Mk.font_b, Vector2(SW - 440, ly + 28), "방 안 스위치 옆 '회의 표시'로 바꿀 수 있어요", HORIZONTAL_ALIGNMENT_RIGHT, 400, 14, S_MUTED)
+
+
 # --- 쓰기 (fx) ----------------------------------------------------------------------------------------------
 
 ## 방 불 스위치 (첫 문 손잡이 쪽, 방 안 벽)
@@ -1191,6 +1323,23 @@ func _switch(d: Dictionary) -> void:
 		Mk.box(q, Vector3(0.032, 0.07, 0.008), Vector3(-0.019 + k * 0.038, 0, 0.012), Mk.mat(Color("#e8e7e2"), 0.35))
 	var dv := Vector3(sin(deg_to_rad(yaw)), 0, cos(deg_to_rad(yaw)))
 	fl._usable("fx:w35:lt:" + str(d.key), Vector3(0.12, 0.16, 0.05), P(at + dv * 0.025), yaw)
+	# 1.26.2: 스위치 옆 '회의 중 · 비어 있음' 제어기 (문에서 먼 쪽). 누를 때마다 문 밖 예약 화면과 층 안내도의 이 방 표시가 바뀐다
+	var off := Vector3(0, 0, -0.16) if str(d.key) == "m2" else Vector3((1.0 if float(dr[3]) < 0.0 else -1.0) * 0.16, 0, 0)
+	var ca := at + off
+	var cq := _on_wall(d.n, ca, yaw)
+	Mk.box(cq, Vector3(0.12, 0.14, 0.01), Vector3(0, 0, 0.005), Mk.mat(Color("#f3f2ee"), 0.4))
+	Mk.box(cq, Vector3(0.1, 0.048, 0.004), Vector3(0, 0.03, 0.012), Mk.mat(Color("#0d0f12"), 0.12, 0.3))
+	Mk.cyl(cq, 0.017, 0.008, Vector3(0, -0.033, 0.014), Mk.mat(Color("#e8e7e2"), 0.35), Vector3(90, 0, 0), -1.0, 18)
+	var ct := _on_wall(live, ca, yaw)
+	var cm := Mk.glow(Color("#2fbf71"), 1.4).duplicate() as StandardMaterial3D
+	Mk.box(ct, Vector3(0.09, 0.004, 0.002), Vector3(0, 0.047, 0.0151), cm)
+	var cl := fl._text(ct, "비어 있음", Vector3(0, 0.026, 0.0145), 24, Color("#dff5e8"), Mk.font_b, 0.0006)
+	cl.shaded = false
+	Mk.cyl(ct, 0.006, 0.002, Vector3(0, -0.033, 0.0185), cm, Vector3(90, 0, 0), -1.0, 12)
+	fl._text(ct, "회의 표시", Vector3(0, -0.06, 0.0105), 20, Color("#6b6f75"), Mk.font_b, 0.0006)
+	d.ctl = cl
+	d.ctl_m = cm
+	fl._usable("fx:w35:occ:" + str(d.key), Vector3(0.13, 0.16, 0.05), P(ca + dv * 0.025), yaw)
 	_apply(d)
 
 
@@ -1301,21 +1450,33 @@ func _show(id: String) -> void:
 	_busy(str(s.room))
 
 
-func _busy(key: String) -> void:
+## 방이 회의 중인지: 방 안 제어기로 정한 것(manual 0 · 1)이 있으면 그것, 아니면 켜 둔 화면이 있는지.
+## 화면이 바뀌면 (manual -1) 제어기로 정한 것은 지우고 화면을 따른다. 문 밖 예약 화면 · 제어기 화면 · 층 안내도를 함께 바꾼다.
+func _busy(key: String, manual := -1) -> void:
 	var d: Dictionary = R[key]
+	if manual >= 0:
+		d.manual = manual == 1
+	else:
+		d.erase("manual")
 	var b := false
-	for id: String in disp:
-		if str(disp[id].room) == key and int(disp[id].i) > 0:
-			b = true
+	if d.has("manual"):
+		b = bool(d.manual)
+	else:
+		for id: String in disp:
+			if str(disp[id].room) == key and int(disp[id].i) > 0:
+				b = true
 	d.busy = b
-	var sl: Label3D = d.get("sign")
-	if sl != null:
+	var c := Color("#e5484d") if b else Color("#2fbf71")
+	for pr: Array in [[d.get("sign"), d.get("sign_m")], [d.get("ctl"), d.get("ctl_m")]]:
+		var sl: Label3D = pr[0]
+		if sl == null:
+			continue
 		sl.text = "회의 중" if b else "비어 있음"
 		sl.modulate = Color("#ffe3e3") if b else Color("#dff5e8")
-		var sm: StandardMaterial3D = d.sign_m
-		var c := Color("#e5484d") if b else Color("#2fbf71")
+		var sm: StandardMaterial3D = pr[1]
 		sm.albedo_color = c
 		sm.emission = c
+	_redraw("guide")
 
 
 func fx_prompt(id: String) -> String:
@@ -1325,6 +1486,8 @@ func fx_prompt(id: String) -> String:
 	match act:
 		"lt":
 			return ("%s 불 끄기" if bool(R[arg].on) else "%s 불 켜기") % str(R[arg].name)
+		"occ":
+			return "문 밖 표시를 '비어 있음'으로 바꾸기" if bool(R[arg].busy) else "문 밖 표시를 '회의 중'으로 바꾸기"
 		"tv", "pj":
 			var s: Dictionary = disp[arg]
 			var i: int = s.i
@@ -1368,6 +1531,11 @@ func fx_use(id: String) -> String:
 	var act := p[2] if p.size() > 2 else ""
 	var arg := p[3] if p.size() > 3 else ""
 	match act:
+		"occ":
+			var od: Dictionary = R[arg]
+			_busy(arg, 0 if bool(od.busy) else 1)
+			Sfx.play("tap", -4.0, 1.25 if bool(od.busy) else 0.9)
+			return "%s 문 밖에 '회의 중'을 띄웠어요" % str(od.name) if bool(od.busy) else "%s 문 밖 표시를 '비어 있음'으로 바꿨어요" % str(od.name)
 		"lt":
 			var d: Dictionary = R[arg]
 			d.on = not bool(d.on)
@@ -1559,10 +1727,15 @@ func _books(n: Node3D, a: Vector3, L: float, dep: float, hh: float) -> void:
 func _drum(d: Dictionary, c: Vector3, r := 0.3) -> void:
 	var n: Node3D = d.n
 	var shade := Mk.fabric(Color("#e9e1d2"))
-	Mk.cyl(n, r, 0.24, c + Vector3(0, 0.12, 0), shade, Vector3.ZERO, -1.0, 36)
-	Mk.cyl(n, r - 0.01, 0.004, c + Vector3(0, 0.02, 0), d.lamp, Vector3.ZERO, -1.0, 36)
-	Mk.cyl(n, r + 0.004, 0.012, c + Vector3(0, 0.006, 0), Lux.brass(), Vector3.ZERO, -1.0, 36)
-	Mk.cyl(n, r + 0.004, 0.012, c + Vector3(0, 0.234, 0), Lux.brass(), Vector3.ZERO, -1.0, 36)
+	# 1.26.2: 갓은 속이 빈 천 띠, 위아래 황동 테는 고리, 밑은 빛나는 확산판 (전에는 갓 · 테가 꽉 찬 원판이라 밑면이 한 높이에서 겹쳐 부채꼴로 깜빡였다)
+	Mk.part(n, Annex.ring_mesh(r, r, 0.006, 0.216, 36), c + Vector3(0, 0.12, 0), shade)
+	Mk.cyl(n, r - 0.01, 0.004, c + Vector3(0, 0.004, 0), d.lamp, Vector3.ZERO, -1.0, 36)
+	Mk.part(n, Annex.ring_mesh(r + 0.004, r + 0.004, 0.012, 0.012, 36), c + Vector3(0, 0.006, 0), Lux.brass())
+	Mk.part(n, Annex.ring_mesh(r + 0.004, r + 0.004, 0.012, 0.012, 36), c + Vector3(0, 0.234, 0), Lux.brass())
+	# 위 안쪽: 전구 받침 십자 (위에서 들여다봐도 빈 통이 아니게)
+	for k in 2:
+		Mk.box(n, Vector3(2.0 * r - 0.02, 0.008, 0.012), c + Vector3(0, 0.226, 0), Lux.brass(), Vector3(0, 90.0 * k, 0))
+	Mk.cyl(n, 0.03, 0.05, c + Vector3(0, 0.2, 0), Mk.mat(Color("#2a2b2e"), 0.4), Vector3.ZERO, -1.0, 14)
 	Mk.cyl(n, 0.002, TOP - c.y - 0.24, c + Vector3(0, 0.24 + (TOP - c.y - 0.24) / 2.0, 0), Mk.mat(Color("#2a2b2e"), 0.4), Vector3.ZERO, -1.0, 6)
 	Mk.cyl(n, 0.05, 0.02, Vector3(c.x, TOP - 0.01, c.z), Lux.brass(), Vector3.ZERO, -1.0, 18)
 
@@ -1955,9 +2128,10 @@ func _store() -> void:
 	var w := Lux.walnut()
 	var dk := Lux.walnut_dark()
 	var br := Lux.brass()
-	# 북쪽 벽 서가: 0.8 m 칸 여섯, 일곱 단, 칸마다 아래 불빛, 위 황동 난간
+	# 북쪽 벽 서가: 0.8 m 칸 다섯, 일곱 단, 칸마다 아래 불빛, 위 황동 난간
+	# (1.26.2: 여섯 칸이던 것을 다섯 칸으로. 동쪽 벽 진열장과 끝 칸 · 사다리가 겹쳤다)
 	var bx0 := 47.0
-	var bays := 6
+	var bays := 5
 	var bw := 0.8
 	var H := 2.72
 	var zb := ZN
@@ -1974,14 +2148,16 @@ func _store() -> void:
 			if s < 6:
 				_books(n, Vector3(bx0 + i * bw + 0.015, LOFT + y + 0.0125, zb + dep), bw - 0.03, dep - 0.02, 0.34)
 			if s > 0:
-				Mk.box(n, Vector3(bw - 0.06, 0.004, 0.012), Vector3(bx0 + i * bw + bw / 2.0, LOFT + y - 0.015, zb + dep - 0.03), d.lamp)
+				# 1.26.2: 4mm 띠가 멀리서 점선처럼 보였다 → 알루미늄 홈에 1cm 빛 띠
+				Mk.box(n, Vector3(bw - 0.06, 0.012, 0.022), Vector3(bx0 + i * bw + bw / 2.0, LOFT + y - 0.019, zb + dep - 0.045), Mk.mat(Color("#9aa0a6"), 0.35, 0.8))
+				Mk.box(n, Vector3(bw - 0.07, 0.008, 0.004), Vector3(bx0 + i * bw + bw / 2.0, LOFT + y - 0.019, zb + dep - 0.032), d.lamp)
 	Mk.cyl(n, 0.012, bays * bw, Vector3(bx0 + bays * bw / 2.0, LOFT + 2.5, zb + dep + 0.13), br, Vector3(0, 0, 90), -1.0, 12)
 	for i in bays + 1:
 		Mk.box(n, Vector3(0.02, 0.02, 0.14), Vector3(bx0 + i * bw, LOFT + 2.5, zb + dep + 0.07), br)
 	fl._block(Vector3(bays * bw, H, dep), P(Vector3(bx0 + bays * bw / 2.0, LOFT + H / 2.0, zb + dep / 2.0)))
 	# 밀어 옮기는 사다리
 	var lq := Node3D.new()
-	lq.position = _v(51.4, zb + dep + 0.4)
+	lq.position = _v(50.6, zb + dep + 0.4)
 	live.add_child(lq)
 	for e: float in [-1.0, 1.0]:
 		Mk.tube(lq, [Vector3(e * 0.21, 0.04, 0.3), Vector3(e * 0.21, 2.52, -0.25)], 0.022, w)
@@ -1991,9 +2167,9 @@ func _store() -> void:
 		var t := (k + 1) / 9.0
 		Mk.cyl(lq, 0.016, 0.42, Vector3(0, 0.04 + t * 2.48, 0.3 - t * 0.55), br, Vector3(0, 0, 90), -1.0, 10)
 	Mk.merge(lq)
-	var lb := fl._block(Vector3(0.5, 2.5, 0.5), P(Vector3(51.4, LOFT + 1.25, zb + dep + 0.3)))
-	fl._usable("fx:w35:ladder:st", Vector3(0.5, 1.1, 0.25), P(Vector3(51.4, LOFT + 0.9, zb + dep + 0.68)))
-	_lad = {"n": lq, "blk": lb, "i": 5, "xs": [47.4, 48.2, 49.0, 49.8, 50.6, 51.4]}
+	var lb := fl._block(Vector3(0.5, 2.5, 0.5), P(Vector3(50.6, LOFT + 1.25, zb + dep + 0.3)))
+	fl._usable("fx:w35:ladder:st", Vector3(0.5, 1.1, 0.25), P(Vector3(50.6, LOFT + 0.9, zb + dep + 0.68)))
+	_lad = {"n": lq, "blk": lb, "i": 4, "xs": [47.4, 48.2, 49.0, 49.8, 50.6]}
 	# 동쪽 벽 진열장 셋
 	for k in 3:
 		_vitrine(d, "st%d" % (k + 1), Vector3(X1, LOFT, -6.9 + k * 1.6), -90.0, 1.5, k)

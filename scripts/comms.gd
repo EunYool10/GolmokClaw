@@ -6,6 +6,17 @@ extends Node
 ## to the room, so the people you play with hear them.
 
 const ZONES := ["전체", "1층 매장", "2층", "3층 상황실", "지하", "골목", "골목 슈퍼"]
+## 1.26.2: 상황실이 아는 지금의 이상 (EPS실 · 분전반 · 소방 · 비상벨 …)
+const Alarms := preload("res://scripts/alarms.gd")
+var _al: RefCounted
+var _al_t := 3.0
+
+
+func alarms() -> RefCounted:
+	if _al == null:
+		_al = Alarms.new(main)
+	return _al
+
 const PA_LINES := [
 	["시험 방송", "시험 방송입니다. 지금은 시험 방송 중이에요."],
 	["영업 마감 안내", "잠시 후 영업을 마칠 예정이에요. 하던 뽑기는 끝까지 즐겨 주세요."],
@@ -687,6 +698,12 @@ func rd_type(text: String) -> bool:
 		if pk >= 0 and pk < Crew.G0 and (it in ["come", "follow"] or Talk._has(w, "와|오세|불러|부탁")):
 			get_tree().create_timer(2.0).timeout.connect(_send_staff.bind(pk))
 			return true
+	# 1.26.2: 게임 안의 이상 (EPS실 · 분전반 · 소방 · 비상벨): 상황실 화면으로 보고 대답하고, 끄라면 원격으로 끈다
+	if cr != null and (alone or Talk._has(w, "상황실|운영진")):
+		var al := str(alarms().call("answer", w))
+		if al != "":
+			get_tree().create_timer(2.2).timeout.connect(_rd_show.bind(Crew.NAMES[_rd_pick()], al))
+			return true
 	# 1.21.1: 코인 · 도감 · 가는 길 · 다른 운영진이 있는 곳 같은 것은 보고 대답한다
 	if cr != null and alone and not Talk._has(w, "도와|도움|살려|불이|화재|다쳤|와주|와줘") and not cr.mind().playing(0) and not cr.mind().playing(1):
 		var kk := _rd_pick()
@@ -961,6 +978,13 @@ func _process(dt: float) -> void:
 		_mic_by_us = _mic_by_us and tg.mic
 		set_rd_mic(false)
 	_out_tick()
+	# 1.26.2: 새로 생긴 큰 이상은 상황실이 무전으로 먼저 알린다
+	_al_t -= 0.5
+	if _al_t <= 0.0:
+		_al_t = 3.0
+		var news := str(alarms().call("watch"))
+		if news != "":
+			ctrl_event(news)
 	# now and then 상황실 checks in, like a real shift
 	if has_radio and main.mode == "walk" and not get_tree().paused:
 		_chat_t -= 0.5

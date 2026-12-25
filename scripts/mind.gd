@@ -9,6 +9,9 @@ extends RefCounted
 ## 개인정보 처리방침에 적은 날부터 찾는다 (1.24.3: 12월 30일에서 12월 24일로 당김)
 const LOOK_FROM := "2026-12-24"
 const KEEP := 150.0  # 놀이와 되물음은 이만큼 기다린다 (초)
+## 1.26.2: 게임 안의 이상을 보고 대답한다 (comms.gd와 같은 것)
+const Alarms := preload("res://scripts/alarms.gd")
+var _al: RefCounted
 const WIKI := "https://ko.wikipedia.org"
 ## 찾아본 글에 이런 말이 있으면 전하지 않는다 (어린 사람도 하는 게임)
 const BLOCK := "살인|살해|사망|숨진|사건|사고|참사|테러|전쟁|학살|자살|자해|성범죄|성폭|성추행|강간|매춘|성매매|마약|대마|필로폰|포르노|음란|야동|성인물|도박|카지노|범죄|폭행|납치|처형|사형|총격|총기|폭발|지진|붕괴|추락|침몰|화재|재난|감염|확진|살상|무기|폭탄|시신|유해|장례|부고|정당|선거|대통령|국회|탄핵|정치|종교|이단|혐오"
@@ -261,7 +264,7 @@ func first(k: int, text: String, via: String) -> String:
 		_g.erase(k)
 	var fs: Array = [_start_game.bind(k, s), _math.bind(s, raw)]
 	if via != "guest":
-		fs = [_dev.bind(k, s)] + fs + [_days.bind(s), _menu.bind(k, s), _fortune.bind(k, s), _mbti.bind(k, s)]
+		fs = [_alarm.bind(s), _dev.bind(k, s)] + fs + [_days.bind(s), _menu.bind(k, s), _fortune.bind(k, s), _mbti.bind(k, s)]
 	for f: Callable in fs:
 		r = str(f.call())
 		if r != "":
@@ -320,6 +323,14 @@ static func term(raw: String, s: String) -> String:
 	return ""
 
 
+## 1.26.2: EPS실 · 분전반 · 소방 · 비상벨 같은 게임 안의 이상 (물으면 대답, 끄라면 원격으로)
+func _alarm(s: String) -> String:
+	if _al == null:
+		# 무전과 같은 목록 (방금 알린 것을 "해 줘"로 이어서 처리)
+		_al = main.comms.alarms() if main.get("comms") != null else Alarms.new(main)
+	return str(_al.call("answer", s))
+
+
 # --- 개발자 -----------------------------------------------------------------------------------------------
 
 func _dev(k: int, s: String) -> String:
@@ -360,13 +371,13 @@ func report() -> String:
 	var g: Array = cr.guests_now()
 	bits.append("손님 %d명" % g.size())
 	var fl: Floors = main.floors
-	if fl.eps != null and not fl.eps.down().is_empty():
-		bits.append("EPS실 차단기가 %d개 내려가 있어요" % fl.eps.down().size())
-	if fl.wc != null:
-		for R: Dictionary in fl.wc.rooms:
-			if (R.bells as Array).has(true):
-				bits.append("화장실 비상벨이 울려요")
-				break
+	# 1.26.2: 상황실이 아는 이상 모두 (EPS실 · 분전반 · 소방 · 비상벨 …)
+	if _al == null:
+		# 무전과 같은 목록 (방금 알린 것을 "해 줘"로 이어서 처리)
+		_al = main.comms.alarms() if main.get("comms") != null else Alarms.new(main)
+	for a: Dictionary in _al.call("now"):
+		if str(a.id) != "mach":
+			bits.append("%s %s" % [a.place, a.what])
 	bits.append("골목 날씨 %s" % Wx.title(fl.weather))
 	return "오늘 보고: " + ", ".join(bits) + "."
 

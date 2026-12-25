@@ -246,8 +246,9 @@ func _shell() -> void:
 	# 바닥 (초록 에폭시) · 천장 (노출 슬래브)
 	Mk.box(st, Vector3(6.45, 0.02, 4.5), Vector3(6.325, -0.01, 0), Mk.mat(Color("#6f7d74"), 0.32))
 	Mk.box(st, Vector3(6.45, 0.06, 4.5), Vector3(6.325, 2.63, 0), Mk.mat(Color("#3a3c3f"), 0.95))
-	Mk.box(st, Vector3(6.45, 2.6, 0.1), Vector3(6.325, 1.3, -2.25), paint)
-	Mk.box(st, Vector3(6.45, 2.6, 0.1), Vector3(6.325, 1.3, 2.25), paint)
+	# 1.26.2: 서쪽 끝이 옆 벽의 바깥 면과 같은 자리라 깜빡였다 → 1.3 mm 안으로
+	Mk.box(st, Vector3(6.4487, 2.6, 0.1), Vector3(6.32565, 1.3, -2.25), paint)
+	Mk.box(st, Vector3(6.4487, 2.6, 0.1), Vector3(6.32565, 1.3, 2.25), paint)
 	Mk.box(st, Vector3(0.1, 2.6, 4.6), Vector3(9.6, 1.3, 0), paint)
 	for sd in [-1.0, 1.0]:
 		Mk.box(st, Vector3(6.45, 0.1, 0.012), Vector3(6.325, 0.05, sd * 2.194), skirt)

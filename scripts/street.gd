@@ -490,9 +490,10 @@ func _tunnel(b: Node3D, pz: float, s: float, e: int, g := {}) -> void:
 		for i in na:
 			_aseg(b, _apt(cx, ax, ys, rv, PI * i / na), _apt(cx, ax, ys, rv, PI * (i + 1) / na), 0.3, za, zb, vm)
 		var wk := Mk.mat((bd[3] as Color).lightened(0.08), 0.9)
+		# 1.26.2: 큰길 연석이 터널 안까지 이어져 길 쪽 면이 같은 자리에서 깜빡였다 → 터널 인도를 1.3 mm 길 쪽으로
 		if k0 - ox0 > 0.05:
-			bx(b, Vector3(ox0, 0, za), Vector3(k0, 0.25, zb), wk)
-		bx(b, Vector3(k1, 0, za), Vector3(ox1, 0.25, zb), wk)
+			bx(b, Vector3(ox0, 0, za), Vector3(k0 + 0.0013, 0.25, zb), wk)
+		bx(b, Vector3(k1 - 0.0013, 0, za), Vector3(ox1, 0.25, zb), wk)
 		bx(b, Vector3(maxf(k0, ox0), 0.0, za), Vector3(k1, 0.007, zb), Mk.mat(bd[4], 0.95))
 		# 벽 판 이음매, 판 위 끝의 띠
 		var dk := Mk.mat((bd[2] as Color).darkened(0.35), 0.8)
