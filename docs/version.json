@@ -1,17 +1,17 @@
 {
-  "version": "1.25.0",
+  "version": "1.25.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "1층 · 2층 · 지하 · 통로를 고급스럽게 새로 꾸몄어요.",
+  "notes": "1.25.1: 동쪽 길을 넓히고 문화회관 겹침과 안내문 글씨를 고쳤어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.25.0/GolmokClaw-1.25.0-windows.zip",
-      "sha256": "2188b944057b3c01fddbb588ae9d97bfe9979479bed2fdcfe5f5abbd1ffe35fd",
-      "size": 78014309
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.25.1/GolmokClaw-1.25.1-windows.zip",
+      "sha256": "c2bf18717d9cd54125bbd7fa3ab7c210aac37f6d4337a2d84f52624fb203600f",
+      "size": 78019348
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.25.0/GolmokClaw-1.25.0.apk",
-      "sha256": "09754c9b18f39a37d3142fd30735772d12b405427640c0927bf35598781d702d",
-      "size": 67772856
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.25.1/GolmokClaw-1.25.1.apk",
+      "sha256": "95f7a58e94f90464798de3ffc900537ff933a6c33c6d44a2f03dc35d738f137a",
+      "size": 67781121
     }
   }
 }
