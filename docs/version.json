@@ -1,17 +1,17 @@
 {
-  "version": "1.25.1",
+  "version": "1.26.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "1.25.1: 동쪽 길을 넓히고 문화회관 겹침과 안내문 글씨를 고쳤어요.",
+  "notes": "1.26.0: 3.5층 회의 구역을 새로 지었어요. 천장이 높아지고 방 13곳 · 탕비실 · 회의실 CCTV가 생겼어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.25.1/GolmokClaw-1.25.1-windows.zip",
-      "sha256": "c2bf18717d9cd54125bbd7fa3ab7c210aac37f6d4337a2d84f52624fb203600f",
-      "size": 78019348
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.0/GolmokClaw-1.26.0-windows.zip",
+      "sha256": "bdb3c677248f84e1c1926344bb6292bbe51365b04ab3969b123e9b3cf41e8f3b",
+      "size": 77994577
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.25.1/GolmokClaw-1.25.1.apk",
-      "sha256": "95f7a58e94f90464798de3ffc900537ff933a6c33c6d44a2f03dc35d738f137a",
-      "size": 67781121
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.0/GolmokClaw-1.26.0.apk",
+      "sha256": "903a0d5e0ce61d618365f33f302c64c349c5aa649b74b1e996a444d8d799c7cb",
+      "size": 67751873
     }
   }
 }
