@@ -1,17 +1,17 @@
 {
-  "version": "1.26.0",
+  "version": "1.26.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "1.26.0: 3.5층 회의 구역을 새로 지었어요. 천장이 높아지고 방 13곳 · 탕비실 · 회의실 CCTV가 생겼어요.",
+  "notes": "EPS실 장비 14가지 · 무대 감독 책상 · 3층 상황실 가구 · 엘리베이터 넓히기",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.0/GolmokClaw-1.26.0-windows.zip",
-      "sha256": "bdb3c677248f84e1c1926344bb6292bbe51365b04ab3969b123e9b3cf41e8f3b",
-      "size": 77994577
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.1/GolmokClaw-1.26.1-windows.zip",
+      "sha256": "16873718acdf1d0a87bddf94d8d3a4373573d50108ceb883864f6349aea89a58",
+      "size": 78094511
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.0/GolmokClaw-1.26.0.apk",
-      "sha256": "903a0d5e0ce61d618365f33f302c64c349c5aa649b74b1e996a444d8d799c7cb",
-      "size": 67751873
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.1/GolmokClaw-1.26.1.apk",
+      "sha256": "b7d6b58df905fa720520ca3768eb5752c23172702c147c4b3c9a959ab66cdc48",
+      "size": 67854779
     }
   }
 }
