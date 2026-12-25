@@ -237,6 +237,14 @@ func run(m: Node3D, args: Dictionary) -> void:
 				["3.5층 소화기함", ControlRoom.O3 + Vector3(37.9, 2.2, 0.7), ControlRoom.O3 + Vector3(38.6, 4.6, 1.2)]]:
 			print("OVL 구역 ", rg[0])
 			ovl_report(rg[1] as Vector3, rg[2] as Vector3)
+	if args.has("ovl126"):
+		# 1.26.0: 새로 지은 3.5층 회의 구역 (북쪽 방 · 복도 · 남쪽 방)
+		for rg: Array in [["3.5층 북쪽 서", ControlRoom.O3 + Vector3(12.9, 2.2, -8.2), ControlRoom.O3 + Vector3(34.5, 5.6, 0.8)], ["3.5층 북쪽 동", ControlRoom.O3 + Vector3(34.4, 2.2, -8.2), ControlRoom.O3 + Vector3(52.2, 5.6, 0.8)],
+				["3.5층 복도", ControlRoom.O3 + Vector3(12.9, 2.2, 0.6), ControlRoom.O3 + Vector3(52.2, 5.6, 2.5)],
+				["3.5층 남쪽 서", ControlRoom.O3 + Vector3(12.9, 2.2, 2.3), ControlRoom.O3 + Vector3(35.5, 5.6, 9.2)], ["3.5층 남쪽 동", ControlRoom.O3 + Vector3(35.4, 2.2, 2.3), ControlRoom.O3 + Vector3(52.2, 5.6, 9.2)],
+				["3층 홀 천장", ControlRoom.O3 + Vector3(4.0, 3.0, -3.7), ControlRoom.O3 + Vector3(13.2, 5.6, 3.7)]]:
+			print("OVL 구역 ", rg[0])
+			ovl_report(rg[1] as Vector3, rg[2] as Vector3)
 	if args.has("ovl3"):
 		ovl_report(ControlRoom.O3 + Vector3(-4.1, -0.1, -3.6), ControlRoom.O3 + Vector3(4.1, 3.3, 3.6))
 	if args.has("f3"):

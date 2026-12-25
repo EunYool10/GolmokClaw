@@ -40,7 +40,7 @@ const CAMS := [
 	["골목 포장마차", "bullet", Vector3(-2.4, 2.6, 11.4), Vector3(0, 0, -1), Vector3(1.0, 0.9, 9.0), 60.0],
 	["골목 슈퍼 안", "dome", Vector3(5.45, 2.19, 0.62), Vector3(0, -1, 0), Vector3(7.3, 0.8, 3.9), 170.0],
 	["3층 서버실", "dome", Vector3(91.0, 2.17, 1.12), Vector3(0, -1, 0), Vector3(90.8, 0.9, -2.2), 170.0],
-	["3.5층", "dome", Vector3(92.6, 4.59, 2.6), Vector3(0, -1, 0), Vector3(89.6, 2.9, -0.8), 170.0],
+	["3.5층", "dome", Vector3(92.6, 5.39, 2.6), Vector3(0, -1, 0), Vector3(89.6, 2.9, -0.8), 170.0],
 	# 1.24.4: 골목 문화회관 (로비 · 대강당 · 무대 뒤 · 소강당). 그 화면을 그릴 때만 문화회관을 잠깐 보이게 한다 (_aud_need)
 	["문화회관 로비", "dome", Vector3(151.0, 11.0, 23.0), Vector3(0, -1, 0), Vector3(162.0, 2.25, 19.0), 170.0, 1.2],
 	["로비 정문 쪽", "bullet", Vector3(152.0, 4.6, 16.46), Vector3(0, 0, 1), Vector3(158.0, 2.25, 23.0), 60.0],
@@ -58,6 +58,18 @@ const CAMS := [
 	["소강당 객석", "dome", Vector3(180.0, 6.5, 10.0), Vector3(0, -1, 0), Vector3(180.0, 1.5, 6.0), 170.0, 0.6],
 	["소강당 무대 뒤", "dome", Vector3(186.4, 3.75, -0.95), Vector3(0, -1, 0), Vector3(176.0, 1.4, -0.95), 170.0],
 	["소강당 준비실", "dome", Vector3(178.0, 3.75, -2.2), Vector3(0, -1, 0), Vector3(181.0, 1.4, -6.5), 170.0],
+	# 1.26.0: 3.5층 회의 구역 (Wing35): 복도 끝 벽과 회의실마다 하나
+	["3.5층 복도", "bullet", Vector3(131.995, 5.05, 1.55), Vector3(-1, 0, 0), Vector3(100.0, 3.0, 1.55), 60.0],
+	["3.5층 제1회의실", "dome", Vector3(99.6, 5.39, -0.2), Vector3(0, -1, 0), Vector3(96.6, 3.1, -4.3), 170.0],
+	["3.5층 제2회의실", "dome", Vector3(104.6, 5.39, -0.2), Vector3(0, -1, 0), Vector3(102.95, 3.1, -4.4), 170.0],
+	["3.5층 세미나실", "dome", Vector3(114.0, 5.39, -0.2), Vector3(0, -1, 0), Vector3(110.0, 3.1, -3.9), 170.0],
+	["3.5층 회의실 3", "dome", Vector3(115.2, 5.39, -0.2), Vector3(0, -1, 0), Vector3(116.5, 3.1, -5.0), 170.0],
+	["3.5층 회의실 4", "dome", Vector3(121.9, 5.39, -0.2), Vector3(0, -1, 0), Vector3(120.8, 3.1, -4.4), 170.0],
+	["3.5층 회의실 8", "dome", Vector3(123.4, 5.39, -0.2), Vector3(0, -1, 0), Vector3(124.7, 3.1, -4.6), 170.0],
+	["3.5층 대회의실", "dome", Vector3(108.0, 5.39, 8.3), Vector3(0, -1, 0), Vector3(110.75, 3.1, 5.7), 170.0],
+	["3.5층 회의실 5", "dome", Vector3(119.0, 5.39, 7.6), Vector3(0, -1, 0), Vector3(117.5, 3.1, 5.8), 170.0],
+	["3.5층 회의실 6", "dome", Vector3(120.0, 5.39, 7.4), Vector3(0, -1, 0), Vector3(121.35, 3.1, 6.0), 170.0],
+	["3.5층 회의실 7", "dome", Vector3(124.0, 5.39, 8.3), Vector3(0, -1, 0), Vector3(128.0, 3.1, 5.7), 170.0],
 ]
 ## 1.24.4: 문화회관 카메라인지 (문화회관은 그 안에 있을 때만 보인다)
 static func _is_aud(k: int) -> bool:
@@ -623,6 +635,8 @@ func _apply_lights() -> void:
 	_lamp_mat.albedo_color = Color("#fff6e6") if on else Color("#bdbab2")
 	for l in _lamps:
 		(l as Light3D).visible = on
+	if annex != null and annex.w35 != null:
+		annex.w35.set_mains(on)
 
 
 ## Breakers in EPS실: the room's lights, and the cameras with the video wall and monitors.

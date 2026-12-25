@@ -45,8 +45,8 @@ func build() -> void:
 	var o3 := ControlRoom.O3
 	fl.ac_new_zone()
 	fl._ac_unit(o3 + Vector3(2.0, 0, -1.0), 0.26)
-	fl._ac_unit(o3 + Vector3(5.9, 0, 0.5), 1.86)
-	fl._ac_unit(o3 + Vector3(11.0, 0, 1.6), 1.86)
+	fl._ac_unit(o3 + Vector3(5.9, 0, 0.5), 2.66)
+	fl._ac_unit(o3 + Vector3(11.0, 0, 1.6), 2.66)
 	fl._ac_controller(o3 + Vector3(-3.75, 1.53, 3.5), 180.0, "ac3")
 	fl.shop_air()
 	fl.ac_zone_set(0)

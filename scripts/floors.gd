@@ -21,6 +21,8 @@ const GATE_TEXT := {
 
 var doors := {}
 var usables := {}
+## 1.26.0: 다른 곳이 맡는 쓰는 곳 ("fx:<이름>:…" → fx[이름].fx_prompt · fx_use). 3.5층 회의 구역이 "w35"
+var fx := {}
 var leds := {}
 var notes := {}
 var chain: Node3D
@@ -241,6 +243,18 @@ func _usable(id: String, size: Vector3, pos: Vector3, rot := 0.0) -> void:
 	sb.collision_layer = 16
 	sb.set_meta("use", id)
 	usables[id] = sb
+
+
+func fx_prompt(id: String) -> String:
+	var p := id.split(":")
+	var o: Object = fx.get(p[1] if p.size() > 1 else "")
+	return str(o.call("fx_prompt", id)) if o != null else ""
+
+
+func fx_use(id: String) -> String:
+	var p := id.split(":")
+	var o: Object = fx.get(p[1] if p.size() > 1 else "")
+	return str(o.call("fx_use", id)) if o != null else ""
 
 
 func _text(parent: Node3D, text: String, pos: Vector3, px: int, col: Color, f: Font, ps: float, rot_y := 0.0, lit := true) -> Label3D:

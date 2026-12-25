@@ -341,10 +341,10 @@ func _draw_map(cv: Control) -> void:
 	var cw := float(MAP_W) - 40.0 - cx
 	cv.draw_string(fb, Vector2(cx, 168), "카메라 설치 현황", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
 	cv.draw_rect(Rect2(cx, 182, cw, 3), ink)
-	var rh := 35.0
-	# 1.24.4: 카메라가 많으면 두 줄 (종류는 뺀다)
+	# 1.24.4: 카메라가 많으면 두 줄 (종류는 뺀다). 1.26.0: 48대라 줄 높이를 줄여 범례가 종이 안에 남게
 	var two := ControlRoom.CAMS.size() > 20
 	var per := ceili(ControlRoom.CAMS.size() / 2.0) if two else ControlRoom.CAMS.size()
+	var rh := minf(35.0, 690.0 / float(per))
 	var cwc := cw / (2.0 if two else 1.0)
 	for i in ControlRoom.CAMS.size():
 		var cm: Array = ControlRoom.CAMS[i]
@@ -353,8 +353,8 @@ func _draw_map(cv: Control) -> void:
 		if (i % per) % 2 == 1:
 			cv.draw_rect(Rect2(cx2, y, cwc - (6.0 if two else 0.0), rh), Color("#f1efe6"))
 		var cc := Vector2(cx2 + 22, y + rh * 0.5)
-		cv.draw_circle(cc, 14, cam_c if on_map.has(i) else Color("#7c8592"))
-		cv.draw_string(fb, cc + Vector2(-15, 6), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 30, 15, Color.WHITE)
+		cv.draw_circle(cc, minf(14.0, rh * 0.44), cam_c if on_map.has(i) else Color("#7c8592"))
+		cv.draw_string(fb, cc + Vector2(-15, 5), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 30, 15 if rh > 30.0 else 13, Color.WHITE)
 		cv.draw_string(fr, Vector2(cx2 + 48, y + rh * 0.68), str(cm[0]), HORIZONTAL_ALIGNMENT_LEFT, cwc - 56.0, 19 if two else 21, ink)
 		if two:
 			continue

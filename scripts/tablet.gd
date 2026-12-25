@@ -43,7 +43,7 @@ const X1 := 1310.0
 ## 지도: [이름, 길 지도의 층들, 보이는 범위 (x, z)]
 const MAPS := [["1층 · 골목", ["f1", "st"], Rect2(-12.3, -5.3, 21.2, 16.9)], ["2층", ["f2"], Rect2(32.0, -8.7, 12.4, 11.5)],
 	["3층", ["f3"], Rect2(70.6, -3.9, 22.8, 11.4)], ["지하", ["b1"], Rect2(-46.2, -7.6, 11.8, 11.6)],
-	["3.5층", ["f35"], Rect2(86.9, -5.4, 35.0, 11.8)], ["문화회관", [], Rect2(141.5, -13.0, 46.5, 38.0)]]
+	["3.5층", ["f35"], Rect2(86.9, -9.4, 45.6, 19.8)], ["문화회관", [], Rect2(141.5, -13.0, 46.5, 38.0)]]
 ## 1.24.4: 문화회관은 층이 여럿 섞여 (무대 · 로비 · 소강당) 찍은 도면 대신 방 틀을 그린다: [이름, x0, z0, x1, z1, 색]
 const AUD_MAP := 5
 const AUD_X := 160.0  # Aud.O.x
@@ -61,15 +61,23 @@ const GO := [["매장", 0, Vector3(1.0, 0, 2.6), 0.0], ["엘리베이터", 0, Ve
 	["홀", 1, Vector3(41.3, 0, 0.2), 1.57], ["엘리베이터", 1, Vector3(41.7, 0, 1.68), -PI / 2.0], ["쉼터", 1, Vector3(39.4, 0, 0.5), 0.0], ["놀이방", 1, Vector3(40.0, 0, -4.6), 0.0], ["화장실", 1, Vector3(36.6, 0, -1.4), 1.57],
 	["상황실", 2, Vector3(77.0, 0, 2.7), -0.5], ["홀", 2, Vector3(84.9, 0, 1.75), -0.3], ["서버실", 2, Vector3(89.2, 0, 0.7), 0.0], ["엘리베이터", 2, Vector3(89.9, 0, 2.1), PI],
 	["3.5층", 4, Vector3(90.2, 2.3, 2.2), 0.6], ["엘리베이터", 4, Vector3(89.95, 2.3, 2.6), PI],
-	["제1회의실", 4, Vector3(94.65, 2.3, 0.1), 0.0], ["제2회의실", 4, Vector3(100.05, 2.3, 0.1), 0.0], ["프로젝트실", 4, Vector3(100.35, 2.3, 3.0), PI], ["세미나실", 4, Vector3(103.95, 2.3, 1.25), 0.0], ["대회의실", 4, Vector3(103.95, 2.3, 1.85), PI], ["창고", 4, Vector3(119.35, 2.3, 1.25), 0.0], ["화장실", 2, Vector3(75.2, 0, 2.7), 1.57],
+	["제1회의실", 4, Vector3(95.4, 2.3, -1.0), 0.0], ["제2회의실", 4, Vector3(102.95, 2.3, -1.4), 0.0], ["프로젝트실", 4, Vector3(101.3, 2.3, 4.0), PI], ["세미나실", 4, Vector3(106.7, 2.3, -1.0), 0.0], ["대회의실", 4, Vector3(107.0, 2.3, 3.7), PI], ["창고", 4, Vector3(127.6, 2.3, -1.0), 0.0], ["화장실", 2, Vector3(75.2, 0, 2.7), 1.57],
 	["창고", 3, Vector3(-38.9, 0, -0.4), 1.57], ["엘리베이터", 3, Vector3(-41.1, 0, 1.3), PI], ["EPS실", 3, Vector3(-36.1, 0, 0.6), 0.0], ["화장실", 3, Vector3(-38.6, 0, -3.0), 0.0],
 	["로비", 5, Vector3(160.0, 2.25, 22.6), 0.0], ["대강당 객석", 5, Vector3(160.0, 2.25, 15.6), 0.0], ["대강당 무대", 5, Vector3(160.0, 1.0, -6.0), PI],
 	["분장실", 5, Vector3(146.8, 1.0, -5.5), PI / 2.0], ["서쪽 무대 뒤", 5, Vector3(149.15, 1.0, -6.0), 0.0], ["동쪽 무대 뒤", 5, Vector3(171.15, 1.0, -6.0), 0.0],
 	["공연 준비실", 5, Vector3(173.3, 1.0, -8.55), -PI / 2.0], ["소강당", 5, Vector3(180.0, 2.25, 13.2), 0.0], ["소강당 무대", 5, Vector3(180.0, 0.95, 0.6), PI],
-	["소강당 무대 뒤", 5, Vector3(177.0, 0.95, -0.95), -PI / 2.0]]
+	["소강당 무대 뒤", 5, Vector3(177.0, 0.95, -0.95), -PI / 2.0],
+	# 1.26.0: 넓힌 3.5층 (사진 g22–g25는 새 방과 달라 뺐다. 사진이 없으면 이름만 나온다)
+	["탕비실", 4, Vector3(103.6, 2.3, 3.8), PI], ["회의실 3", 4, Vector3(117.8, 2.3, -1.0), 0.0], ["회의실 4", 4, Vector3(119.3, 2.3, -1.0), 0.0],
+	["회의실 8", 4, Vector3(126.0, 2.3, -1.0), 0.0], ["회의실 5", 4, Vector3(116.3, 2.3, 3.6), PI], ["회의실 6", 4, Vector3(121.0, 2.3, 3.6), PI], ["회의실 7", 4, Vector3(124.8, 2.3, 3.6), PI]]
 const DOOR_NAME := {"staff": "직원 통로 문", "room": "내 방 문", "up": "2층으로 가는 문", "locker_door": "사물함 방 문", "eps": "EPS실 문", "dev": "창고 안쪽 문"}
 ## 도면: 바닥에서 이 높이에서 잘라 위에서 내려다본 그림. 1m가 PX점, 벽은 높은 막이에서 그린다
 const PX := 88.0
+
+
+## 1.26.0: 넓힌 3.5층 도면은 1m에 64점 (그림이 너무 커지지 않게)
+static func px_of(i: int) -> float:
+	return 64.0 if i == 4 else PX
 const CUT := 2.02
 const WALL := Color("#4d5b67")
 ## 작은 자리 이름 (확대하면 보인다): [이름, 지도, 자리]
@@ -1214,7 +1222,8 @@ func _plan(i: int, key: String) -> void:
 	var base := Annex.LOFT if i == 4 else 0.0
 	var top := base + CUT
 	var vp := SubViewport.new()
-	vp.size = Vector2i(R.size * PX)
+	var px := px_of(i)
+	vp.size = Vector2i(R.size * px)
 	vp.transparent_bg = true
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.debug_draw = Viewport.DEBUG_DRAW_UNSHADED  # 낮이든 밤이든, 불이 꺼져 있어도 같은 그림
@@ -1259,7 +1268,7 @@ func _plan(i: int, key: String) -> void:
 		var pts := PackedVector2Array()
 		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			var p := b.global_transform * Vector3(q.x * h.x, 0, q.y * h.z)
-			pts.append((Vector2(p.x, p.z) - R.position) * PX)
+			pts.append((Vector2(p.x, p.z) - R.position) * px)
 		w.polys.append([pts, WALL])
 	if i == 3 and not bool(Save.data.dev):
 		var o := (Vector2(Floors.OB.x - 7.2, -2.4) - R.position) * PX
@@ -1455,7 +1464,8 @@ func _map_tab() -> void:
 		var k := _map_k()
 		var see := Rect2(_ctr - MAP_R.size / k / 2.0, MAP_R.size / k).intersection(R)
 		var a := _to_map(Vector3(see.position.x, 0, see.position.y))
-		draw_texture_rect_region(tex, Rect2(a, see.size * k), Rect2((see.position - R.position) * PX, see.size * PX))
+		var px := px_of(_map_i)
+		draw_texture_rect_region(tex, Rect2(a, see.size * k), Rect2((see.position - R.position) * px, see.size * px))
 		_marks()
 	_hit("map", MAP_R)
 	_taken = [Rect2(MAP_R.end.x - 46.0, MAP_R.position.y + 6.0, 42.0, 124.0)]
@@ -1834,15 +1844,17 @@ func _cam_tab() -> void:
 	var two := ControlRoom.CAMS.size() > 21
 	var per := ceili(ControlRoom.CAMS.size() / 2.0) if two else ControlRoom.CAMS.size()
 	var lw := (X1 - x) / (2.0 if two else 1.0)
+	# 1.26.0: 카메라가 48대라 줄 높이를 줄인다 (아래 끝 700점 안)
+	var rh := minf(26.0, (700.0 - Y0 + 4.0) / float(per))
 	for i in ControlRoom.CAMS.size():
-		var r := Rect2(x + int(i / per) * lw, Y0 - 4 + (i % per) * 26.0, lw - (3.0 if two else 0.0), 25)
+		var r := Rect2(x + int(i / per) * lw, Y0 - 4 + (i % per) * rh, lw - (3.0 if two else 0.0), rh - 1.0)
 		var id := "cam:sel:%d" % i
 		if i == c.sel:
 			draw_rect(r, Color("#e3eefb"))
 			draw_rect(Rect2(r.position, Vector2(4, r.size.y)), BLUE)
 		elif _hover == id:
 			draw_rect(r, Color("#eef1f3"))
-		_tx(r.position + Vector2(10 if two else 14, 13), str(ControlRoom.CAMS[i][0]), Mk.font_b, 13 if two else 16, INK2 if i == c.sel else MUTED)
+		_tx(r.position + Vector2(10 if two else 14, rh / 2.0), str(ControlRoom.CAMS[i][0]), Mk.font_b, 13 if two else 16, INK2 if i == c.sel else MUTED)
 		_hit(id, r)
 
 

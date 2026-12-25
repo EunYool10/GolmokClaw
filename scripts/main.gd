@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.25.1"
+const VERSION := "1.26.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -1988,6 +1988,8 @@ func _update_focus() -> void:
 		hud.set_prompt(key, "부조종실 콘솔 쓰기" if focus == "desk:aud" else "%s 컴퓨터 쓰기" % Tablet.DESKS.get(focus.substr(5), ["책상"])[0])
 	elif kind == "bdoor" and focus.ends_with("fridge"):
 		hud.set_prompt(key, "냉장고 열기")
+	elif kind == "fx":
+		hud.set_prompt(key, floors.fx_prompt(focus))
 	elif PROMPTS.has(kind):
 		hud.set_prompt(key, PROMPTS[kind][1])
 	else:
@@ -2322,6 +2324,11 @@ func _use(id: String) -> void:
 		var said := floors.wc.use(id)
 		if said != "":
 			hud.toast_msg(said, 3.0)
+		return
+	if kind == "fx":
+		var said := floors.fx_use(id)
+		if said != "":
+			hud.toast_msg(said, 2.5)
 		return
 	match kind:
 		"sit":
