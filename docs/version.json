@@ -1,17 +1,17 @@
 {
-  "version": "1.26.1",
+  "version": "1.26.2",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "EPS실 장비 14가지 · 무대 감독 책상 · 3층 상황실 가구 · 엘리베이터 넓히기",
+  "notes": "상황실 운영진이 건물 이상을 알고 원격으로 처리해요 · 3.5층 회의 표시와 층 지도 안내판 · 문화회관 안내 데스크 · 겹쳐 깜빡이던 곳 정리",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.1/GolmokClaw-1.26.1-windows.zip",
-      "sha256": "16873718acdf1d0a87bddf94d8d3a4373573d50108ceb883864f6349aea89a58",
-      "size": 78094511
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.2/GolmokClaw-1.26.2-windows.zip",
+      "sha256": "7d58b42893178d1f7ec3184fb57d21fb345a2e8ec585891ffa7fa5d9185810a1",
+      "size": 78121517
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.1/GolmokClaw-1.26.1.apk",
-      "sha256": "b7d6b58df905fa720520ca3768eb5752c23172702c147c4b3c9a959ab66cdc48",
-      "size": 67854779
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.2/GolmokClaw-1.26.2.apk",
+      "sha256": "aa74f245445412d461c01aa4cfbd00b77ae6038d9cfc25c40bfc7c71b63d0472",
+      "size": 67883671
     }
   }
 }
