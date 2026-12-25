@@ -12,6 +12,7 @@ const O2 := Vector3(40, 0, 0)
 const Aud := preload("res://scripts/auditorium.gd")
 const OB := Vector3(-40, 0, 0)
 const Lux := preload("res://scripts/lux.gd")
+const Eps2 := preload("res://scripts/eps2.gd")
 const GATE_TEXT := {
 	"staff": "도감 %d종을 모으면 열려요",
 	"down": "도감 %d종부터 내려갈 수 있어요",
@@ -80,6 +81,8 @@ var fuse_open := false
 var eps_led: StandardMaterial3D
 ## The working parts of EPS실 (1.8.1): breakers, meter, fire alarm, hydrant door, test valve.
 var eps: EpsRoom
+## 1.26.1: 넓힌 EPS실의 새 장비 14가지
+var eps2: Eps2
 ## 소방 설비 (1.11.0): sirens, sprinkler spray, hydrant cabinets. heads: every sprinkler head.
 var fire: FireSys
 var heads: Array = []
@@ -7339,18 +7342,12 @@ func _eps_room(o: Vector3) -> void:
 	var paint := Mk.mat(Color("#c9ccc8"), 0.9)
 	var red := Mk.mat(Color("#c8323d"), 0.4, 0.2)
 	var dark := Mk.mat(Color("#1d1f24"), 0.5)
-	Mk.box(self, Vector3(2.0, 0.02, 2.4), c + Vector3(0, -0.01, 0), Mk.mat(Color("#6f7d74"), 0.55))
-	Mk.box(self, Vector3(2.1, 0.06, 2.5), c + Vector3(0, 2.63, 0), Mk.mat(Color("#3a3c3f"), 0.95))
-	Mk.box(self, Vector3(0.1, 2.6, 2.6), c + Vector3(1.05, 1.3, 0), paint)
-	for sz in [-1.25, 1.25]:
-		Mk.box(self, Vector3(2.1, 2.6, 0.1), c + Vector3(0.05, 1.3, sz), paint)
-	_block(Vector3(0.2, 3.0, 2.8), c + Vector3(1.1, 1.5, 0))
-	_block(Vector3(2.1, 3.0, 0.2), c + Vector3(0.15, 1.5, -1.3))
-	_block(Vector3(2.1, 3.0, 0.2), c + Vector3(0.15, 1.5, 1.3))
-	# batten light
-	Mk.box(self, Vector3(0.1, 0.05, 1.2), c + Vector3(-0.2, 2.575, 0), Mk.mat(Color("#eceae4"), 0.5))
-	Mk.box(self, Vector3(0.05, 0.012, 1.14), c + Vector3(-0.2, 2.546, 0), lamp_glow("eps", Color("#f2f6ff"), 2.2))
-	lamp_add("eps", _light(c + Vector3(-0.2, 2.2, 0), 3.6, 0.75, Color(0.95, 0.97, 1.0)))
+	# 1.26.1: 바닥 · 천장 · 바깥 벽 · 등은 Eps2가 넓힌 방 (x 3.1 .. 9.55, z -2.2 .. 2.2)으로 짓는다.
+	# 옛 동쪽 벽은 분전반 · 계량기 · 케이블 사다리가 달린 칸막이로 남는다 (z -0.55 .. 1.6), 양 끝에 철 모서리
+	Mk.box(self, Vector3(0.1, 2.6, 2.15), o + Vector3(5.15, 1.3, 0.525), paint)
+	for ez in [-0.556, 1.606]:
+		Mk.box(self, Vector3(0.12, 2.6, 0.012), o + Vector3(5.15, 1.3, ez), Mk.mat(Color("#8d9196"), 0.5, 0.4))
+	_block(Vector3(0.2, 3.0, 2.2), o + Vector3(5.15, 1.5, 0.525))
 	# riser: vertical cable ladder with its cables, fire stopping at the slab
 	var galv := Mk.mat(Color("#a9adb1"), 0.38, 0.75)
 	for sz in [-0.3, 0.1]:
@@ -7372,7 +7369,7 @@ func _eps_room(o: Vector3) -> void:
 	Mk.tube(self, [o + Vector3(5.06, 0.34, 0.75), o + Vector3(5.05, 0.15, 0.78), o + Vector3(5.04, 0.03, 0.9)], 0.005, Mk.mat(Color("#4f9a3a"), 0.5))
 	# lighting and power panel: built by EpsRoom with working breakers
 	# indoor fire hydrant cabinet with its alarm lamp, push button and bell
-	var hy := o + Vector3(4.4, 0, 1.86)
+	var hy := o + Vector3(4.4, 0, 2.11)
 	# hollow steel cabinet: back, sides, top and bottom, a front frame round the glass window
 	Mk.box(self, Vector3(0.66, 1.06, 0.02), hy + Vector3(0, 0.95, 0.08), Mk.mat(Color("#5a1d20"), 0.6))
 	for sx in [-0.34, 0.34]:
@@ -7387,7 +7384,7 @@ func _eps_room(o: Vector3) -> void:
 	Mk.cyl(self, 0.016, 0.16, hy + Vector3(0.22, 0.86, 0.0), Mk.mat(Color("#2b2d31"), 0.5), Vector3.ZERO, 0.026, 12)
 	_block(Vector3(0.75, 1.7, 0.2), hy + Vector3(0, 0.85, -0.02))
 	# sprinkler riser: alarm valve with gauges, gate valve with its wheel, drain
-	var rp := o + Vector3(4.1, 0, -0.27)
+	var rp := o + Vector3(4.6, 0, -1.95)
 	Mk.cyl(self, 0.05, 2.6, rp + Vector3(0, 1.3, 0), red, Vector3.ZERO, -1.0, 18)
 	Mk.cyl(self, 0.09, 0.3, rp + Vector3(0, 1.1, 0), red, Vector3.ZERO, -1.0, 20)
 	for fy in [0.94, 1.26]:
@@ -7413,7 +7410,7 @@ func _eps_room(o: Vector3) -> void:
 	Mk.box(self, Vector3(0.002, 0.08, 0.14), rp + Vector3(-0.095, 1.16, 0), Mk.mat(Color("#fbfaf6"), 0.9))
 	_text(self, "알람 밸브\n평상시 열림", rp + Vector3(-0.097, 1.16, 0), 26, Color("#2b2723"), Mk.dot_b, 0.0006, -90.0)
 	_block(Vector3(0.3, 2.6, 0.3), rp + Vector3(0, 1.3, 0))
-	_extinguisher(o + Vector3(3.35, 0, -0.25), o + Vector3(3.35, 1.3, -0.444), 0.0)
+	_extinguisher(o + Vector3(3.35, 0, -2.0), o + Vector3(3.35, 1.45, -2.194), 0.0)
 	# ceiling: smoke detector, sprinkler head; exit sign over the door; the monthly check sheet
 	Mk.cyl(self, 0.06, 0.03, c + Vector3(0.4, 2.585, 0.4), Mk.mat(Color("#f2f1ec"), 0.5), Vector3.ZERO, -1.0, 20)
 	Mk.sph(self, 0.004, c + Vector3(0.43, 2.568, 0.4), Mk.glow(Color("#ff4a3d"), 2.0), Vector3.ONE, 6)
@@ -7421,18 +7418,23 @@ func _eps_room(o: Vector3) -> void:
 	Mk.box(self, Vector3(0.03, 0.14, 0.34), o + Vector3(3.125, 2.25, 0.75), Mk.glow(Color("#1fbf5a"), 1.6))
 	_text(self, "비상구", o + Vector3(3.142, 2.25, 0.75), 70, Color("#f4fff6"), Mk.dot_b, 0.0006, 90.0)
 	# the daily fire safety check sheet: a printed form for this month, ticked in pen up to yesterday
-	Mk.box(self, Vector3(0.38, 0.27, 0.003), o + Vector3(3.66, 1.5, -0.448), Mk.mat(Color("#fbfaf6"), 0.95))
+	Mk.box(self, Vector3(0.38, 0.27, 0.003), o + Vector3(3.66, 1.5, -2.198), Mk.mat(Color("#fbfaf6"), 0.95))
 	var sq := QuadMesh.new()
 	sq.size = Vector2(0.374, 0.2644)
 	var sheet := MeshInstance3D.new()
 	sheet.mesh = sq
 	sheet.material_override = Forms.fire_check(self)
-	sheet.position = o + Vector3(3.66, 1.5, -0.4462)
+	sheet.position = o + Vector3(3.66, 1.5, -2.1962)
 	add_child(sheet)
 	eps = EpsRoom.new()
 	eps.fl = self
 	add_child(eps)
 	eps.build(o)
+	eps2 = Eps2.new()
+	eps2.fl = self
+	eps2.position = o
+	add_child(eps2)
+	eps2.build()
 
 
 ## A sagging wire between two points.

@@ -32,6 +32,8 @@ var alarm_at := -1
 var hyd_open := false
 var valve_open := false
 var kwh := 4821.7
+## 1.26.1: 위쪽 전원 (저압 배전반 ACB · 비상 발전기, Eps2). 끊기면 차단기가 올라가 있어도 전기가 들어오지 않는다.
+var feed := true
 
 var _levers: Array = []
 var _hi: MeshInstance3D
@@ -54,8 +56,16 @@ func build(o: Vector3) -> void:
 		on.append(true)
 	_panel(o)
 	_meter(o)
-	_hydrant(o + Vector3(4.4, 0, 1.86))
-	_valve(o + Vector3(4.1, 0, -0.27))
+	_hydrant(o + Vector3(4.4, 0, 2.11))
+	_valve(o + Vector3(4.6, 0, -1.95))
+
+
+func set_feed(v: bool) -> void:
+	if feed == v:
+		return
+	feed = v
+	for c in range(1, CIRCUITS.size()):
+		_apply(c)
 
 
 ## The breakers that are down (0: the main one).
@@ -80,7 +90,7 @@ func raise(which: Array = []) -> int:
 func powered(k: int) -> bool:
 	if on.is_empty():
 		return true
-	return bool(on[0]) and (k == 0 or bool(on[k]))
+	return feed and bool(on[0]) and (k == 0 or bool(on[k]))
 
 
 # --- lighting and power panel ---------------------------------------------------------------

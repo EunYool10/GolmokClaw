@@ -42,7 +42,7 @@ const Y0 := 178.0
 const X1 := 1310.0
 ## 지도: [이름, 길 지도의 층들, 보이는 범위 (x, z)]
 const MAPS := [["1층 · 골목", ["f1", "st"], Rect2(-12.3, -5.3, 21.2, 16.9)], ["2층", ["f2"], Rect2(32.0, -8.7, 12.4, 11.5)],
-	["3층", ["f3"], Rect2(70.6, -3.9, 22.8, 11.4)], ["지하", ["b1"], Rect2(-46.2, -7.6, 11.8, 11.6)],
+	["3층", ["f3"], Rect2(70.6, -3.9, 22.8, 11.4)], ["지하", ["b1"], Rect2(-46.2, -7.6, 16.0, 11.6)],
 	["3.5층", ["f35"], Rect2(86.9, -9.4, 45.6, 19.8)], ["문화회관", [], Rect2(141.5, -13.0, 46.5, 38.0)]]
 ## 1.24.4: 문화회관은 층이 여럿 섞여 (무대 · 로비 · 소강당) 찍은 도면 대신 방 틀을 그린다: [이름, x0, z0, x1, z1, 색]
 const AUD_MAP := 5
@@ -1358,7 +1358,7 @@ func _marks() -> void:
 		if [3, 0, 1, 2, 4][i] != _map_i:
 			continue
 		var q: Transform3D = Elevator.xf(i)
-		var c := _to_map(q * Vector3(0, 0, -0.84))
+		var c := _to_map(q * Vector3(0, 0, Elevator.CZ))
 		if _on_map(c, 14.0):
 			var s2 := maxf(13.0, 0.36 * k)
 			_rr(Rect2(c - Vector2(s2, s2), Vector2(s2, s2) * 2.0), Color("#24384a"), 3)
@@ -1373,7 +1373,7 @@ func _marks() -> void:
 		_sign(m.tel.places[id], "전", Color("#2f8f5b"), big)
 	for c3: Array in FireSys.CABINETS:
 		_sign(c3[0], "소", Color("#c5362c"), big)
-	_sign(Floors.OB + Vector3(4.4, 0, 1.8), "소", Color("#c5362c"), big)
+	_sign(Floors.OB + Vector3(4.4, 0, 2.05), "소", Color("#c5362c"), big)
 	for f: Dictionary in fl2.ctrl.feeds:
 		_sign((f.head as Node3D).global_position, "카", Color("#5b6670"), big)
 

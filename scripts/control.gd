@@ -1,6 +1,7 @@
 class_name ControlRoom
 extends Node3D
 const Lux := preload("res://scripts/lux.gd")
+const F3fx := preload("res://scripts/f3fx.gd")
 ## 3층 상황실 (1.8). CCTV cameras all round the building, a video wall that shows them live and the
 ## operator's console, where one camera at a time can be turned and zoomed. Each camera is a
 ## SubViewport with its own Camera3D. While you are on 3층 they are redrawn one per frame; the one
@@ -29,7 +30,7 @@ const CAMS := [
 	["경품 카운터", "pinhole", Vector3(41.55, 2.3, -8.448), Vector3(0, 0, 1), Vector3(40.0, 1.0, -6.6), 0.0],
 	["가게 앞 골목", "housing", Vector3(4.3, 2.95, 4.578), Vector3(0, 0, 1), Vector3(-2.5, 0.6, 7.2), 70.0],
 	["골목 전봇대", "bullet", Vector3(-0.045, 2.95, 5.6), Vector3(-1, 0, 0), Vector3(-6.5, 0.5, 6.6), 60.0],
-	["EPS실", "dome", Vector3(-35.3, 2.6, 0.0), Vector3(0, -1, 0), Vector3(-36.8, 0.8, 1.3), 170.0],
+	["EPS실", "dome", Vector3(-30.75, 2.6, 1.85), Vector3(0, -1, 0), Vector3(-34.6, 0.9, -1.0), 170.0],
 	["3층 상황실", "dome", Vector3(83.4, 3.0, 2.9), Vector3(0, -1, 0), Vector3(80.0, 1.0, -2.0), 170.0],
 	["지하 계단", "dome", Vector3(-38.1, 2.6, 0.3), Vector3(0, -1, 0), Vector3(-37.4, 1.0, -1.3), 170.0],
 	["지하 창고 안쪽", "bullet", Vector3(-38.0, 2.3, 2.198), Vector3(0, 0, -1), Vector3(-41.5, 0.6, -0.8), 60.0],
@@ -170,6 +171,9 @@ var _pa := 0.4
 ## carry it)
 var _pa_until: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var radio_slot: Node3D
+## 1.26.1: 꺼낼 수 있는 서류철 [자리, 폭 · 높이, 색] (서류철 선반 줄마다 하나) 과 가구 상호작용 (f3fx.gd)
+var binders: Array = []
+var f3x: Node3D
 ## 1.20.0: 넓힌 홀 · 서버실 · 3.5층과 그 화면들
 var annex: Annex
 var map_mat: Material
@@ -212,6 +216,12 @@ func build() -> void:
 	_machines()
 	_stair_doors()
 	_pole_box()
+	f3x = F3fx.new()
+	f3x.cr = self
+	f3x.fl = fl
+	f3x.position = O3
+	add_child(f3x)
+	f3x.build()
 
 
 # --- cameras ------------------------------------------------------------------------------
@@ -1840,12 +1850,19 @@ func _front_props() -> void:
 	for row in 4:
 		var y0 := 0.071 + row * 0.455
 		var x := -0.56
+		var first := true
 		while x < 0.5:
 			var bw := rng.randf_range(0.055, 0.08)
 			if x + bw > 0.57:
 				break
 			var bh := rng.randf_range(0.29, 0.32)
 			var c: Color = cols[rng.randi() % cols.size()]
+			if first:
+				# 1.26.1: 줄마다 맨 왼쪽 서류철은 꺼낼 수 있다 (f3fx.gd가 만든다)
+				binders.append([Vector3(x + bw / 2.0, y0, 0.02), Vector2(bw - 0.004, bh), c])
+				first = false
+				x += bw
+				continue
 			Mk.box(sh, Vector3(bw - 0.004, bh, 0.28), Vector3(x + bw / 2.0, y0 + bh / 2.0, 0.02), Mk.mat(c, 0.6))
 			Mk.box(sh, Vector3(bw * 0.55, 0.09, 0.004), Vector3(x + bw / 2.0, y0 + bh * 0.62, 0.162), paper)
 			x += bw
@@ -1869,11 +1886,8 @@ func _front_props() -> void:
 	rc.position = P(Vector3(3.77, 0, 5.65))
 	rc.rotation_degrees.y = -90.0
 	add_child(rc)
-	Mk.box(rc, Vector3(1.4, 0.76, 0.44), Vector3(0, 0.38, 0), grey)
+	# 1.26.1: 장의 몸과 문 셋 · 구급함은 f3fx.gd (문을 연다)
 	Mk.box(rc, Vector3(1.44, 0.03, 0.47), Vector3(0, 0.775, 0.01), top)
-	for k in 3:
-		Mk.box(rc, Vector3(0.45, 0.66, 0.006), Vector3(-0.465 + k * 0.465, 0.39, 0.223), Mk.mat(Color("#b3b8bd"), 0.5, 0.15))
-		Mk.box(rc, Vector3(0.012, 0.12, 0.014), Vector3(-0.465 + k * 0.465 + 0.17, 0.52, 0.232), alu)
 	Mk.box(rc, Vector3(0.9, 0.07, 0.18), Vector3(-0.2, 0.825, 0.02), blk)
 	for k in 6:
 		var bx := -0.575 + k * 0.15
@@ -1881,9 +1895,6 @@ func _front_props() -> void:
 		Mk.cyl(rc, 0.007, 0.12, Vector3(bx + 0.018, 1.1, 0.02), blk, Vector3.ZERO, -1.0, 8)
 		Mk.box(rc, Vector3(0.04, 0.03, 0.002), Vector3(bx, 0.99, 0.041), Mk.glow(Color("#79efdd"), 0.6))
 		Mk.sph(rc, 0.006, Vector3(bx, 0.843, 0.112), Mk.glow(Color("#3ddc84") if k != 3 else Color("#ffb020"), 2.0), Vector3.ONE, 6)
-	Mk.box(rc, Vector3(0.24, 0.3, 0.2), Vector3(0.46, 0.94, 0.0), Mk.mat(Color("#e6e3da"), 0.6))
-	Mk.box(rc, Vector3(0.2, 0.06, 0.004), Vector3(0.46, 1.0, 0.101), Mk.mat(Color("#c8323d"), 0.5))
-	Mk.label(rc, "구급함", Vector3(0.46, 1.0, 0.104), 40, Color.WHITE, Mk.font_b, 0.0007)
 	var sn := Node3D.new()
 	sn.position = Vector3(0, 1.72, -0.2)
 	rc.add_child(sn)
@@ -1894,11 +1905,8 @@ func _front_props() -> void:
 	fl._block(Vector3(0.46, 1.1, 1.42), P(Vector3(3.77, 0.55, 5.65)))
 	# 앞 벽 화면들 밑의 낮은 장: 서류철 몇 권, 서류함, 탁상 달력
 	var cz := FRONT - 0.23
-	Mk.box(self, Vector3(3.4, 0.74, 0.44), P(Vector3(1.2, 0.37, cz)), grey)
+	# 1.26.1: 장의 몸과 문 일곱 · 탁상 달력은 f3fx.gd
 	Mk.box(self, Vector3(3.44, 0.03, 0.47), P(Vector3(1.2, 0.755, cz - 0.01)), top)
-	for k in 7:
-		Mk.box(self, Vector3(0.47, 0.64, 0.006), P(Vector3(-0.29 + k * 0.49, 0.38, cz - 0.223)), Mk.mat(Color("#b3b8bd"), 0.5, 0.15))
-		Mk.box(self, Vector3(0.12, 0.014, 0.014), P(Vector3(-0.29 + k * 0.49, 0.6, cz - 0.232)), alu)
 	var bx2 := -0.3
 	for k in 9:
 		var c2: Color = cols[(k * 5 + 1) % cols.size()]
@@ -1907,8 +1915,6 @@ func _front_props() -> void:
 	for k in 3:
 		Mk.box(self, Vector3(0.34, 0.012, 0.26), P(Vector3(1.9, 0.79 + k * 0.07, cz)), alu)
 		Mk.box(self, Vector3(0.3, 0.02, 0.22), P(Vector3(1.9, 0.8 + k * 0.07, cz)), paper)
-	Mk.box(self, Vector3(0.16, 0.12, 0.004), P(Vector3(2.6, 0.84, cz)), paper, Vector3(-20, 0, 0))
-	Mk.box(self, Vector3(0.16, 0.025, 0.004), P(Vector3(2.6, 0.89, cz + 0.02)), Mk.mat(Color("#c8323d"), 0.5), Vector3(-20, 0, 0))
 	fl._block(Vector3(3.44, 1.0, 0.5), P(Vector3(1.2, 0.5, cz)))
 	# 상황 테이블: 영상 벽 앞, 서서 보는 높이. 유리 밑에 관할 구역 지도, 위에 무전기 둘과 점검표
 	var tc := Vector3(0.35, 0, 2.45)
@@ -2468,11 +2474,8 @@ func _machines() -> void:
 	var grey := Mk.mat(Color("#c3c7cc"), 0.6, 0.1)
 	var dk := Mk.mat(Color("#2a2c30"), 0.5)
 	var blk := Mk.mat(Color("#16171a"), 0.45, 0.2)
-	Mk.box(self, Vector3(0.5, 0.73, 0.84), P(Vector3(-3.74, 0.365, 0.2)), grey)
+	# 1.26.1: 장의 몸과 문 둘은 f3fx.gd
 	Mk.box(self, Vector3(0.52, 0.025, 0.86), P(Vector3(-3.74, 0.7425, 0.2)), Mk.mat(Color("#34373d"), 0.55))
-	for z in [-0.01, 0.41]:
-		Mk.box(self, Vector3(0.004, 0.6, 0.4), P(Vector3(-3.488, 0.37, z)), Mk.mat(Color("#b3b8bd"), 0.6, 0.1))
-		Mk.box(self, Vector3(0.012, 0.1, 0.012), P(Vector3(-3.48, 0.5, z + (0.17 if z < 0.2 else -0.17))), Mk.chrome())
 	# the printer: body, scanner lid, paper in the tray, the small lit panel
 	var pn := Node3D.new()
 	pn.position = P(Vector3(-3.72, 0.755, 0.0))

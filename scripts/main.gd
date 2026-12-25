@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.26.0"
+const VERSION := "1.26.1"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -761,7 +761,7 @@ func _build_player() -> void:
 # 거울·상황실 화면·태블릿 지도 카메라는 레이어를 다 보니 그대로다.
 const ZONE_BITS := [1 << 3, 1 << 4, 1 << 5, 1 << 6, 1 << 7]  # 골목·1층, 지하, 2층, 3층, 문화회관
 const ZONE_ALL := (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7)
-const ZONE_X := [-31.0, 20.0, 60.0, 140.0]
+const ZONE_X := [-29.5, 20.0, 60.0, 140.0]  # 1.26.1: 넓힌 EPS실이 x -30.35까지라 지하 경계를 -29.5로
 
 
 static func zone_of(x: float) -> int:

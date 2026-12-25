@@ -1,4 +1,5 @@
 extends Node3D
+const SmDesk := preload("res://scripts/smdesk.gd")
 ## 1.23.1: 골목 문화회관의 무대 뒤, 공연자만 쓰는 곳. 문화회관(auditorium.gd)이 다 짓고 나서 만든다. 좌표는 문화회관 것.
 ## 대강당: 무대 양옆 벽의 방화문 → 서쪽 복도(공연자 화장실 · 분장실), 동쪽 복도(공연 준비실 · 탈의실).
 ## 소강당: 무대 뒤 벽의 두 문 → 뒤 복도(짐 칸, 준비실 · 탈의실 · 공연자 화장실).
@@ -2646,87 +2647,18 @@ func _tall_stool(p: Node3D, at: Vector3, yaw: float, stand: Vector3) -> void:
 	_sit_at(at, 0.755, yaw, stand)
 
 
-## 무대 감독 책상 (프롬프트 데스크, 앞이 -z = 무대 쪽): 서서 쓰는 높이, 위 선반의 모니터 둘 (무대 화면 · 적외선 카메라),
-## 큐 등 판, 인터컴과 구즈넥 마이크, 파란 구즈넥 등, 펼친 대본 철, 헤드셋, 초시계. 높은 의자
-func _sm_desk(p: Node3D, at: Vector3, yaw: float) -> void:
-	var k := _put(p, at, yaw)
-	var body := Mk.mat(Color("#1e1f22"), 0.55)
-	Mk.soft(k, Vector3(1.12, 0.04, 0.56), Vector3(0, 0.98, 0), Mk.mat(Color("#2a2b2f"), 0.45), 0.008)
-	for sx: float in [-1.0, 1.0]:
-		Mk.box(k, Vector3(0.03, 0.96, 0.54), Vector3(sx * 0.535, 0.48, 0), body)
-	Mk.box(k, Vector3(1.04, 0.88, 0.02), Vector3(0, 0.5, -0.26), body)
-	Mk.box(k, Vector3(1.04, 0.02, 0.5), Vector3(0, 0.25, 0), body)
-	Mk.box(k, Vector3(1.12, 0.3, 0.2), Vector3(0, 1.15, -0.18), body)
-	Mk.box(k, Vector3(1.12, 0.02, 0.24), Vector3(0, 1.31, -0.16), body)
-	var ir := (a._pgm_m as StandardMaterial3D).duplicate() as StandardMaterial3D
-	ir.albedo_color = Color(0.55, 0.66, 0.58)
-	var scr := [[-0.25, a._pgm_m, "무대"], [0.25, ir, "적외선"]]
-	for sc: Array in scr:
-		var mx := float(sc[0])
-		Mk.box(k, Vector3(0.44, 0.27, 0.03), Vector3(mx, 1.47, -0.17), black, Vector3(-8, 0, 0))
-		var q := QuadMesh.new()
-		q.size = Vector2(0.4, 0.225)
-		Mk.part(k, q, Vector3(mx, 1.472, -0.153), sc[1], Vector3(-8, 0, 0))
-		Mk.box(k, Vector3(0.06, 0.16, 0.04), Vector3(mx, 1.32 + 0.0, -0.2), black)
-		_txt(k, str(sc[2]), Vector3(mx, 1.26, -0.0795), 0.1, 0.022, Color("#8fd7a6"), null, false)
-	# 큐 등 판: 줄마다 빨강(대기) · 초록(가) 등과 스위치, 이름
-	var cue := Node3D.new()
-	cue.position = Vector3(-0.38, 1.0, 0.06)
-	cue.rotation_degrees.x = -12.0
-	k.add_child(cue)
-	Mk.box(cue, Vector3(0.3, 0.03, 0.2), Vector3(0, 0.015, 0), Mk.mat(Color("#2f3136"), 0.4, 0.2))
-	var names := ["조명", "음향", "막", "왼쪽", "오른쪽", "영상"]
-	for i in 6:
-		var cx := -0.125 + i * 0.05
-		Mk.cyl(cue, 0.009, 0.006, Vector3(cx, 0.033, -0.06), Mk.glow(Color("#ff3b30"), 1.6 if i % 3 == 0 else 0.4), Vector3.ZERO, -1.0, 10)
-		Mk.cyl(cue, 0.009, 0.006, Vector3(cx, 0.033, -0.03), Mk.glow(Color("#34c759"), 1.6 if i == 1 else 0.3), Vector3.ZERO, -1.0, 10)
-		Mk.box(cue, Vector3(0.012, 0.022, 0.012), Vector3(cx, 0.042, 0.02), ss, Vector3(-20, 0, 0))
-		_txt(cue, names[i], Vector3(cx, 0.031, 0.07), 0.046, 0.013, Color("#e9eef2"), null, false).rotation_degrees.x = -90.0
-	# 인터컴 (버튼 넷, 음량 손잡이, 구즈넥 마이크)
-	Mk.soft(k, Vector3(0.2, 0.06, 0.16), Vector3(0.44, 1.03, 0.04), Mk.mat(Color("#2b2d31"), 0.4), 0.008)
-	for i in 4:
-		Mk.box(k, Vector3(0.03, 0.012, 0.025), Vector3(0.38 + i * 0.04, 1.065, 0.07), Mk.glow(Color("#ffb340"), 0.9) if i == 0 else Mk.mat(Color("#55585d"), 0.4))
-	Mk.cyl(k, 0.016, 0.02, Vector3(0.5, 1.07, 0.0), Mk.mat(Color("#101113"), 0.4), Vector3.ZERO, -1.0, 12)
-	Mk.tube(k, [Vector3(0.37, 1.06, 0.0), Vector3(0.37, 1.2, 0.02), Vector3(0.33, 1.27, 0.1), Vector3(0.29, 1.27, 0.18)], 0.005, black)
-	Mk.sph(k, 0.018, Vector3(0.28, 1.27, 0.2), Mk.fabric(Color("#202124")), Vector3(1, 1, 1.4), 10)
-	# 펼친 대본 철 (검은 표지, 흰 종이, 색 붙임표)
-	var bk := Node3D.new()
-	bk.position = Vector3(0.03, 1.0, 0.1)
-	bk.rotation_degrees.y = 3.0
-	k.add_child(bk)
-	Mk.box(bk, Vector3(0.44, 0.012, 0.25), Vector3(0, 0.006, 0), black)
-	for sx: float in [-1.0, 1.0]:
-		Mk.box(bk, Vector3(0.205, 0.016, 0.23), Vector3(sx * 0.108, 0.018, 0), white, Vector3(0, 0, sx * 2.0))
-		for ln in 7:
-			Mk.box(bk, Vector3(0.15, 0.001, 0.004), Vector3(sx * 0.108, 0.0275, -0.08 + ln * 0.026), Mk.mat(Color("#8a8f96"), 0.6))
-	var tabs := [Color("#f2c14e"), Color("#e4572e"), Color("#4c9be8")]
-	for i in 3:
-		Mk.box(bk, Vector3(0.02, 0.003, 0.035), Vector3(0.225, 0.02, -0.08 + i * 0.05), Mk.mat(tabs[i], 0.5))
-	Mk.cyl(bk, 0.004, 0.14, Vector3(-0.02, 0.03, 0.14), Mk.mat(Color("#f2c14e"), 0.5), Vector3(0, 0, 90), -1.0, 6)
-	# 파란 구즈넥 등 (어두운 무대 옆에서 대본만 비춘다)
-	Mk.cyl(k, 0.035, 0.02, Vector3(-0.51, 1.33, -0.2), black, Vector3.ZERO, 0.04, 14)
-	Mk.tube(k, [Vector3(-0.51, 1.34, -0.2), Vector3(-0.51, 1.5, -0.14), Vector3(-0.46, 1.52, -0.02)], 0.006, black)
-	var sh := Node3D.new()
-	sh.position = Vector3(-0.43, 1.5, 0.02)
-	sh.rotation_degrees = Vector3(-30, 0, -40)
-	k.add_child(sh)
-	Mk.cyl(sh, 0.018, 0.07, Vector3.ZERO, black, Vector3.ZERO, 0.035, 14)
-	Mk.cyl(sh, 0.032, 0.003, Vector3(0, -0.037, 0), Mk.glow(Color("#3a5fe0"), 1.1), Vector3.ZERO, -1.0, 14)
-	# 초시계 (빨간 숫자)
-	Mk.box(k, Vector3(0.16, 0.06, 0.01), Vector3(0.0, 1.2, -0.075), black)
-	_txt(k, "00:12:40", Vector3(0.0, 1.2, -0.0695), 0.14, 0.03, Color("#ff4a3d"))
-	# 옆 고리에 건 헤드셋
-	Mk.box(k, Vector3(0.012, 0.05, 0.012), Vector3(0.56, 0.86, 0.1), ss)
-	var hs: Array = []
-	for i in 13:
-		var t := PI * i / 12.0
-		hs.append(Vector3(0.585, 0.86 - sin(t) * 0.09, 0.1 + cos(t) * 0.08))
-	Mk.tube(k, hs, 0.008, black)
-	for sz: float in [-1.0, 1.0]:
-		Mk.cyl(k, 0.04, 0.025, Vector3(0.585, 0.86, 0.1 + sz * 0.085), Mk.mat(Color("#2a2b2e"), 0.6), Vector3(90, 0, 0), -1.0, 14)
-	Mk.tube(k, [Vector3(0.585, 0.86, 0.19), Vector3(0.6, 0.8, 0.22), Vector3(0.6, 0.75, 0.18)], 0.004, black)
-	_blk(Vector3(1.12, 1.6, 0.56), at + Vector3(0, 0.8, 0), rad_to_deg(yaw))
-	_tall_stool(p, at + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.62), yaw, at + Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.25))
+## 무대 감독 책상: 1.26.1부터 smdesk.gd (움직이는 장치는 합치지 않는다). 높은 의자는 여기서
+func _sm_desk(_p: Node3D, at: Vector3, yaw: float) -> void:
+	var d := SmDesk.new()
+	d.fl = fl
+	d.a = a
+	d.position = at
+	d.rotation.y = yaw
+	add_child(d)
+	d.build()
+	var sg := _node()
+	_tall_stool(sg, at + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.62), yaw, at + Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.25))
+	Mk.merge(sg)
 
 
 ## 장비 운반 상자 (검은 합판, 알루미늄 테두리, 모서리 공, 손잡이, 잠금쇠, 바퀴, 이름 테이프). 앞이 -z

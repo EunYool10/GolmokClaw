@@ -3,7 +3,8 @@ extends Node3D
 ## 1.21.0: 지하 창고 · 1층 매장 · 2층 · 3층 상황실 · 3.5층을 잇는 엘리베이터.
 ## 층마다 똑같이 생긴 칸이 하나씩 있다. 문이 닫혀 있는 동안 타고 있는 사람을 다른 층 칸의 같은 자리로 옮기므로,
 ## 타는 사람에게는 칸이 움직인 것으로 보인다. 문은 지금 칸이 와 있는 층(at)에서만 열린다.
-## 칸의 좌표: 문이 달린 벽의 겉면이 z 0, 복도 쪽이 +z, 칸 안은 z -0.2 .. -1.46.
+## 칸의 좌표: 문이 달린 벽의 겉면이 z 0, 복도 쪽이 +z, 칸 안은 z -0.2 .. -1.7.
+## 1.26.1: 칸을 넓혔다 (안쪽 폭 1.22 → 1.4 m, 깊이 1.27 → 1.5 m). 1층은 바깥 벽 옆과 뒤가 꼭 맞는다.
 
 const STOPS := [
 	["B1", "지하 창고", Vector3(-41.1, 0, 2.2), 180.0, "down"],
@@ -15,6 +16,9 @@ const STOPS := [
 ## 층 사이의 거리 (걸리는 시간)
 const H := [-1.0, 0.0, 1.0, 2.0, 2.6]
 const HALF := 0.4  # 문 폭의 절반
+const HW := 0.715  # 칸 옆벽 가운데 (예전 0.625)
+const BZ := -1.72  # 칸 뒷벽 가운데 (예전 -1.485)
+const CZ := -0.96  # 칸 가운데
 const DOOR_H := 2.0
 const SLIDE := 0.37
 const HOLD := 6.0
@@ -60,7 +64,7 @@ static func xf(i: int) -> Transform3D:
 static func cab_at(p: Vector3) -> int:
 	for i in STOPS.size():
 		var q: Vector3 = xf(i).affine_inverse() * p
-		if absf(q.x) < 0.62 and q.z < -0.2 and q.z > -1.5 and absf(q.y) < 1.2:
+		if absf(q.x) < HW - 0.005 and q.z < -0.2 and q.z > BZ - 0.015 and absf(q.y) < 1.2:
 			return i
 	return -1
 
@@ -118,20 +122,24 @@ func _stop(i: int) -> void:
 	for z in [-0.06, -0.125, -0.17]:
 		Mk.box(s, Vector3(0.8, 0.002, 0.012), Vector3(0, 0.003, z), dark)
 	# 칸: 바닥, 벽, 천장
-	Mk.box(s, Vector3(1.26, 0.03, 1.27), Vector3(0, -0.012, -0.84), Mk.mat(Color("#2c2a28"), 0.5, 0.1))
-	for q in [[Vector3(0.03, 2.28, 1.28), Vector3(-0.625, 1.14, -0.84)], [Vector3(0.03, 2.28, 1.28), Vector3(0.625, 1.14, -0.84)], [Vector3(1.28, 2.28, 0.03), Vector3(0, 1.14, -1.485)],
-			[Vector3(0.24, 2.28, 0.02), Vector3(-0.52, 1.14, -0.213)], [Vector3(0.24, 2.28, 0.02), Vector3(0.52, 1.14, -0.213)], [Vector3(0.8, 0.27, 0.02), Vector3(0, 2.145, -0.213)]]:
+	var fd := -0.215 - BZ
+	var fz := (-0.195 + BZ) / 2.0
+	var fw := HW + 0.015 - 0.4
+	var fx := (0.4 + HW + 0.015) / 2.0
+	Mk.box(s, Vector3(2.0 * HW + 0.01, 0.03, fd), Vector3(0, -0.012, fz), Mk.mat(Color("#2c2a28"), 0.5, 0.1))
+	for q in [[Vector3(0.03, 2.28, -0.205 - BZ), Vector3(-HW, 1.14, fz)], [Vector3(0.03, 2.28, -0.205 - BZ), Vector3(HW, 1.14, fz)], [Vector3(2.0 * HW + 0.03, 2.28, 0.03), Vector3(0, 1.14, BZ)],
+			[Vector3(fw, 2.28, 0.02), Vector3(-fx, 1.14, -0.213)], [Vector3(fw, 2.28, 0.02), Vector3(fx, 1.14, -0.213)], [Vector3(0.8, 0.27, 0.02), Vector3(0, 2.145, -0.213)]]:
 		Mk.box(s, q[0], q[1], brush)
-	Mk.box(s, Vector3(1.26, 0.03, 1.27), Vector3(0, 2.275, -0.84), dark)
+	Mk.box(s, Vector3(2.0 * HW + 0.01, 0.03, fd), Vector3(0, 2.275, fz), dark)
 	# 은빛 세로 무늬 벽이 뒤쪽 모서리를 둥글게 돌아간다. 아래는 스테인리스 걸레받이, 바닥은 짙은 광택
-	_band(s, _ring(0.604, -0.224, -1.464, 0.15), 0.0, 2.25, _weave(), false)
-	_band(s, _ring(0.597, -0.224, -1.457, 0.145), 0.004, 0.075, Mk.chrome(), false)
-	_plate(s, _ring(0.6, -0.205, -1.46, 0.148), 0.0045, Mk.mat(Color("#474340"), 0.16, 0.25), 1.0)
+	_band(s, _ring(HW - 0.021, -0.224, BZ + 0.021, 0.15), 0.0, 2.25, _weave(), false)
+	_band(s, _ring(HW - 0.028, -0.224, BZ + 0.028, 0.145), 0.004, 0.075, Mk.chrome(), false)
+	_plate(s, _ring(HW - 0.025, -0.205, BZ + 0.025, 0.148), 0.0045, Mk.mat(Color("#474340"), 0.16, 0.25), 1.0)
 	# 천장: 짙은 판 둘레로 빛이 새어 나온다
-	_plate(s, _ring(0.603, -0.225, -1.463, 0.15), 2.243, Mk.glow(Color("#fdfbf6"), 2.4), -1.0)
-	_plate(s, _ring(0.556, -0.272, -1.416, 0.125), 2.212, Mk.mat(Color("#2b2624"), 0.3, 0.2), -1.0)
-	_band(s, _ring(0.556, -0.272, -1.416, 0.125), 2.212, 2.236, Mk.chrome(), true)
-	Mk.sph(s, 0.032, Vector3(-0.42, 2.212, -1.28), black, Vector3(1, 0.7, 1), 16)
+	_plate(s, _ring(HW - 0.022, -0.225, BZ + 0.022, 0.15), 2.243, Mk.glow(Color("#fdfbf6"), 2.4), -1.0)
+	_plate(s, _ring(HW - 0.069, -0.272, BZ + 0.069, 0.125), 2.212, Mk.mat(Color("#2b2624"), 0.3, 0.2), -1.0)
+	_band(s, _ring(HW - 0.069, -0.272, BZ + 0.069, 0.125), 2.212, 2.236, Mk.chrome(), true)
+	Mk.sph(s, 0.032, Vector3(-(HW - 0.205), 2.212, BZ + 0.205), black, Vector3(1, 0.7, 1), 16)
 	# 문 쪽: 문틀과 문 위의 넓은 층 표시판
 	for sx in [-1.0, 1.0]:
 		Mk.box(s, Vector3(0.02, 2.02, 0.016), Vector3(sx * 0.411, 1.01, -0.229), Mk.chrome())
@@ -140,13 +148,14 @@ func _stop(i: int) -> void:
 	Mk.box(s, Vector3(0.722, 0.124, 0.006), Vector3(0, 2.113, -0.2272), Mk.mat(Color("#4b4743"), 0.34, 0.6))
 	# 양쪽 벽의 둥근 손잡이
 	for sx in [-1.0, 1.0]:
-		Mk.cyl(s, 0.0165, 0.92, Vector3(sx * 0.543, 0.88, -0.82), pale, Vector3(90, 0, 0), -1.0, 24)
-		for z in [-0.36, -1.28]:
-			Mk.cyl(s, 0.0195, 0.035, Vector3(sx * 0.543, 0.88, z), Mk.chrome(), Vector3(90, 0, 0), -1.0, 24)
-		for z in [-0.52, -1.12]:
-			Mk.cyl(s, 0.0205, 0.042, Vector3(sx * 0.543, 0.88, z), Mk.chrome(), Vector3(90, 0, 0), -1.0, 24)
-			Mk.box(s, Vector3(0.052, 0.014, 0.022), Vector3(sx * 0.576, 0.88, z), Mk.chrome())
-			Mk.box(s, Vector3(0.01, 0.062, 0.042), Vector3(sx * 0.598, 0.88, z), Mk.chrome())
+		var re := BZ + 0.205
+		Mk.cyl(s, 0.0165, -0.36 - re, Vector3(sx * (HW - 0.082), 0.88, (-0.36 + re) / 2.0), pale, Vector3(90, 0, 0), -1.0, 24)
+		for z in [-0.36, re]:
+			Mk.cyl(s, 0.0195, 0.035, Vector3(sx * (HW - 0.082), 0.88, z), Mk.chrome(), Vector3(90, 0, 0), -1.0, 24)
+		for z in [-0.52, re + 0.16]:
+			Mk.cyl(s, 0.0205, 0.042, Vector3(sx * (HW - 0.082), 0.88, z), Mk.chrome(), Vector3(90, 0, 0), -1.0, 24)
+			Mk.box(s, Vector3(0.052, 0.014, 0.022), Vector3(sx * (HW - 0.049), 0.88, z), Mk.chrome())
+			Mk.box(s, Vector3(0.01, 0.062, 0.042), Vector3(sx * (HW - 0.027), 0.88, z), Mk.chrome())
 	# 문 오른쪽(안에서 볼 때): 화면과 짙은 나무 단추판. 왼쪽: 화면만
 	Mk.box(s, Vector3(0.15, 0.772, 0.006), Vector3(PX, 1.32, -0.2255), Mk.chrome())
 	Mk.box(s, Vector3(0.138, 0.532, 0.006), Vector3(PX, 1.208, -0.2275), wood)
@@ -157,13 +166,13 @@ func _stop(i: int) -> void:
 	for j in 8:
 		Mk.cyl(s, 0.0255, 0.006, _pb(j), Mk.chrome(), Vector3(90, 0, 0), -1.0, 24)
 	# 들어가서 오른쪽 벽, 손잡이 위: 낮은 단추판
-	Mk.box(s, Vector3(0.008, 0.152, 0.352), Vector3(0.601, 1.085, -0.5), Mk.chrome())
-	Mk.box(s, Vector3(0.008, 0.14, 0.34), Vector3(0.5985, 1.085, -0.5), wood)
+	Mk.box(s, Vector3(0.008, 0.152, 0.352), Vector3(HW - 0.024, 1.085, -0.5), Mk.chrome())
+	Mk.box(s, Vector3(0.008, 0.14, 0.34), Vector3(HW - 0.0265, 1.085, -0.5), wood)
 	for j in 8:
 		Mk.cyl(s, 0.0245, 0.006, _sb(j), Mk.chrome(), Vector3(0, 0, 90), -1.0, 24)
 	# 왼쪽 벽: 층 안내
-	Mk.box(s, Vector3(0.008, 0.452, 0.386), Vector3(-0.601, 1.52, -0.8), Mk.chrome())
-	Mk.box(s, Vector3(0.008, 0.442, 0.376), Vector3(-0.5985, 1.52, -0.8), Mk.mat(Color("#1b1d21"), 0.25, 0.2))
+	Mk.box(s, Vector3(0.008, 0.452, 0.386), Vector3(-(HW - 0.024), 1.52, -0.8), Mk.chrome())
+	Mk.box(s, Vector3(0.008, 0.442, 0.376), Vector3(-(HW - 0.0265), 1.52, -0.8), Mk.mat(Color("#1b1d21"), 0.25, 0.2))
 	# 문 앞 벽: 부르는 단추
 	var sd: float = SIDE[i]
 	var cx := sd * 0.6
@@ -180,7 +189,7 @@ func _stop(i: int) -> void:
 	if i != 3:
 		fl._text(n, "엘리베이터", Vector3(0, 2.2, 0.0135), 110, Color("#f4f6f8"), Mk.font_b, 0.0007, 0.0)
 	# 거울 (뒷벽)
-	Mirror.make(n, Vector2(0.86, 1.2), Vector3(0, 1.56, -1.4605)).reach = 4.6
+	Mirror.make(n, Vector2(1.0, 1.2), Vector3(0, 1.56, BZ + 0.0245)).reach = 4.6
 	# 글자와 단추: 문 옆 단추판과 낮은 단추판이 똑같이 움직인다
 	var num := ["B1", "1", "2", "3", "3.5", "◀ ▶", "▶ ◀", "비상"]
 	for j in 8:
@@ -193,7 +202,7 @@ func _stop(i: int) -> void:
 			Mk.cyl(n, 0.021 if side == 0 else 0.0205, 0.005, bp + out * 0.003, m, Vector3(90, 0, 0) if side == 0 else Vector3(0, 0, 90), -1.0, 24)
 			fl._text(n, num[j], bp + out * 0.0062, px, Color("#20242a"), Mk.font_b, 0.0005, 180.0 if side == 0 else -90.0, false).visibility_range_end = 2.6
 			_use(id + ("" if side == 0 else ":s"), Vector3(0.062, 0.072, 0.03) if side == 0 else Vector3(0.03, 0.058, 0.054), X * (bp + out * 0.004), rot)
-	fl._text(n, "정원 6명 · 450kg", Vector3(PX, 0.968, -0.2312), 22, Color("#d9cfc2"), Mk.font_b, 0.0005, 180.0, false).visibility_range_end = 2.6
+	fl._text(n, "정원 9명 · 600kg", Vector3(PX, 0.968, -0.2312), 22, Color("#d9cfc2"), Mk.font_b, 0.0005, 180.0, false).visibility_range_end = 2.6
 	_face(n, Vector3(0, 2.113, -0.2308), 170, 0.0005, 180.0, 0.6, Color("#f5f8fb"), Mk.font_b)
 	# 문 양옆 화면: 오른쪽은 시계와 날씨, 왼쪽은 지금 층
 	var d := {}
@@ -201,14 +210,14 @@ func _stop(i: int) -> void:
 		d[q[0]] = fl._text(n, "", Vector3(q[1], q[2], -0.2316), q[3], Color("#f3f7fb"), Mk.font_b, 0.0005, 180.0, false)
 		(d[q[0]] as Label3D).visibility_range_end = 3.2
 	_scr.append(d)
-	fl._text(n, "층 안내", Vector3(-0.5935, 1.697, -0.8), 58, Color("#f3f5f7"), Mk.font_b, 0.0005, 90.0, false)
+	fl._text(n, "층 안내", Vector3(-(HW - 0.0315), 1.697, -0.8), 58, Color("#f3f5f7"), Mk.font_b, 0.0005, 90.0, false)
 	for r in STOPS.size():
 		var y := 1.632 - r * 0.065
-		var a := fl._text(n, num[4 - r], Vector3(-0.5935, y, -0.64), 58, Color("#8fc1f2"), Mk.font_b, 0.00043, 90.0, false)
+		var a := fl._text(n, num[4 - r], Vector3(-(HW - 0.0315), y, -0.64), 58, Color("#8fc1f2"), Mk.font_b, 0.00043, 90.0, false)
 		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var b := fl._text(n, " · ".join(PLACES[4 - r]), Vector3(-0.5935, y, -0.715), 40, Color("#e3e7eb"), Mk.font_b, 0.00043, 90.0, false)
+		var b := fl._text(n, " · ".join(PLACES[4 - r]), Vector3(-(HW - 0.0315), y, -0.715), 40, Color("#e3e7eb"), Mk.font_b, 0.00043, 90.0, false)
 		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	fl._text(n, "불이 나면 타지 말고 계단으로 대피하세요", Vector3(-0.5935, 1.322, -0.8), 30, Color("#ff9a8f"), Mk.font_b, 0.00043, 90.0, false)
+	fl._text(n, "불이 나면 타지 말고 계단으로 대피하세요", Vector3(-(HW - 0.0315), 1.322, -0.8), 30, Color("#ff9a8f"), Mk.font_b, 0.00043, 90.0, false)
 	_face(n, Vector3(cx, 1.315, 0.0152), 110, 0.0005, 0.0, 0.108, Color("#ff7a4a"), Mk.dot_b)
 	for y in ([1.19, 1.11] if i in [1, 2, 3] else [1.15]):
 		Mk.cyl(n, 0.021, 0.005, Vector3(cx, y, 0.0165), _call_m[i], Vector3(90, 0, 0), -1.0, 22)
@@ -228,13 +237,13 @@ func _stop(i: int) -> void:
 			lv[sx].append(leaf)
 	_leaves.append(lv)
 	for sx in [-1.0, 1.0]:
-		fl._block(Vector3(0.1, 2.3, 1.4), X * Vector3(sx * 0.66, 1.15, -0.87), rot)
-		fl._block(Vector3(0.3, 2.3, 0.12), X * Vector3(sx * 0.56, 1.15, -0.17), rot)
-	fl._block(Vector3(1.4, 2.3, 0.1), X * Vector3(0, 1.15, -1.52), rot)
+		fl._block(Vector3(0.1, 2.3, 1.65), X * Vector3(sx * (HW + 0.035), 1.15, -0.955), rot)
+		fl._block(Vector3(HW - 0.325, 2.3, 0.12), X * Vector3(sx * (0.41 + HW + 0.085) / 2.0, 1.15, -0.17), rot)
+	fl._block(Vector3(2.0 * HW + 0.2, 2.3, 0.1), X * Vector3(0, 1.15, BZ - 0.035), rot)
 	_blocks.append(fl._block(Vector3(0.86, 2.1, 0.12), X * Vector3(0, 1.05, -0.15), rot))
-	Mk.probe(n, Vector3(0, 1.12, -0.84), Vector3(1.22, 2.24, 1.26))
+	Mk.probe(n, Vector3(0, 1.12, CZ), Vector3(2.0 * HW - 0.03, 2.24, -0.21 - BZ))
 	var om := OmniLight3D.new()
-	om.position = Vector3(0, 1.9, -0.84)
+	om.position = Vector3(0, 1.9, CZ)
 	om.omni_range = 2.5
 	om.light_energy = 0.75
 	om.light_specular = 0.12
@@ -252,7 +261,7 @@ static func _pb(j: int) -> Vector3:
 ## (벽을 보고 서면 +z가 오른쪽)
 static func _sb(j: int) -> Vector3:
 	var col: float = [0, 1, 2, 3, 4, 0, 1, 4][j]
-	return Vector3(0.5935, 1.085 + (0.033 if j < 5 else -0.033), -0.5 + (col - 2.0) * 0.058)
+	return Vector3(HW - 0.0315, 1.085 + (0.033 if j < 5 else -0.033), -0.5 + (col - 2.0) * 0.058)
 
 
 ## 안쪽 벽이 지나는 길: 문 오른쪽 끝에서 뒤로, 둥근 모서리 둘을 돌아 문 왼쪽 끝까지. [자리(x, z), 안쪽을 보는 방향]
@@ -299,11 +308,11 @@ static func _plate(s: Node3D, ring: Array, y: float, m: Material, up: float) -> 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := Vector3(0, up, 0)
-	var c := Vector3(0, y, -0.84)
+	var c := Vector3(0, y, CZ)
 	for i in ring.size():
 		var a: Vector2 = ring[i][0]
 		var b: Vector2 = ring[(i + 1) % ring.size()][0]
-		Mk._tri_n(st, [c, Vector3(a.x, y, a.y), Vector3(b.x, y, b.y)], [n, n, n], [Vector2(0, -0.84), a, b], n)
+		Mk._tri_n(st, [c, Vector3(a.x, y, a.y), Vector3(b.x, y, b.y)], [n, n, n], [Vector2(0, CZ), a, b], n)
 	Mk.part(s, st.commit(), Vector3.ZERO, m)
 
 
@@ -416,10 +425,10 @@ func _face(n: Node3D, at_: Vector3, px: int, ps: float, rot: float, w: float, co
 func _outside(s: Node3D) -> void:
 	var wall := Mk.mat(Color("#5b5e62"), 0.92)
 	for sx in [-1.0, 1.0]:
-		Mk.box(s, Vector3(0.06, 3.1, 1.62), Vector3(sx * 0.7, 1.55, -0.94), wall)
-	Mk.box(s, Vector3(1.46, 3.1, 0.06), Vector3(0, 1.55, -1.73), wall)
-	Mk.box(s, Vector3(1.56, 0.08, 1.76), Vector3(0, 3.12, -0.93), Mk.mat(Color("#3d4044"), 0.8))
-	Mk.cyl(s, 0.035, 3.0, Vector3(-0.765, 1.5, -1.55), Mk.mat(Color("#8b9098"), 0.5, 0.4), Vector3.ZERO, -1.0, 12)
+		Mk.box(s, Vector3(0.06, 3.1, 1.69), Vector3(sx * (HW + 0.05), 1.55, -0.975), wall)
+	Mk.box(s, Vector3(2.0 * HW + 0.17, 3.1, 0.06), Vector3(0, 1.55, BZ - 0.07), wall)
+	Mk.box(s, Vector3(2.0 * HW + 0.27, 0.08, 1.83), Vector3(0, 3.12, -0.965), Mk.mat(Color("#3d4044"), 0.8))
+	Mk.cyl(s, 0.035, 3.0, Vector3(-(HW + 0.12), 1.5, BZ + 0.17), Mk.mat(Color("#8b9098"), 0.5, 0.4), Vector3.ZERO, -1.0, 12)
 
 
 # --- 누르기 -----------------------------------------------------------------------------------------
@@ -619,7 +628,7 @@ func _carry(me: Vector3) -> void:
 ## 문이 지나가는 자리에 서 있으면 닫지 않는다
 func _in_door(p: Vector3) -> bool:
 	var q: Vector3 = xf(at).affine_inverse() * p
-	return absf(q.x) < 0.62 and q.z > -0.45 and q.z < 0.2 and absf(q.y) < 1.2
+	return absf(q.x) < HW - 0.005 and q.z > -0.45 and q.z < 0.2 and absf(q.y) < 1.2
 
 
 func _place() -> void:
