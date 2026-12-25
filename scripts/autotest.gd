@@ -231,6 +231,12 @@ func run(m: Node3D, args: Dictionary) -> void:
 				["1층 직원 통로", Vector3(-2.8, -3.2, -3.9), Vector3(0.1, 3.0, -1.1)]]:
 			print("OVL 구역 ", rg[0])
 			ovl_report(rg[1] as Vector3, rg[2] as Vector3)
+	if args.has("ovl1251"):
+		# 1.25.1: 넓힌 동쪽 작은 길과 두 터널 입구, 대강당 발코니 아래, 3.5층 복도 소화기함
+		for rg: Array in [["동쪽 길", Vector3(9.2, -0.1, -1.0), Vector3(27.3, 9.5, 13.0)], ["대강당 발코니 아래", Vector3(149.9, 3.5, 5.8), Vector3(170.1, 7.0, 16.3)],
+				["3.5층 소화기함", ControlRoom.O3 + Vector3(37.9, 2.2, 0.7), ControlRoom.O3 + Vector3(38.6, 4.6, 1.2)]]:
+			print("OVL 구역 ", rg[0])
+			ovl_report(rg[1] as Vector3, rg[2] as Vector3)
 	if args.has("ovl3"):
 		ovl_report(ControlRoom.O3 + Vector3(-4.1, -0.1, -3.6), ControlRoom.O3 + Vector3(4.1, 3.3, 3.6))
 	if args.has("f3"):

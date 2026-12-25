@@ -7,7 +7,7 @@ extends RefCounted
 const A := Vector3(-1.6, 0.08, 5.46)
 const B := Vector3(3.95, 0.08, 11.0)
 const C := Vector3(-11.7, 0.08, 4.9)
-const D := Vector3(14.0, 0, 8.6)
+const D := Vector3(10.85, 0.08, 10.4)  # 1.25.1: 넓어진 동쪽 길의 서쪽 인도 (전에는 좁은 길 건너편 인도 x 14)
 const H := 9.4
 
 
@@ -274,10 +274,7 @@ static func street_end(fl: Floors, p: Node3D, x: float, s: float, seed_n: int) -
 	n.position = Vector3(x, 0, 6.0)
 	n.rotation_degrees.y = 90.0 * s
 	p.add_child(n)
-	var pave := Mk.mat(Color("#4a4c52"), 0.8)
-	Mk.box(n, Vector3(12.0, 0.08, 1.1), Vector3(0, 0.04, 0.55), pave)
-	Mk.box(n, Vector3(12.0, 0.1, 0.08), Vector3(0, 0.05, 1.14), Mk.mat(Color("#6a6c70"), 0.7))
-	Mk.box(n, Vector3(12.0, 0.003, 0.1), Vector3(0, 0.0025, 1.5), Mk.mat(Color("#d9b43a"), 0.75))
+	# 1.25.1: 인도 · 턱 · 차선은 Street._east_ground가 큰길과 같은 돌로 깐다
 	# 1.24: 두 집 1층은 불 켜진 가게 (안이 보인다, 들어갈 수 없다)
 	var walls := [["tile", 5.9, 3, -3.05, ["salon", "봄 미용실", "#b0607a"]], ["brick_b", 6.1, 4, 2.95, ["snack", "달빛 분식", "#c8502a"]]]
 	for b in walls:
@@ -323,6 +320,7 @@ static func _front(fl: Floors, n: Node3D, tex: String, bw: float, nf: int, bx: f
 static func ends(fl: Floors, p: Node3D, road: Material) -> Array:
 	var out: Array = []
 	# (1.23: only the east end; at the west the alley meets the main road, see Street)
-	out.append(Mk.part(p, Vendor.face(5.9, 12.0, []), Vector3(9.3, 0, 12.0), road, Vector3(-90, 0, 0)))
-	street_end(fl, p, 15.05, -1.0, 402)
+	# 1.25.1: 길이 큰길만큼 넓어졌다: 차도 (서쪽 인도 밑부터 동쪽 인도 턱까지), 건너편 집들은 Street.EFRONT로 물러났다
+	out.append(Mk.part(p, Vendor.face(Street.EK1 + 0.15 - 9.3, 12.0, []), Vector3(9.3, 0, 12.0), road, Vector3(-90, 0, 0)))
+	street_end(fl, p, Street.EFRONT, -1.0, 402)
 	return out

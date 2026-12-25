@@ -1307,7 +1307,7 @@ func _street() -> void:
 	for g in street_ends:
 		(g as MeshInstance3D).reparent(self)
 	Mk.merge(far)
-	snow_cover.append(Mk.box(self, Vector3(5.9, 0.02, 12.0), Vector3(12.25, 0.005, 6.0), Mk.mat(Color("#e8edf4"), 0.9)))
+	snow_cover.append(Mk.box(self, Vector3(Street.EK1 - 9.3, 0.02, 12.0), Vector3((Street.EK1 + 9.3) / 2.0, 0.005, 6.0), Mk.mat(Color("#e8edf4"), 0.9)))
 	# 1.23: the main road at the west end (its asphalt here, so that it gets wet like the alley's)
 	for r: Rect2 in [Rect2(Street.KERB2, Street.Z0, Street.KERB - Street.KERB2, Street.Z1 - Street.Z0), Rect2(Street.KERB, Street.NEAR_K - 0.02, Street.CORNER - Street.KERB, 3.04)]:
 		street_ends.append(Mk.part(self, Vendor.face(r.size.x, r.size.y, []), Vector3(r.position.x, 0, r.end.y), _asphalt(false), Vector3(-90, 0, 0)))

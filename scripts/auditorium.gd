@@ -1221,7 +1221,8 @@ func _door_set(r: Node3D, x0: float, x1: float, y0: float, y1: float, single: bo
 	_span(r, x1 - t, x1, y0, y1, zf, zb, fr)
 	_span(r, x0, x1, y1 - t, y1, zf, zb, fr)
 	for s: Array in [[x0 + t, x0 + t + 0.014, y0, y1 - t], [x1 - t - 0.014, x1 - t, y0, y1 - t], [x0 + t, x1 - t, y1 - t - 0.014, y1 - t]]:
-		_span(r, float(s[0]), float(s[1]), float(s[2]), float(s[3]), 16.245, 16.26, fr)
+		# 1.25.1: 문틀 안 멈춤 턱은 문틀 자리(zf)를 따라 (전에는 z 16.245에 박혀 있어서, 다른 자리 문틀의 턱이 대강당 객석에 떠 있었다)
+		_span(r, float(s[0]), float(s[1]), float(s[2]), float(s[3]), zf + 0.045, zf + 0.06, fr)
 	for zz: Array in [[zf - 0.015, zf], [zb, zb + 0.015]]:
 		var za := float(zz[0])
 		var zc := float(zz[1])
@@ -2244,18 +2245,20 @@ func _hall() -> void:
 		_span(r, -10.0, 10.0, y - 0.4, y, BF + j * RD, BF + (j + 1) * RD, carpet)
 	_span(r, -10.0, 10.0, M - 0.4, M, B0, 16.2, carpet)
 	var sa := rad_to_deg(atan(1.8 / (B0 - BF)))
-	Mk.box(r, Vector3(20.0, 0.06, Vector2(B0 - BF, 1.8).length()), Vector3(0, 5.05 - 0.03, (BF + B0) / 2.0), Mk.mat(Color("#2f2a27"), 0.9), Vector3(-sa, 0, 0))
-	_span(r, -10.0, 10.0, M - 0.46, M - 0.4, B0, 16.2, Mk.mat(Color("#2f2a27"), 0.9))
-	_span(r, -10.0, 10.0, 5.92, M - 0.4, B0 - 0.03, B0, Mk.mat(Color("#2f2a27"), 0.9))
+	# 1.25.1: 아래 천장과 앞 난간은 옆벽 나무판 면(x ±9.96) 안에서 끝난다 (전에는 ±10까지 나가 벽판을 뚫고 보였다)
+	var bw := 9.955
+	Mk.box(r, Vector3(bw * 2.0, 0.06, Vector2(B0 - BF, 1.8).length()), Vector3(0, 5.05 - 0.03, (BF + B0) / 2.0), Mk.mat(Color("#2f2a27"), 0.9), Vector3(-sa, 0, 0))
+	_span(r, -bw, bw, M - 0.46, M - 0.4, B0, 16.2, Mk.mat(Color("#2f2a27"), 0.9))
+	_span(r, -bw, bw, 5.92, M - 0.4, B0 - 0.03, B0, Mk.mat(Color("#2f2a27"), 0.9))
 	for x: float in [-7.5, -2.5, 2.5, 7.5]:
 		for z: float in [8.0, 10.5]:
 			Mk.cyl(r, 0.08, 0.01, Vector3(x, 4.15 + (z - BF) * 1.8 / (B0 - BF) - 0.04, z), down, Vector3(-sa, 0, 0), -1.0, 18)
 		Mk.cyl(r, 0.08, 0.01, Vector3(x, M - 0.465, 14.6), down, Vector3.ZERO, -1.0, 18)
 	var yf := M - BN * BH
-	_span(r, -10.0, 10.0, yf, yf + 1.0, BF - 0.12, BF, walnut)
-	_span(r, -10.0, 10.0, yf + 1.0, yf + 1.06, BF - 0.16, BF + 0.04, Mk.mat(Color("#6b4a30"), 0.4))
-	_span(r, -10.0, 10.0, yf - 0.74, yf, BF - 0.14, BF - 0.12, Mk.mat(Color("#3a2a20"), 0.5))
-	_span(r, -10.0, 10.0, yf - 0.74, yf - 0.72, BF - 0.14, BF + 0.2, Mk.mat(Color("#3a2a20"), 0.5))
+	_span(r, -bw, bw, yf, yf + 1.0, BF - 0.12, BF, walnut)
+	_span(r, -bw, bw, yf + 1.0, yf + 1.06, BF - 0.16, BF + 0.04, Mk.mat(Color("#6b4a30"), 0.4))
+	_span(r, -bw, bw, yf - 0.74, yf, BF - 0.14, BF - 0.12, Mk.mat(Color("#3a2a20"), 0.5))
+	_span(r, -bw, bw, yf - 0.74, yf - 0.72, BF - 0.14, BF + 0.2, Mk.mat(Color("#3a2a20"), 0.5))
 	_blk(Vector3(20.0, 1.1, 0.14), Vector3(0, yf + 0.55, BF - 0.06))
 	for i in 5:
 		var cx := sec_x0(i) + SEC_W / 2.0

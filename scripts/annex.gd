@@ -1130,8 +1130,10 @@ func _wing2() -> void:
 	var ld := Vector3(41.35, y, 0.2)
 	for ez: float in [-0.2, 0.2]:
 		Mk.box(s, Vector3(0.04, 1.8, 0.04), ld + Vector3(0.0, 0.9, ez), alu, Vector3(0, 0, -6))
+	# 1.25.1: 디딤대는 기운 기둥을 따라 (기둥은 가운데 0.9를 축으로 6° 기울어 위로 갈수록 +x). 전에는 반대로 밀려 떠 있었다
 	for k in 6:
-		Mk.box(s, Vector3(0.03, 0.025, 0.4), ld + Vector3(-0.01 - k * 0.032, 0.2 + k * 0.28, 0), alu)
+		var ry := 0.2 + k * 0.28
+		Mk.box(s, Vector3(0.03, 0.025, 0.4), ld + Vector3((ry - 0.9) * tan(deg_to_rad(6.0)), ry, 0), alu, Vector3(0, 0, -6))
 	fl._block(Vector3(0.3, 1.8, 0.5), P(ld + Vector3(-0.08, 0.9, 0)))
 	Mk.box(s, Vector3(2.0, 0.05, 0.1), Vector3(40.1, TOP - 0.03, -2.2), white)
 	Mk.box(s, Vector3(1.96, 0.004, 0.06), Vector3(40.1, TOP - 0.057, -2.2), cr._lamp_mat)
@@ -1211,11 +1213,7 @@ func _wing2() -> void:
 	Mk.box(s, Vector3(0.9, 0.62, 0.012), gd, Mk.mat(Color("#2a2d33"), 0.5))
 	fl._text(self, "동쪽 회의실", P(gd + Vector3(0, 0.2, -0.008)), 74, Color("#eef2f6"), Mk.font_b, 0.001, 180.0)
 	_left(fl._text(self, "세미나실   화면 · 16명\n대회의실   큰 탁자 · 14명\n회의실 3 · 4 · 8\n회의실 5 · 6 · 7\n창고 →", P(gd + Vector3(0.38, -0.08, -0.008)), 52, Color("#c9d4de"), Mk.font_b, 0.001, 180.0))
-	var ec := Vector3(38.25, y, 0.75)
-	Mk.box(s, Vector3(0.42, 0.62, 0.08), ec + Vector3(0, 0.95, 0.04), Mk.mat(Color("#b8221c"), 0.5))
-	Mk.box(s, Vector3(0.3, 0.42, 0.004), ec + Vector3(0, 0.98, 0.082), Mk.glass(Color(0.85, 0.9, 0.95, 0.35)))
-	Mk.cyl(s, 0.06, 0.3, ec + Vector3(0, 0.92, 0.04), Mk.mat(Color("#d8261c"), 0.4), Vector3.ZERO, -1.0, 14)
-	fl._text(self, "소화기", P(ec + Vector3(0, 1.32, 0.084)), 60, Color("#ffffff"), Mk.font_b, 0.001)
+	_ext_box(s, Vector3(38.25, y, 0.75))
 	var wd := Vector3(WX2 - 0.22, y, 1.55)
 	_cooler(s, wd)
 	fl._block(Vector3(0.46, 1.15, 0.9), P(wd + Vector3(0, 0.575, 0.06)))
@@ -1371,6 +1369,61 @@ func _servers() -> void:
 		l.visibility_range_end = 7.0
 	fl._block(Vector3(0.84, 2.05, 3.74), P(Vector3(10.0, 1.02, -1.59)))
 	fl._block(Vector3(0.84, 2.05, 6.84), P(Vector3(12.05, 1.02, -0.04)))
+
+
+## 1.25.1: 복도 소화기함 (벽에 붙인 빨간 철함: 스테인리스 테, 유리 문과 손잡이, 아래 이름 판), 안의 소화기
+## (몸통 · 안내 띠 · 밸브와 압력계 · 손잡이 · 호스와 노즐), 위에는 복도를 따라 보이는 양면 돌출 표지.
+## w: 벽 면 위 바닥 자리 (함은 +z 복도 쪽으로 나온다)
+func _ext_box(s: Node3D, w: Vector3) -> void:
+	var red := Mk.mat(Color("#b8221c"), 0.45, 0.15)
+	var red2 := Mk.mat(Color("#d02a22"), 0.3, 0.1)
+	var ss := Mk.mat(Color("#c9cdd1"), 0.28, 0.85)
+	var blk := Mk.mat(Color("#17181b"), 0.5)
+	var cream := Mk.mat(Color("#f3ead6"), 0.6)
+	var cw := 0.44
+	var ch := 0.74
+	var cd := 0.2
+	var cb := w + Vector3(0, 0.5, 0)
+	Mk.box(s, Vector3(cw - 0.026, ch - 0.026, 0.01), cb + Vector3(0, ch / 2.0, 0.005), Mk.mat(Color("#8e1a16"), 0.6))
+	for sx: float in [-1.0, 1.0]:
+		Mk.box(s, Vector3(0.012, ch, cd), cb + Vector3(sx * (cw / 2.0 - 0.006), ch / 2.0, cd / 2.0), red)
+	for ty: float in [0.006, ch - 0.006]:
+		Mk.box(s, Vector3(cw, 0.012, cd), cb + Vector3(0, ty, cd / 2.0), red)
+	# 앞: 스테인리스 테, 유리 문 (위), 이름 판 (아래), 손잡이
+	for sx: float in [-1.0, 1.0]:
+		Mk.box(s, Vector3(0.028, ch, 0.012), cb + Vector3(sx * (cw / 2.0 - 0.014), ch / 2.0, cd + 0.006), ss)
+	for ty: float in [0.014, ch - 0.014, 0.17]:
+		Mk.box(s, Vector3(cw, 0.028, 0.012), cb + Vector3(0, ty, cd + 0.006), ss)
+	Mk.box(s, Vector3(cw - 0.056, ch - 0.2, 0.004), cb + Vector3(0, (0.184 + ch - 0.028) / 2.0, cd + 0.004), Mk.glass(Color(0.86, 0.92, 0.96, 0.18)))
+	Mk.box(s, Vector3(cw - 0.056, 0.128, 0.006), cb + Vector3(0, 0.092, cd + 0.003), red)
+	fl._text(self, "소 화 기", P(cb + Vector3(0, 0.1, cd + 0.0075)), 64, Color("#fbfaf6"), Mk.font_b, 0.001)
+	Mk.box(s, Vector3(0.018, 0.12, 0.022), cb + Vector3(cw / 2.0 - 0.06, ch * 0.56, cd + 0.021), ss)
+	Mk.box(s, Vector3(0.012, 0.03, 0.012), cb + Vector3(cw / 2.0 - 0.06, ch * 0.56 + 0.045, cd + 0.009), ss)
+	Mk.box(s, Vector3(0.012, 0.03, 0.012), cb + Vector3(cw / 2.0 - 0.06, ch * 0.56 - 0.045, cd + 0.009), ss)
+	# 소화기: 받침 링, 몸통, 둥근 어깨, 안내 띠 (복도 쪽), 밸브 목 · 머리, 압력계, 손잡이 둘, 안전핀, 호스와 노즐
+	var fe := cb + Vector3(-0.03, 0.2, cd / 2.0 - 0.005)
+	Mk.cyl(s, 0.077, 0.022, fe + Vector3(0, 0.011, 0), blk, Vector3.ZERO, -1.0, 24)
+	Mk.cyl(s, 0.075, 0.34, fe + Vector3(0, 0.19, 0), red2, Vector3.ZERO, -1.0, 24)
+	Mk.sph(s, 0.075, fe + Vector3(0, 0.36, 0), red2, Vector3(1, 0.42, 1), 20)
+	Mk.box(s, Vector3(0.11, 0.13, 0.002), fe + Vector3(0, 0.2, 0.0755), cream)
+	fl._text(self, "소화기", P(fe + Vector3(0, 0.24, 0.0772)), 40, Color("#c8323d"), Mk.font_b, 0.001)
+	fl._text(self, "ABC 분말\n3.3kg", P(fe + Vector3(0, 0.185, 0.0772)), 24, Color("#2b2723"), Mk.font_b, 0.001)
+	Mk.cyl(s, 0.022, 0.035, fe + Vector3(0, 0.405, 0), Mk.mat(Color("#b8923f"), 0.3, 0.8), Vector3.ZERO, -1.0, 16)
+	Mk.cyl(s, 0.026, 0.04, fe + Vector3(0, 0.44, 0), ss, Vector3.ZERO, -1.0, 16)
+	Mk.cyl(s, 0.016, 0.008, fe + Vector3(0.0, 0.44, 0.03), ss, Vector3(90, 0, 0), -1.0, 18)
+	Mk.cyl(s, 0.013, 0.002, fe + Vector3(0.0, 0.44, 0.0345), Mk.mat(Color("#fbfaf6"), 0.4), Vector3(90, 0, 0), -1.0, 18)
+	Mk.box(s, Vector3(0.008, 0.004, 0.001), fe + Vector3(0.004, 0.444, 0.0358), Mk.mat(Color("#3a9a4a"), 0.5))
+	Mk.box(s, Vector3(0.12, 0.01, 0.03), fe + Vector3(0.04, 0.47, 0), blk, Vector3(0, 0, -6))
+	Mk.box(s, Vector3(0.12, 0.01, 0.028), fe + Vector3(0.04, 0.5, 0), blk, Vector3(0, 0, 10))
+	Mk.cyl(s, 0.009, 0.003, fe + Vector3(-0.01, 0.485, 0.02), Mk.mat(Color("#f2c230"), 0.5), Vector3(90, 0, 0), -1.0, 12)
+	Mk.tube(s, [fe + Vector3(-0.03, 0.43, 0.0), fe + Vector3(-0.09, 0.38, 0.0), fe + Vector3(-0.1, 0.2, 0.01), fe + Vector3(-0.095, 0.08, 0.02)], 0.008, blk)
+	Mk.cyl(s, 0.012, 0.06, fe + Vector3(-0.095, 0.05, 0.02), blk, Vector3.ZERO, 0.016, 12)
+	# 돌출 표지: 벽에서 복도 쪽으로 나온 빨간 판, 양면 글씨
+	var sg := w + Vector3(0, 2.0, 0.17)
+	Mk.box(s, Vector3(0.02, 0.05, 0.03), w + Vector3(0, 2.1, 0.015), ss)
+	Mk.box(s, Vector3(0.024, 0.15, 0.3), sg, red)
+	for e: float in [-1.0, 1.0]:
+		fl._text(self, "소화기", P(sg + Vector3(e * 0.0125, 0, 0)), 70, Color("#fbfaf6"), Mk.font_b, 0.001, e * 90.0)
 
 
 # --- 화면들 -----------------------------------------------------------------------------------------

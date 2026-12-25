@@ -26,10 +26,15 @@ const ZEBRA := Vector2(17.0, 20.2)
 const TUN := [-50.0, 62.0]
 ## 1.24.4: 골목 동쪽 끝 작은 길 (z를 따라)의 양쪽 터널 입구 (z), 그 길의 치수. 예전에는 양쪽 끝을 집이 막고 있었다
 const ETUN := [0.0, 12.0]
-const ELANES := [10.6, 12.8]
-const EAST := {"x0": 9.3, "x1": 24.0, "ox0": 9.6, "ox1": 15.0, "k0": 9.6, "k1": 13.95, "oh": 4.6, "ys": 2.2, "rw": 0.3, "top": 6.6, "sign_left": false, "block": true,
-	"rows": [1.6, 3.2, 4.8], "jx": [17.4, 19.8, 22.2], "jx2": [11.3, 13.2], "plate_y": 5.72, "plate_w": 1.6, "name": "밤골 터널",
-	"len": "길이 180 m", "limit": "3.5m", "lanes": ELANES, "center": false, "hx0": 9.3, "hx1": 24.0, "trees": 7}
+## 1.25.1: 동쪽 작은 길을 큰길과 같은 치수로 넓혔다: 서쪽 인도 2.2 m (x 9.3..EK0), 왕복 두 차로 7 m (EK0..EK1),
+## 동쪽 인도 2.3 m (EK1..EFRONT, 건너편 집들의 앞면). 터널 입구도 큰길과 같은 크기 (폭 8.4 · 높이 5.9)
+const EK0 := 11.5
+const EK1 := 18.5
+const EFRONT := 20.8
+const EBACK := 27.2  # 동쪽 하늘 벽 (집 뒤)
+const ELANES := [13.25, 16.75]
+const EAST := {"x0": 9.3, "x1": 26.1, "ox0": EK0 - 0.7, "ox1": EK1 + 0.7, "k0": EK0, "k1": EK1, "sign_left": false, "sign_r": 0.36, "block": true,
+	"jx": [21.3, 23.7], "jx2": [12.1, 17.9], "name": "밤골 터널", "len": "길이 180 m", "lanes": ELANES, "hx0": 9.3, "hx1": 26.1, "trees": 10}
 
 static var _mats := {}
 ## 1.24: 들어갈 수 있는 가게의 안 (이름 → x, z 사각형)
@@ -144,6 +149,7 @@ func build() -> void:
 	add_child(b)
 	_ground(b)
 	_corners(b)
+	_east_ground(b)
 	Mk.merge(b)
 	_rows()
 	_tunnels()
@@ -211,6 +217,44 @@ func _ground(b: Node3D) -> void:
 			Mk.cyl(b, 0.0565, 0.05, c + Vector3(0, y, 0), Mk.glow(Color("#f4f2e8"), 0.25), Vector3.ZERO, -1.0, 18)
 		Mk.sph(b, 0.055, c + Vector3(0, 0.7, 0), post, Vector3(1, 0.5, 1), 18)
 		Mk.cyl(b, 0.085, 0.02, c + Vector3(0, 0.01, 0), Mk.mat(Color("#3a3c40"), 0.6, 0.3), Vector3.ZERO, -1.0, 20)
+
+
+## 1.25.1: 넓어진 동쪽 작은 길 (z 0..12, 양 끝이 터널): 큰길과 같은 인도 돌 · 화강석 턱 · 점자 블록, 가운데 노란 두 줄,
+## 가장자리 흰 줄, 골목 어귀의 정지선. 서쪽 인도는 골목 어귀(z NEAR_K..FAR_K)에서 끊긴다
+func _east_ground(b: Node3D) -> void:
+	var z0 := float(ETUN[0])
+	var z1 := float(ETUN[1])
+	# 서쪽 인도 (골목 양쪽 인도와 같은 높이로 이어진다), 동쪽 인도
+	for zz: Array in [[z0, NEAR_K - 0.15], [FAR_K + 0.15, z1]]:
+		bx(b, Vector3(9.3, 0, float(zz[0])), Vector3(EK0 - 0.15, UP, float(zz[1])), pave("new"))
+	bx(b, Vector3(EK1 + 0.15, 0, z0), Vector3(EFRONT, UP, z1), pave("new"))
+	# 턱: 차도를 따라 1 m 돌, 골목 어귀에서는 모퉁이를 따라 돈다
+	for k in 12:
+		var z := z0 + k * 1.0
+		bx(b, Vector3(EK1, -0.02, z + 0.004), Vector3(EK1 + 0.15, UP + 0.006, z + 0.996), granite())
+		if z + 1.0 <= NEAR_K - 0.15 + 0.001 or z >= FAR_K + 0.15 - 0.001:
+			bx(b, Vector3(EK0 - 0.15, -0.02, z + 0.004), Vector3(EK0, UP + 0.006, z + 0.996), granite())
+	bx(b, Vector3(EK0 - 0.15, -0.02, 5.004), Vector3(EK0, UP + 0.006, NEAR_K), granite())
+	bx(b, Vector3(EK0 - 0.15, -0.02, FAR_K), Vector3(EK0, UP + 0.006, 8.996), granite())
+	for q: float in [NEAR_K - 0.15, FAR_K]:
+		bx(b, Vector3(9.3, -0.02, q), Vector3(EK0 - 0.154, UP + 0.006, q + 0.15), granite())
+	# 점자 블록: 서쪽 인도는 줄과 어귀의 점, 동쪽 인도는 줄
+	var tl := tactile(false)
+	var td := tactile(true)
+	for zz: Array in [[z0, NEAR_K - 0.76], [FAR_K + 0.76, z1]]:
+		bx(b, Vector3(9.9, UP, float(zz[0])), Vector3(10.2, UP + 0.005, float(zz[1])), tl)
+	for z: float in [NEAR_K - 0.76, FAR_K + 0.155]:
+		bx(b, Vector3(9.4, UP, z), Vector3(EK0 - 0.2, UP + 0.005, z + 0.6), td)
+	bx(b, Vector3(EFRONT - 0.85, UP, z0), Vector3(EFRONT - 0.55, UP + 0.005, z1), tl)
+	# 차선: 가운데 노란 두 줄 (어귀 앞은 비운다), 가장자리 흰 줄, 골목에서 나오는 차의 정지선
+	var yel := Mk.mat(Color("#d9a92c"), 0.75)
+	var wh := Mk.mat(Color("#e8e6df"), 0.72)
+	var mx := (EK0 + EK1) / 2.0
+	for s: float in [-0.12, 0.12]:
+		for zz: Array in [[z0, NEAR_K - 0.6], [FAR_K + 0.6, z1]]:
+			bx(b, Vector3(mx + s - 0.05, 0.001, float(zz[0])), Vector3(mx + s + 0.05, 0.004, float(zz[1])), yel)
+	for q: Array in [[EK0 + 0.45, z0, NEAR_K - 0.4], [EK0 + 0.45, FAR_K + 0.4, z1], [EK1 - 0.45, z0, z1]]:
+		bx(b, Vector3(float(q[0]) - 0.05, 0.001, q[1]), Vector3(float(q[0]) + 0.05, 0.004, q[2]), wh)
 
 
 ## 골목 양쪽 모퉁이 집의 옆벽: 세탁소와 문구점이 끝나는 곳에서 큰길까지
@@ -390,17 +434,18 @@ func _tunnel(b: Node3D, pz: float, s: float, e: int, g := {}) -> void:
 	fl._text(b, str(g.get("len", "길이 420 m")), Vector3(cx, py - 0.3, pf - s * 0.022), 96, Color("#b8bbbe"), Mk.font_b, 0.0022 * pw / 2.2, yaw)
 	# 높이 제한 표지와 보조판 (아치 테 옆 벽에)
 	var sl: bool = g.get("sign_left", true)
-	var sr := 0.36 if sl else 0.25
-	var hs := Vector3(ox0 - rw - 0.65, ys + 1.1, pz - s * 0.03) if sl else Vector3(ox1 + rw + 0.45, ys + 1.0, pz - s * 0.03)
+	var sr: float = g.get("sign_r", 0.36 if sl else 0.25)
+	var big := sr > 0.3
+	var hs := Vector3(ox0 - rw - 0.65, ys + 1.1, pz - s * 0.03) if sl else Vector3(ox1 + rw + 0.2 + sr, ys + 1.0, pz - s * 0.03)
 	Mk.cyl(b, sr, 0.03, hs, Mk.mat(Color("#d2232a"), 0.45), Vector3(90, 0, 0), -1.0, 28)
 	Mk.cyl(b, sr * 0.8, 0.03, hs - Vector3(0, 0, s * 0.004), Mk.mat(Color("#f6f5f0"), 0.5), Vector3(90, 0, 0), -1.0, 28)
-	fl._text(b, str(g.get("limit", "4.5m")), hs - Vector3(0, 0, s * 0.022), 120, Color("#1b1b1b"), Mk.font_b, 0.0022 if sl else 0.0016, yaw)
+	fl._text(b, str(g.get("limit", "4.5m")), hs - Vector3(0, 0, s * 0.022), 120, Color("#1b1b1b"), Mk.font_b, 0.0022 if big else 0.0016, yaw)
 	var sp := hs - Vector3(0, sr + 0.24, 0)
-	var spw := 0.62 if sl else 0.46
+	var spw := 0.62 if big else 0.46
 	bx(b, sp - Vector3(spw, 0.15, 0.012), sp + Vector3(spw, 0.15, 0.012), Mk.mat(Color("#f6f5f0"), 0.5))
 	bx(b, sp - Vector3(spw - 0.03, 0.12, 0.014), sp + Vector3(spw - 0.03, 0.12, 0.014), Mk.mat(Color("#1b1b1b"), 0.5))
 	bx(b, sp - Vector3(spw - 0.05, 0.1, 0.016), sp + Vector3(spw - 0.05, 0.1, 0.016), Mk.mat(Color("#f6f5f0"), 0.5))
-	fl._text(b, "터널 안 진로 변경 금지", sp - Vector3(0, 0, s * 0.02), 64, Color("#1b1b1b"), Mk.font_b, 0.0015 if sl else 0.0011, yaw)
+	fl._text(b, "터널 안 진로 변경 금지", sp - Vector3(0, 0, s * 0.02), 64, Color("#1b1b1b"), Mk.font_b, 0.0015 if big else 0.0011, yaw)
 	# CCTV (아치 테 오른쪽 위, 들어오는 차를 내려다본다)
 	var cc := Vector3(ox1 + rw + 0.45, oh + 0.05, pz)
 	if not sl:
@@ -1097,10 +1142,10 @@ static func _two(m: StandardMaterial3D) -> StandardMaterial3D:
 func _sky() -> void:
 	# 하늘: 방향으로 칠하는 재질이라 벽을 어디에 세워도 이어져 보인다 (다른 층의 방은 이 바깥에 있다)
 	# 1.24: 동쪽 벽은 x 18.8, 골목 끝 집 1층 가게 안(깊이 3.4)보다 뒤에 선다
-	# 1.24.4: 동쪽 끝 작은 길이 터널로 이어지면서 x 24, 남북 z -27 · 41까지 물렸다 (x 9.3 서쪽은 그대로)
+	# 1.24.4: 동쪽 끝 작은 길이 터널로 이어지면서 x 24, 남북 z -27 · 41까지 물렸다 (x 9.3 서쪽은 그대로). 1.25.1: 길을 넓혀 x EBACK
 	for q: Array in [[Vector3(0.1, 34, 176), Vector3(-27.0, 13, 7)], [Vector3(20, 34, 0.1), Vector3(-18.0, 13, Z0 - 4.0)], [Vector3(20, 34, 0.1), Vector3(-18.0, 13, Z1 + 4.0)], [Vector3(47, 0.1, 176), Vector3(-4.6, 26, 7)],
 			[Vector3(19.4, 34, 0.1), Vector3(-0.4, 13, 14.2)], [Vector3(19.7, 20, 0.1), Vector3(-0.55, 16.8, 0.0)],
-			[Vector3(0.1, 34, 68.0), Vector3(24.0, 13, 7.0)], [Vector3(14.8, 34, 0.1), Vector3(16.65, 13, -27.0)], [Vector3(14.8, 34, 0.1), Vector3(16.65, 13, 41.0)],
+			[Vector3(0.1, 34, 68.0), Vector3(EBACK, 13, 7.0)], [Vector3(EBACK - 9.25, 34, 0.1), Vector3((EBACK + 9.25) / 2.0, 13, -27.0)], [Vector3(EBACK - 9.25, 34, 0.1), Vector3((EBACK + 9.25) / 2.0, 13, 41.0)],
 			[Vector3(0.1, 30, 27.0), Vector3(9.3, 19, -13.5)], [Vector3(0.1, 30, 26.8), Vector3(9.3, 19, 27.6)],
 			[Vector3(0.1, 20, 76), Vector3(-9.6, 21.6, -37.8)], [Vector3(0.1, 20, 74), Vector3(-9.6, 21.6, 51.0)]]:
 		var sb := Mk.box(self, q[0], q[1], Mk.glow(fl._sky_col(), 0.35))
@@ -1111,7 +1156,8 @@ func _sky() -> void:
 func _snow() -> void:
 	var white := Mk.mat(Color("#e8edf4"), 0.9)
 	for q: Array in [[Vector3(CORNER, UP, FAR_K + 0.02), Vector3(9.3, UP + 0.018, WALL)], [Vector3(KERB2, 0.001, TUN[0]), Vector3(KERB, 0.02, TUN[1])], [Vector3(KERB, 0.001, NEAR_K), Vector3(CORNER, 0.016, FAR_K)],
-			[Vector3(KERB + 0.02, UP, Z0), Vector3(CORNER, UP + 0.018, NEAR_K - 0.02)], [Vector3(KERB + 0.02, UP, FAR_K + 0.02), Vector3(CORNER, UP + 0.018, Z1)], [Vector3(FRONT, UP, Z0), Vector3(KERB2 - 0.02, UP + 0.018, Z1)]]:
+			[Vector3(KERB + 0.02, UP, Z0), Vector3(CORNER, UP + 0.018, NEAR_K - 0.02)], [Vector3(KERB + 0.02, UP, FAR_K + 0.02), Vector3(CORNER, UP + 0.018, Z1)], [Vector3(FRONT, UP, Z0), Vector3(KERB2 - 0.02, UP + 0.018, Z1)],
+			[Vector3(9.3, UP, 0.0), Vector3(EK0 - 0.17, UP + 0.018, NEAR_K - 0.17)], [Vector3(9.3, UP, FAR_K + 0.17), Vector3(EK0 - 0.17, UP + 0.018, 12.0)], [Vector3(EK1 + 0.17, UP, 0.0), Vector3(EFRONT, UP + 0.018, 12.0)]]:
 		fl.snow_cover.append(bx(self, q[0], q[1], white))
 
 
@@ -1142,6 +1188,8 @@ func _blocks() -> void:
 			fl._block(Vector3(0.26, 3.0, 0.26), Vector3(q.x, 1.5, q.y))
 	for z in [6.25, 8.5]:
 		fl._block(Vector3(0.12, 0.8, 0.12), Vector3(-10.35, 0.4, z))
+	# 1.25.1: 넓어진 동쪽 길 건너편 집들의 앞면 (가게 유리 안으로 걸어 들어가지 않는다)
+	fl._block(Vector3(0.3, 3.0, 12.0), Vector3(EFRONT + 0.15, 1.5, 6.0))
 
 
 func _face(za: float, zb: float) -> void:

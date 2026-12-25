@@ -174,8 +174,9 @@ func _build(n: String) -> Vector3:
 					Mk.box(board, e[0], e[1], Mk.mat(Color("#5d636a"), 0.7))
 				Mk.box(board, Vector3(0.13 - k * 0.02, 0.004, 0.014), Vector3(0.0 + 0.065 - k * 0.01, 0.022, z), Mk.mat(Color("#b9bdc2"), 0.8))
 				if k < 2:
-					Mk.box(board, Vector3(0.032, 0.008, 0.011), Vector3(-0.108, 0.028, z + 0.006), green, Vector3(0, 45, 0))
-					Mk.box(board, Vector3(0.06, 0.008, 0.011), Vector3(-0.085, 0.028, z - 0.004), green, Vector3(0, -50, 0))
+					# 1.25.1: V 모양 (짧은 획은 왼쪽 위에서 아래로, 긴 획은 아래 꼭짓점에서 오른쪽 위로). 전에는 거꾸로 선 V였다
+					Mk.box(board, Vector3(0.034, 0.008, 0.011), Vector3(-0.109, 0.028, z + 0.003), green, Vector3(0, -45, 0))
+					Mk.box(board, Vector3(0.064, 0.008, 0.011), Vector3(-0.078, 0.028, z - 0.009), green, Vector3(0, 50, 0))
 			var pen := Node3D.new()
 			s.add_child(pen)
 			pen.position = Vector3(0.26, 0.012, 0.04)

@@ -734,11 +734,22 @@ func _notice_pg(cv: Control, title: String, lines: String, col: Color) -> void:
 	cv.draw_circle(ic, hb * 0.3, Color("#fbfaf6"))
 	cv.draw_rect(Rect2(ic.x - hb * 0.035, ic.y - hb * 0.08, hb * 0.07, hb * 0.24), col)
 	cv.draw_circle(ic + Vector2(0, -hb * 0.16), hb * 0.045, col)
-	a._t(cv, Vector2(hb * 1.02, hb * 0.64), title, int(hb * 0.42), Color("#fbfaf6"))
+	# 1.25.1: 제목과 줄 글이 종이 오른쪽 끝을 넘으면 글씨를 줄여 맞춘다
+	var tpx := int(hb * 0.42)
+	var tw := Mk.font_b.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tpx).x
+	var troom := W * 0.95 - hb * 1.02
+	if tw > troom:
+		tpx = int(tpx * troom / tw)
+	a._t(cv, Vector2(hb * 1.02, hb * 0.64), title, tpx, Color("#fbfaf6"))
 	var ls := lines.split("\n")
 	var y0 := hb + H * 0.05
 	var step := (H * 0.86 - y0) / maxf(1.0, ls.size())
 	var px := int(minf(step * 0.36, W * 0.064))
+	var room := W * 0.73
+	for s: String in ls:
+		var sw := Mk.font_b.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		if sw > room:
+			px = int(px * room / sw)
 	for i in ls.size():
 		var c := Vector2(W * 0.11, y0 + step * (i + 0.5))
 		var r := minf(step * 0.34, W * 0.07)
@@ -2178,7 +2189,7 @@ func _small() -> void:
 		_sprk(cr, x, -0.95, c)
 	_smoke(cr, 14.0, -0.95, c)
 	_smoke(cr, 23.0, -0.95, c)
-	_cctv(cr, 26.45, -1.3, c)
+	# 1.25.1: 이 복도에는 상황실 카메라 "소강당 무대 뒤" (186.4, -0.95)가 있어서 장식 돔은 뺐다 (두 대가 붙어 보였다)
 	_hatch(cr, 20.6, -0.95, c)
 	Floors.vent_square(cr, Vector3(16.6, c, -0.95), 0.36)
 	_light(Vector3(16.2, c - 0.35, -0.95), 4.4, 0.85, NEUTRAL, true)
