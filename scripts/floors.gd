@@ -1229,7 +1229,12 @@ func _to_let(p: Node3D, at: Vector3, cz: float, xl: float, xr: float) -> void:
 	# the room behind
 	var rd := 1.4
 	var rz := zf + rd / 2.0 + 0.1
-	Mk.box(p, Vector3(ow, 0.02, rd + 0.1), Vector3(at.x, y0 + 0.07, rz - 0.05), Mk.mat(Color("#7a7770"), 0.9))
+	# 1.26.2: 앞면 틀이 보도보다 8 cm 떠 있어 밑 틈으로 검은 속과 바닥 모서리가 비쳤다 → 보도부터 바닥 높이까지
+	# 돌 문턱 (앞으로 12 cm 나온 한 단, 앞 모서리 줄눈), 가게 바닥은 문턱 뒤에서 땅까지 채운다
+	var sill := Mk.mat(Color("#3f3c39"), 0.5)
+	Mk.box(p, Vector3(ow + 0.04, y0 + 0.08, 0.2), Vector3(at.x, (y0 + 0.08) / 2.0, zf - 0.02), sill)
+	Mk.box(p, Vector3(ow + 0.04, 0.006, 0.004), Vector3(at.x, y0 + 0.074, zf - 0.1215), Mk.mat(Color("#2a2826"), 0.7))
+	Mk.box(p, Vector3(ow, y0 + 0.08, rd + 0.02), Vector3(at.x, (y0 + 0.08) / 2.0, zf + 0.08 + (rd + 0.02) / 2.0), Mk.mat(Color("#7a7770"), 0.9))
 	Mk.box(p, Vector3(ow, 0.02, rd + 0.1), Vector3(at.x, y0 + 2.304, rz - 0.05), Mk.mat(Color("#8d8a84"), 0.9))
 	var wallm := Mk.mat(Color("#b7b0a2"), 0.95)
 	Mk.box(p, Vector3(ow, 2.3, 0.02), Vector3(at.x, y0 + 1.16, zf + rd + 0.1), wallm)
@@ -7418,13 +7423,14 @@ func _eps_room(o: Vector3) -> void:
 	Mk.box(self, Vector3(0.03, 0.14, 0.34), o + Vector3(3.125, 2.25, 0.75), Mk.glow(Color("#1fbf5a"), 1.6))
 	_text(self, "비상구", o + Vector3(3.142, 2.25, 0.75), 70, Color("#f4fff6"), Mk.dot_b, 0.0006, 90.0)
 	# the daily fire safety check sheet: a printed form for this month, ticked in pen up to yesterday
-	Mk.box(self, Vector3(0.38, 0.27, 0.003), o + Vector3(3.66, 1.5, -2.198), Mk.mat(Color("#fbfaf6"), 0.95))
+	# 1.26.2: 왼쪽 끝이 소화기 표지 밑으로 들어가 있었다 → 표지 오른쪽으로 비켜 붙인다
+	Mk.box(self, Vector3(0.38, 0.27, 0.003), o + Vector3(3.78, 1.5, -2.198), Mk.mat(Color("#fbfaf6"), 0.95))
 	var sq := QuadMesh.new()
 	sq.size = Vector2(0.374, 0.2644)
 	var sheet := MeshInstance3D.new()
 	sheet.mesh = sq
 	sheet.material_override = Forms.fire_check(self)
-	sheet.position = o + Vector3(3.66, 1.5, -2.1962)
+	sheet.position = o + Vector3(3.78, 1.5, -2.1962)
 	add_child(sheet)
 	eps = EpsRoom.new()
 	eps.fl = self

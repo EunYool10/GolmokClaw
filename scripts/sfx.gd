@@ -65,6 +65,26 @@ func _music(path: String, db: float, to := "Music") -> AudioStreamPlayer:
 	return p
 
 
+## 1.26.3: 골목 문화회관 안에서는 배경 음악을 줄였다가 멈춘다 (나오면 이어서)
+var _quiet := false
+var _qt: Tween
+
+
+func hall(on: bool) -> void:
+	if on == _quiet or bgm == null:
+		return
+	_quiet = on
+	if _qt != null:
+		_qt.kill()
+	_qt = create_tween()
+	if on:
+		_qt.tween_property(bgm, "volume_db", -60.0, 0.8)
+		_qt.tween_callback(func() -> void: bgm.stream_paused = true)
+	else:
+		bgm.stream_paused = false
+		_qt.tween_property(bgm, "volume_db", -4.0, 0.8)
+
+
 func start_music() -> void:
 	if not bgm.playing:
 		bgm.play()

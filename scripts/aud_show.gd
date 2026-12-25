@@ -35,11 +35,35 @@ const RB := 0.046 * S   # 몸 반지름
 const WN := 16          # 한꺼번에 걸어 다니는 손님
 const SPEED := 1.25
 
-const TALK := ["안녕하세요. 오늘은 우리 골목의 오래된 가게 이야기를 해 볼게요.", "모퉁이 국수는 골목 모퉁이를 오래 지켜 온 국숫집이에요.",
-	"아침마다 빵집에서 갓 구운 빵 냄새가 골목을 채워요.", "꽃집 앞 양동이에는 계절마다 다른 꽃이 꽂혀 있어요.",
-	"세탁소 앞을 지나면 따뜻한 다림질 냄새가 나요.", "뽑기방 앞은 골목 친구들이 제일 많이 모이는 곳이에요.",
-	"겨울밤에는 포장마차 오뎅 국물이 생각나죠.", "복도의 골목 사진전에서 옛날 골목 모습도 볼 수 있어요.",
-	"가게마다 오래 다닌 단골손님 이야기가 하나씩 있어요.", "여러분이 아는 골목 이야기도 나중에 들려주세요."]
+## 1.26.3: 이야기 마당 주제 셋 (날마다 · 오전 오후마다 바뀐다). 장마다 [그림, 제목, 요점, 하는 말]. 말 하나에 LINE_T초, 장 사이 3초
+const TOPICS := [
+	{"title": "우리 동네 오래된 가게", "sub": "모퉁이 국수부터 들꽃 화원까지", "pages": [
+		["shops", "", [], ["안녕하세요. 오늘은 우리 골목의 오래된 가게 이야기를 해 볼게요.", "편하게 앉아서 들어 주세요. 궁금한 건 끝나고 물어봐 주세요.", "먼저 골목 모퉁이부터 가 볼까요?"]],
+		["card0", "모퉁이 국수", ["골목 모퉁이의 작은 국숫집", "잔치국수 · 칼국수 · 김밥", "추운 날에는 국물이 인기"], ["모퉁이 국수는 골목 모퉁이를 오래 지켜 온 국숫집이에요.", "추운 날에는 따뜻한 국물을 찾는 손님이 줄을 서요.", "잔치국수 한 그릇이면 하루 피로가 풀린다는 분도 많아요."]],
+		["card1", "새벽 빵집", ["새벽부터 반죽", "아침마다 갓 구운 빵", "빵집 앞 아침 인사"], ["아침마다 빵집에서 갓 구운 빵 냄새가 골목을 채워요.", "새벽 일찍 반죽을 시작해야 아침에 빵이 나와요.", "빵집 앞에서 아침 인사를 나누는 이웃도 많아요."]],
+		["card2", "들꽃 화원", ["계절마다 바뀌는 꽃", "문 앞 화분과 양동이", "선물할 꽃다발"], ["꽃집 앞 양동이에는 계절마다 다른 꽃이 꽂혀 있어요.", "봄에는 튤립, 가을에는 국화가 골목을 밝혀요.", "꽃 한 송이로 골목 분위기가 확 달라지죠."]],
+		["map", "골목 지도", [], ["이제 골목 지도를 같이 볼까요?", "뽑기방, 슈퍼, 세탁소가 한 줄로 이어져 있어요.", "문화회관은 골목 끝에서 조금 더 걸어오면 있어요."]],
+		["photo0", "옛날 골목 사진", [], ["이건 예전 골목 입구 사진이에요.", "눈 내린 아침에는 이웃들이 함께 눈을 치웠대요.", "복도의 골목 사진전에서 더 많은 사진을 볼 수 있어요."]],
+		["town", "골목의 내일", ["오래된 가게가 오래 남으려면", "자주 들르고, 인사하고, 이야기 나누기", "우리 골목은 우리가 함께 만들어요"], ["오래된 가게가 오래 남으려면 어떻게 해야 할까요?", "자주 들르고, 인사하고, 이야기 나누는 게 시작이에요.", "우리 골목은 우리가 함께 만들어 가요."]],
+		["thanks", "질문 받아요", [], ["오늘 이야기는 여기까지예요.", "들어 주셔서 고맙습니다. 궁금한 게 있으면 편하게 물어봐 주세요."]]]},
+	{"title": "골목의 사계절", "sub": "봄 여름 가을 겨울, 골목의 소리와 냄새", "pages": [
+		["seasons", "", [], ["오늘은 골목의 사계절 이야기를 준비했어요.", "계절마다 골목의 소리와 냄새가 달라져요.", "봄부터 차례로 걸어가 볼게요."]],
+		["spring", "봄", ["꽃집 앞이 먼저 환해져요", "창문이 하나둘 열려요", "골목에서 줄넘기"], ["봄이 오면 꽃집 앞이 제일 먼저 환해져요.", "겨울 내내 닫혀 있던 창문들이 하나둘 열리죠.", "아이들은 골목에서 줄넘기를 시작해요."]],
+		["summer", "여름", ["해가 길어 저녁까지 북적", "가게 앞 평상과 수박", "소나기 뒤의 시원한 냄새"], ["여름에는 해가 길어서 저녁에도 골목이 북적여요.", "가게 앞 평상에서 수박을 나눠 먹기도 하고요.", "소나기가 지나가면 골목 냄새가 시원해져요."]],
+		["autumn", "가을", ["노랗게 물드는 나무", "세탁소에 맡기는 두꺼운 옷", "선선한 저녁 산책"], ["가을에는 골목 나무들이 노랗게 물들어요.", "세탁소에는 두꺼운 옷을 맡기는 손님이 늘어나요.", "저녁 바람이 선선해서 산책하기 좋은 때예요."]],
+		["winter", "겨울", ["포장마차 오뎅 국물", "첫눈 오는 조용한 골목", "따뜻한 뽑기방 불빛"], ["겨울에는 포장마차 오뎅 국물이 생각나죠.", "첫눈이 오는 날에는 골목이 조용하고 하얘져요.", "뽑기방 앞 불빛이 제일 따뜻해 보이는 계절이에요."]],
+		["lanterns", "연말 골목 잔치", ["가게마다 작은 등", "문화회관 음악회", "이웃과 나누는 인사"], ["해마다 연말에는 골목 작은 잔치가 열려요.", "가게마다 작은 등을 달고 손님을 맞이해요.", "문화회관에서는 음악회도 함께 열리죠."]],
+		["food", "계절 음식", [], ["계절마다 생각나는 골목 음식도 있어요.", "봄에는 딸기빵, 여름에는 시원한 국수가 인기예요.", "가을에는 군고구마, 겨울에는 따끈한 오뎅이죠."]],
+		["thanks", "고맙습니다", [], ["다음 계절에도 골목에서 만나요.", "들어 주셔서 고맙습니다."]]]},
+	{"title": "인형 뽑기 기계 이야기", "sub": "집게는 어떻게 움직일까", "pages": [
+		["claw", "", [], ["오늘은 인형 뽑기 기계가 어떻게 움직이는지 이야기해 볼게요.", "골목 뽑기방에도 여러 대가 있죠.", "기계 안을 같이 들여다볼까요?"]],
+		["claw2", "집게의 움직임", ["앞뒤 · 좌우로 움직이는 집게", "줄이 내려가고 집게가 오므라들어요", "기계마다 다른 집게 힘"], ["기계 위에는 앞뒤, 좌우로 움직이는 집게가 달려 있어요.", "줄이 내려가면 집게가 벌어졌다가 오므라들어요.", "집게 힘은 기계마다 조금씩 달라요."]],
+		["plush", "인형은 어떻게 만들까", ["천을 자르고 바느질", "솜을 넉넉히 채우기", "눈과 코는 단단히"], ["인형은 천을 자르고 바느질해서 모양을 만들어요.", "솜을 넉넉히 채워야 폭신해져요.", "눈과 코는 떨어지지 않게 단단히 달아요."]],
+		["target", "잘 뽑는 방법", ["먼저 잘 살펴보기", "무게 가운데를 노리기", "조금씩 옮겨 보기"], ["인형을 잘 뽑으려면 먼저 잘 살펴보는 게 좋아요.", "인형 머리 쪽 무게 가운데를 노려 보세요.", "한 번에 안 되면 조금씩 옮겨 보는 방법도 있어요."]],
+		["safety", "안전하게 놀기", ["기계를 흔들지 않기", "안으로 손을 넣지 않기", "문제가 생기면 직원 부르기"], ["기계를 흔들거나 안으로 손을 넣으면 위험해요.", "문제가 생기면 직원을 불러 주세요.", "모두가 즐겁게 놀 수 있도록 차례를 지켜요."]],
+		["photo1", "뽑기방의 옛날", [], ["골목 뽑기방은 오래전부터 동네 아이들의 놀이터였어요.", "처음에는 기계가 몇 대뿐이었대요.", "지금은 2층과 3층까지 생겼죠."]],
+		["night", "밤의 점검", ["집게와 줄 확인", "인형 채우기", "유리 닦기"], ["밤에는 직원들이 기계를 점검하고 인형을 채워요.", "집게와 줄이 잘 움직이는지 하나하나 확인해요.", "그래서 다음 날 아침 기계가 반짝반짝하죠."]],
+		["thanks", "질문 받아요", [], ["오늘 이야기는 여기까지예요.", "뽑기방에 들르면 오늘 이야기를 떠올려 보세요. 고맙습니다."]]]}]
 const PUPPET := [["곰", "눈이 와! 우리 썰매 타러 갈까?"], ["토끼", "좋아! 그런데 목도리를 두고 왔어."], ["곰", "내 목도리를 같이 두르자."],
 	["토끼", "와, 따뜻하다. 고마워!"], ["곰", "저 언덕 너머에는 뭐가 있을까?"], ["토끼", "가 보자! 하나, 둘, 셋!"],
 	["곰", "우와, 골목이 하얗게 변했어."], ["토끼", "우리 눈사람도 만들자."], ["곰", "눈사람 코는 귤로 할까?"], ["토끼", "좋아, 이제 집에 가서 코코아 마시자!"]]
@@ -47,6 +71,13 @@ const FILMS := ["골목의 겨울", "모퉁이 국수", "자판기 앞에서", "
 
 static var force_min := -1.0
 static var force_wd := -1
+## 1.26.3: "바로 시작하기"로 당긴 공연 (강당마다 하나): 손님이 서둘러 오고 QUICK분 뒤에 시작한다
+static var forced: Array = [{}, {}]
+static var _fn := 0
+## 1.26.3: 소강당 조작반의 "앞 장 · 다음 장"으로 옮긴 만큼
+static var pg_off := 0
+const QUICK := 0.75
+const LINE_T := 8.5
 
 var a: Node3D
 var fl: Floors
@@ -94,6 +125,17 @@ var _sp_f := 0.0
 var _sp_i := 0
 var _booth: Node3D
 var _puppets: Array = []
+# 1.26.3: 강연자가 다니는 곳 · 목소리 · 조작반
+var _sp_at := 0
+var _sp_left := 0.0
+var _sp_sit := false
+var _hurry := [false, false]
+var _tts_on := false
+var _voice_off := false
+var _scr_off := false
+var _lit_i := 0
+var _panel_m: Dictionary = {}
+var _small_base := 1.0
 
 
 # --- 시각과 일정 -------------------------------------------------------------------------------------
@@ -141,8 +183,13 @@ static func hhmm(m: float) -> String:
 static func stage_of(s: Dictionary, t: float) -> String:
 	var st := float(s.at)
 	var e := st + float(s.len)
-	if t < st - DOORS or t >= e + OUT:
+	var q := s.has("quick")
+	if q and t < st - 720.0:
+		t += 1440.0
+	if t < st - (QUICK if q else DOORS) or t >= e + OUT:
 		return ""
+	if q:
+		return "call" if t < st - QUICK * 0.45 else ("dim" if t < st else ("show" if t < e else ("bow" if t < e + BOW else "out")))
 	if t < st - 5.0:
 		return "doors"
 	if t < st - 1.0:
@@ -160,10 +207,13 @@ static func stage_of(s: Dictionary, t: float) -> String:
 static func fill_at(s: Dictionary, t: float) -> float:
 	var st := float(s.at)
 	var e := st + float(s.len)
-	if t < st - DOORS or t >= e + OUT:
+	var q := s.has("quick")
+	if q and t < st - 720.0:
+		t += 1440.0
+	if t < st - (QUICK if q else DOORS) or t >= e + OUT:
 		return 0.0
 	if t < st:
-		return smoothstep(st - DOORS, st - 2.0, t)
+		return smoothstep(st - QUICK, st - 0.1, t) if q else smoothstep(st - DOORS, st - 2.0, t)
 	if t < e + BOW:
 		return 1.0
 	return 1.0 - clampf((t - e - BOW) / (OUT - BOW - 1.5), 0.0, 1.0)
@@ -171,10 +221,94 @@ static func fill_at(s: Dictionary, t: float) -> float:
 
 ## 지금 그 강당에서 하는 것 (없으면 {})
 static func current(h: int, t: float, wd: int) -> Dictionary:
+	var f: Dictionary = forced[h]
+	if not f.is_empty():
+		if stage_of(f, t) != "":
+			return f
+		forced[h] = {}
 	for s: Dictionary in SHOWS:
 		if int(s.hall) == h and on_day(s, wd) and stage_of(s, t) != "":
 			return s
 	return {}
+
+
+## 이야기 마당의 주제 (바로 시작한 것은 정해 둔 것)
+static func topic_of(s: Dictionary) -> int:
+	if s.has("topic"):
+		return int(s.topic) % TOPICS.size()
+	var d := Time.get_date_dict_from_system()
+	return (int(d.day) + int(d.month) * 3 + (0 if float(s.at) < 720.0 else 1)) % TOPICS.size()
+
+
+static func sub_of(s: Dictionary) -> String:
+	return str(TOPICS[topic_of(s)].title) if str(s.get("kind", "")) == "talk" else str(s.sub)
+
+
+## 강연이 어디까지 왔나: Vector2i(장, 그 장의 말 번호 · 말 사이 쉬는 동안 -1). 마지막 장 뒤에는 처음부터 다시
+static func talk_at(s: Dictionary, t: float) -> Vector2i:
+	var pages: Array = TOPICS[topic_of(s)].pages
+	var st := float(s.at)
+	if s.has("quick") and t < st - 720.0:
+		t += 1440.0
+	var el := maxf(0.0, (t - st) * 60.0)
+	var cyc := 0.0
+	for p: Array in pages:
+		cyc += (p[3] as Array).size() * LINE_T + 3.0
+	el = fmod(el, cyc)
+	var i := 0
+	while i < pages.size() - 1:
+		var d := (pages[i][3] as Array).size() * LINE_T + 3.0
+		if el < d:
+			break
+		el -= d
+		i += 1
+	var k := int(el / LINE_T)
+	var j := posmod(i + pg_off, pages.size())
+	return Vector2i(j, k if k < mini((pages[i][3] as Array).size(), (pages[j][3] as Array).size()) else -1)
+
+
+## 1.26.3: 바로 시작하기 (부조종실 콘솔은 두 강당, 소강당 조작반은 소강당만). 이미 하는 중인 강당은 그대로
+func start_now(halls: Array) -> String:
+	var t := now_min()
+	var wd := weekday()
+	var said: Array = []
+	for h: int in halls:
+		var cur := current(h, t, wd)
+		if not cur.is_empty() and stage_of(cur, t) in ["dim", "show"]:
+			said.append("%s은 이미 %s" % [HALL_NAME[h], "강연 중" if str(cur.kind) == "talk" else "공연 중"])
+			continue
+		var base := _pick(h, t, wd)
+		var s: Dictionary = base.duplicate()
+		_fn += 1
+		s.id = "now%d_%d" % [h, _fn]
+		s.at = t + QUICK
+		s.len = minf(float(base.len), 30.0)
+		s.fill = maxf(float(base.fill), 0.75)
+		s.quick = true
+		if str(s.kind) == "talk":
+			s.topic = _fn % TOPICS.size()
+		forced[h] = s
+		said.append("%s · %s" % [HALL_NAME[h], title_of(s)])
+	_tick = 0.0
+	return "바로 시작해요 · 손님이 들어오고 있어요\n" + " / ".join(said) if said.size() > 0 else ""
+
+
+## 오늘 그 강당에서 다음에 할 것 (다 지났으면 오늘 첫 것, 오늘 없으면 그 강당 첫 것)
+static func _pick(h: int, t: float, wd: int) -> Dictionary:
+	var first := {}
+	for s: Dictionary in today(wd):
+		if int(s.hall) != h:
+			continue
+		if first.is_empty():
+			first = s
+		if float(s.at) > t:
+			return s
+	if not first.is_empty():
+		return first
+	for s: Dictionary in SHOWS:
+		if int(s.hall) == h:
+			return s
+	return SHOWS[0]
 
 
 # --- 짓기 -------------------------------------------------------------------------------------------
@@ -234,6 +368,8 @@ func build() -> void:
 	_small_music.position = Vector3(20.0, 4.0, 0.6)
 	add_child(_small_music)
 	_slide_tex = a._slide_m.albedo_texture
+	_panels()
+	fl.fx["shw"] = self
 
 
 ## 앉는 순서 (앞 가운데부터, 발코니는 나중에)와 한 명씩의 모양 · 털 색 · 크기, 모양마다 한 묶음
@@ -547,7 +683,7 @@ func _walk(h: int, p: int, out: bool) -> bool:
 	mm.set_instance_color(slot, d.col[p])
 	var xf: Transform3D = d.xf[p]
 	var w := {"h": h, "p": p, "v": v, "slot": slot, "path": path, "i": 0, "f": 0.0, "out": out, "t": randf() * 3.0,
-		"hop": 0.0 if out else -1.0, "sc": xf.basis.get_scale().x, "y": (path[0] as Vector3).y, "yaw": xf.basis.get_euler().y + (PI / 2.0 if out else 0.0)}
+		"hop": 0.0 if out else -1.0, "hur": 1.9 if _hurry[h] else 1.0, "sc": xf.basis.get_scale().x, "y": (path[0] as Vector3).y, "yaw": xf.basis.get_euler().y + (PI / 2.0 if out else 0.0)}
 	_wk.append(w)
 	if out:
 		mm.set_instance_transform(slot, xf)
@@ -605,7 +741,7 @@ func _stand_xf(at: Vector3, yaw: float, sc: float, t: float) -> Transform3D:
 func _wstep(w: Dictionary, dt: float) -> void:
 	var path: Array = w.path
 	var i := int(w.i)
-	w.f = float(w.f) + dt * SPEED * (1.15 if bool(w.out) else 1.0)
+	w.f = float(w.f) + dt * SPEED * (1.15 if bool(w.out) else 1.0) * float(w.get("hur", 1.0))
 	while i < path.size() - 1:
 		var a0: Vector3 = path[i]
 		var a1: Vector3 = path[i + 1]
@@ -675,6 +811,9 @@ func entered(on: bool) -> void:
 	else:
 		_drop_all()
 		_small_music.stop()
+		if _tts_on:
+			_tts_on = false
+			DisplayServer.tts_stop()
 
 
 func _process(dt: float) -> void:
@@ -704,12 +843,17 @@ func _update(vis: bool) -> void:
 	for h in 2:
 		var d: Dictionary = H[h]
 		var s := current(h, t, wd)
+		_hurry[h] = s.has("quick")
 		var want := want_n(h, s, t)
 		var n := int(d.n)
 		if not live:
 			_set_n(h, want, false)
 		elif want > n:
-			_set_n(h, n + (2 if want - n > 8 else 1), true)
+			# 1.26.3: 바로 시작한 공연은 손님이 한꺼번에 서둘러 온다
+			var step := 2 if want - n > 8 else 1
+			if s.has("quick"):
+				step = maxi(step, ceili((want - n) / 6.0))
+			_set_n(h, n + step, true)
 		elif want < n:
 			_set_n(h, n - (2 if n - want > 8 else 1), true)
 		var key := "" if s.is_empty() else str(s.id) + ":" + stage_of(s, t)
@@ -718,11 +862,15 @@ func _update(vis: bool) -> void:
 			d.ph = key
 			d.show = s
 			_apply(h, s, key.get_slice(":", 1) if key != "" else "", was, live)
+	if _tts_on and not _in_small():
+		_tts_on = false
+		DisplayServer.tts_stop()
 	if vis:
 		_zone()
 		_check_taken()
+		_panel_lamps()
 		if not H[1].show.is_empty() and str(H[1].show.kind) == "talk":
-			var pg := _talk_page(H[1].show, t)
+			var pg := talk_at(H[1].show, t).x
 			if pg != _talk_pg:
 				_talk_pg = pg
 				_redraw(a._slide_m)
@@ -786,7 +934,9 @@ func _apply_big(s: Dictionary, ph: String, was: String, live: bool) -> void:
 				_curtain(0.0, live)
 				a.play_bgm(false)
 				a.set_air(false)
+				a.set_piece("")
 		"doors", "call":
+			a.set_piece("")
 			_lv(0, live)
 			_curtain(1.0, live)
 			a.play_bgm(false)
@@ -800,6 +950,7 @@ func _apply_big(s: Dictionary, ph: String, was: String, live: bool) -> void:
 			_lv(3, live)
 			_curtain(0.0, live)
 			a.set_cyc(0 if kind == "quartet" else 2)
+			a.set_piece(kind)
 			a.play_bgm(true)
 			a.set_air(true)
 		"bow":
@@ -824,18 +975,29 @@ func _apply_small(s: Dictionary, ph: String, live: bool) -> void:
 	for n: Node3D in _puppets:
 		n.visible = kind == "puppet" and ph in ["show", "bow"]
 	# 강연자: 시작하면 무대 옆문으로 들어와 강연대로, 끝나면 나간다
+	# 1.26.3: 옆문으로 들어와 무대 가운데에서 말하고, 왼쪽 · 오른쪽 앞, 소파, 강연대를 오가며 말한다. 끝나면 옆문으로
+	if ph in ["", "doors", "call"]:
+		pg_off = 0
 	var talk := kind == "talk" and ph in ["show", "bow", "out"]
 	if talk and not _speaker.visible:
 		_speaker.visible = true
+		_sp_at = 0
+		_sp_sit = false
 		if live:
-			_sp_go([Vector3(26.4, FS, 2.25), Vector3(24.2, FS, 2.78), Vector3(18.75, FS, 2.78), Vector3(18.55, FS, 2.2), Vector3(18.17, FS, 2.24)])
+			_sp_go([Vector3(26.4, FS, 2.25), Vector3(24.2, FS, 2.78), Vector3(21.0, FS, 2.6), SPOTS[0][0]])
 		else:
-			_sp_place(Vector3(18.17, FS, 2.24), deg_to_rad(-14.0))
-	elif kind == "talk" and ph == "out" and live and _sp_path.is_empty():
-		_sp_go([Vector3(18.17, FS, 2.24), Vector3(18.55, FS, 2.2), Vector3(18.75, FS, 2.78), Vector3(24.2, FS, 2.78), Vector3(26.4, FS, 2.25)], true)
+			_sp_arrive()
+	elif kind == "talk" and ph == "bow" and live and (_sp_at != 0 or _sp_sit):
+		_sp_to(0)
+	elif kind == "talk" and ph == "out" and live and not bool(_speaker.get_meta("out", false)):
+		var from := _sp_ground()
+		_sp_sit = false
+		_sp_go([from, Vector3(21.0, FS, 2.6), Vector3(24.2, FS, 2.78), Vector3(26.4, FS, 2.25)], true)
 	elif not talk:
 		_speaker.visible = false
+		_speaker.set_meta("out", false)
 		_sp_path = []
+		_sp_sit = false
 	# 불빛 · 화면 · 음악
 	var lit := 1.0
 	match kind:
@@ -845,9 +1007,10 @@ func _apply_small(s: Dictionary, ph: String, live: bool) -> void:
 			lit = {"dim": 0.6, "show": 0.4, "bow": 0.6}.get(ph, 1.0)
 		"talk":
 			lit = {"show": 0.75}.get(ph, 1.0)
-	_small_to = lit
+	_small_base = lit
+	_small_to = lit * [1.0, 0.5, 0.15][_lit_i]
 	if not live:
-		_small_k = lit
+		_small_k = _small_to
 		_small_lights()
 	var film := kind == "film" and ph == "show"
 	a._slide_m.albedo_texture = _film_vp.get_texture() if film else _slide_tex
@@ -861,7 +1024,7 @@ func _apply_small(s: Dictionary, ph: String, live: bool) -> void:
 		_applause(1)
 	_cap_i = -1
 	_cap.visible = false
-	_talk_pg = _talk_page(s, now_min()) if kind == "talk" else -1
+	_talk_pg = talk_at(s, now_min()).x if kind == "talk" else -1
 	_redraw(a._slide_m)
 
 
@@ -901,7 +1064,7 @@ func _tick_stage(dt: float) -> void:
 			if back:
 				_speaker.visible = false
 			else:
-				_sp_place(Vector3(18.17, FS, 2.24), deg_to_rad(-14.0))
+				_sp_arrive()
 		else:
 			var p0: Vector3 = _sp_path[_sp_i]
 			var p1: Vector3 = _sp_path[_sp_i + 1]
@@ -916,11 +1079,23 @@ func _tick_stage(dt: float) -> void:
 		return
 	var kind := str(small.kind)
 	var el := (t - float(small.at)) * 60.0
-	if kind == "talk" and sph in ["show", "bow"] and _sp_path.is_empty() and _speaker.visible:
+	if kind == "talk" and sph in ["show", "bow"] and _speaker.visible:
 		var bow := sph == "bow"
-		_speaker.rotation = Vector3(-0.35 * maxf(0.0, sin(_t * 2.4)) if bow else 0.0, deg_to_rad(-14.0) + sin(_t * 0.7) * 0.12, 0.0)
-		_speaker.position.y = FS + float(_speaker.get_meta("lift")) + (0.0 if bow else absf(sin(_t * 3.0)) * 0.012)
-		_caption(int(el / 9.0) % TALK.size() if sph == "show" else -2, _speaker.position + Vector3(0, 1.0, 0))
+		var ta := talk_at(small, t)
+		if _sp_path.is_empty():
+			var base := deg_to_rad(float(SPOTS[_sp_at][1]))
+			var talking := ta.y >= 0 and not bow
+			if _sp_sit:
+				_speaker.rotation = Vector3(-0.2 * maxf(0.0, sin(_t * 2.4)) if bow else 0.0, base + sin(_t * 0.5) * 0.1, 0.0)
+			else:
+				# 객석이 둥글게 둘러 있어 천천히 이쪽저쪽을 보며 말한다
+				_speaker.rotation = Vector3(-0.35 * maxf(0.0, sin(_t * 2.4)) if bow else 0.0, base + sin(_t * 0.37) * 0.5, sin(_t * 2.2) * 0.04 if talking else 0.0)
+				_speaker.position.y = FS + float(_speaker.get_meta("lift")) + (absf(sin(_t * 3.0)) * 0.012 if talking else 0.0)
+			if not bow:
+				_sp_left -= dt
+				if _sp_left <= 0.0:
+					_sp_next()
+		_caption(ta.y if sph == "show" else -2, ta.x, Vector3(_speaker.position.x, FS + 0.1, _speaker.position.z + 0.85))
 	elif kind == "puppet" and sph == "show":
 		var i := int(el / 5.0) % PUPPET.size()
 		for j in 2:
@@ -929,13 +1104,13 @@ func _tick_stage(dt: float) -> void:
 			var base: Vector3 = pn.get_meta("at")
 			pn.position = base + Vector3(sin(el * 0.4 + j * 2.0) * 0.18, (absf(sin(_t * 7.0)) * 0.08 if talking else 0.0), 0)
 			pn.rotation.y = (0.5 if j == 0 else -0.5) if talking else 0.0
-		_caption(i, Vector3(20.0, FS + 2.2, 2.8))
+		_caption(i, 0, Vector3(20.0, FS + 2.2, 2.8))
 	elif kind == "puppet" and sph == "bow":
 		for j in 2:
 			var pn: Node3D = _puppets[j]
 			pn.position = pn.get_meta("at")
 			pn.rotation = Vector3(-0.4 * maxf(0.0, sin(_t * 2.4)), 0, 0)
-		_caption(-1, Vector3.ZERO)
+		_caption(-1, 0, Vector3.ZERO)
 	elif kind == "film" and sph == "show":
 		var pl := fl.get_parent().get("player") as Node3D
 		if pl != null and pl.global_position.x - O.x > 12.9:
@@ -946,18 +1121,103 @@ func _tick_stage(dt: float) -> void:
 				_film_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## 강연 · 인형극 말 (i < 0이면 숨긴다, -2: 인사)
-func _caption(i: int, at: Vector3) -> void:
-	if i == _cap_i and (i < 0 or _cap.position.distance_to(at) < 0.3):
+## 강연 · 인형극 말 (i < 0이면 숨긴다, -2: 인사). pg: 강연의 장. 새 말이면 기기 목소리로도 읽는다
+## 1.26.3: 강연 자막은 강연자 앞 무대 바닥 위 (전에는 머리 위라 뒤의 스크린 글과 겹쳤다)
+func _caption(i: int, pg: int, at: Vector3) -> void:
+	var key := i * 100 + pg
+	if key == _cap_i and (i < 0 or _cap.position.distance_to(at) < 0.3):
 		return
-	_cap_i = i
+	var fresh := key != _cap_i
+	_cap_i = key
 	_cap.visible = i >= 0 or i == -2
 	_cap.position = at
 	var small := H[1].show as Dictionary
+	var line := ""
+	var pitch := 0.92
 	if i == -2:
 		_cap.text = "고맙습니다!"
 	elif i >= 0:
-		_cap.text = ("%s: %s" % [PUPPET[i][0], PUPPET[i][1]]) if str(small.get("kind", "")) == "puppet" else TALK[i]
+		if str(small.get("kind", "")) == "puppet":
+			_cap.text = "%s: %s" % [PUPPET[i][0], PUPPET[i][1]]
+			line = str(PUPPET[i][1])
+			pitch = 1.05 if str(PUPPET[i][0]) == "곰" else 1.5
+		else:
+			line = str((TOPICS[topic_of(small)].pages[pg][3] as Array)[i])
+			_cap.text = line
+	if fresh and line != "":
+		_say(line, pitch)
+
+
+## 1.26.3: 소강당 안에 있으면 강연자 · 인형의 말을 기기의 한국어 목소리로 읽는다 (목소리가 없으면 자막만)
+func _say(line: String, pitch: float) -> void:
+	if _voice_off or Comms.tts_off or not _in_small() or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		return
+	var cm: Variant = fl.get_parent().get("comms")
+	if cm == null:
+		return
+	var vs: Array = (cm as Object).call("pa_voices")
+	if vs.size() < 2:
+		return
+	var e: Array = vs[1]
+	DisplayServer.tts_stop()
+	DisplayServer.tts_speak(line, str(e[1]), int(clampf(0.85 * db_to_linear(Comms.sfx_db()), 0.0, 1.0) * 100.0), pitch, 0.96)
+	_tts_on = true
+
+
+func _in_small() -> bool:
+	var pl := fl.get_parent().get("player") as Node3D
+	if pl == null or not a.visible:
+		return false
+	var p := pl.global_position - O
+	return p.x > 13.1 and p.x < 26.9 and p.z > -0.3 and p.z < 14.2
+
+
+## 1.26.3: 강연자가 가는 곳 [바닥 자리, 보는 쪽 (도), 앉기, 머무는 때 (초)]. 소파는 앞에 와서 앉는다
+const SPOTS := [[Vector3(20.0, FS, 2.5), 0.0, false, 16.0], [Vector3(19.2, FS, 3.05), -26.0, false, 11.0], [Vector3(20.85, FS, 3.1), 28.0, false, 11.0],
+	[Vector3(21.72, FS, 2.45), 25.0, true, 24.0], [Vector3(18.17, FS, 2.24), -14.0, false, 12.0]]
+const SOFA := Vector3(21.47, FS + 0.4, 1.95)
+
+
+## 강연자가 선 바닥 자리 (앉아 있으면 소파 앞)
+func _sp_ground() -> Vector3:
+	if _sp_sit:
+		return SPOTS[3][0]
+	return Vector3(_speaker.position.x, FS, _speaker.position.z)
+
+
+## 다음 자리 (지금 자리 말고, 가운데를 더 자주)
+func _sp_next() -> void:
+	var w := [4, 2, 2, 2, 1]
+	var tot := 0
+	for k in w.size():
+		if k != _sp_at:
+			tot += int(w[k])
+	var r := randi() % tot
+	for k in w.size():
+		if k == _sp_at:
+			continue
+		r -= int(w[k])
+		if r < 0:
+			_sp_to(k)
+			return
+
+
+func _sp_to(k: int) -> void:
+	var pts: Array = [_sp_ground()]
+	# 강연대는 뒤쪽으로 돌아 들어간다 (앞판에 부딪히지 않게)
+	if _sp_at == 4 or k == 4:
+		pts.append(Vector3(18.9, FS, 2.3))
+	pts.append(SPOTS[k][0])
+	_sp_at = k
+	_sp_sit = false
+	_sp_go(pts)
+
+
+func _sp_arrive() -> void:
+	var sp: Array = SPOTS[_sp_at]
+	_sp_sit = bool(sp[2])
+	_sp_place(SOFA if _sp_sit else (sp[0] as Vector3), deg_to_rad(float(sp[1])))
+	_sp_left = float(sp[3]) * randf_range(0.8, 1.3)
 
 
 func _sp_place(at: Vector3, yaw: float) -> void:
@@ -1221,6 +1481,7 @@ func _small_stage() -> void:
 	_cap.outline_modulate = Color(0, 0, 0, 0.85)
 	_cap.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_cap.width = 900.0
+	_cap.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_cap.visible = false
 	R1.add_child(_cap)
@@ -1298,7 +1559,7 @@ func _pg_board(cv: Control) -> void:
 		var ink := Color("#8d8f96") if done else cream
 		a._t(cv, Vector2(44, y + 50), hhmm(float(s.at)), 36, gold if not done else ink)
 		a._t(cv, Vector2(190, y + 38), title_of(s), 30, ink)
-		a._t(cv, Vector2(190, y + 66), "%s · %s" % [HALL_NAME[int(s.hall)], str(s.sub)], 20, Color("#a9abb2"))
+		a._t(cv, Vector2(190, y + 66), "%s · %s" % [HALL_NAME[int(s.hall)], sub_of(s)], 20, Color("#a9abb2"))
 		a._t(cv, Vector2(916, y + 50), str(st[0]), 28, st[1], 2)
 		y += 64.0 if today(wd).size() > 4 else 76.0
 
@@ -1333,10 +1594,6 @@ func info(cv: Control) -> bool:
 
 # --- 소강당 스크린 -----------------------------------------------------------------------------------
 
-static func _talk_page(s: Dictionary, t: float) -> int:
-	return clampi(1 + int((t - float(s.at)) / 5.0), 1, 12)
-
-
 ## 소강당 스크린 (그릴 게 없으면 false: 문화회관이 원래 화면을 그린다)
 func slide(cv: Control) -> bool:
 	if H.size() < 2:
@@ -1362,78 +1619,377 @@ func slide(cv: Control) -> bool:
 		var msg := "오늘 상영이 끝났어요. 다음 주 토요일 오후 2시에 만나요" if ph in ["bow", "out"] else "곧 시작해요 · 휴대폰 소리를 꺼 주세요"
 		a._t(cv, Vector2(640, 600), msg, 32, Color("#d9c3a0"), 1)
 		return true
-	# 이야기 마당: 5분마다 한 장씩, 열두 장
-	var pg := _talk_page(s, now_min()) if ph in ["show", "bow", "out"] else 1
+	# 1.26.3: 이야기 마당 (주제 셋): 장마다 그림 · 제목 · 요점. 말이 끝나면 다음 장, 마지막 장 뒤에는 처음부터
+	var at := talk_at(s, now_min()) if ph in ["show", "bow", "out"] else Vector2i(0, -1)
+	var ti := topic_of(s)
+	var tp: Dictionary = TOPICS[ti]
+	var pages: Array = tp.pages
+	var pg: Array = pages[at.x]
+	var art := str(pg[0])
+	var pts: Array = pg[2]
+	var acc: Color = [Color("#8c1622"), Color("#2f6f4f"), Color("#2a4a8a")][ti]
 	cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color("#f6f3ec"))
-	cv.draw_rect(Rect2(0, 0, 1280, 18), Color("#8c1622"))
-	a._t(cv, Vector2(1190, 680), "%d / 12" % pg, 28, Color("#9a8a7a"), 2)
-	if pg == 1:
-		a._t(cv, Vector2(90, 150), str(s.title), 84, ink)
-		a._t(cv, Vector2(94, 220), str(s.sub), 40, soft)
-		var shops := [[Color("#c8323d"), "국수"], [Color("#2f6f4f"), "빵집"], [Color("#2a4a8a"), "꽃집"], [Color("#e0a030"), "세탁"]]
-		for k in 4:
-			var x := 110 + k * 270
-			cv.draw_rect(Rect2(x, 330, 230, 250), Color("#d9cdb8"))
-			cv.draw_rect(Rect2(x, 330, 230, 60), shops[k][0])
-			for sti in 6:
-				cv.draw_rect(Rect2(x + sti * 40, 390, 20, 26), Color(shops[k][0]).darkened(0.25))
-			cv.draw_rect(Rect2(x + 30, 440, 80, 140), Color("#6b5a4a"))
-			cv.draw_rect(Rect2(x + 130, 440, 70, 70), Color("#a9c4d8"))
-			a._t(cv, Vector2(x + 115, 372), str(shops[k][1]), 34, Color.WHITE, 1)
-		a._t(cv, Vector2(90, 660), "소강당 · %s" % ("오전 11시" if float(s.at) < 720.0 else "저녁 7시"), 30, soft)
-	elif pg <= 4:
-		var card: Array = [[Color("#c8323d"), "모퉁이 국수", ["골목 모퉁이의 작은 국숫집", "잔치국수 · 칼국수 · 김밥", "추운 날에는 국물이 인기"]],
-			[Color("#2f6f4f"), "골목 빵집", ["아침마다 갓 구운 빵 냄새", "진열대 가득한 빵", "골목 사람들의 아침 인사"]],
-			[Color("#8a5a9a"), "골목 꽃집", ["계절마다 바뀌는 꽃", "문 앞 화분과 양동이", "선물할 꽃다발"]]][pg - 2]
-		a._t(cv, Vector2(90, 130), "골목의 가게들", 40, soft)
-		cv.draw_rect(Rect2(90, 190, 460, 420), Color("#d9cdb8"))
-		cv.draw_rect(Rect2(90, 190, 460, 90), card[0])
-		for sti in 8:
-			cv.draw_rect(Rect2(90 + sti * 58, 280, 29, 34), Color(card[0]).darkened(0.25))
-		cv.draw_rect(Rect2(140, 380, 150, 230), Color("#6b5a4a"))
-		cv.draw_rect(Rect2(330, 380, 170, 130), Color("#a9c4d8"))
-		a._t(cv, Vector2(320, 250), str(card[1]), 44, Color.WHITE, 1)
-		a._t(cv, Vector2(620, 260), str(card[1]), 64, ink)
-		var lines: Array = card[2]
-		for i in lines.size():
-			cv.draw_circle(Vector2(636, 352 + i * 90), 8.0, card[0])
-			a._t(cv, Vector2(664, 366 + i * 90), str(lines[i]), 38, ink)
-	elif pg <= 7:
-		a._t(cv, Vector2(90, 130), "골목 지도", 56, ink)
-		cv.draw_rect(Rect2(90, 330, 1100, 90), Color("#c9c2b4"))
-		a._t(cv, Vector2(640, 388), "골목길", 30, Color("#6b5a4a"), 1)
-		var spots := [["뽑기방", 160, 180, Color("#c8323d")], ["슈퍼", 400, 180, Color("#2a4a8a")], ["세탁소", 610, 180, Color("#e0a030")],
-			["모퉁이 국수", 830, 180, Color("#c8323d")], ["문화회관", 220, 460, Color("#8c1622")], ["빵집", 560, 460, Color("#2f6f4f")], ["꽃집", 800, 460, Color("#8a5a9a")]]
-		var hot: Array = [[0], [1, 2], [4, 5, 6]][pg - 5]
-		for i in spots.size():
-			var sp: Array = spots[i]
-			var on: bool = hot.has(i)
-			var rc := Rect2(float(sp[1]), float(sp[2]), 190, 130)
-			cv.draw_rect(rc, Color(sp[3]) if on else Color("#e2dacb"))
-			a._t(cv, rc.get_center() + Vector2(0, 12), str(sp[0]), 30, Color.WHITE if on else soft, 1)
-	elif pg <= 10:
-		var cap: String = ["예전의 골목 입구", "눈 내린 골목의 아침", "가게 앞에 모인 이웃들"][pg - 8]
-		a._t(cv, Vector2(90, 130), "옛날 골목 사진", 56, ink)
-		cv.draw_rect(Rect2(250, 170, 780, 440), Color("#4a3a2a"))
-		cv.draw_rect(Rect2(270, 190, 740, 400), Color("#cdb38c"))
-		for k in 4:
-			var x := 300 + k * 180
-			cv.draw_rect(Rect2(x, 300 - (k % 2) * 30, 150, 290 + (k % 2) * 30), Color("#a8875e"))
-			cv.draw_rect(Rect2(x + 20, 360, 50, 70), Color("#7d6244"))
-			cv.draw_rect(Rect2(x + 90, 360, 40, 40), Color("#e3d2b0"))
-		if pg == 9:
-			for k in 40:
-				cv.draw_circle(Vector2(290 + (k * 137) % 700, 210 + (k * 71) % 360), 4.0, Color(1, 1, 1, 0.8))
-		a._t(cv, Vector2(640, 660), cap + " · 복도의 골목 사진전에서 더 볼 수 있어요", 30, soft, 1)
-	elif pg == 11:
-		a._t(cv, Vector2(90, 150), "골목의 내일", 72, ink)
-		var ls := ["오래된 가게가 오래 남으려면", "자주 들르고, 인사하고, 이야기 나누기", "우리 골목은 우리가 함께 만들어요"]
-		for i in ls.size():
-			a._t(cv, Vector2(110, 300 + i * 100), str(ls[i]), 44, soft if i < 2 else ink)
+	cv.draw_rect(Rect2(0, 0, 1280, 18), acc)
+	if _scr_off:
+		cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color("#050506"))
+		return true
+	a._t(cv, Vector2(1190, 690), "%d / %d" % [at.x + 1, pages.size()], 26, Color("#9a8a7a"), 2)
+	a._t(cv, Vector2(90, 690), "골목 이야기 마당 · " + str(tp.title), 22, Color("#b0a090"))
+	if at.x == 0:
+		a._t(cv, Vector2(90, 120), "골목 이야기 마당", 36, acc)
+		a._t(cv, Vector2(90, 214), str(tp.title), 78, ink)
+		a._t(cv, Vector2(94, 272), str(tp.sub), 36, soft)
+		a._t(cv, Vector2(1190, 120), "소강당 · %s" % hhmm(float(s.at)), 28, soft, 2)
+		_art(cv, art, Rect2(90, 310, 1100, 330), acc)
+	elif art == "thanks":
+		_art(cv, "town", Rect2(240, 80, 800, 300), acc)
+		a._t(cv, Vector2(640, 500), str(pg[1]), 100, ink, 1)
+		a._t(cv, Vector2(640, 590), "들어 주셔서 고맙습니다", 42, soft, 1)
 	else:
-		a._t(cv, Vector2(640, 330), "질문 받아요", 110, ink, 1)
-		a._t(cv, Vector2(640, 430), "들어 주셔서 고맙습니다", 44, soft, 1)
+		a._t(cv, Vector2(90, 112), str(pg[1]), 58, ink)
+		cv.draw_rect(Rect2(90, 134, 140, 6), acc)
+		if pts.is_empty():
+			_art(cv, art, Rect2(150, 170, 980, 480), acc)
+		else:
+			_art(cv, art, Rect2(90, 170, 540, 480), acc)
+			for i in pts.size():
+				cv.draw_circle(Vector2(690, 300 + i * 112), 9.0, acc)
+				a._t(cv, Vector2(716, 314 + i * 112), str(pts[i]), 36, ink)
 	return true
+
+
+## 1.26.3: 슬라이드 그림 (r 안에). 단순한 도형으로 그린다
+func _art(cv: Control, art: String, r: Rect2, acc: Color) -> void:
+	var o := r.position
+	var w := r.size.x
+	var h := r.size.y
+	var soft := Color("#6b5a4a")
+	match art:
+		"shops":
+			var shops := [[Color("#c8323d"), "국수"], [Color("#2f6f4f"), "빵집"], [Color("#8a5a9a"), "화원"], [Color("#e0a030"), "세탁"]]
+			var bw := (w - 30.0 * 3.0) / 4.0
+			for k in 4:
+				var x := o.x + k * (bw + 30.0)
+				var c: Color = shops[k][0]
+				cv.draw_rect(Rect2(x, o.y, bw, h), Color("#d9cdb8"))
+				cv.draw_rect(Rect2(x, o.y, bw, h * 0.22), c)
+				for sti in 6:
+					cv.draw_rect(Rect2(x + sti * bw / 6.0, o.y + h * 0.22, bw / 12.0, h * 0.1), c.darkened(0.25))
+				cv.draw_rect(Rect2(x + bw * 0.12, o.y + h * 0.45, bw * 0.32, h * 0.55), Color("#6b5a4a"))
+				cv.draw_rect(Rect2(x + bw * 0.55, o.y + h * 0.45, bw * 0.33, h * 0.28), Color("#a9c4d8"))
+				a._t(cv, Vector2(x + bw / 2.0, o.y + h * 0.15), str(shops[k][1]), 34, Color.WHITE, 1)
+		"card0", "card1", "card2":
+			var c: Color = [Color("#c8323d"), Color("#2f6f4f"), Color("#8a5a9a")][int(art.right(1))]
+			cv.draw_rect(r, Color("#d9cdb8"))
+			cv.draw_rect(Rect2(o, Vector2(w, h * 0.2)), c)
+			for sti in 8:
+				cv.draw_rect(Rect2(o.x + sti * w / 8.0, o.y + h * 0.2, w / 16.0, h * 0.08), c.darkened(0.25))
+			cv.draw_rect(Rect2(o.x + w * 0.1, o.y + h * 0.45, w * 0.3, h * 0.55), Color("#6b5a4a"))
+			cv.draw_rect(Rect2(o.x + w * 0.5, o.y + h * 0.45, w * 0.38, h * 0.3), Color("#a9c4d8"))
+			match art:
+				"card0":
+					for k in 3:
+						cv.draw_circle(Vector2(o.x + w * (0.58 + k * 0.11), o.y + h * 0.66), 20.0, Color("#f3efe6"))
+						cv.draw_arc(Vector2(o.x + w * (0.58 + k * 0.11), o.y + h * 0.66), 20.0, 0.0, PI, 12, c, 3.0)
+				"card1":
+					for k in 4:
+						cv.draw_circle(Vector2(o.x + w * (0.56 + k * 0.085), o.y + h * 0.68), 16.0, Color("#c8925a"))
+				"card2":
+					for k in 5:
+						cv.draw_circle(Vector2(o.x + w * (0.55 + k * 0.07), o.y + h * 0.6 + (k % 2) * 14.0), 12.0, [Color("#e8647a"), Color("#f2c84b"), Color("#f3efe6")][k % 3])
+		"map":
+			cv.draw_rect(r, Color("#ece5d8"))
+			cv.draw_rect(Rect2(o.x, o.y + h * 0.42, w, h * 0.16), Color("#c9c2b4"))
+			a._t(cv, Vector2(o.x + w / 2.0, o.y + h * 0.53), "골목길", 26, soft, 1)
+			var spots := [["뽑기방", 0.04, 0.08, Color("#c8323d")], ["슈퍼", 0.28, 0.08, Color("#2a4a8a")], ["세탁소", 0.52, 0.08, Color("#e0a030")],
+				["모퉁이 국수", 0.76, 0.08, Color("#c8323d")], ["문화회관", 0.1, 0.66, Color("#8c1622")], ["새벽 빵집", 0.42, 0.66, Color("#2f6f4f")], ["들꽃 화원", 0.72, 0.66, Color("#8a5a9a")]]
+			for sp: Array in spots:
+				var rc := Rect2(o.x + w * float(sp[1]), o.y + h * float(sp[2]), w * 0.2, h * 0.28)
+				cv.draw_rect(rc, sp[3])
+				a._t(cv, rc.get_center() + Vector2(0, 10), str(sp[0]), 26, Color.WHITE, 1)
+		"photo0", "photo1":
+			cv.draw_rect(r, Color("#4a3a2a"))
+			var ir := r.grow(-18.0)
+			cv.draw_rect(ir, Color("#cdb38c"))
+			if art == "photo0":
+				for k in 4:
+					var x := ir.position.x + 20.0 + k * (ir.size.x - 40.0) / 4.0
+					var bw := (ir.size.x - 40.0) / 4.0 - 24.0
+					cv.draw_rect(Rect2(x, ir.position.y + ir.size.y * (0.28 - (k % 2) * 0.08), bw, ir.size.y * (0.72 + (k % 2) * 0.08)), Color("#a8875e"))
+					cv.draw_rect(Rect2(x + bw * 0.15, ir.position.y + ir.size.y * 0.5, bw * 0.3, ir.size.y * 0.22), Color("#7d6244"))
+				for k in 46:
+					cv.draw_circle(Vector2(ir.position.x + fmod(k * 137.0, ir.size.x), ir.position.y + fmod(k * 71.0, ir.size.y)), 4.0, Color(1, 1, 1, 0.8))
+			else:
+				for k in 2:
+					var x := ir.position.x + ir.size.x * (0.2 + k * 0.38)
+					cv.draw_rect(Rect2(x, ir.position.y + ir.size.y * 0.15, ir.size.x * 0.22, ir.size.y * 0.8), Color("#8a6a48"))
+					cv.draw_rect(Rect2(x + 12.0, ir.position.y + ir.size.y * 0.22, ir.size.x * 0.22 - 24.0, ir.size.y * 0.4), Color("#e3d2b0"))
+					cv.draw_line(Vector2(x + ir.size.x * 0.11, ir.position.y + ir.size.y * 0.22), Vector2(x + ir.size.x * 0.11, ir.position.y + ir.size.y * 0.4), Color("#5a4230"), 3.0)
+					cv.draw_circle(Vector2(x + ir.size.x * 0.11, ir.position.y + ir.size.y * 0.55), 18.0, Color("#a8875e"))
+		"town", "seasons":
+			if art == "seasons":
+				var cs := [[Color("#f2b8c6"), "봄"], [Color("#5aa86a"), "여름"], [Color("#d98a3a"), "가을"], [Color("#cfe0ee"), "겨울"]]
+				var bw := (w - 3.0 * 24.0) / 4.0
+				for k in 4:
+					var rc := Rect2(o.x + k * (bw + 24.0), o.y, bw, h)
+					cv.draw_rect(rc, cs[k][0])
+					cv.draw_rect(Rect2(rc.position.x, rc.end.y - h * 0.22, bw, h * 0.22), Color(cs[k][0]).darkened(0.25))
+					a._t(cv, rc.get_center() + Vector2(0, 16), str(cs[k][1]), 52, Color.WHITE, 1)
+			else:
+				cv.draw_rect(r, Color("#dfe9f2"))
+				cv.draw_circle(Vector2(o.x + w * 0.86, o.y + h * 0.22), h * 0.1, Color("#f2c84b"))
+				for k in 6:
+					var x := o.x + w * (0.04 + k * 0.16)
+					var bh := h * (0.42 + (k % 3) * 0.1)
+					cv.draw_rect(Rect2(x, o.y + h - bh, w * 0.13, bh), [Color("#c8323d"), Color("#2f6f4f"), Color("#8a5a9a"), Color("#e0a030"), Color("#2a4a8a"), Color("#8c1622")][k])
+					cv.draw_rect(Rect2(x + w * 0.035, o.y + h - bh * 0.45, w * 0.05, bh * 0.45), Color("#f3efe6", 0.85))
+		"spring", "summer", "autumn", "winter":
+			var sky: Color = {"spring": Color("#cfe6f5"), "summer": Color("#8ec9f0"), "autumn": Color("#f3d9b0"), "winter": Color("#c7cfda")}[art]
+			var leaf: Color = {"spring": Color("#f2b8c6"), "summer": Color("#3f8f4f"), "autumn": Color("#e08a2e"), "winter": Color("#e9edf2")}[art]
+			cv.draw_rect(r, sky)
+			cv.draw_rect(Rect2(o.x, o.y + h * 0.72, w, h * 0.28), Color("#efefef") if art == "winter" else Color("#b9a88a"))
+			cv.draw_rect(Rect2(o.x + w * 0.62, o.y + h * 0.3, w * 0.3, h * 0.42), Color("#c8323d"))
+			cv.draw_rect(Rect2(o.x + w * 0.62, o.y + h * 0.3, w * 0.3, h * 0.08), Color("#8c1622"))
+			cv.draw_rect(Rect2(o.x + w * 0.66, o.y + h * 0.48, w * 0.08, h * 0.24), Color("#6b5a4a"))
+			cv.draw_rect(Rect2(o.x + w * 0.27, o.y + h * 0.42, w * 0.04, h * 0.32), Color("#6b4a32"))
+			for k in 5:
+				cv.draw_circle(Vector2(o.x + w * (0.22 + (k % 3) * 0.07), o.y + h * (0.3 + int(k / 3.0) * 0.1)), h * 0.12, leaf)
+			if art == "summer":
+				cv.draw_circle(Vector2(o.x + w * 0.1, o.y + h * 0.14), h * 0.08, Color("#f6d24a"))
+			if art == "winter":
+				for k in 60:
+					cv.draw_circle(Vector2(o.x + fmod(k * 131.0, w), o.y + fmod(k * 67.0, h * 0.72)), 3.5, Color(1, 1, 1, 0.9))
+			if art == "autumn":
+				for k in 14:
+					cv.draw_circle(Vector2(o.x + w * 0.1 + fmod(k * 53.0, w * 0.5), o.y + h * 0.76 + fmod(k * 29.0, h * 0.18)), 6.0, leaf)
+		"lanterns":
+			cv.draw_rect(r, Color("#1a2340"))
+			var pts := PackedVector2Array()
+			for k in 21:
+				var u := k / 20.0
+				pts.append(Vector2(o.x + w * u, o.y + h * 0.18 + sin(u * PI) * h * 0.12))
+			cv.draw_polyline(pts, Color("#3a3f4a"), 3.0)
+			for k in 9:
+				var u := (k + 0.5) / 9.0
+				var p := Vector2(o.x + w * u, o.y + h * 0.18 + sin(u * PI) * h * 0.12 + 26.0)
+				cv.draw_circle(p, 22.0, [Color("#e8464f"), Color("#f2c84b")][k % 2])
+				cv.draw_circle(p, 34.0, Color([Color("#e8464f"), Color("#f2c84b")][k % 2], 0.18))
+			for k in 5:
+				var x := o.x + w * (0.02 + k * 0.2)
+				cv.draw_rect(Rect2(x, o.y + h * 0.6, w * 0.17, h * 0.4), Color("#2c2a33"))
+				cv.draw_rect(Rect2(x + w * 0.03, o.y + h * 0.7, w * 0.06, h * 0.12), Color("#f5d48a"))
+		"food":
+			var fs := [[Color("#f2b8c6"), "딸기빵", Color("#e8647a")], [Color("#f3efe6"), "국수", Color("#e9d8a6")], [Color("#c8925a"), "군고구마", Color("#8a4a2a")], [Color("#e9d8a6"), "오뎅", Color("#c8925a")]]
+			var bw := w / 4.0
+			for k in 4:
+				var c := Vector2(o.x + bw * (k + 0.5), o.y + h * 0.42)
+				cv.draw_circle(c, bw * 0.36, Color("#ffffff"))
+				cv.draw_circle(c, bw * 0.36, Color("#d8d2c6"), false, 4.0)
+				cv.draw_circle(c, bw * 0.24, fs[k][0])
+				cv.draw_circle(c + Vector2(-bw * 0.06, -bw * 0.05), bw * 0.08, fs[k][2])
+				a._t(cv, Vector2(c.x, o.y + h * 0.92), str(fs[k][1]), 34, soft, 1)
+		"claw", "claw2":
+			var mr := Rect2(o.x + w * 0.5 - h * 0.36, o.y, h * 0.72, h)
+			cv.draw_rect(mr, Color("#c8323d"))
+			var gr := Rect2(mr.position.x + 20.0, mr.position.y + h * 0.14, mr.size.x - 40.0, h * 0.56)
+			cv.draw_rect(gr, Color("#cfe6f5"))
+			var cx := gr.position.x + gr.size.x * (0.6 if art == "claw2" else 0.45)
+			var cy := gr.position.y + gr.size.y * (0.55 if art == "claw2" else 0.35)
+			cv.draw_line(Vector2(cx, gr.position.y), Vector2(cx, cy), Color("#5a5f66"), 3.0)
+			cv.draw_rect(Rect2(cx - 16.0, cy - 6.0, 32.0, 14.0), Color("#8a9098"))
+			for sd: float in [-1.0, 1.0]:
+				cv.draw_polyline(PackedVector2Array([Vector2(cx + sd * 10.0, cy + 6.0), Vector2(cx + sd * 34.0, cy + 34.0), Vector2(cx + sd * 18.0, cy + 58.0)]), Color("#8a9098"), 6.0)
+			for k in 7:
+				cv.draw_circle(Vector2(gr.position.x + 30.0 + k * (gr.size.x - 60.0) / 6.0, gr.end.y - 26.0 - (k % 2) * 16.0), 24.0, [Color("#c89a62"), Color("#f3efe8"), Color("#e8964a"), Color("#a7a39d")][k % 4])
+			cv.draw_rect(Rect2(mr.position.x, mr.position.y + h * 0.74, mr.size.x, h * 0.26), Color("#a0222c"))
+			cv.draw_circle(Vector2(mr.position.x + mr.size.x * 0.3, mr.position.y + h * 0.84), 16.0, Color("#2a2a2e"))
+			cv.draw_circle(Vector2(mr.position.x + mr.size.x * 0.7, mr.position.y + h * 0.84), 14.0, Color("#f2c84b"))
+			if art == "claw2":
+				for d: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+					var p := Vector2(cx, gr.position.y + 30.0) + d * 50.0
+					cv.draw_line(Vector2(cx, gr.position.y + 30.0) + d * 22.0, p, acc, 4.0)
+		"plush", "target":
+			var c := Vector2(o.x + w / 2.0, o.y + h * 0.52)
+			var rr := minf(w, h) * 0.3
+			cv.draw_circle(c + Vector2(-rr * 0.78, -rr * 0.82), rr * 0.36, Color("#c8925a"))
+			cv.draw_circle(c + Vector2(rr * 0.78, -rr * 0.82), rr * 0.36, Color("#c8925a"))
+			cv.draw_circle(c, rr, Color("#c8925a"))
+			cv.draw_circle(c + Vector2(-rr * 0.34, -rr * 0.12), rr * 0.1, Color("#1a1210"))
+			cv.draw_circle(c + Vector2(rr * 0.34, -rr * 0.12), rr * 0.1, Color("#1a1210"))
+			cv.draw_circle(c + Vector2(0, rr * 0.3), rr * 0.3, Color("#e8c8a0"))
+			cv.draw_circle(c + Vector2(0, rr * 0.2), rr * 0.1, Color("#1a1210"))
+			if art == "plush":
+				for k in 8:
+					var an := k * TAU / 8.0
+					cv.draw_line(c + Vector2(cos(an), sin(an)) * rr * 1.02, c + Vector2(cos(an + 0.3), sin(an + 0.3)) * rr * 1.02, Color("#8a5a3a"), 3.0)
+			else:
+				var tc := c + Vector2(0, -rr * 0.55)
+				cv.draw_arc(tc, rr * 0.5, 0.0, TAU, 40, acc, 5.0)
+				cv.draw_line(tc - Vector2(rr * 0.7, 0), tc + Vector2(rr * 0.7, 0), acc, 4.0)
+				cv.draw_line(tc - Vector2(0, rr * 0.7), tc + Vector2(0, rr * 0.7), acc, 4.0)
+		"safety":
+			var c := Vector2(o.x + w / 2.0, o.y + h * 0.48)
+			var rr := minf(w, h) * 0.36
+			cv.draw_circle(c, rr, Color("#ffffff"))
+			cv.draw_rect(Rect2(c.x - rr * 0.22, c.y - rr * 0.5, rr * 0.44, rr * 0.9), Color("#e8c8a0"))
+			for k in 4:
+				cv.draw_rect(Rect2(c.x - rr * 0.22 + k * rr * 0.11, c.y - rr * 0.72, rr * 0.09, rr * 0.3), Color("#e8c8a0"))
+			cv.draw_arc(c, rr, 0.0, TAU, 48, Color("#d4252f"), 16.0)
+			cv.draw_line(c + Vector2(-rr, -rr).normalized() * rr * 0.92, c + Vector2(rr, rr).normalized() * rr * 0.92, Color("#d4252f"), 16.0)
+			a._t(cv, Vector2(c.x, o.y + h * 0.98), "기계 안으로 손 넣지 않기", 30, soft, 1)
+		"night":
+			cv.draw_rect(r, Color("#151a2a"))
+			for k in 30:
+				cv.draw_circle(Vector2(o.x + fmod(k * 97.0, w), o.y + fmod(k * 41.0, h * 0.4)), 2.0, Color(1, 1, 1, 0.7))
+			for k in 3:
+				var x := o.x + w * (0.12 + k * 0.28)
+				cv.draw_rect(Rect2(x, o.y + h * 0.3, w * 0.2, h * 0.7), Color("#3a2a30"))
+				cv.draw_rect(Rect2(x + 10.0, o.y + h * 0.36, w * 0.2 - 20.0, h * 0.34), Color("#f5d48a", 0.85 if k == 1 else 0.35))
+			cv.draw_circle(Vector2(o.x + w * 0.88, o.y + h * 0.16), h * 0.07, Color("#f3efd0"))
+
+
+## 1.26.3: 무대의 조작반 둘. 대강당 무대 오른쪽 (프로시니엄 벽 뒤): 주 막 열기 · 멈춤 · 닫기.
+## 소강당 무대 뒤 벽 왼쪽: 바로 시작 · 객석 등 · 앞 장 · 다음 장 · 스크린 · 강연 목소리. 쓰는 곳 "fx:shw:<할 일>:<대상>"
+func _panels() -> void:
+	var box := Mk.mat(Color("#2b2d31"), 0.45, 0.4)
+	var face := Mk.mat(Color("#17181b"), 0.5)
+	var ink := Color("#e9ecef")
+	var p := Node3D.new()
+	add_child(p)
+	# 대강당: 벽 (z -4.4) 앞에 붙은 상자, 앞이 -z (무대 뒤쪽)
+	var c := Vector3(7.78, STAGE + 1.38, -4.432)
+	Mk.box(p, Vector3(0.34, 0.5, 0.064), c, box)
+	Mk.box(p, Vector3(0.3, 0.46, 0.004), c + Vector3(0, 0, -0.033), face)
+	_plabel(p, "주 막 조작", c + Vector3(0, 0.19, -0.036), 0.26, 0.05, ink, 180.0)
+	var keys := [["open", "열기", Color("#2fa65a")], ["stop", "멈춤", Color("#e0a030")], ["close", "닫기", Color("#d4352f")]]
+	for i in keys.size():
+		var k: Array = keys[i]
+		var at := c + Vector3(0.05, 0.08 - i * 0.12, -0.035)
+		var m := Mk.glow(k[2], 0.4).duplicate() as StandardMaterial3D
+		m.set_meta("c", k[2])
+		Mk.cyl(p, 0.035, 0.012, at + Vector3(0, 0, -0.004), Mk.mat(Color("#3a3c40"), 0.4, 0.5), Vector3(90, 0, 0), -1.0, 16)
+		Mk.cyl(p, 0.027, 0.02, at + Vector3(0, 0, -0.014), m, Vector3(90, 0, 0), -1.0, 16)
+		_plabel(p, str(k[1]), at + Vector3(-0.1, 0, -0.002), 0.08, 0.035, ink, 180.0)
+		_panel_m["cur:" + str(k[0])] = m
+		fl._usable("fx:shw:cur:" + str(k[0]), Vector3(0.26, 0.1, 0.1), O + at + Vector3(-0.04, 0, -0.03))
+	# 소강당: 무대 뒤 벽 (z 0) 앞, 앞이 +z
+	var c2 := Vector3(13.56, FS + 1.32, 0.032)
+	Mk.box(p, Vector3(0.44, 0.58, 0.064), c2, box)
+	Mk.box(p, Vector3(0.4, 0.54, 0.004), c2 + Vector3(0, 0, 0.033), face)
+	_plabel(p, "소강당 무대 조작", c2 + Vector3(0, 0.235, 0.036), 0.34, 0.045, ink, 0.0)
+	var k2 := [["start", "바로 시작", Color("#2fa65a")], ["lit", "객석 등", Color("#f2c84b")], ["prev", "앞 장", Color("#7aa8ff")],
+		["next", "다음 장", Color("#7aa8ff")], ["scr", "스크린", Color("#e9ecef")], ["voice", "목소리", Color("#e8647a")]]
+	for i in k2.size():
+		var k: Array = k2[i]
+		var at := c2 + Vector3(-0.1 + (i % 2) * 0.2, 0.12 - int(i / 2.0) * 0.15, 0.035)
+		var m := Mk.glow(k[2], 0.4).duplicate() as StandardMaterial3D
+		m.set_meta("c", k[2])
+		Mk.box(p, Vector3(0.16, 0.075, 0.012), at + Vector3(0, 0.012, 0.006), Mk.mat(Color("#3a3c40"), 0.4, 0.5))
+		Mk.box(p, Vector3(0.14, 0.055, 0.008), at + Vector3(0, 0.012, 0.014), m)
+		_plabel(p, str(k[1]), at + Vector3(0, -0.04, 0.002), 0.14, 0.03, ink, 0.0)
+		_panel_m["sh:" + str(k[0])] = m
+		fl._usable("fx:shw:sh:" + str(k[0]), Vector3(0.17, 0.12, 0.1), O + at + Vector3(0, 0, 0.04))
+	_panel_lamps()
+
+
+func _plabel(p: Node3D, t: String, at: Vector3, w: float, h: float, c: Color, yaw: float) -> void:
+	var l := Mk.label(p, t, at, 48, c, Mk.ui_b, 0.0016)
+	l.rotation_degrees.y = yaw
+	l.width = w / 0.0016
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var sz := Mk.ui_b.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 48)
+	l.pixel_size = minf(w / maxf(sz.x, 1.0), h / 48.0)
+	l.width = sz.x + 8.0
+
+
+## 조작반 단추 불 (지금 상태)
+func _panel_lamps() -> void:
+	if _panel_m.is_empty():
+		return
+	var cur_on := {"open": a.curtain_to == 0.0 and a.curtain > 0.001, "stop": a.curtain_to != 0.0 and a.curtain_to != 1.0, "close": a.curtain_to == 1.0 and a.curtain < 0.999}
+	for k: String in ["open", "stop", "close"]:
+		_plamp(_panel_m["cur:" + k], bool(cur_on[k]) or (k == "open" and a.curtain <= 0.001) or (k == "close" and a.curtain >= 0.999))
+	var sh := H[1].show as Dictionary
+	_plamp(_panel_m["sh:start"], not sh.is_empty())
+	_plamp(_panel_m["sh:lit"], _lit_i > 0)
+	_plamp(_panel_m["sh:prev"], pg_off != 0)
+	_plamp(_panel_m["sh:next"], pg_off != 0)
+	_plamp(_panel_m["sh:scr"], not _scr_off)
+	_plamp(_panel_m["sh:voice"], not _voice_off)
+
+
+static func _plamp(m: StandardMaterial3D, on: bool) -> void:
+	var c: Color = m.get_meta("c", m.albedo_color)
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = 1.6 if on else 0.08
+	m.albedo_color = c if on else c.darkened(0.6)
+
+
+func fx_prompt(id: String) -> String:
+	var p := id.split(":")
+	var act := p[2] if p.size() > 2 else ""
+	var arg := p[3] if p.size() > 3 else ""
+	if act == "cur":
+		return {"open": "주 막 열기", "stop": "주 막 멈추기", "close": "주 막 닫기"}.get(arg, "")
+	match arg:
+		"start":
+			return "바로 시작하기 · 소강당 손님 부르기"
+		"lit":
+			return "객석 등 · " + ["반쯤 어둡게", "어둡게", "밝게"][_lit_i]
+		"prev":
+			return "슬라이드 앞 장"
+		"next":
+			return "슬라이드 다음 장"
+		"scr":
+			return "스크린 켜기" if _scr_off else "스크린 끄기"
+		"voice":
+			return "강연 목소리 켜기" if _voice_off else "강연 목소리 끄기"
+	return ""
+
+
+func fx_use(id: String) -> String:
+	var p := id.split(":")
+	var act := p[2] if p.size() > 2 else ""
+	var arg := p[3] if p.size() > 3 else ""
+	var said := ""
+	if act == "cur":
+		match arg:
+			"open":
+				a.curtain_go(0.0)
+				said = "주 막을 열어요"
+			"stop":
+				a.curtain_to = a.curtain
+				said = "주 막을 멈췄어요"
+			"close":
+				a.curtain_go(1.0)
+				said = "주 막을 닫아요"
+	else:
+		match arg:
+			"start":
+				said = start_now([1])
+			"lit":
+				_lit_i = (_lit_i + 1) % 3
+				_small_to = _small_base * [1.0, 0.5, 0.15][_lit_i]
+				said = "객석 등 " + ["밝게", "반쯤", "어둡게"][_lit_i]
+			"prev", "next":
+				pg_off += -1 if arg == "prev" else 1
+				_talk_pg = -1
+				_redraw(a._slide_m)
+				said = "슬라이드 " + ("앞 장" if arg == "prev" else "다음 장")
+			"scr":
+				_scr_off = not _scr_off
+				_redraw(a._slide_m)
+				said = "스크린을 껐어요" if _scr_off else "스크린을 켰어요"
+			"voice":
+				_voice_off = not _voice_off
+				if _voice_off and _tts_on:
+					_tts_on = false
+					DisplayServer.tts_stop()
+				said = "강연 목소리를 껐어요 (자막은 나와요)" if _voice_off else "강연 목소리를 켰어요"
+	Sfx.play("click", -6.0)
+	_panel_lamps()
+	return said
 
 
 # --- 골목 영화제 ---------------------------------------------------------------------------------

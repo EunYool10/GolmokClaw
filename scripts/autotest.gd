@@ -6725,6 +6725,13 @@ func looks(path: String, only := "") -> void:
 					if gb.intersects(box) and gb.size.length() < 30.0:
 						print("near %s: %s %s c=%s s=%s L=%d M=%d" % [q.n, nd.get_path(), nd.get_class(), gb.get_center(), gb.size, (nd as VisualInstance3D).layers, (nd as Light3D).light_cull_mask if nd is Light3D else 0])
 			continue
+		if q.has("amin"):
+			AudShow.force_min = float(q.amin)
+			AudShow.force_wd = int(q.get("awd", 2))
+			q.erase("amin")
+		if q.has("acall"):
+			main.floors.aud.callv(str(q.acall[0]), (q.acall as Array).slice(1))
+			q.erase("acall")
 		if q.has("ph"):
 			main.floors.stage_phase = str(q.ph)
 			main.floors.tick_phase()

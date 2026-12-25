@@ -198,9 +198,11 @@ static func draw(tb: Tablet) -> void:
 	printed(tb, Vector2(44, 68), "골목 문화회관 대강당", DIM, 0, 13)
 	for i in PAGES.size():
 		var t: int = PAGES[i][0]
-		var r := Rect2(334 + i * 194, 30, 176, 46)
+		var r := Rect2(300 + i * 152, 30, 142, 46)
 		tb.draw_circle(Vector2(r.position.x + 14, r.position.y - 9), 3.0, AMBER if tb.tab == t else Color("#3a2a10"))
-		key(tb, "tab:%d" % t, r, "%d  %s" % [i + 1, PAGES[i][1]], AMBER if tb.tab == t else OFF, 17)
+		key(tb, "tab:%d" % t, r, "%d  %s" % [i + 1, PAGES[i][1]], AMBER if tb.tab == t else OFF, 15)
+	# 1.26.3: 바로 시작하기 (두 강당 모두 지금 시작하고 손님을 부른다)
+	key(tb, "b:now", Rect2(920, 30, 286, 46), "바로 시작하기 · 두 강당", GREEN if a.shows_on() else OFF, 16)
 	var tm := Time.get_time_dict_from_system()
 	digits(tb, Rect2(1222, 28, 186, 48), "%02d:%02d:%02d" % [tm.hour, tm.minute, tm.second], VFD, 24)
 	key(tb, "close", Rect2(1438, 30, 118, 46), "닫기")
@@ -446,7 +448,7 @@ static func _sound(tb: Tablet, a: Aud) -> void:
 		key(tb, "b:on:" + k, Rect2(x + 6, 640, 202, 52), "켜짐" if a.ch_on[k] else "꺼짐 (MUTE)", GREEN if a.ch_on[k] else RED, 17)
 		if i < 3:
 			tb.draw_line(Vector2(x + 220, 140), Vector2(x + 220, 694), Color(0, 0, 0, 0.45), 2.0)
-	plate(tb, Rect2(620, 726, 936, 136), "배경 음악 · 잔잔한 곡 (반복)")
+	plate(tb, Rect2(620, 726, 936, 136), "배경 음악 · %s (반복)" % a.piece_name())
 	key(tb, "b:play", Rect2(644, 762, 170, 80), "재생", GREEN if a.bgm_on else OFF, 22)
 	key(tb, "b:stop", Rect2(828, 762, 170, 80), "정지", OFF, 22)
 	var bp := a.bgm_pos()
@@ -527,6 +529,11 @@ static func press(tb: Tablet, id: String) -> bool:
 			a.ch[arg] = 0.0 if float(a.ch[arg]) > 0.4 else 0.75
 		"on":
 			a.ch_on[arg] = not bool(a.ch_on[arg])
+		"now":
+			var said := str(a.shows.call("start_now", [0, 1]))
+			var m := a.fl.get_parent()
+			if said != "" and m.get("hud") != null:
+				m.hud.toast_msg(said, 4.0)
 		"play":
 			a.play_bgm(true)
 		"stop":

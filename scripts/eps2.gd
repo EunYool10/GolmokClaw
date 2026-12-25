@@ -954,11 +954,12 @@ func _pms() -> void:
 	var lv := _twin(pv)
 	Mk.box(pv, Vector3(0.54, 0.38, 0.04), Vector3(0, 1.5, 0.02), Mk.mat(Color("#18191c"), 0.4, 0.3))
 	Mk.box(pv, Vector3(0.5, 0.32, 0.002), Vector3(0, 1.51, 0.041), Mk.mat(Color("#0b1622"), 0.15))
-	Mk.box(pv, Vector3(0.5, 0.034, 0.001), Vector3(0, 1.653, 0.0425), Mk.mat(Color("#1f3b6e"), 0.4))
+	# 1.26.2: 머리띠가 둘째 · 셋째 줄까지 덮고 글과 같은 깊이라 기록 첫 줄이 잘렸다 → 띠를 제목 줄만큼, 글은 띠 앞으로
+	Mk.box(pv, Vector3(0.5, 0.024, 0.001), Vector3(0, 1.658, 0.0425), Mk.mat(Color("#1f3b6e"), 0.4))
 	_t3(pv, "전력 감시 장치", Vector3(0, 1.335, 0.0405), 14, Color("#c9ccd2"), false)
 	Mk.sph(pv, 0.004, Vector3(0.24, 1.335, 0.041), Mk.glow(Color("#39d353"), 2.0), Vector3(1, 1, 0.5), 8)
 	Mk.tube(pv, [Vector3(0.2, 1.31, 0.02), Vector3(0.2, 0.9, 0.02), Vector3(0.2, 0.1, 0.02)], 0.01, Mk.mat(Color("#b9bcc0"), 0.5))
-	_pms_t = _scr(lv, Vector3(-0.235, 1.664, 0.043), 15, Color("#d5e6ff"))
+	_pms_t = _scr(lv, Vector3(-0.235, 1.664, 0.0438), 15, Color("#d5e6ff"))
 	_pms_t.line_spacing = 2.0
 	# 오늘 사용량 그래프 (두 번째 화면에서만)
 	_bars = Node3D.new()
@@ -1499,7 +1500,7 @@ func _displays() -> void:
 		1:
 			_pms_t.text = "오늘 사용량                %7.1f kWh\n\n\n\n\n\n\n\n                최근 12시간 (주황: 지금)" % (kwh - _kwh0 + 812.4)
 		2:
-			var cs := "회로 상태 (분전반)\n"
+			var cs := "회로 상태 (분전반)\n\n"
 			var e: EpsRoom = fl.eps
 			for k in range(1, EpsRoom.CIRCUITS.size()):
 				cs += "%2d %-14s %s\n" % [k, EpsRoom.CIRCUITS[k], "켜짐" if e.powered(k) else "꺼짐"]

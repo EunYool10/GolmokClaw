@@ -683,16 +683,12 @@ func build() -> void:
 	_small_hall()
 	bk.build()
 	_music = AudioStreamPlayer3D.new()
-	var w: AudioStreamWAV = load("res://assets/audio/calm.wav")
-	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	w.loop_begin = 0
-	w.loop_end = int(w.get_length() * w.mix_rate)
-	_music.stream = w
 	_music.bus = "Music"
 	_music.unit_size = 14.0
 	_music.max_distance = 45.0
 	_music.position = Vector3(0, 6.0, -3.6)
 	add_child(_music)
+	set_piece("")
 	_route()
 	_lights()
 	_curtain_set()
@@ -709,6 +705,9 @@ func show_in(on: bool) -> void:
 	if on and not visible:
 		_fresh = true
 		_cam_t = 0.0
+	# 1.26.3: 문화회관 안에서는 골목 배경 음악을 멈춘다 (공연장 소리만 들린다)
+	if on != visible:
+		Sfx.hall(on)
 	visible = on
 	_pgm_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if not on and _music.playing:
@@ -1061,7 +1060,64 @@ func set_air(on: bool) -> void:
 		if n is StandardMaterial3D:
 			_lamp(n as StandardMaterial3D, on, Color("#e0262f"))
 		elif n is Label3D:
-			(n as Label3D).modulate = Color.WHITE if on else Color(1, 1, 1, 0.35)
+			var lb := n as Label3D
+			if lb.has_meta("red"):
+				lb.modulate = Color(1.0, 0.3, 0.24) if on else Color(0.34, 0.17, 0.17, 0.9)
+			else:
+				lb.modulate = Color.WHITE if on else Color(1, 1, 1, 0.35)
+
+
+## 1.26.3: "공연 중" 표시등: 검은 틀 상자 안의 짙은 유리 면. 켜지면 빨간 글씨와 위아래 빛 띠가 켜지고, 꺼지면 글씨만 어둡게 비친다
+## (전에는 분홍빛 판 위 흰 글씨라 켜져도 글이 흐려 보였다)
+func _air_sign(at: Vector3, n: Vector3, w: float, h: float) -> void:
+	var k: Node3D = bk._on(self, at, n)
+	var d := 0.07
+	Mk.box(k, Vector3(w, h, d), Vector3(0, 0, d / 2.0), Mk.mat(Color("#141517"), 0.35, 0.4))
+	Mk.box(k, Vector3(w - 0.05, h - 0.05, 0.004), Vector3(0, 0, d + 0.002), Mk.mat(Color("#0b0708"), 0.12))
+	var lm := _lamp_m()
+	_air_m.append(lm)
+	for sy: float in [-1.0, 1.0]:
+		Mk.box(k, Vector3(w - 0.08, 0.008, 0.003), Vector3(0, sy * (h / 2.0 - 0.045), d + 0.0055), lm)
+	var lb := _lbl(k, "공연 중", Vector3(0, 0.0, d + 0.007), w * 0.62, h * 0.46, Color.WHITE)
+	lb.set_meta("red", true)
+	lb.modulate = Color(0.34, 0.17, 0.17, 0.9)
+	_air_m.append(lb)
+
+
+## 1.26.3: 공연 곡 (악보가 오래전에 공개된 파헬벨의 캐논 D장조를 음 하나하나 합성해 만든 것). 피아노 독주 · 현악 사중주, 그 밖은 잔잔한 곡
+const PIECES := {"piano": ["res://assets/audio/canon_piano.wav", "파헬벨 캐논 D장조 · 피아노"], "quartet": ["res://assets/audio/canon_strings.wav", "파헬벨 캐논 D장조 · 현악 사중주"]}
+var _piece := ""
+
+
+func set_piece(kind: String) -> void:
+	var path: String = PIECES[kind][0] if PIECES.has(kind) else "res://assets/audio/calm.wav"
+	if path == _piece:
+		return
+	_piece = path
+	var w: AudioStreamWAV = load(path)
+	if w.loop_mode == AudioStreamWAV.LOOP_DISABLED:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = int(w.get_length() * w.mix_rate)
+	var was := _music.playing
+	_music.stream = w
+	if was:
+		_music.play()
+
+
+## 두 강당 중 한 곳이라도 공연 (입장부터 퇴장까지) 중인가
+func shows_on() -> bool:
+	for d: Dictionary in shows.get("H"):
+		if not (d.show as Dictionary).is_empty():
+			return true
+	return false
+
+
+func piece_name() -> String:
+	for k: String in PIECES:
+		if str(PIECES[k][0]) == _piece:
+			return str(PIECES[k][1])
+	return "잔잔한 곡"
 
 
 ## 음향: 채널마다 크기와 켜짐, 메인 출력이 곱해진다
@@ -1276,7 +1332,17 @@ func _hall_leaves(r: Node3D, x0: float, x1: float, y0: float, y1: float) -> void
 		hall_doors.append([id, O + Vector3(x0 + (x1 - x0) / 2.0, y0, 16.325)])
 
 
+## 1.26.3: E로 여닫은 문은 모두가 3 m (부조종실 문은 1.6 m) 밖으로 갈 때까지 저절로 여닫지 않는다
+var _hand := {}
+
+
+func hand_door(id: String) -> void:
+	if id.begins_with("bdoor:hall"):
+		_hand[id] = true
+
+
 ## 가까이 가면 열고, 3 m 넘게 멀어지면 닫는다 (닫히는 자리에 사람이 없을 때). 같이 노는 사람도 똑같이
+## 1.26.3: 부조종실 문은 방 안에서는 문 바로 앞에서만 열리고, 1.6 m만 멀어져도 닫힌다 (방이 3 m라 콘솔 앞에서도 늘 열려 있었다)
 func _tick_hall_doors() -> void:
 	var main := fl.get_parent()
 	var pl := main.get("player") as Node3D
@@ -1297,13 +1363,19 @@ func _tick_hall_doors() -> void:
 		if not fl.doors.has(id):
 			continue
 		var open := bool(fl.doors[id].open)
+		var booth := c.y > M - 0.5 and absf(c.x - O.x) < 0.6
 		var near := false
 		var far := true
 		for p: Vector3 in ps:
-			if absf(p.x - c.x) < 1.3 and absf(p.z - c.z) < 1.5 and absf(p.y - c.y) < 1.4:
+			var dz := p.z - c.z
+			if absf(p.x - c.x) < 1.3 and absf(p.y - c.y) < 1.4 and (dz > -0.7 and dz < 1.5 if booth else absf(dz) < 1.5):
 				near = true
-			if Vector2(p.x - c.x, p.z - c.z).length() <= 3.0 or not fl.door_clear(id, p):
+			if Vector2(p.x - c.x, p.z - c.z).length() <= (1.6 if booth else 3.0) or not fl.door_clear(id, p):
 				far = false
+		if _hand.has(id):
+			if far:
+				_hand.erase(id)
+			continue
 		if near and not open:
 			fl.open_door(id)
 		elif open and far and not fl.fire_open:
@@ -1389,37 +1461,75 @@ static func _leaf(h: float, w: float, bend: float, u0: float, u1: float) -> Arra
 	return st.commit()
 
 
-## 1.24.2: 옥내 소화전함 (벽에 붙은 철함: 위는 글씨판과 표시등 · 벨 · 누름단추, 아래는 유리 창 너머로 감긴 호스와 밸브)
+## 1.24.2: 옥내 소화전함. 1.26.3: 다시 만듦. 벽에 반쯤 묻힌 철함: 둥근 테의 문 (철망 유리 창 너머로 접어 걸어 둔 호스 · 관창 ·
+## 앵글 밸브와 빨간 손잡이), 위쪽 "소화전" 글씨와 사용 순서 그림 셋, 레버 손잡이. 위에는 발신기 함 (위치 표시등 · 경종 · 덮개 안 누름단추)
 func _hydrant_box(p: Node3D, at: Vector3, n: Vector3) -> void:
 	var k: Node3D = bk._on(p, at, n)
 	var red: Material = bk.red
-	var w := 0.7
-	var y0 := 0.2
-	var hh := 1.5
-	var d := 0.12
-	Mk.box(k, Vector3(w, hh, 0.01), Vector3(0, y0 + hh / 2.0, 0.005), Mk.mat(Color("#8e1e24"), 0.5))
+	var deep := Mk.mat(Color("#3a0b0e"), 0.8)
+	var w := 0.75
+	var y0 := 0.15
+	var hh := 1.55
+	var d := 0.14
+	var white := Color("#fbfaf6")
+	# 몸통: 안쪽 (짙은 빨강), 옆 · 위 · 아래 판, 앞 테두리 (조금 넓게)
+	Mk.box(k, Vector3(w, hh, 0.01), Vector3(0, y0 + hh / 2.0, 0.005), deep)
 	for sx: float in [-1.0, 1.0]:
-		Mk.box(k, Vector3(0.012, hh, d), Vector3(sx * (w / 2.0 - 0.006), y0 + hh / 2.0, d / 2.0), red)
-	Mk.box(k, Vector3(w, 0.012, d), Vector3(0, y0 + 0.006, d / 2.0), red)
-	Mk.box(k, Vector3(w, 0.012, d), Vector3(0, y0 + hh - 0.006, d / 2.0), red)
-	Mk.box(k, Vector3(w, 0.36, 0.012), Vector3(0, y0 + hh - 0.18, d), red)
-	bk._txt(k, "소화전", Vector3(0, y0 + hh - 0.15, d + 0.007), 0.4, 0.12, Color("#fbfaf6"))
-	bk._txt(k, "옥내 소화전 · 불이 나면 문을 열어 쓰세요", Vector3(0, y0 + hh - 0.29, d + 0.007), 0.6, 0.03, Color("#fbfaf6"), Mk.font_r)
-	var dy := y0 + (hh - 0.36) / 2.0
-	var dh := hh - 0.36
-	Mk.box(k, Vector3(w, dh, 0.012), Vector3(0, dy, d), red)
-	Mk.box(k, Vector3(w - 0.16, dh - 0.3, 0.004), Vector3(0, dy + 0.04, d + 0.008), bk.glass)
-	Mk.box(k, Vector3(0.012, 0.1, 0.02), Vector3(w / 2.0 - 0.05, dy, d + 0.016), bk.chrome)
-	Mk.cyl(k, 0.2, 0.09, Vector3(-0.05, dy + 0.08, d * 0.45), Mk.mat(Color("#e6dfcc"), 0.7), Vector3(90, 0, 0), -1.0, 28)
-	Mk.cyl(k, 0.07, 0.095, Vector3(-0.05, dy + 0.08, d * 0.45), red, Vector3(90, 0, 0), -1.0, 18)
-	Mk.cyl(k, 0.03, 0.12, Vector3(0.24, dy - 0.25, d * 0.4), bk.brass, Vector3.ZERO, -1.0, 12)
-	# 위: 붉은 표시등, 벨, 누름단추
-	var top := y0 + hh + 0.05
-	Mk.box(k, Vector3(0.5, 0.22, 0.05), Vector3(0, top + 0.11, 0.025), red)
-	Mk.sph(k, 0.045, Vector3(-0.15, top + 0.11, 0.05), Mk.glow(Color("#ff3b30"), 1.6), Vector3(1, 1, 0.6), 14)
-	Mk.cyl(k, 0.07, 0.05, Vector3(0.03, top + 0.11, 0.06), bk.chrome, Vector3(90, 0, 0), -1.0, 20)
-	Mk.cyl(k, 0.035, 0.03, Vector3(0.17, top + 0.11, 0.06), Mk.mat(Color("#f3f2ee"), 0.4), Vector3(90, 0, 0), -1.0, 16)
-	Mk.cyl(k, 0.022, 0.02, Vector3(0.17, top + 0.11, 0.08), red, Vector3(90, 0, 0), -1.0, 14)
+		Mk.box(k, Vector3(0.014, hh, d), Vector3(sx * (w / 2.0 - 0.007), y0 + hh / 2.0, d / 2.0), red)
+	Mk.box(k, Vector3(w, 0.014, d), Vector3(0, y0 + 0.007, d / 2.0), red)
+	Mk.box(k, Vector3(w, 0.014, d), Vector3(0, y0 + hh - 0.007, d / 2.0), red)
+	Mk.soft(k, Vector3(w + 0.04, hh + 0.04, 0.02), Vector3(0, y0 + hh / 2.0, d + 0.002), red, 0.012)
+	# 문 (테 안쪽으로 한 단 들어간 판): 위 글씨판, 가운데 창, 아래 그림 띠
+	var dz := d + 0.013
+	Mk.soft(k, Vector3(w - 0.06, hh - 0.06, 0.016), Vector3(0, y0 + hh / 2.0, dz), red, 0.01)
+	bk._txt(k, "소화전", Vector3(0, y0 + hh - 0.17, dz + 0.009), 0.46, 0.15, white)
+	Mk.box(k, Vector3(w - 0.2, 0.006, 0.002), Vector3(0, y0 + hh - 0.27, dz + 0.009), Mk.mat(Color("#f4d0cf"), 0.5))
+	# 창: 짙은 안쪽에 접은 호스 (흰 천 호스가 지그재그로 걸려 있다), 관창, 앵글 밸브와 손잡이
+	var wy := y0 + 0.82
+	var ww := w - 0.2
+	var wh := 0.82
+	var hose := Mk.fabric(Color("#ece4d2"))
+	for i in 7:
+		var hy := wy - wh / 2.0 + 0.12 + i * 0.075
+		Mk.box(k, Vector3(ww - 0.16, 0.05, 0.05), Vector3(-0.02, hy, 0.06), hose)
+		Mk.cyl(k, 0.025, 0.05, Vector3(-0.02 + (ww - 0.16) / 2.0 * (1.0 if i % 2 == 0 else -1.0), hy + 0.0375, 0.06), hose, Vector3.ZERO, -1.0, 10)
+	Mk.box(k, Vector3(ww - 0.06, 0.03, 0.08), Vector3(-0.02, wy - wh / 2.0 + 0.07, 0.05), Mk.mat(Color("#8a8f96"), 0.4, 0.6))
+	Mk.cyl(k, 0.022, 0.2, Vector3(ww / 2.0 - 0.05, wy + 0.18, 0.09), bk.brass, Vector3.ZERO, -1.0, 12)
+	Mk.cone(k, 0.022, 0.08, Vector3(ww / 2.0 - 0.05, wy + 0.32, 0.09), bk.brass)
+	Mk.cyl(k, 0.035, 0.09, Vector3(ww / 2.0 - 0.07, wy - wh / 2.0 + 0.04, 0.07), bk.brass, Vector3(0, 0, 90), -1.0, 14)
+	Mk.cyl(k, 0.06, 0.014, Vector3(ww / 2.0 - 0.07, wy - wh / 2.0 + 0.1, 0.07), Mk.mat(Color("#c8202a"), 0.4), Vector3.ZERO, -1.0, 18)
+	Mk.box(k, Vector3(ww, wh, 0.004), Vector3(0, wy, dz + 0.009), bk.glass)
+	var wire := Mk.mat(Color("#c9ccd0"), 0.4, 0.6)
+	for i in 9:
+		var gx := -ww / 2.0 + ww * (i + 0.5) / 9.0
+		Mk.box(k, Vector3(0.0012, wh, 0.001), Vector3(gx, wy, dz + 0.012), wire)
+	for i in 10:
+		Mk.box(k, Vector3(ww, 0.0012, 0.001), Vector3(0, wy - wh / 2.0 + wh * (i + 0.5) / 10.0, dz + 0.012), wire)
+	for sx: float in [-1.0, 1.0]:
+		Mk.box(k, Vector3(0.014, wh + 0.028, 0.012), Vector3(sx * (ww / 2.0 + 0.007), wy, dz + 0.012), Mk.mat(Color("#2a2b2e"), 0.5))
+	for sy: float in [-1.0, 1.0]:
+		Mk.box(k, Vector3(ww + 0.028, 0.014, 0.012), Vector3(0, wy + sy * (wh / 2.0 + 0.007), dz + 0.012), Mk.mat(Color("#2a2b2e"), 0.5))
+	# 아래 사용 순서 그림 셋 (문 열기 · 호스 빼기 · 밸브 열기)
+	for i in 3:
+		var px := -0.21 + i * 0.21
+		Mk.box(k, Vector3(0.18, 0.13, 0.002), Vector3(px, y0 + 0.2, dz + 0.009), Mk.mat(Color("#f6f3ee"), 0.6))
+		bk._txt(k, ["1 문 열기", "2 호스 빼기", "3 밸브 열기"][i], Vector3(px, y0 + 0.165, dz + 0.0105), 0.15, 0.026, Color("#a3161d"), Mk.font_r)
+		Mk.box(k, Vector3(0.05, 0.04, 0.001), Vector3(px, y0 + 0.225, dz + 0.0105), Mk.mat(Color("#c8202a"), 0.5))
+	# 레버 손잡이
+	Mk.box(k, Vector3(0.03, 0.12, 0.012), Vector3(w / 2.0 - 0.07, y0 + 0.82, dz + 0.014), bk.chrome)
+	Mk.box(k, Vector3(0.02, 0.09, 0.03), Vector3(w / 2.0 - 0.07, y0 + 0.8, dz + 0.035), bk.chrome)
+	# 위: 발신기 함
+	var top := y0 + hh + 0.06
+	Mk.soft(k, Vector3(0.56, 0.24, 0.06), Vector3(0, top + 0.12, 0.03), red, 0.012)
+	Mk.cyl(k, 0.05, 0.03, Vector3(-0.17, top + 0.13, 0.065), Mk.mat(Color("#2a2b2e"), 0.5), Vector3(90, 0, 0), -1.0, 18)
+	Mk.sph(k, 0.042, Vector3(-0.17, top + 0.13, 0.078), Mk.glow(Color("#ff3b30"), 1.8), Vector3(1, 1, 0.55), 16)
+	Mk.sph(k, 0.065, Vector3(0.02, top + 0.13, 0.062), bk.chrome, Vector3(1, 1, 0.5), 20)
+	Mk.cyl(k, 0.008, 0.02, Vector3(0.02, top + 0.13, 0.095), Mk.mat(Color("#2a2b2e"), 0.5), Vector3(90, 0, 0), -1.0, 8)
+	Mk.box(k, Vector3(0.11, 0.11, 0.02), Vector3(0.19, top + 0.13, 0.068), Mk.mat(Color("#f3f2ee"), 0.4))
+	Mk.cyl(k, 0.026, 0.022, Vector3(0.19, top + 0.13, 0.085), Mk.mat(Color("#c8202a"), 0.35), Vector3(90, 0, 0), -1.0, 16)
+	Mk.box(k, Vector3(0.1, 0.1, 0.004), Vector3(0.19, top + 0.13, 0.1), bk.glass)
+	bk._txt(k, "발신기", Vector3(0.19, top + 0.215, 0.0605), 0.1, 0.025, white, Mk.font_r)
+	bk._txt(k, "누름", Vector3(0.19, top + 0.045, 0.0605), 0.06, 0.022, white, Mk.font_r)
 	var c := at + n * (d / 2.0) + Vector3(0, y0 + hh / 2.0, 0)
 	_blk(Vector3(absf(n.z), 0, absf(n.x)) * w + n.abs() * d + Vector3(0, hh, 0), c)
 
@@ -2123,11 +2233,7 @@ func _lobby() -> void:
 		_span(r, x - 0.9, x + 0.9, y + 2.62, y + 3.12, 16.45, 16.5, Mk.mat(Color("#1d1e21"), 0.4))
 		_lbl(r, str(s[2]), Vector3(x - 0.3, y + 2.87, 16.505), 0.95, 0.24, ink)
 		_lbl(r, str(s[3]), Vector3(x + 0.5, y + 2.87, 16.505), 0.6, 0.17, Color("#e8c37a"))
-		var am := _lamp_m()
-		_air_m.append(am)
-		var ax := x + (1.35 if x > 0.0 else -1.35)
-		_span(self, ax - 0.38, ax + 0.38, y + 2.7, y + 3.04, 16.45, 16.5, am)
-		_air_m.append(_lbl(self, "공연 중", Vector3(ax, y + 2.87, 16.505), 0.6, 0.17, Color.WHITE))
+		_air_sign(Vector3(x + (1.37 if x > 0.0 else -1.37), y + 2.87, 16.454), Vector3(0, 0, 1), 0.8, 0.34)
 	_span(r, -0.7, 0.7, M + 2.45, M + 2.85, 16.45, 16.5, Mk.mat(Color("#1d1e21"), 0.4))
 	_lbl(r, "부조종실", Vector3(0, M + 2.65, 16.505), 1.1, 0.24, ink)
 	bk._plaque(r, Vector3(1.0, M + 1.5, 16.47), Vector3(0, 0, 1), "부조종실", "관계자 외 출입 금지")
@@ -2661,7 +2767,10 @@ func _booth() -> void:
 	var top := y0 + 2.6
 	# 바닥 (회색 카펫 타일), 흡음 텍스 천장과 T자 틀, 옆 벽 · 뒤 벽 (아래는 짙은 칠, 위는 천 흡음판), 고무 걸레받이
 	_span(r, -2.5, 2.5, y0 - 0.01, y0 + 0.004, z0, 16.2, bk.carpet)
-	_span(r, -2.62, 2.62, top, top + 0.12, z0 - 0.12, 16.2, bk.ceil_t)
+	# 텍스 무늬 이음매가 T자 틀(x ±0.3 · z 13.75 …)에 오도록 무늬를 옮긴다
+	var ct := bk.ceil_t.duplicate() as StandardMaterial3D
+	ct.uv1_offset = Vector3(0.5, 0.0, 0.4833)
+	_span(r, -2.62, 2.62, top, top + 0.12, z0 - 0.12, 16.2, ct)
 	var grid := Mk.mat(Color("#e9e8e3"), 0.5)
 	for gx: float in [-2.1, -1.5, -0.9, -0.3, 0.3, 0.9, 1.5, 2.1]:
 		_span(r, gx - 0.006, gx + 0.006, top - 0.006, top, z0, 16.2, grid)
@@ -2878,10 +2987,7 @@ func _booth() -> void:
 	bk._txt(lp, "객석 등", Vector3(0, 0.1, 0.013), 0.1, 0.018, Color("#24282d"), Mk.font_r, false)
 	bk._clock(r, Vector3(-2.44, y0 + 2.2, 15.98), Vector3(1, 0, 0))
 	# 문 위 "공연 중" 등 (콘솔에서 켠다. 로비의 문 위 등도 함께)
-	var am := _lamp_m()
-	_air_m.append(am)
-	_span(self, -0.4, 0.4, y0 + 2.41, y0 + 2.58, 16.12, 16.18, am)
-	_air_m.append(_lbl(self, "공연 중", Vector3(0, y0 + 2.495, 16.115), 0.62, 0.15, Color.WHITE, 180.0))
+	_air_sign(Vector3(0, y0 + 2.49, 16.194), Vector3(0, 0, -1), 0.8, 0.18)
 	# 천장 (모두 텍스 칸 가운데): LED 평판 둘, 책상 위 은은한 줄 등, 스프링클러 둘, 감지기, 급기구, 환기구, 점검구
 	for x: float in [-1.2, 1.2]:
 		bk._panel(r, x, 15.25, top, bk.led)

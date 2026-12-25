@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.26.2"
+const VERSION := "1.26.3"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -2397,6 +2397,7 @@ func _use(id: String) -> void:
 			open_desk(id.substr(5))
 		"bdoor":
 			floors.open_door(id)
+			floors.aud.hand_door(id)
 		"shut":
 			var did := id.substr(5)
 			if floors.fire_open and did != "dev":
@@ -2405,6 +2406,7 @@ func _use(id: String) -> void:
 				hud.toast_msg("문이 닫히는 자리에서 조금 비켜 주세요", 2.5)
 			else:
 				floors.close_door(did)
+				floors.aud.hand_door(did)
 		"eps_alarm":
 			floors.eps.alarm_press()
 		"eps_hydrant":
