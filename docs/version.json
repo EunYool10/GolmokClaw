@@ -1,17 +1,17 @@
 {
-    "version":  "1.26.4",
-    "page":  "https://eunyool10.github.io/GolmokClaw/",
-    "notes":  "문화회관 카메라 기사 8명과 오토 모드 · 효과 조명 · 안내 데스크 모니터 · 내선 014·015",
-    "files":  {
-                  "windows":  {
-                                  "url":  "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.4/GolmokClaw-1.26.4-windows.zip",
-                                  "sha256":  "aec2b192d75b9ec40c5bfe76ab31bd02843e46dbce46cc1d00666b4bddfeeb7d",
-                                  "size":  79736027
-                              },
-                  "android":  {
-                                  "url":  "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.4/GolmokClaw-1.26.4.apk",
-                                  "sha256":  "e9a888af4afe0eafec1e2b8465e8616d4588d778e22c7470fad023326de6206d",
-                                  "size":  69498678
-                              }
-              }
+  "version": "1.26.5",
+  "page": "https://eunyool10.github.io/GolmokClaw/",
+  "notes": "캐논 공연 음량과 객석 표시 수정 · 엘리제를 위하여와 작은 밤의 음악 추가",
+  "files": {
+    "windows": {
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.5/GolmokClaw-1.26.5-windows.zip",
+      "sha256": "55f0887e7291cb3db0409d844e3a8f2a1ea7d1206d9d6d0626418507d825690b",
+      "size": 82955619
+    },
+    "android": {
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.5/GolmokClaw-1.26.5.apk",
+      "sha256": "9259bcc81cd67d481326f3a0f4331cdef2a2660276d70df48a1d21656d26d7ce",
+      "size": 72722733
+    }
+  }
 }
