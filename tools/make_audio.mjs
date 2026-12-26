@@ -192,3 +192,5 @@ function looped(src, peak) {
 }
 wav("assets/audio/room.wav", looped(room, 0.5));
 wav("assets/audio/rain.wav", looped(rainBuf, 0.6));
+// Keep the quieter ambience and radio signals used in the game.
+await import("./make_ambience.mjs");

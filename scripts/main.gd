@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.26.5"
+const VERSION := "1.26.6"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -1969,6 +1969,8 @@ func _update_focus() -> void:
 	elif kind == "locker":
 		var li := _focus_machine()
 		hud.set_prompt(key, ("%s 사물함 닫기" if arcade.locker_open(li) else "%s 사물함 열기") % Upstairs.LOCKER_WHO[li])
+	elif kind == "intercom":
+		hud.set_prompt(key, "부조종실 인터컴 사용")
 	elif kind == "radio":
 		hud.set_prompt(key, "무전기 충전기에 꽂기" if comms.has_radio else "무전기 들기")
 	elif seat >= 0 and (kind == "sit" or kind == ""):
@@ -2326,6 +2328,25 @@ func _use(id: String) -> void:
 		var said := floors.wc.use(id)
 		if said != "":
 			hud.toast_msg(said, 3.0)
+		return
+	if id.begins_with("fx:idesk:mon:"):
+		floors.aud.desk.ui_page = 0 if id.ends_with("0") else 3
+		floors.aud.desk.ui_row = 0
+		open_desk("idesk")
+		return
+	if id.begins_with("fx:idesk:prop:"):
+		var prop := int(id.get_slice(":", 3))
+		if prop in [0, 3, 5, 7, 8, 9]:
+			floors.aud.desk.ui_page = {0: 1, 3: 0, 5: 0, 7: 2, 8: 0, 9: 1}[prop]
+			floors.aud.desk.ui_row = 0
+			open_desk("idesk")
+			return
+		if prop == 10:
+			tel.use(13)
+			return
+	if kind == "intercom":
+		open_desk("aud")
+		hud.tablet.tab = 17
 		return
 	if kind == "fx":
 		var said := floors.fx_use(id)

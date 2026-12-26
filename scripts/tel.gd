@@ -100,7 +100,7 @@ func build() -> void:
 	_phone(UP + 2, Vector3(148.0, 2.42, -7.65), -90.0)
 	_phone(UP + 3, Vector3(178.2, 2.37, -0.206), 0.0)
 	_phone(UP + 4, Vector3(168.348, 3.2, 22.5), 90.0)
-	_phone(UP + 5, Vector3(157.56, 8.07, 13.62), -90.0)
+	_phone(UP + 5, Vector3(161.1, 8.07, 16.19), 0.0)
 	fl.wc.bell_rang.connect(func(i: int, k: int) -> void:
 		_bell_q.append([i, k])
 		if _bell_f < 0:
@@ -566,7 +566,7 @@ func near() -> int:
 	var pp := (main.player as Node3D).global_position
 	if pp.x > 140.0:
 		var q := pp - Vector3(160, 0, 0)
-		if absf(q.x) < 2.5 and q.z > 13.0 and q.z < 16.2 and q.y > 5.0:
+		if q.x > -2.5 and q.x < 6.0 and q.z > 13.0 and q.z < 16.2 and q.y > 5.0:
 			return UP + 5
 		if q.z >= 16.2 and q.y < 4.5:
 			return UP + 4

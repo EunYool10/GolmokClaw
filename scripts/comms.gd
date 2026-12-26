@@ -87,8 +87,7 @@ var rd_lit_until := 0.0
 var _pa_n := 0
 var _pa_say: AudioStreamPlayer
 var _rd_say: AudioStreamPlayer
-var _bed: AudioStreamPlayer  # the static while somebody is on the air
-var _bed_until := 0.0
+var _rx_end := 0.0
 ## 충전기에서 든 무전기. 운영진 태블릿을 보는 동안 (그리고 대답이 올 잠깐)은 태블릿이 무전기가 된다 (1.19.0).
 var _radio := false
 var _tab := false
@@ -125,13 +124,6 @@ func _ready() -> void:
 	make_buses()
 	_pa_say = _player("PA")
 	_rd_say = _player("Radio")
-	_bed = _player("Sfx")
-	var hs: AudioStreamWAV = load("res://assets/audio/radio_hiss.wav")
-	hs.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	hs.loop_begin = 0
-	hs.loop_end = int(hs.get_length() * hs.mix_rate)
-	_bed.stream = hs
-	_bed.volume_db = -9.0
 	_slot.call_deferred()
 
 
@@ -170,19 +162,13 @@ static func make_buses() -> void:
 		var lp := AudioEffectLowPassFilter.new()
 		lp.cutoff_hz = {"Radio": 3000.0, "PA": 5200.0, "Tel": 3400.0}[nm]
 		AudioServer.add_bus_effect(i, lp)
-		if nm == "Radio":
-			var ds := AudioEffectDistortion.new()
-			ds.mode = AudioEffectDistortion.MODE_OVERDRIVE
-			ds.drive = 0.22
-			ds.post_gain = -2.0
-			AudioServer.add_bus_effect(i, ds)
 		# quiet words are brought up to the loud ones, then everything is lifted
 		var cp := AudioEffectCompressor.new()
 		cp.threshold = -22.0
 		cp.ratio = 4.0
 		cp.attack_us = 1500.0
 		cp.release_ms = 140.0
-		cp.gain = {"Radio": 8.0, "PA": 17.0, "Tel": 17.0}[nm]
+		cp.gain = {"Radio": 4.0, "PA": 6.0, "Tel": 6.0}[nm]
 		AudioServer.add_bus_effect(i, cp)
 		if nm == "PA":
 			var rv := AudioEffectReverb.new()
@@ -876,26 +862,22 @@ func _rd_note(who: String, text: String) -> void:
 	rd_lit_until = _now() + 6.0
 
 
-## Somebody is on the air for this long (a new piece of voice makes it longer): static under the words, and
-## the end-of-talk tones when it stops.
+## 수신 중인 목소리가 이어지면 수신 시간을 늘린다.
 func on_air(sec: float) -> void:
 	if not has_radio:
 		return
-	_bed_until = maxf(_bed_until, _now() + sec)
-	rd_rx_until = maxf(rd_rx_until, _bed_until)
-	if not _bed.playing and not tts_off:
-		_bed.play(_rng.randf_range(0.0, 2.0))
+	_rx_end = maxf(_rx_end, _now() + sec)
+	rd_rx_until = maxf(rd_rx_until, _rx_end)
 
 
 func _bed_tick() -> void:
 	# the words may start late on a busy machine: never close over them
-	if _bed_until > 0.0 and _rd_say.playing:
-		_bed_until = maxf(_bed_until, _now() + 0.2)
-		rd_rx_until = maxf(rd_rx_until, _bed_until)
-	if _bed_until <= 0.0 or (has_radio and _now() < _bed_until):
+	if _rx_end > 0.0 and _rd_say.playing:
+		_rx_end = maxf(_rx_end, _now() + 0.2)
+		rd_rx_until = maxf(rd_rx_until, _rx_end)
+	if _rx_end <= 0.0 or (has_radio and _now() < _rx_end):
 		return
-	_bed_until = 0.0
-	_bed.stop()
+	_rx_end = 0.0
 	if not has_radio:
 		_rd_say.stop()
 	else:

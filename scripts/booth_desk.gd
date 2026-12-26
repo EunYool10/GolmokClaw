@@ -17,7 +17,7 @@ const GREEN := Color("#3fd070")
 const AMBER := Color("#f0aa35")
 const VFD := Color("#7fe8d6")
 const OFF := Color(0, 0, 0, 0)
-const PAGES := [[13, "영상 스위처"], [14, "카메라"], [15, "조명"], [16, "음향 · 무대"]]
+const PAGES := [[13, "영상 스위처"], [14, "카메라"], [15, "조명"], [16, "음향 · 무대"], [17, "인터컴"]]
 const HINTS := {13: "1~4 화면    방향키 고르기    Enter 누르기    Space AUTO    T바는 끌어서    Esc 닫기",
 	14: "조이스틱은 끌거나 W A S D    Q 넓게    E 가깝게    방향키 고르기    Enter 누르기    Esc 닫기",
 	15: "Space GO    페이더는 끌거나, 고른 뒤 위 · 아래 키    1~4 화면    Esc 닫기",
@@ -198,7 +198,7 @@ static func draw(tb: Tablet) -> void:
 	printed(tb, Vector2(44, 68), "골목 문화회관 대강당", DIM, 0, 13)
 	for i in PAGES.size():
 		var t: int = PAGES[i][0]
-		var r := Rect2(300 + i * 152, 30, 142, 46)
+		var r := Rect2(270 + i * 126, 30, 118, 46)
 		tb.draw_circle(Vector2(r.position.x + 14, r.position.y - 9), 3.0, AMBER if tb.tab == t else Color("#3a2a10"))
 		key(tb, "tab:%d" % t, r, "%d  %s" % [i + 1, PAGES[i][1]], AMBER if tb.tab == t else OFF, 15)
 	# 1.26.3: 바로 시작하기 (두 강당 모두 지금 시작하고 손님을 부른다)
@@ -218,9 +218,22 @@ static func draw(tb: Tablet) -> void:
 			_light(tb, a)
 		16:
 			_sound(tb, a)
+		17:
+			_intercom(tb, a)
 	if not Save.mobile():
 		tb._tx(Vector2(800, 880), str(HINTS.get(tb.tab, "")), Mk.font_b, 14, DIM, 1)
 
+
+static func _intercom(tb: Tablet, a: Aud) -> void:
+	plate(tb, Rect2(44, 112, 1512, 740), "인터컴")
+	tb._tx(Vector2(72, 170), "채널을 선택해 담당자를 호출합니다", Mk.font_b, 22, TEXT)
+	for i in 4:
+		key(tb, "b:ic:%d" % i, Rect2(72 + i * 360, 204, 338, 96), str(Aud.IC_NAMES[i]) + " 호출", AMBER if a.ic_channel == i else OFF, 22)
+	tb._tx(Vector2(72, 350), "선택한 채널에 전달", Mk.font_b, 18, DIM)
+	for i in 4:
+		key(tb, "b:icmsg:%d" % i, Rect2(72 + i * 360, 374, 338, 64), str(Aud.IC_MESSAGES[i]), OFF, 20)
+	tb._tx(Vector2(72, 500), "최근 수신", Mk.font_b, 18, DIM)
+	tb._tx(Vector2(72, 544), a.ic_log if a.ic_log != "" else "수신한 호출이 없습니다", Mk.font_b, 22, TEXT)
 
 ## 1 영상 스위처: 멀티뷰 모니터, 프로그램 · 미리 보기 줄과 이름 표시창, 전환(CUT · AUTO · T바), 로비 TV
 static func _video(tb: Tablet, a: Aud) -> void:
@@ -253,16 +266,22 @@ static func _video(tb: Tablet, a: Aud) -> void:
 		var so := str(a.crew.call("shot_of", i))
 		sh += ("PGM " if k == 0 else "     PVW ") + str(Aud.SRC[i]) + (" · " + so if so != "" else "")
 	tb._tx(Vector2(64, 486), sh, Mk.font_b, 15, Color("#c8d0d8"))
-	tb._tx(Vector2(64, 528), "%s  ·  전환 %s초  ·  카메라 %d대 (CAM 4~11은 기사가 잡아요)" % ["골목 문화회관 대강당", str(a.rate).trim_suffix(".0"), a.cams.size()], Mk.font_b, 14, Color("#5f676e"))
-	for i in Aud.SRC.size() - 1:
+	tb._tx(Vector2(64, 528), "%s  ·  전환 %s초  ·  카메라 %d대 (기사 23대 · 고정 15대)" % ["골목 문화회관 대강당", str(a.rate).trim_suffix(".0"), a.cams.size()], Mk.font_b, 14, Color("#5f676e"))
+	for slot in 12:
+		var i := a.src_page * 12 + slot
+		if i >= Aud.SRC.size():
+			break
 		var tl := RED if i == a.pgm else (GREEN if i == a.pvw else OFF)
-		var tr2 := Rect2(1046 + (i % 3) * 166, 122 + int(i / 3.0) * 96, 160, 90)
+		var tr2 := Rect2(1046 + (slot % 3) * 166, 122 + int(slot / 3.0) * 96, 160, 90)
 		screen(tb, tr2, a.src_tex(i), str(Aud.SRC_S[i]) if i >= a.cams.size() else str(Aud.SRC[i]), tl)
 	# 프로그램 · 미리 보기
 	var me := Rect2(44, 578, 836, 284)
 	plate(tb, me, "프로그램 · 미리 보기")
-	for i in Aud.SRC.size():
-		var x := 140.0 + i * 56.0
+	for slot in 12:
+		var i := a.src_page * 12 + slot
+		if i >= Aud.SRC.size():
+			break
+		var x := 140.0 + slot * 56.0
 		key(tb, "b:pgm:%d" % i, Rect2(x, 614, 50, 58), "", RED if i == a.pgm else OFF)
 		oled(tb, Rect2(x, 682, 50, 24), str(Aud.SRC_S[i]), RED if i == a.pgm else (GREEN if i == a.pvw else Color("#eaf2ff")))
 		key(tb, "b:pvw:%d" % i, Rect2(x, 716, 50, 58), "", GREEN if i == a.pvw else OFF)
@@ -274,6 +293,7 @@ static func _video(tb: Tablet, a: Aud) -> void:
 	for k in 3:
 		key(tb, "b:rate:%d" % k, Rect2(176 + k * 100, 798, 88, 44), ["0.5초", "1초", "2초"][k], AMBER if is_equal_approx(a.rate, float(RATES[k])) else OFF, 16)
 	key(tb, "b:ftb", Rect2(500, 798, 170, 44), "검게 하기", RED if a.ftb_on and fmod(tb._t, 0.9) < 0.6 else OFF, 16)
+	key(tb, "b:srcpage", Rect2(64, 782, 100, 30), "목록 %d/4" % (a.src_page + 1), OFF, 13)
 	# 전환
 	var tr := Rect2(892, 578, 368, 284)
 	plate(tb, tr, "전환")
@@ -326,20 +346,27 @@ static func _camera(tb: Tablet, a: Aud) -> void:
 	var tilt := roundi(rad_to_deg(float(c.pitch)))
 	plate(tb, Rect2(44, 690, 992, 172), "카메라 고르기 · 내보내기")
 	# 1.26.4: 카메라 열한 대 (두 줄), 마지막 칸은 고른 카메라를 기사에게 돌려주기
-	for i in a.cams.size():
-		var r := Rect2(62.0 + (i % 6) * 95.0, 726.0 + int(i / 6.0) * 66.0, 88, 58)
+	for slot in 12:
+		var i := a.cam_page * 12 + slot
+		if i >= a.cams.size():
+			break
+		var r := Rect2(62.0 + (slot % 6) * 78.0, 726.0 + int(slot / 6.0) * 56.0, 72, 48)
 		var tl2 := RED if i == a.pgm else (GREEN if i == a.pvw else OFF)
 		if tl2.a > 0.0:
 			tb._rr(Rect2(r.position.x, r.position.y - 6, r.size.x, 3), tl2, 1)
 		key(tb, "b:cam:%d" % i, r, "CAM %d" % (i + 1), AMBER if i == a.sel_cam else OFF, 15, str(Aud.CAM_AT[i]))
 	var man := a.sel_cam >= int(a.crew.get("first"))
-	key(tb, "b:free", Rect2(62.0 + 5 * 95.0, 792, 88, 58), "기사에게", Color(GREEN, 0.7) if man and float((a.cams[a.sel_cam] as Dictionary).get("hold", 0.0)) > 0.0 else OFF, 14, "맡기기")
+	key(tb, "b:campage", Rect2(540, 718, 84, 44), "%d/4 다음" % (a.cam_page + 1), OFF, 13)
+	key(tb, "b:free", Rect2(540, 778, 84, 52), "기사에게", Color(GREEN, 0.7) if man and float((a.cams[a.sel_cam] as Dictionary).get("hold", 0.0)) > 0.0 else OFF, 14, "맡기기")
 	key(tb, "b:topvw", Rect2(640, 756, 180, 76), "PVW로", GREEN if a.sel_cam == a.pvw else OFF, 20, "다음 화면에 올리기")
 	key(tb, "b:topgm", Rect2(834, 756, 180, 76), "바로 내보내기", RED if a.sel_cam == a.pgm else OFF, 18, "PGM으로")
 	oled(tb, Rect2(640, 722, 374, 24), "고른 카메라를 스위처로", Color("#9aa3ab"))
 	# 조작 판
 	var p := Rect2(1052, 104, 504, 758)
 	plate(tb, p, "카메라 조작")
+	if bool(c.get("fixed", false)):
+		printed(tb, Vector2(1076, 164), "고정 카메라 · 방향 변경 불가")
+		return
 	var jc := Vector2(1304, 290)
 	tb.draw_circle(jc, 142.0, Color("#15171a"))
 	tb.draw_arc(jc, 142.0, 0.0, TAU, 72, Color("#3a3e44"), 2.0)
@@ -534,6 +561,14 @@ static func press(tb: Tablet, id: String) -> bool:
 			a.set_aux(n)
 		"cam":
 			a.pick_cam(n)
+		"ic":
+			a.intercom_call(n)
+		"icmsg":
+			a.intercom_send(n)
+		"srcpage":
+			a.src_page = (a.src_page + 1) % 4
+		"campage":
+			a.cam_page = (a.cam_page + 1) % 4
 		"ptz":
 			a.ptz = DIRS[arg]
 			a.ptz_t = 0.15

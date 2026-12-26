@@ -28,6 +28,9 @@ var _log: Array = []      # [시각, 글]
 var _last_n := [-1, -1]
 var _cur := Vector2(560, 300)
 var _cur_to := Vector2(560, 300)
+var task_lamp: OmniLight3D
+const PROP_NAMES := ["예매 안내", "손 소독제", "사탕", "카드 단말기", "표 인쇄기", "바코드 읽개",
+	"작업등", "분실물 서류", "키보드", "안내 책자", "내선 전화", "컵"]
 
 
 func _ready() -> void:
@@ -70,12 +73,31 @@ func monitor(p: Node3D, at: Vector3, yaw: float, k: int) -> void:
 
 
 func fx_prompt(id: String) -> String:
+	if id.begins_with("fx:idesk:prop:"):
+		var p := int(id.get_slice(":", 3))
+		return str(PROP_NAMES[p]) + " 사용" if p >= 0 and p < PROP_NAMES.size() else ""
 	var k := int(id.get_slice(":", 3))
 	var ps: Array = PROGS[k]
 	return "안내 데스크 컴퓨터 · 다음 화면 (%s → %s)" % [str(ps[prog[k]]), str(ps[(prog[k] + 1) % ps.size()])]
 
 
 func fx_use(id: String) -> String:
+	if id.begins_with("fx:idesk:prop:"):
+		var p := int(id.get_slice(":", 3))
+		match p:
+			1: return "손 소독제를 사용했어요"
+			2: return "사탕을 하나 집었어요"
+			4:
+				ui_page = 0
+				ui_row = 0
+				ui_action(0)
+				return "표 인쇄 · " + ui_note
+			6:
+				if task_lamp != null:
+					task_lamp.visible = not task_lamp.visible
+					return "작업등 " + ("켜짐" if task_lamp.visible else "꺼짐")
+			11: return "컵을 들었다 놓았어요"
+		return ""
 	var k := int(id.get_slice(":", 3))
 	var ps: Array = PROGS[k]
 	prog[k] = (prog[k] + 1) % ps.size()
@@ -372,3 +394,90 @@ func _status(cv: Control, r: Rect2) -> void:
 		_tx(cv, Vector2(r.position.x + 30, y + 22), str(e[0]), 14, SUB, 0, true)
 		_tx(cv, Vector2(r.position.x + 170, y + 22), str(e[1]), 14, INK)
 		y += 35
+
+## 안내 데스크에서 사용하는 업무 화면
+const APP_NAMES := ["예매 관리", "공연 일정", "분실물 접수", "좌석 현황", "공연장 상태"]
+var ui_page := 0
+var ui_row := 0
+var ui_note := ""
+var ui_day := 0
+var ui_hall := 0
+var tickets := {}
+var lost_state: Dictionary = {}
+
+func ui_lines() -> Array:
+	var out: Array = []
+	match ui_page:
+		0:
+			for sh: Dictionary in Show.today(Show.weekday()):
+				out.append("%s   %s   %s   발권 %d매" % [Show.hhmm(float(sh.at)), Show.title_of(sh), Show.HALL_NAME[int(sh.hall)], int(tickets.get(sh.id, 0))])
+		1:
+			for sh: Dictionary in Show.today(ui_day):
+				out.append("%s   %s   %s" % [Show.hhmm(float(sh.at)), Show.title_of(sh), Show.HALL_NAME[int(sh.hall)]])
+		2:
+			for i in LOST.size():
+				out.append("%s   %s   %s   %s" % [LOST[i][0], LOST[i][1], LOST[i][2], str(lost_state.get(i, LOST[i][3]))])
+		3:
+			var h: Dictionary = a.shows.H[ui_hall]
+			out.append("%s · 입장 %d명 / %d석" % [Show.HALL_NAME[ui_hall], int(h.n), int(h.cap)])
+			var order: Array = h.order
+			for j in mini(int(h.n), 9):
+				out.append("좌석 %d · %s" % [int(order[j]) + 1, "자리 비움" if (h.hid as Dictionary).has(j) else "착석"])
+		4:
+			out = ["무대 막 · %.0f%%" % (float(a.curtain) * 100.0), "공연 음악 · " + ("재생 중" if a.bgm_on else "정지"),
+				"오토 모드 · " + ("켜짐" if a.crew.auto_dir else "꺼짐"), "영상 · " + str(a.SRC[a.pgm])]
+	return out
+
+func ui_actions() -> Array:
+	match ui_page:
+		0: return ["표 발권", "환불", "다음 공연으로 교환"]
+		1: return ["이전 요일", "다음 요일"]
+		2: return ["보관 처리", "주인에게 반환"]
+		3: return ["강당 바꾸기", "새로고침"]
+		4: return ["막 열기·닫기", "음악 재생·정지", "오토 모드"]
+	return []
+
+func ui_action(n: int) -> void:
+	var lines := ui_lines()
+	if ui_page == 0:
+		var shows := Show.today(Show.weekday())
+		if ui_row >= shows.size():
+			return
+		var sh: Dictionary = shows[ui_row]
+		var count := int(tickets.get(sh.id, 0))
+		if n == 0:
+			tickets[sh.id] = count + 1
+			ui_note = "표를 발권했어요"
+		elif n == 1:
+			if count > 0:
+				tickets[sh.id] = count - 1
+				ui_note = "발권한 표를 환불했어요"
+			else:
+				ui_note = "환불할 발권 기록이 없어요"
+		elif n == 2:
+			if count > 0 and shows.size() > 1:
+				var other: Dictionary = shows[(ui_row + 1) % shows.size()]
+				tickets[sh.id] = count - 1
+				tickets[other.id] = int(tickets.get(other.id, 0)) + 1
+				ui_note = "다음 공연으로 교환했어요"
+			else:
+				ui_note = "교환할 발권 기록이 없어요"
+	elif ui_page == 1:
+		ui_day = (ui_day + (6 if n == 0 else 1)) % 7
+		ui_row = 0
+		ui_note = str(Show.WEEK[ui_day]) + "요일 일정"
+	elif ui_page == 2 and ui_row < lines.size():
+		lost_state[ui_row] = "보관 중" if n == 0 else "주인에게 반환"
+		ui_note = str(lost_state[ui_row])
+	elif ui_page == 3:
+		if n == 0:
+			ui_hall = 1 - ui_hall
+		ui_row = 0
+		ui_note = "좌석 현황을 갱신했어요"
+	elif ui_page == 4:
+		match n:
+			0: a.curtain_go(0.0 if a.curtain_to > 0.5 else 1.0)
+			1: a.play_bgm(not a.bgm_on)
+			2: a.crew.call("set_auto", not bool(a.crew.get("auto_dir")))
+		ui_note = "공연장 상태를 변경했어요"
+	_redraw()

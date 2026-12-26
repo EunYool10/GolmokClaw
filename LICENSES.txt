@@ -84,3 +84,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
    11) 게임 전체 저작권 및 라이선스
    게임 저작권 은율 보유 
+
+12) 악기 음원
+   GeneralUser GS 2.0.3, S. Christian Collins
+   https://schristiancollins.com/generaluser
+   FluidSynth로 연주한 MIDI 악보의 렌더링 음원입니다.
+   악보 출처와 제작 방법은 tools/scores/README.md를 참고하세요.

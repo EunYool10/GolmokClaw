@@ -115,6 +115,7 @@ var _t := 0.0
 # 대강당 무대
 var _piano: Node3D
 var _pianist: Node3D
+var _guitar: Node3D
 var _quartet: Node3D
 var _players: Array = []
 var _bows: Array = []     # [활, 기준 자리, 방향, 빠르기, 시작]
@@ -171,7 +172,20 @@ static func today(wd: int) -> Array:
 	var out: Array = []
 	for s: Dictionary in SHOWS:
 		if on_day(s, wd):
-			out.append(s)
+			var item := s.duplicate()
+			if str(s.id) == "day" and wd in [2, 5]:
+				item.kind = "guitar"
+				item.sub = "일렉트릭 기타 독주"
+			elif str(s.id) == "day" and wd in [0, 3]:
+				item.kind = "canon"
+				item.sub = "파헬벨 캐논 · 피아노 독주"
+			elif str(s.id) == "eve" and wd in [1, 3, 6]:
+				item.kind = "trio"
+				item.sub = "피아노와 바이올린, 비올라"
+			elif str(s.id) == "eve" and wd in [2, 5]:
+				item.kind = "orchestra"
+				item.sub = "실내 관현악"
+			out.append(item)
 	return out
 
 
@@ -226,8 +240,8 @@ static func current(h: int, t: float, wd: int) -> Dictionary:
 		if stage_of(f, t) != "":
 			return f
 		forced[h] = {}
-	for s: Dictionary in SHOWS:
-		if int(s.hall) == h and on_day(s, wd) and stage_of(s, t) != "":
+	for s: Dictionary in today(wd):
+		if int(s.hall) == h and stage_of(s, t) != "":
 			return s
 	return {}
 
@@ -360,7 +374,11 @@ func build() -> void:
 		add_child(cp)
 		_claps.append(cp)
 	_small_music = AudioStreamPlayer3D.new()
-	_small_music.stream = load("res://assets/audio/calm.wav")
+	var small_score := (load("res://assets/audio/bgm_warm.wav") as AudioStreamWAV).duplicate() as AudioStreamWAV
+	small_score.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	small_score.loop_begin = 0
+	small_score.loop_end = int(small_score.get_length() * small_score.mix_rate)
+	_small_music.stream = small_score
 	_small_music.bus = "Music"
 	_small_music.unit_size = 10.0
 	_small_music.max_distance = 30.0
@@ -841,6 +859,9 @@ func _update(vis: bool) -> void:
 		var s := current(h, t, wd)
 		_hurry[h] = s.has("quick")
 		var want := want_n(h, s, t)
+		# 공연이 없는 운영 시간에도 객석의 관람객을 유지한다.
+		if s.is_empty() and t >= 600.0 and t < 1260.0:
+			want = mini(int(d.cap), 18 if h == 0 else 8)
 		var n := int(d.n)
 		if not live:
 			_set_n(h, want, false)
@@ -916,13 +937,14 @@ func _applause(h: int) -> void:
 
 func _apply_big(s: Dictionary, ph: String, was: String, live: bool) -> void:
 	var kind := str(s.get("kind", ""))
-	_piano.visible = ph != ""
-	_quartet.visible = ph != "" and kind == "quartet"
-	_piano.position = Vector3(-4.3, STAGE, -6.9) if kind == "quartet" else Vector3(-1.05, STAGE, -6.7)
+	_piano.visible = ph != "" and kind != "guitar"
+	_guitar.visible = ph != "" and kind == "guitar"
+	_quartet.visible = ph != "" and kind in ["quartet", "trio", "orchestra"]
+	_piano.position = Vector3(-4.3, STAGE, -6.9) if kind in ["quartet", "trio", "orchestra"] else Vector3(-1.05, STAGE, -6.7)
 	var play := ph in ["show", "bow", "out"]
-	_pianist.visible = play
-	for n: Node3D in _players:
-		n.visible = play and kind == "quartet"
+	_pianist.visible = play and kind != "guitar"
+	for i in _players.size():
+		(_players[i] as Node3D).visible = play and (kind in ["quartet", "orchestra"] or (kind == "trio" and i in [0, 2]))
 	match ph:
 		"":
 			if was != "":
@@ -945,7 +967,7 @@ func _apply_big(s: Dictionary, ph: String, was: String, live: bool) -> void:
 		"show":
 			_lv(3, live)
 			_curtain(0.0, live)
-			a.set_cyc(0 if kind == "quartet" else 2)
+			a.set_cyc(0 if kind in ["quartet", "trio", "orchestra"] else 2)
 			a.set_piece(kind)
 			a.play_bgm(true)
 			a.set_air(true)
@@ -1282,6 +1304,31 @@ func _big_stage() -> void:
 		_instrument(n, str(w[3]), float(f.lift))
 		_players.append(n)
 	Mk.merge(q)
+	_guitar = Node3D.new()
+	R0.add_child(_guitar)
+	_guitar.position = Vector3(0, STAGE, -6.7)
+	var gf := _performer("fox", Color("#c5753b"), Color("#f6e9d5"), 6.0)
+	var body := MeshInstance3D.new()
+	body.mesh = gf.mesh
+	body.scale = Vector3.ONE * 6.0
+	body.position.y = float(gf.lift)
+	body.rotation.y = PI
+	_guitar.add_child(body)
+	var g := Node3D.new()
+	_guitar.add_child(g)
+	g.position = Vector3(0, 0.85, 0.2)
+	g.rotation_degrees.z = -25
+	var paint := Mk.mat(Color("#973b27"), 0.24, 0.3)
+	var neck := Mk.mat(Color("#a77b50"), 0.5)
+	Mk.sph(g, 0.18, Vector3(0, 0, 0), paint, Vector3(1.0, 1.35, 0.3), 16)
+	Mk.sph(g, 0.13, Vector3(0.04, 0.13, 0), paint, Vector3(1.0, 1.0, 0.4), 14)
+	Mk.box(g, Vector3(0.055, 0.52, 0.035), Vector3(0, 0.43, 0), neck)
+	Mk.box(g, Vector3(0.075, 0.13, 0.035), Vector3(0, 0.73, 0), neck)
+	for py: float in [-0.08, 0.03]:
+		Mk.box(g, Vector3(0.11, 0.025, 0.02), Vector3(0, py, 0.055), Mk.chrome())
+	for st in 6:
+		Mk.box(g, Vector3(0.001, 0.78, 0.001), Vector3(-0.018 + st * 0.007, 0.32, 0.065), Mk.chrome())
+	_guitar.visible = false
 	_piano.visible = false
 	_quartet.visible = false
 	for n: Node3D in _players:

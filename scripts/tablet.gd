@@ -6,7 +6,8 @@ extends Pads
 
 ## 13~16은 골목 문화회관 부조종실 콘솔의 화면 (booth_desk.gd가 그린다)
 const NAMES := ["지도 · 이동", "운영진", "손님", "뽑기 기계", "조명", "에어컨", "환풍기", "문 · 전기", "CCTV", "무전기", "방송 · 날씨", "화장실", "전기",
-	"영상 스위처", "카메라", "조명", "음향 · 무대"]
+	"영상 스위처", "카메라", "조명", "음향 · 무대", "인터컴", "안내 데스크"]
+const InfoUI := preload("res://scripts/info_ui.gd")
 const BoothDesk := preload("res://scripts/booth_desk.gd")
 ## 1.22.0: 왼쪽 목록은 여섯 묶음이다. 묶음 안에 화면이 여럿이면 위 띠에서 고른다. [이름, 안에 든 것, 화면들]
 const GROUPS := [["지도 · 이동", "누가 어디에 · 바로 가기", [0]], ["사람", "운영진 · 손님", [1, 2]], ["뽑기 기계", "켜고 끄기 · 가 보기", [3]],
@@ -15,7 +16,7 @@ const GROUPS := [["지도 · 이동", "누가 어디에 · 바로 가기", [0]],
 ## [책상 이름, 화면들]
 const DESKS := {"bms": ["방재 · 전기 원격 제어", [7, 12]], "pa": ["방송 · 무전", [10, 9]], "guest": ["손님 관리", [2]],
 	"staff": ["운영진 호출", [1]], "light": ["조명 관리", [4]], "air": ["냉난방 · 환기", [5, 6]], "wc": ["화장실 관리", [11]],
-	"aud": ["부조종실 콘솔", [13, 14, 15, 16]]}
+	"aud": ["부조종실 콘솔", [13, 14, 15, 16, 17]], "idesk": ["안내 데스크", [18]]}
 ## 책상에서 이름이 다른 화면 (방재 책상의 문 · 화재, 날씨가 빠진 방송)
 const DESK_NAMES := {7: "문 · 화재", 10: "방송"}
 ## 태블릿의 화면 수. 12 "전기"는 책상에만 있다 (차단기 스위치 그림)
@@ -301,6 +302,9 @@ func _next_tab(d: int) -> int:
 func _press(id: String) -> void:
 	_down = id
 	_down_t = 0.14
+	if kind == "desk" and desk == "idesk" and InfoUI.press(self, id):
+		_cur = id
+		return
 	if kind == "desk" and desk == "aud" and BoothDesk.press(self, id):
 		_cur = id
 		return
@@ -468,6 +472,9 @@ func _draw() -> void:
 
 ## 1.23.1: 책상 컴퓨터. 운영 컴퓨터처럼 받침대에 선 모니터 안에 그 책상의 화면만
 func _draw_desk() -> void:
+	if desk == "idesk":
+		InfoUI.draw(self)
+		return
 	if desk == "aud":
 		BoothDesk.draw(self)
 		return

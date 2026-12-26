@@ -4610,25 +4610,25 @@ func v1161() -> void:
 	await _wait(1.2)
 	cm.rd_say(3)
 	await _wait(1.0)
-	_check(not cm._bed.playing, "내가 말할 때는 잡음 없음")
+	_check(not (cm._rx_end > 0.0), "내가 말할 때는 잡음 없음")
 	await _wait(2.2)
-	_check(cm._bed.playing and Comms._now() < cm.rd_rx_until, "무전이 오는 동안 잡음이 깔림")
+	_check((cm._rx_end > 0.0) and Comms._now() < cm.rd_rx_until, "무전 수신 시간 유지")
 	var over := false
 	for i in 400:
-		if not cm._bed.playing:
+		if not (cm._rx_end > 0.0):
 			break
 		over = cm._rd_say.playing
 		await get_tree().process_frame
-	_check(not cm._bed.playing and not cm._rd_say.playing, "말이 다 끝난 다음 잡음이 멈춤 %s" % over)
+	_check(not (cm._rx_end > 0.0) and not cm._rd_say.playing, "말이 다 끝난 다음 수신 종료 %s" % over)
 	await _wait(1.0)
 	# a voice arriving in pieces keeps the static on; putting the radio back ends it without the tones
 	for i in 5:
 		cm.on_air(0.8)
 		await _wait(0.3)
-	_check(cm._bed.playing, "목소리가 이어지는 동안 유지")
+	_check((cm._rx_end > 0.0), "목소리가 이어지는 동안 유지")
 	cm.take_toggle()
 	await _wait(0.2)
-	_check(not cm._bed.playing and not cm.has_radio, "무전기를 꽂으면 바로 멈춤")
+	_check(not (cm._rx_end > 0.0) and not cm.has_radio, "무전기를 꽂으면 바로 멈춤")
 	rec.set_recording_active(false)
 	rec.get_recording().save_to_wav(dir.path_join("radio.wav"))
 	Comms.tts_off = true

@@ -20,12 +20,27 @@ const O := Vector3(160.0, 0.0, 0.0)
 const RIGS := [
 	["1층 앞 왼쪽", Vector3(-6.75, 0.0, -2.2), 0.0, ["piano", "hands", "q_k", "aud", "bow"], "bear", Color("#8a5a3b"), Color("#e2c19c")],
 	["1층 앞 오른쪽", Vector3(6.75, 0.0, -2.2), 0.0, ["piano", "q_all", "q_k", "aud", "bow"], "cat", Color("#efa04e"), Color("#fff4e4")],
-	["1층 뒤 왼쪽", Vector3(-9.45, L, 14.6), 0.6, ["wide", "stage", "piano", "curtain"], "penguin", Color("#33425f"), Color("#f7f6f1")],
-	["1층 뒤 오른쪽", Vector3(9.45, L, 14.6), 0.6, ["stage", "q_all", "hands", "piano"], "rabbit", Color("#f3f0ec"), Color("#f2b8c0")],
-	["2층 왼쪽 끝", Vector3(-8.3, M, 13.55), 0.9, ["wide", "aud", "stage", "curtain"], "pig", Color("#f6aab9"), Color("#fde3e8")],
-	["2층 왼쪽", Vector3(-3.8, M, 13.55), 0.9, ["stage", "piano", "q_all", "bow"], "panda", Color("#f6f5f1"), Color("#2a2a2e")],
-	["2층 오른쪽", Vector3(3.8, M, 13.55), 0.9, ["stage", "q_k", "hands", "bow"], "frog", Color("#7cc35a"), Color("#edf6cf")],
-	["2층 오른쪽 끝", Vector3(8.3, M, 13.55), 0.9, ["wide", "aud", "curtain", "stage"], "dog", Color("#d9b27c"), Color("#f6ead6")],
+	["1층 뒤 왼쪽", Vector3(-9.45, 1.6875, 10.9), 0.3, ["wide", "stage", "piano", "curtain"], "penguin", Color("#33425f"), Color("#f7f6f1")],
+	["1층 뒤 오른쪽", Vector3(9.45, 1.6875, 10.9), 0.3, ["stage", "q_all", "hands", "piano"], "rabbit", Color("#f3f0ec"), Color("#f2b8c0")],
+	["2층 왼쪽 끝", Vector3(-8.3, M, 12.5), 0.3, ["wide", "aud", "stage", "curtain"], "pig", Color("#f6aab9"), Color("#fde3e8")],
+	["2층 왼쪽", Vector3(-3.8, M, 12.5), 0.3, ["stage", "piano", "q_all", "bow"], "panda", Color("#f6f5f1"), Color("#2a2a2e")],
+	["2층 오른쪽", Vector3(7.0, M, 12.5), 0.3, ["stage", "q_k", "hands", "bow"], "frog", Color("#7cc35a"), Color("#edf6cf")],
+	["2층 오른쪽 끝", Vector3(8.3, M, 12.5), 0.3, ["wide", "aud", "curtain", "stage"], "dog", Color("#d9b27c"), Color("#f6ead6")],
+	["기사 1", Vector3(-8.7, 1, -10.4), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "bear", Color("#d99358"), Color("#f6ead6")],
+	["기사 2", Vector3(8.7, 1, -10.4), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "cat", Color("#78a5c7"), Color("#f6ead6")],
+	["기사 3", Vector3(-8.7, 1, -8.1), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "rabbit", Color("#d9b15b"), Color("#f6ead6")],
+	["기사 4", Vector3(8.7, 1, -8.1), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "penguin", Color("#8c9f6a"), Color("#f6ead6")],
+	["기사 5", Vector3(-8.7, 1, -5.8), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "dog", Color("#be758b"), Color("#f6ead6")],
+	["기사 6", Vector3(8.7, 1, -5.8), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "bear", Color("#d99358"), Color("#f6ead6")],
+	["기사 7", Vector3(-8.7, 1, -3.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "cat", Color("#78a5c7"), Color("#f6ead6")],
+	["기사 8", Vector3(8.7, 1, -3.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "rabbit", Color("#d9b15b"), Color("#f6ead6")],
+	["기사 9", Vector3(-8.9, 0, -0.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "penguin", Color("#8c9f6a"), Color("#f6ead6")],
+	["기사 10", Vector3(-8.9, 0, 2), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "dog", Color("#be758b"), Color("#f6ead6")],
+	["기사 11", Vector3(-8.9, 0, 4.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "bear", Color("#d99358"), Color("#f6ead6")],
+	["기사 12", Vector3(8.9, 0, -0.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "cat", Color("#78a5c7"), Color("#f6ead6")],
+	["기사 13", Vector3(8.9, 0, 2), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "rabbit", Color("#d9b15b"), Color("#f6ead6")],
+	["기사 14", Vector3(8.9, 0, 4.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "penguin", Color("#8c9f6a"), Color("#f6ead6")],
+	["기사 15", Vector3(0, 6.35, 11.6), 0.3, ["stage", "piano", "q_all", "aud", "bow"], "dog", Color("#be758b"), Color("#f6ead6")]
 ]
 ## 앵글 이름 (멀티뷰 · 콘솔에 나온다)
 const SHOT_NAME := {"wide": "무대 전체", "stage": "무대", "curtain": "막", "piano": "피아노", "hands": "건반 손",
@@ -71,6 +86,8 @@ func build_cams() -> void:
 	first = a.cams.size()
 	for k in RIGS.size():
 		_rig(k)
+	for k in 15:
+		_fixed(k)
 
 
 ## 부조종실 · 무대가 다 지어진 뒤에
@@ -94,9 +111,9 @@ func _rig(k: int) -> void:
 	# 받침대 (2층 · 1층 뒤): 검은 앞판, 회색 카펫 윗면, 알루미늄 모서리, 2층은 옆 · 뒤 난간과 뒤 발판
 	if rise > 0.0:
 		# 1층 뒤는 옆 통로 끝 (폭 1 m)이라 좁게
-		var w := 0.9 if base.y < 4.0 else 1.15
-		var d := 0.95 if base.y < 4.0 else 1.25
-		var oz := 0.1 if base.y < 4.0 else 0.18
+		var w := 0.9
+		var d := 0.95 if base.y < 4.0 else 0.65
+		var oz := 0.1 if base.y < 4.0 else 0.05
 		var c := at + Vector3(0, -rise / 2.0, oz)
 		Mk.box(r, Vector3(w, rise - 0.02, d), c - Vector3(0, 0.01, 0), blk)
 		Mk.box(r, Vector3(w, 0.02, d), at + Vector3(0, -0.01, oz), Mk.fabric(Color("#3a3c40")))
@@ -105,7 +122,7 @@ func _rig(k: int) -> void:
 		Mk.box(r, Vector3(w, 0.025, 0.025), at + Vector3(0, -0.012, oz - d / 2.0), alu)
 		a._blk(Vector3(w, rise, d), c)
 		# 뒤의 계단 (한 단 0.3 m), 옆 · 앞 난간 (뒤는 오르는 자리라 비운다)
-		var ns := ceili(rise / 0.3 - 0.01) - 1
+		var ns := maxi(1, ceili(rise / 0.3 - 0.01) - 1)
 		for s in ns:
 			var sh := rise * (s + 1) / (ns + 1)
 			var sz := oz + d / 2.0 + 0.15 + (ns - 1 - s) * 0.28
@@ -191,9 +208,25 @@ func _rig(k: int) -> void:
 	c.next = randf_range(1.0, 5.0)
 	c.home = a.aim_at(i, Vector3(0, 3.6, -7.0), 17.0)
 	a.set_angle(i, c.home)
-	rigs.append({"i": i, "op": op, "at": at, "jobs": rg[3], "bob": randf() * TAU, "back": 0.5 if rise == 0.0 else 0.56})
+	rigs.append({"i": i, "op": op, "at": at, "jobs": rg[3], "bob": randf() * TAU, "back": 0.5 if rise == 0.0 else (0.26 if base.y > 4.0 else 0.56)})
 	_place_op(rigs[rigs.size() - 1])
 
+
+func _fixed(k: int) -> void:
+	var x := -7.5 + (k % 5) * 3.75
+	var z: float = [-1.7, 6.9, 12.7][k / 5]
+	var y: float = [9.7, 10.0, 9.3][k / 5]
+	var h := Node3D.new()
+	add_child(h)
+	var m := Mk.mat(Color("#272b30"), 0.4, 0.4)
+	Mk.soft(h, Vector3(0.2, 0.17, 0.3), Vector3.ZERO, m, 0.025)
+	Mk.cyl(h, 0.065, 0.12, Vector3(0, 0, -0.17), m, Vector3(90, 0, 0), -1.0, 14)
+	var tally: StandardMaterial3D = a._lamp_m()
+	Mk.box(h, Vector3(0.03, 0.02, 0.03), Vector3(0, 0.09, -0.1), tally)
+	a._add_cam(Vector3(x, y, z), h, Vector3(0, 0, -0.24), tally)
+	var i: int = a.cams.size() - 1
+	a.set_angle(i, a.aim_at(i, Vector3(x * 0.4, 1.8, -6.5 if k < 10 else 4.0), 8.0))
+	a.cams[i].fixed = true
 
 ## 기사는 카메라 뒤, 팬 막대를 쥔 자리에서 카메라와 함께 돈다
 func _place_op(rd: Dictionary) -> void:
@@ -472,7 +505,7 @@ func _effects() -> void:
 	var grey := Mk.mat(Color("#2b2d31"), 0.4, 0.4)
 	for k in 8:
 		var x := -5.6 + k * 1.6
-		var at := Vector3(x, STAGE, -9.55)
+		var at := Vector3(x, STAGE, -9.55 if k % 2 == 0 else -4.15)
 		Mk.box(r, Vector3(0.38, 0.13, 0.3), at + Vector3(0, 0.065, 0), blk)
 		Mk.box(r, Vector3(0.12, 0.03, 0.004), at + Vector3(0, 0.08, 0.151), Mk.glow(Color("#3d8cff"), 1.2))
 		var yoke := Node3D.new()

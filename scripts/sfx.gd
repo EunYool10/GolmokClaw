@@ -19,6 +19,10 @@ var wind: AudioStreamPlayer
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = 11
+	# 여러 소리가 겹칠 때 출력이 잘리지 않도록 제한한다.
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.5
+	AudioServer.add_bus_effect(0, limiter)
 	for b in ["Music", "Sfx", "Env"]:
 		if AudioServer.get_bus_index(b) < 0:
 			AudioServer.add_bus()
@@ -38,7 +42,9 @@ func _ready() -> void:
 		lp.bus = "Sfx"
 		add_child(lp)
 		loops[k] = lp
-	bgm = _music("res://assets/audio/bgm.wav", -4.0)
+	bgm = _music("res://assets/audio/bgm_warm.wav", -1.0)
+	bgm.stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	bgm.finished.connect(_next_bgm)
 	# 1.23.0: 방 안의 잔잔한 소리 · 비 · 바람은 환경 소리로 (배경음을 줄여도 비 소리는 남는다)
 	room = _music("res://assets/audio/room.wav", -16.5, "Env")
 	rain = _music("res://assets/audio/rain.wav", -11.5, "Env")
@@ -82,8 +88,17 @@ func hall(on: bool) -> void:
 		_qt.tween_callback(func() -> void: bgm.stream_paused = true)
 	else:
 		bgm.stream_paused = false
-		_qt.tween_property(bgm, "volume_db", -4.0, 0.8)
+		_qt.tween_property(bgm, "volume_db", -1.0, 0.8)
 
+
+const BGM_TRACKS := ["res://assets/audio/bgm_warm.wav", "res://assets/audio/bgm_strings.wav", "res://assets/audio/bgm_guitar.wav", "res://assets/audio/bgm_winds.wav"]
+var _bgm_index := 0
+
+func _next_bgm() -> void:
+	_bgm_index = (_bgm_index + 1) % BGM_TRACKS.size()
+	bgm.stream = load(BGM_TRACKS[_bgm_index])
+	if not _quiet:
+		bgm.play()
 
 func start_music() -> void:
 	if not bgm.playing:
@@ -116,7 +131,7 @@ func _outside(p: AudioStreamPlayer, on: bool, db: float) -> void:
 
 ## Volumes are 0–100 (1.23.0); 0 mutes the bus. Env: 비 · 바람 · 환풍기 · 냉난방 · 물 · 큰길의 차.
 func apply_sound() -> void:
-	for pair in [["Music", int(Save.data.get("bgm", 60))], ["Sfx", int(Save.data.get("sfx", 80))], ["Env", int(Save.data.get("env", 80))]]:
+	for pair in [["Music", int(Save.data.get("bgm", 85))], ["Sfx", int(Save.data.get("sfx", 80))], ["Env", int(Save.data.get("env", 80))]]:
 		var i := AudioServer.get_bus_index(pair[0])
 		var v: int = pair[1]
 		AudioServer.set_bus_mute(i, v <= 0)
@@ -426,13 +441,13 @@ func _build() -> void:
 	a = _buf(0.5)
 	for i in a.size():
 		var t := float(i) / RATE
-		a[i] = 0.26 * _saw(100.0 * t) + 0.12 * sin(TAU * 200.0 * t) + 0.05 * _noise()
+		a[i] = 0.16 * sin(TAU * 100.0 * t) + 0.09 * sin(TAU * 200.0 * t) + 0.035 * sin(TAU * 300.0 * t)
 	streams["motor"] = _wav(a, true)
 
 	a = _buf(0.5)
 	for i in a.size():
 		var t := float(i) / RATE
-		a[i] = 0.2 * sin(TAU * 150.0 * t) * (0.7 + 0.3 * sin(TAU * 8.0 * t)) + 0.1 * _saw(300.0 * t) + 0.04 * _noise()
+		a[i] = 0.16 * sin(TAU * 150.0 * t) * (0.7 + 0.3 * sin(TAU * 8.0 * t)) + 0.06 * sin(TAU * 300.0 * t)
 	streams["whir"] = _wav(a, true)
 
 	# 엘리베이터: 문이 미끄러지는 소리, 도착 종, 올라가고 내려가는 소리
@@ -457,13 +472,13 @@ func _build() -> void:
 	a = _buf(2.0)
 	for i in a.size():
 		var t := float(i) / RATE
-		a[i] = 0.16 * _dark(0.04) + 0.07 * sin(TAU * 55.0 * t) + 0.035 * sin(TAU * 110.0 * t) * (0.8 + 0.2 * sin(TAU * 3.0 * t)) + 0.012 * sin(TAU * 440.0 * t)
+		a[i] = 0.07 * sin(TAU * 55.0 * t) + 0.035 * sin(TAU * 110.0 * t) * (0.8 + 0.2 * sin(TAU * 3.0 * t)) + 0.012 * sin(TAU * 440.0 * t)
 	streams["lift_run"] = _wav(a, true)
 
 	a = _buf(2.0)
 	for i in a.size():
 		var t := float(i) / RATE
-		a[i] = 0.22 * _dark(0.05) + 0.025 * sin(TAU * 60.0 * t)
+		a[i] = 0.025 * sin(TAU * 60.0 * t) + 0.012 * sin(TAU * 120.0 * t)
 	streams["air"] = _wav(a, true)
 
 	# an exhaust fan (Hvac): the motor's hum, the rush of air, the beat of the blades. Three seconds that close on

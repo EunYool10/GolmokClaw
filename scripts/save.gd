@@ -136,7 +136,7 @@ func defaults() -> Dictionary:
 		miss[k] = 0
 	return {
 		"v": 3, "coins": MAX_COINS, "coin_t": now(), "owned": {}, "plays": 0, "wins": 0,
-		"miss": miss, "done": [], "sens": 1, "bgm": 60, "sfx": 80, "env": 80, "vol_v": 1,
+		"miss": miss, "done": [], "sens": 1, "bgm": 85, "sfx": 80, "env": 80, "vol_v": 1,
 		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "m_off": 0, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
@@ -938,7 +938,7 @@ func take_hourly() -> int:
 
 ## Back to the default settings (the record is not touched).
 func reset_settings() -> void:
-	data.bgm = 60
+	data.bgm = 85
 	data.sfx = 80
 	data.env = 80
 	data.sens10 = 5

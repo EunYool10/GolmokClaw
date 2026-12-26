@@ -20,6 +20,14 @@ func _ready() -> void:
 	check(game.floors.fx.get("idesk") == desk, "interaction registered")
 	check(desk.mats.size() == 2, "two monitor materials")
 	check(game.floors.usables.has("fx:idesk:mon:0") and game.floors.usables.has("fx:idesk:mon:1"), "both monitors usable")
+	for i in 12:
+		var prop := "fx:idesk:prop:%d" % i
+		check(game.floors.usables.has(prop) and not game.floors.fx_prompt(prop).is_empty(), "desk prop %d" % i)
+	check(desk.task_lamp != null, "desk lamp created")
+	game.floors.fx_use("fx:idesk:prop:6")
+	check(desk.task_lamp.visible, "desk lamp on")
+	game.floors.fx_use("fx:idesk:prop:6")
+	check(not desk.task_lamp.visible, "desk lamp off")
 	check(game.floors.aud.shows.H.size() == 2, "both halls available")
 	check(Tel.EXT.size() == 15, "extension directory")
 	check(game.tel.places.has(13) and game.tel.places.has(14), "new phones installed")
@@ -35,7 +43,39 @@ func _ready() -> void:
 		check(int(desk.prog[k]) == 0, "monitor %d wraps" % k)
 	var aud = game.floors.aud
 	var crew = aud.crew
-	check(aud.cams.size() == 11 and crew.rigs.size() == 8, "eleven cameras and eight operators")
+	check(aud.cams.size() == 41 and crew.rigs.size() == 23, "41 cameras and 23 operators")
+	var fixed := 0
+	for cam: Dictionary in aud.cams:
+		if bool(cam.get("fixed", false)):
+			fixed += 1
+	check(fixed == 15, "15 fixed cameras")
+	aud.pick_cam(40)
+	var fixed_angle: Array = aud.angle(40)
+	aud.goto_home()
+	aud.goto_preset(0)
+	check(aud.angle(40) == fixed_angle, "fixed camera stays fixed")
+	aud.pick_cam(0)
+	check(aud.in_booth(Vector3(151.0, 6.8, 14.5)), "west booth wing")
+	check(aud.in_booth(Vector3(169.0, 6.8, 14.5)), "east booth wing")
+	check(game.floors.usables.has("intercom:aud:-6.4") and game.floors.usables.has("intercom:aud:6.4"), "wing intercoms registered")
+	aud.intercom_call(1)
+	check(aud.ic_channel == 1 and not aud.ic_log.is_empty(), "intercom channel response")
+	var venue = game.floors.fx.get("venue")
+	check(venue != null and venue.devices.size() == 200, "200 venue controls")
+	if venue != null:
+		for i in 200:
+			var id := "fx:venue:%d" % i
+			check(not game.floors.fx_prompt(id).is_empty(), "venue prompt %d" % i)
+			game.floors.fx_use(id)
+			check(bool(venue.devices[i].on), "venue on %d" % i)
+			game.floors.fx_use(id)
+			check(not bool(venue.devices[i].on), "venue off %d" % i)
+	for page in 5:
+		desk.ui_page = page
+		check(not desk.ui_lines().is_empty(), "desk page %d" % page)
+		check(not desk.ui_actions().is_empty(), "desk actions %d" % page)
+		desk.ui_row = 0
+		desk.ui_action(0)
 	crew.set_auto(false)
 	check(not crew.auto_dir, "manual direction")
 	crew.set_auto(true)
@@ -54,24 +94,24 @@ func _ready() -> void:
 	aud.lv.gm = 1.0
 	aud.bo = false
 	# 공연 곡은 콘솔에서 바꿀 수 있고 무대에서도 재생된다.
-	for piece in ["piano", "quartet", "elise", "mozart"]:
+	for piece in ["piano", "canon", "quartet", "guitar", "trio", "orchestra"]:
 		aud._select_piece(piece)
 		check(aud._music.stream != null and aud._music.stream.get_length() > 1.0, "score loaded " + piece)
 	aud._select_piece("piano")
 	aud.next_piece()
-	check(aud._piece == aud.PIECES.elise[0], "next piano piece")
+	check(aud._piece == aud.PIECES.canon[0], "next piano piece")
 	aud._select_piece("quartet")
 	aud.next_piece()
-	check(aud._piece == aud.PIECES.mozart[0], "next strings piece")
+	check(aud._piece == aud.PIECES.guitar[0], "next strings piece")
 	shows.set_process(false)
 	aud.show_in(true)
 	game.player.global_position = Vector3(160, 1.0, -6.0)
 	shows._apply_big(shows.SHOWS[3], "show", "", false)
-	check(shows._pianist.visible and aud._piece == aud.PIECES.piano[0], "piano show selects canon")
-	check(aud._music.playing, "canon starts during show")
+	check(shows._pianist.visible and aud._piece == aud.PIECES.piano[0], "piano show selects piano")
+	check(aud._music.playing, "music starts during show")
 	check(aud._music.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED, "audible stage mix")
 	await get_tree().create_timer(0.6).timeout
-	check(aud._music.get_playback_position() > 0.0, "canon playback advances")
+	check(aud._music.get_playback_position() > 0.0, "music playback advances")
 	aud.play_bgm(false)
 	check(not aud._music.playing, "music stops")
 	aud.lv.house = 0.0
