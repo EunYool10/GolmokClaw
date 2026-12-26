@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.26.6"
+const VERSION := "1.26.7"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -799,7 +799,7 @@ func _zone_layers(root: Node, bodies := false) -> int:
 		var z := zone_box(vi.global_transform * vi.get_aabb())
 		if z < 0:
 			continue
-		vi.layers = ZONE_BITS[z]
+		preload("res://scripts/render_layers.gd").set_mask(vi, ZONE_BITS[z])
 		n += 1
 	return n
 

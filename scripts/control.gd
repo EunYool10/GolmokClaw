@@ -1660,9 +1660,10 @@ func _screen(par: Node3D, size: Vector2, pos: Vector3, m: Material, rot := Vecto
 	mi.material_override = m
 	mi.position = pos
 	mi.rotation_degrees = rot
-	par.add_child(mi)
 	if m is ShaderMaterial:
 		mi.layers = LAYER_LIVE
+	par.add_child(mi)
+	if m is ShaderMaterial:
 		var st := MeshInstance3D.new()
 		st.mesh = q
 		st.material_override = _still_mat()

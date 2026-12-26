@@ -721,10 +721,12 @@ func _screen_set(id: String, d: Dictionary, c: Vector3, yaw: float, size: Vector
 		mi.mesh = qm
 		mi.position = Vector3(0, 0, off)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if k == 1:
+			mi.layers = ControlRoom.LAYER_LIVE
+		elif k == 2:
+			mi.layers = ControlRoom.LAYER_STILL
 		q.add_child(mi)
 		mis.append(mi)
-	(mis[1] as MeshInstance3D).layers = ControlRoom.LAYER_LIVE
-	(mis[2] as MeshInstance3D).layers = ControlRoom.LAYER_STILL
 	(mis[2] as MeshInstance3D).material_override = ControlRoom._still_mat()
 	disp[id] = {"room": d.key, "pages": pages, "i": 0, "flat": mis[0], "live": mis[1], "still": mis[2], "q": q, "pj": pj, "off": off}
 

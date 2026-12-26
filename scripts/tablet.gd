@@ -1295,7 +1295,7 @@ func _plan(i: int, key: String) -> void:
 ## 도면을 찍는 카메라만 못 보는 층으로 옮긴다 (다른 카메라 · 거울 · 불빛에는 그대로 보인다)
 func _aside(n: Node) -> void:
 	if n is VisualInstance3D and not (n is Light3D):
-		(n as VisualInstance3D).layers = 1 << 10
+		preload("res://scripts/render_layers.gd").set_mask(n as VisualInstance3D, 1 << 10)
 	for c in n.get_children():
 		_aside(c)
 

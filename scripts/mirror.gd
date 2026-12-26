@@ -40,8 +40,8 @@ static func make(parent: Node3D, sz: Vector2, pos: Vector3, rot_y := 0.0, cut: A
 
 
 func _ready() -> void:
-	mesh = _face()
 	layers = LAYER_MIRROR
+	mesh = _face()
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 1.22: 눈이 움직인 다음에 거울 카메라를 옮긴다 (먼저 옮기면 한 박자 늦어 가까이서 흔들려 보였다)
 	process_priority = 1000

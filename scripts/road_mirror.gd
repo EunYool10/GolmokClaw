@@ -49,6 +49,8 @@ func build(r: float, h: float) -> void:
 	face.mesh = Floors._dome_mesh(r, h)
 	face.material_override = m
 	face.set_meta("road_mirror", true)
+	# Set the layer before the instance enters the rendering scenario.
+	face.layers = Mirror.LAYER_MIRROR
 	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(face)
 
@@ -57,9 +59,6 @@ func _process(_dt: float) -> void:
 	var c := get_viewport().get_camera_3d()
 	if c == null:
 		return
-	# 거울끼리 서로 비추지 않게 (골목의 물건은 지은 뒤에 층이 한꺼번에 바뀐다)
-	if face.layers != Mirror.LAYER_MIRROR:
-		face.layers = Mirror.LAYER_MIRROR
 	var at := face.global_position
 	var z := global_transform.basis.z.normalized()
 	var d := c.global_position.distance_to(at)

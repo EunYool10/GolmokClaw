@@ -1577,7 +1577,7 @@ func _relayer_node(nd: Node, su: bool) -> void:
 		if ch is GeometryInstance3D and not (ch is Label3D):
 			var g := ch as GeometryInstance3D
 			if (g.layers & ~RoadMirror.PEOPLE) in [1, Floors.SU_LIT]:
-				g.layers = (Floors.SU_LIT if su else 1) | RoadMirror.PEOPLE
+				preload("res://scripts/render_layers.gd").set_mask(g, (Floors.SU_LIT if su else 1) | RoadMirror.PEOPLE)
 		_relayer_node(ch, su)
 
 

@@ -530,7 +530,7 @@ func _outside_only(from: int) -> void:
 
 func _layer_all(n: Node) -> void:
 	if n is VisualInstance3D and not (n is Light3D):
-		(n as VisualInstance3D).layers = 3
+		preload("res://scripts/render_layers.gd").set_mask(n as VisualInstance3D, 3)
 	for c in n.get_children():
 		_layer_all(c)
 
@@ -6760,7 +6760,7 @@ func _super_layers() -> void:
 
 func _set_layer(nd: Node, layer: int) -> void:
 	if nd is VisualInstance3D and not (nd is Light3D):
-		(nd as VisualInstance3D).layers = layer
+		preload("res://scripts/render_layers.gd").set_mask(nd as VisualInstance3D, layer)
 	for c in nd.get_children():
 		_set_layer(c, layer)
 
