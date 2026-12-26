@@ -594,14 +594,10 @@ func _taken() -> Dictionary:
 	return t
 
 
-## 소강당(과 그 복도)에 있으면 대강당 손님을, 그 밖에서는 소강당 손님을 그리지 않는다 (벽 너머라 안 보인다)
+## 두 강당의 손님은 각 메시의 시야 범위로 그린다. 부조종실 카메라는 플레이어와 다른 강당을 볼 수 있다.
 func _zone() -> void:
-	var pl := fl.get_parent().get("player") as Node3D
-	if pl == null:
-		return
-	var x := pl.global_position.x - O.x
-	(_roots[0] as Node3D).visible = x <= 10.3
-	(_roots[1] as Node3D).visible = x > 10.3
+	for root: Node3D in _roots:
+		root.visible = true
 
 
 ## 누가 앉은 자리의 손님은 비켜 있다가 (숨겨 두고) 그 사람이 일어나면 다시 앉는다

@@ -482,13 +482,14 @@ static func _sound(tb: Tablet, a: Aud) -> void:
 	plate(tb, Rect2(620, 726, 936, 136), "배경 음악 · %s (반복)" % a.piece_name())
 	key(tb, "b:play", Rect2(644, 762, 170, 80), "재생", GREEN if a.bgm_on else OFF, 22)
 	key(tb, "b:stop", Rect2(828, 762, 170, 80), "정지", OFF, 22)
+	key(tb, "b:nextpiece", Rect2(1012, 762, 182, 80), "다음 곡", OFF, 22)
 	var bp := a.bgm_pos()
-	digits(tb, Rect2(1020, 768, 190, 46), "%d:%02d" % [int(bp.x) / 60, int(bp.x) % 60], VFD, 24)
-	var br := Rect2(1228, 784, 300, 14)
+	digits(tb, Rect2(1200, 768, 140, 46), "%d:%02d" % [int(bp.x) / 60, int(bp.x) % 60], VFD, 20)
+	var br := Rect2(1350, 784, 178, 14)
 	tb._rr(br, Color("#050607"), 3)
 	if bp.y > 0.0:
 		tb._rr(Rect2(br.position, Vector2(br.size.x * bp.x / bp.y, br.size.y)), GREEN, 3)
-	printed(tb, Vector2(1228, 822), "길이 %d:%02d" % [int(bp.y) / 60, int(bp.y) % 60], DIM, 0, 13)
+	printed(tb, Vector2(1350, 822), "길이 %d:%02d" % [int(bp.y) / 60, int(bp.y) % 60], DIM, 0, 13)
 
 
 # --- 누르기 · 끌기 · 키 --------------------------------------------------------------------------------
@@ -586,6 +587,8 @@ static func press(tb: Tablet, id: String) -> bool:
 			a.play_bgm(true)
 		"stop":
 			a.play_bgm(false)
+		"nextpiece":
+			a.next_piece()
 	Sfx.play("click", -6.0)
 	return true
 

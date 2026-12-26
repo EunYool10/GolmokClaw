@@ -707,8 +707,10 @@ func build() -> void:
 	bk.build()
 	_music = AudioStreamPlayer3D.new()
 	_music.bus = "Music"
-	_music.unit_size = 14.0
-	_music.max_distance = 45.0
+	# 강당 음악은 멀리 있는 좌석과 무대에서도 들리도록 완만하게 줄인다.
+	# 3D 위치에 따른 좌우 방향은 유지한다.
+	_music.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	_music.max_distance = 0.0
 	_music.position = Vector3(0, 6.0, -3.6)
 	add_child(_music)
 	set_piece("")
@@ -1068,11 +1070,14 @@ func _tick_lights(dt: float) -> void:
 
 func _lights() -> void:
 	var h := float(lv.house)
-	for l: Array in _house:
-		(l[0] as Light3D).light_energy = float(l[1]) * h
-		(l[0] as Light3D).visible = h > 0.005
-	_dim(_glow_h, h)
 	var g := 0.0 if bo else float(lv.gm)
+	# 공연 중 무대에서 객석을 볼 때 손님 윤곽이 보일 만큼의 간접광을 남긴다.
+	# 객석 등 재질은 콘솔의 객석 밝기를 그대로 따른다.
+	var house_fill := maxf(h, float(lv.stage) * g * 0.24)
+	for l: Array in _house:
+		(l[0] as Light3D).light_energy = float(l[1]) * house_fill
+		(l[0] as Light3D).visible = house_fill > 0.005
+	_dim(_glow_h, h)
 	var f := float(lv.front) * g
 	for l: Array in _front:
 		(l[0] as Light3D).light_energy = float(l[1]) * f
@@ -1143,11 +1148,22 @@ func _air_sign(at: Vector3, n: Vector3, w: float, h: float) -> void:
 
 
 ## 1.26.3: 공연 곡 (악보가 오래전에 공개된 파헬벨의 캐논 D장조를 음 하나하나 합성해 만든 것). 피아노 독주 · 현악 사중주, 그 밖은 잔잔한 곡
-const PIECES := {"piano": ["res://assets/audio/canon_piano.wav", "파헬벨 캐논 D장조 · 피아노"], "quartet": ["res://assets/audio/canon_strings.wav", "파헬벨 캐논 D장조 · 현악 사중주"]}
+const PIECES := {
+	"piano": ["res://assets/audio/canon_piano.wav", "파헬벨 캐논 D장조 · 피아노"],
+	"quartet": ["res://assets/audio/canon_strings.wav", "파헬벨 캐논 D장조 · 현악 사중주"],
+	"elise": ["res://assets/audio/elise_piano.wav", "베토벤 엘리제를 위하여 · 피아노"],
+	"mozart": ["res://assets/audio/mozart_strings.wav", "모차르트 작은 밤의 음악 1악장 · 현악"],
+}
 var _piece := ""
 
 
 func set_piece(kind: String) -> void:
+	# 낮 독주는 캐논으로 시작한다. 저녁 편성은 홀수 날짜에 모차르트를 연주한다.
+	if kind == "quartet" and int(Time.get_date_dict_from_system().day) % 2 == 1:
+		kind = "mozart"
+	_select_piece(kind)
+
+func _select_piece(kind: String) -> void:
 	var path: String = PIECES[kind][0] if PIECES.has(kind) else "res://assets/audio/calm.wav"
 	if path == _piece:
 		return
@@ -1161,6 +1177,17 @@ func set_piece(kind: String) -> void:
 	_music.stream = w
 	if was:
 		_music.play()
+
+## 콘솔에서 현재 편성의 다음 곡으로 바꾼다.
+func next_piece() -> void:
+	var key := "piano"
+	if _piece == str(PIECES.piano[0]):
+		key = "elise"
+	elif _piece == str(PIECES.quartet[0]):
+		key = "mozart"
+	elif _piece == str(PIECES.mozart[0]):
+		key = "quartet"
+	_select_piece(key)
 
 
 ## 두 강당 중 한 곳이라도 공연 (입장부터 퇴장까지) 중인가
@@ -1203,6 +1230,11 @@ func meter(k: String) -> float:
 
 func play_bgm(on: bool) -> void:
 	bgm_on = on
+	if _music != null:
+		if on and visible:
+			_tick_sound(0.0)
+		elif not on:
+			_music.stop()
 
 
 ## 배경 음악이 어디까지 나왔는지와 길이 (초)
@@ -1214,7 +1246,15 @@ func _tick_sound(dt: float) -> void:
 	_fx_t = maxf(0.0, _fx_t - dt)
 	for c: Array in _caps:
 		(c[0] as Node3D).position.z = 0.14 + (0.5 - float(ch[c[1]])) * 0.16
-	_music.volume_db = linear_to_db(maxf(gain("bgm"), 0.0001)) - 3.0
+	var pl := fl.get_parent().get("player") as Node3D
+	var level := 1.0
+	if pl != null:
+		var p := pl.global_position - O
+		var distance := Vector2(p.x, p.z + 3.6).length()
+		level = lerpf(1.0, 0.65, smoothstep(4.0, 24.0, distance))
+		# 소강당으로 가면 대강당 음악이 서서히 잦아든다.
+		level *= 1.0 - smoothstep(10.0, 16.0, p.x)
+	_music.volume_db = linear_to_db(maxf(gain("bgm") * level, 0.0001)) - 3.0
 	if bgm_on and not _music.playing:
 		_music.play()
 	elif not bgm_on and _music.playing:

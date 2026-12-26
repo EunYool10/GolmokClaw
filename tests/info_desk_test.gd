@@ -44,6 +44,45 @@ func _ready() -> void:
 		crew.set_fx(mode)
 		check(crew.fx_mode == mode, "effect mode %d" % mode)
 	crew.set_fx(0)
+	# 카메라가 다른 강당을 보더라도 객석이 플레이어 위치 때문에 사라지지 않는다.
+	var shows = aud.shows
+	shows._zone()
+	check(shows._roots[0].visible and shows._roots[1].visible, "both audience roots visible")
+	# 공연 조명에서 객석 등을 꺼도 무대의 간접광으로 손님이 보인다.
+	aud.lv.house = 0.0
+	aud.lv.stage = 0.9
+	aud.lv.gm = 1.0
+	aud.bo = false
+	# 공연 곡은 콘솔에서 바꿀 수 있고 무대에서도 재생된다.
+	for piece in ["piano", "quartet", "elise", "mozart"]:
+		aud._select_piece(piece)
+		check(aud._music.stream != null and aud._music.stream.get_length() > 1.0, "score loaded " + piece)
+	aud._select_piece("piano")
+	aud.next_piece()
+	check(aud._piece == aud.PIECES.elise[0], "next piano piece")
+	aud._select_piece("quartet")
+	aud.next_piece()
+	check(aud._piece == aud.PIECES.mozart[0], "next strings piece")
+	shows.set_process(false)
+	aud.show_in(true)
+	game.player.global_position = Vector3(160, 1.0, -6.0)
+	shows._apply_big(shows.SHOWS[3], "show", "", false)
+	check(shows._pianist.visible and aud._piece == aud.PIECES.piano[0], "piano show selects canon")
+	check(aud._music.playing, "canon starts during show")
+	check(aud._music.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED, "audible stage mix")
+	await get_tree().create_timer(0.6).timeout
+	check(aud._music.get_playback_position() > 0.0, "canon playback advances")
+	aud.play_bgm(false)
+	check(not aud._music.playing, "music stops")
+	aud.lv.house = 0.0
+	aud.lv.stage = 0.9
+	aud.lv.gm = 1.0
+	aud._lights()
+	check(aud._house[0][0].visible and aud._house[0][0].light_energy > 0.0, "audience fill during show")
+	aud.bo = true
+	aud._lights()
+	check(not aud._house[0][0].visible, "blackout disables audience fill")
+	aud.bo = false
 	game.hud.menu.visible = true
 	game.hud.page = "tel"
 	var tel = game.tel
