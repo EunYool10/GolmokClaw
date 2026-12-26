@@ -200,14 +200,24 @@ func _ground(b: Node3D) -> void:
 	var mx := (KERB + KERB2) / 2.0
 	for s: float in [-0.12, 0.12]:
 		for z: Array in [[Z0, ZEBRA.x - 1.4], [ZEBRA.y + 1.4, Z1]]:
-			bx(b, Vector3(mx + s - 0.05, 0.001, z[0]), Vector3(mx + s + 0.05, 0.004, z[1]), yel)
+			bx(b, Vector3(mx + s - 0.05, 0.012, z[0]), Vector3(mx + s + 0.05, 0.017, z[1]), yel)
 	for q: Array in [[KERB - 0.45, Z0, NEAR_K - 0.4], [KERB - 0.45, FAR_K + 0.4, ZEBRA.x - 0.4], [KERB - 0.45, ZEBRA.y + 0.4, Z1], [KERB2 + 0.45, Z0, ZEBRA.x - 0.4], [KERB2 + 0.45, ZEBRA.y + 0.4, Z1]]:
-		bx(b, Vector3(float(q[0]) - 0.05, 0.001, q[1]), Vector3(float(q[0]) + 0.05, 0.004, q[2]), wh)
+		bx(b, Vector3(float(q[0]) - 0.05, 0.012, q[1]), Vector3(float(q[0]) + 0.05, 0.017, q[2]), wh)
 	for k in 8:
 		var x := KERB2 + 0.3 + (k + 0.25) * (KERB - KERB2 - 0.6) / 8.0
-		bx(b, Vector3(x, 0.001, ZEBRA.x), Vector3(x + 0.45, 0.005, ZEBRA.y), wh)
-	bx(b, Vector3(KERB2 + 0.3, 0.001, ZEBRA.x - 1.3), Vector3(mx - 0.25, 0.005, ZEBRA.x - 0.95), wh)
-	bx(b, Vector3(mx + 0.25, 0.001, ZEBRA.y + 0.95), Vector3(KERB - 0.3, 0.005, ZEBRA.y + 1.3), wh)
+		bx(b, Vector3(x, 0.012, ZEBRA.x), Vector3(x + 0.45, 0.018, ZEBRA.y), wh)
+	bx(b, Vector3(KERB2 + 0.3, 0.012, ZEBRA.x - 1.3), Vector3(mx - 0.25, 0.018, ZEBRA.x - 0.95), wh)
+	bx(b, Vector3(mx + 0.25, 0.012, ZEBRA.y + 0.95), Vector3(KERB - 0.3, 0.018, ZEBRA.y + 1.3), wh)
+	# Drain grates sit in the curb gutter; a patched manhole sits between the traffic lanes.
+	Road.drain(b, Vector3(KERB - 0.38, 0.0, -28.0))
+	Road.drain(b, Vector3(KERB2 + 0.38, 0.0, 34.0))
+	Road.manhole(b, Vector3(mx, 0.0, 31.0))
+	var stud := Mk.mat(Color("#9c9a91"), 0.38, 0.55)
+	for z in range(-62, 78, 8):
+		if z > int(ZEBRA.x) - 3 and z < int(ZEBRA.y) + 3:
+			continue
+		for x: float in [KERB - 0.65, KERB2 + 0.65]:
+			Mk.soft(b, Vector3(0.075, 0.014, 0.05), Vector3(x, 0.02, float(z)), stud, 0.006)
 	# 골목 어귀의 볼라드
 	var post := Mk.mat(Color("#e6b21e"), 0.5)
 	for z: float in [6.25, 8.5]:

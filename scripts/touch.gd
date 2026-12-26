@@ -19,6 +19,8 @@ var stick_pos := Vector2.ZERO
 var look_id := -1
 var down: Dictionary = {}
 var _rects: Array = []
+var _ui_scale := 1.0
+var _stick_r := STICK_R
 
 
 func _ready() -> void:
@@ -37,16 +39,36 @@ func set_buttons(items: Array) -> void:
 func _layout() -> void:
 	_rects.clear()
 	var s := size
+	# Scale the controls with the viewport while preserving thumb-sized hit targets.
+	_ui_scale = clampf(minf(s.x / 1600.0, s.y / 900.0), 0.58, 1.0)
+	_stick_r = 96.0 * _ui_scale
+	var safe := maxf(12.0, 18.0 * _ui_scale)
+	var mw := 200.0 * _ui_scale
+	var mh := 130.0 * _ui_scale
+	var sw := 160.0 * _ui_scale
+	var sh := 92.0 * _ui_scale
+	var gap := maxf(7.0, 12.0 * _ui_scale)
+	var main := Rect2(s.x - safe - mw, s.y - safe - mh, mw, mh)
 	for i in buttons.size():
 		var r: Rect2
 		if i == 0:
-			r = Rect2(s.x - 250, s.y - 236, 200, 130)
+			r = main
+		elif s.x < 700.0:
+			# Narrow portrait screens use a vertical action stack on the right.
+			var n := i - 1
+			r = Rect2(s.x - safe - sw, main.position.y - gap - sh * float(n + 1), sw, sh)
 		else:
-			var slots := [Vector2(s.x - 450, s.y - 206), Vector2(s.x - 210, s.y - 366), Vector2(s.x - 410, s.y - 366)]
-			r = Rect2(slots[mini(i - 1, 2)], Vector2(160, 92))
+			var slots := [
+				Vector2(main.position.x - sw - gap, main.end.y - sh),
+				Vector2(main.end.x - sw, main.position.y - sh - gap),
+				Vector2(main.position.x - sw - gap, main.position.y - sh - gap),
+			]
+			r = Rect2(slots[mini(i - 1, slots.size() - 1)], Vector2(sw, sh))
 		_rects.append([buttons[i][0], r, buttons[i][1]])
-	_rects.append(["menu", Rect2(s.x - 150, 24, 120, 70), "메뉴"])
-	_rects.append(["photo", Rect2(s.x - 290, 24, 120, 70), "사진"])
+	var top_w := 120.0 * _ui_scale
+	var top_h := 70.0 * _ui_scale
+	_rects.append(["menu", Rect2(s.x - safe - top_w, safe, top_w, top_h), "메뉴"])
+	_rects.append(["photo", Rect2(s.x - safe - top_w * 2.0 - gap, safe, top_w, top_h), "사진"])
 
 
 func _hit(p: Vector2) -> String:
@@ -103,9 +125,9 @@ func _input(e: InputEvent) -> void:
 		var g := e as InputEventScreenDrag
 		if g.index == stick_id:
 			stick_pos = g.position
-			var v := (stick_pos - stick_base) / STICK_R
+			var v := (stick_pos - stick_base) / _stick_r
 			if v.length() > 1.0:
-				stick_base = stick_pos - v.normalized() * STICK_R
+				stick_base = stick_pos - v.normalized() * _stick_r
 				v = v.normalized()
 			move = v
 		elif g.index == look_id:
@@ -126,17 +148,23 @@ func _draw() -> void:
 		for k in down:
 			if down[k].id == r[0]:
 				on = true
+		var primary := str(r[0]) == "use"
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.93, 0.92, 0.9, 0.9 if on else 0.78)
-		sb.border_color = Color(0.62, 0.6, 0.56, 0.9)
-		sb.border_width_bottom = 2 if on else 5
-		sb.set_corner_radius_all(8)
+		sb.bg_color = Color("#d8b36f") if primary and on else (Color("#bd9555") if primary else Color("#222c35") if on else Color("#f3efe6"))
+		sb.border_color = Color("#f1d59e") if primary else Color("#687682" if on else "#9d988e")
+		sb.set_border_width_all(maxi(1, roundi(2.0 * _ui_scale)))
+		sb.border_width_bottom = maxi(2, roundi((5.0 if not on else 2.0) * _ui_scale))
+		sb.set_corner_radius_all(maxi(7, roundi(12.0 * _ui_scale)))
 		draw_style_box(sb, rect)
 		var label: String = r[2]
-		var fs := 33 if rect.size.x >= 200 else 22
+		var fs := maxi(15, roundi((29.0 if primary else 21.0) * _ui_scale))
 		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(font, rect.position + Vector2((rect.size.x - w) / 2.0, rect.size.y / 2.0 + fs * 0.35), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#1d1c1a"))
-	var base := stick_base if stick_id != -1 else Vector2(200, size.y - 200)
-	draw_arc(base, STICK_R, 0, TAU, 48, Color(1, 1, 1, 0.45 if stick_id != -1 else 0.22), 4.0)
+		draw_string(font, rect.position + Vector2((rect.size.x - w) / 2.0, rect.size.y / 2.0 + fs * 0.35), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#192128") if not primary else Color("#231b0d"))
+	var safe := maxf(12.0, 18.0 * _ui_scale)
+	var base_default := Vector2(maxf(_stick_r + safe, minf(size.x * 0.14, 168.0 * _ui_scale)), size.y - maxf(_stick_r + safe, size.y * 0.18))
+	var base := stick_base if stick_id != -1 else base_default
+	draw_circle(base, _stick_r + 11.0 * _ui_scale, Color(0.03, 0.045, 0.06, 0.12 if stick_id == -1 else 0.24))
+	draw_arc(base, _stick_r, 0, TAU, 48, Color(1, 1, 1, 0.5 if stick_id != -1 else 0.34), maxf(2.0, 4.0 * _ui_scale))
 	var knob := stick_pos if stick_id != -1 else base
-	draw_circle(knob, 40.0, Color(0.93, 0.92, 0.9, 0.8 if stick_id != -1 else 0.35))
+	draw_circle(knob, 40.0 * _ui_scale, Color("#e6dfcf") if stick_id != -1 else Color(0.93, 0.92, 0.9, 0.48))
+	draw_arc(knob, 40.0 * _ui_scale, 0, TAU, 32, Color("#5e6870", 0.85), maxf(1.0, 2.0 * _ui_scale))

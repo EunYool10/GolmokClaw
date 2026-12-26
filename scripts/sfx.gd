@@ -54,6 +54,9 @@ func _ready() -> void:
 	# 무전기: the talk button, a call coming in, the end of talk (and radio_hiss, which Comms lays under a call)
 	for k in ["radio_key", "radio_open", "radio_roger"]:
 		streams[k] = load("res://assets/audio/%s.wav" % k)
+	# 1.26.9: 사용자가 제공한 무전기 효과음 원본을 수신 개방음으로 쓴다.
+	streams["radio_user"] = load("res://assets/audio/radio_user.wav")
+	streams["radio_open"] = streams["radio_user"]
 	apply_sound()
 
 

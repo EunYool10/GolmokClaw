@@ -36,24 +36,19 @@ func build() -> void:
 		else:
 			at = Vector3(-6.4 if bank == 12 else 6.4, 3.7, 16.48)
 			normal = Vector3(0, 0, 1)
-		var panel := Node3D.new()
-		panel.position = at
-		panel.basis = Basis.looking_at(-normal, Vector3.UP)
-		add_child(panel)
+		# 1.26.9: 복도 벽의 2×6 돌출 조작판은 제거한다. 같은 168개
+		# 조명 회로는 콘솔의 멀티페이지 조작 목록에서 계속 쓴다.
 		var light := OmniLight3D.new()
 		add_child(light)
-		light.position = at + normal * 0.6
+		light.position = at + Vector3(0.0, 1.3, 0.0)
 		light.omni_range = 3.5
 		light.light_color = Color("#ffe1af")
 		light.visible = false
 		_bank_lights.append(light)
-		Mk.soft(panel, Vector3(1.72, 0.56, 0.045), Vector3.ZERO, Mk.mat(Color("#33383e"), 0.5, 0.35), 0.02)
 		for j in 12:
 			var n := 32 + bank * 12 + j
-			var local := Vector3(-0.7 + (j % 6) * 0.28, 0.13 - int(j / 6.0) * 0.26, 0.03)
-			var pos: Vector3 = panel.transform * local
 			var title := "%s구역 %s %s" % [SECTIONS[bank % 7], "대강당" if bank < 6 else ("소강당" if bank < 12 else "로비"), HALL_NAMES[j]]
-			_unit(n, pos, normal, title, false)
+			devices.append({"name": title, "on": false, "mat": null, "spot": null, "stage": false})
 
 func _unit(i: int, at: Vector3, normal: Vector3, title: String, stage: bool) -> void:
 	var w := 0.32 if stage else 0.22
@@ -101,8 +96,9 @@ func fx_use(id: String) -> String:
 	var d: Dictionary = devices[i]
 	d.on = not bool(d.on)
 	var m: StandardMaterial3D = d.mat
-	m.albedo_color = Color("#b0c9d2") if d.on else Color("#303740")
-	m.emission_energy_multiplier = 1.8 if d.on else 0.0
+	if m != null:
+		m.albedo_color = Color("#b0c9d2") if d.on else Color("#303740")
+		m.emission_energy_multiplier = 1.8 if d.on else 0.0
 	if d.spot != null:
 		(d.spot as SpotLight3D).visible = d.on and not a.bo
 		(d.spot as SpotLight3D).light_energy = 1.8 if d.on else 0.0
@@ -111,7 +107,8 @@ func fx_use(id: String) -> String:
 		var enabled := false
 		for j in [0, 1, 10]:
 			enabled = enabled or bool(devices[32 + bank * 12 + j].on)
-		(_bank_lights[bank] as OmniLight3D).visible = enabled
+		if bank < _bank_lights.size():
+			(_bank_lights[bank] as OmniLight3D).visible = enabled
 	# Stage equipment also controls the corresponding stage system.
 	if bool(d.stage):
 		match int(i / 2.0):

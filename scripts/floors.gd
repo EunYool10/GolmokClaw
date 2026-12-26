@@ -1297,13 +1297,13 @@ func _street() -> void:
 	# 1.22: a white edge line on the far side too, a stop line where the alley meets each cross street, and a
 	# few patches where the road was dug up and filled again
 	var line_w := Mk.mat(Color("#e8e6df"), 0.7)
-	Mk.box(self, Vector3(17.6, 0.003, 0.1), Vector3(-0.3, 0.0025, 8.55), line_w)
+	Mk.box(self, Vector3(17.6, 0.006, 0.1), Vector3(-0.3, 0.015, 8.55), line_w)
 	for sx in [-9.6, 9.0]:
 		Mk.box(self, Vector3(0.3, 0.003, 2.2), Vector3(sx, 0.0025, 7.4), line_w)
 	var patch := _asphalt(false).duplicate() as StandardMaterial3D
 	patch.albedo_color = Color(1.22, 1.2, 1.18)
-	for pt in [[Vector3(-5.4, 0.0015, 7.9), Vector2(1.3, 0.8)], [Vector3(6.6, 0.0015, 7.7), Vector2(0.9, 1.0)], [Vector3(0.4, 0.0015, 6.9), Vector2(0.8, 0.55)]]:
-		Mk.box(self, Vector3(pt[1].x, 0.003, pt[1].y), pt[0], patch)
+	for pt in [[Vector3(-5.4, 0.015, 7.9), Vector2(1.3, 0.8)], [Vector3(6.6, 0.015, 7.7), Vector2(0.9, 1.0)], [Vector3(0.4, 0.015, 6.9), Vector2(0.8, 0.55)]]:
+		Mk.box(self, Vector3(pt[1].x, 0.006, pt[1].y), pt[0], patch)
 	# the pavement: 1.14.3, it stops at the shop fronts of 골목 슈퍼 (z 4.8) so it does not run in under
 	# the shop's floor
 	var pave := Street.pave("old")

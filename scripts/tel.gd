@@ -186,8 +186,14 @@ func _make_sounds() -> void:
 		var f := 1050.0 if fmod(t, 0.09) < 0.045 else 1320.0
 		return tanh(1.8 * sin(TAU * f * t)) * 0.24 * minf(1.0, t * 90.0) * clampf((1.05 - t) * 40.0, 0.0, 1.0))
 	_tones.dial = _wav(1.0, true, func(t: float) -> float: return 0.1 * (sin(TAU * 350.0 * t) + sin(TAU * 440.0 * t)))
-	_tones.back = _wav(3.0, true, func(t: float) -> float:
-		return 0.1 * (sin(TAU * 440.0 * t) + sin(TAU * 480.0 * t)) * clampf(t * 80.0, 0.0, 1.0) * clampf((1.0 - t) * 80.0, 0.0, 1.0))
+	# Original call-progress tone: a soft dual-tone burst with a clear pause between rings.
+	# _call() starts this while the other handset rings, and _connect() stops it.
+	_tones.back = _wav(6.0, true, func(t: float) -> float:
+		var phase := fposmod(t, 6.0)
+		if phase >= 1.8:
+			return 0.0
+		var edge := minf(clampf(phase * 48.0, 0.0, 1.0), clampf((1.8 - phase) * 48.0, 0.0, 1.0))
+		return 0.105 * (sin(TAU * 440.0 * t) + sin(TAU * 480.0 * t)) * edge)
 	_tones.busy = _wav(1.0, true, func(t: float) -> float:
 		return 0.1 * (sin(TAU * 480.0 * t) + sin(TAU * 620.0 * t)) * clampf(t * 120.0, 0.0, 1.0) * clampf((0.5 - t) * 120.0, 0.0, 1.0))
 	var lo := [697.0, 770.0, 852.0, 941.0]

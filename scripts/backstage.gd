@@ -2790,10 +2790,10 @@ func _stage_big() -> void:
 	# 서쪽 날개: 무대 감독 책상, 장비 상자, 소화기 / 동쪽 날개: 줄 거는 자리, 장비 상자, 소화기
 	_sm_desk(sg, Vector3(-8.0, F, -5.0), -PI / 2.0)
 	_road_case(sg, Vector3(-8.8, F, -7.6), PI / 2.0, Vector3(1.0, 0.62, 0.6), "음향 1")
-	_road_case(sg, Vector3(-8.75, F, -8.6), PI / 2.0, Vector3(0.8, 0.9, 0.6), "조명 예비")
+	_road_case(sg, Vector3(-7.45, F, -9.0), PI / 2.0, Vector3(0.8, 0.9, 0.6), "조명 예비")
 	_fly_rail(sg, -8.9, -4.9)
 	_road_case(sg, Vector3(8.3, F, -11.35), PI, Vector3(1.0, 0.7, 0.6), "무대 소품")
-	_road_case(sg, Vector3(7.25, F, -11.35), PI, Vector3(0.7, 0.5, 0.55), "마이크")
+	_road_case(sg, Vector3(6.55, F, -11.35), PI, Vector3(0.7, 0.5, 0.55), "마이크")
 	_ext_cab(sg, Vector3(-10.0, F, -8.0 - 1.0), Vector3(1, 0, 0))
 	_ext_cab(sg, Vector3(10.0, F, -11.25), Vector3(-1, 0, 0))
 	for sx: float in [-1.0, 1.0]:

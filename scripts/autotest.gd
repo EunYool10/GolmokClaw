@@ -276,6 +276,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await zfight()
 	if args.has("shapes"):
 		shapes_report()
+	if args.has("hall1269"):
+		await hall1269()
 	if args.has("feel"):
 		await feel()
 	if args.has("touchtest"):
@@ -582,7 +584,9 @@ func touchtest() -> void:
 	await _shot("touch_walk")
 	var s := tp.size
 	var p0: Vector3 = main.player.global_position
-	var a := Vector2(200, s.y - 200)
+	tp._layout()
+	var safe := maxf(12.0, 18.0 * tp._ui_scale)
+	var a := Vector2(maxf(tp._stick_r + safe, minf(s.x * 0.14, 168.0 * tp._ui_scale)), s.y - maxf(tp._stick_r + safe, s.y * 0.18))
 	_touch(0, a, true)
 	await _drag(0, a, a + Vector2(0, -90), 6)
 	await _wait(1.0)
@@ -599,7 +603,12 @@ func touchtest() -> void:
 	main._enter_machine(0)
 	await _wait(1.0)
 	var mc: Machine = main.machine
-	var btn := Vector2(s.x - 150, s.y - 171)
+	tp._layout()
+	var btn := Vector2.ZERO
+	for q: Array in tp._rects:
+		if str(q[0]) == "coin":
+			btn = (q[1] as Rect2).get_center()
+			break
 	_touch(2, btn, true)
 	await _wait(0.1)
 	_touch(2, btn, false)
@@ -619,6 +628,38 @@ func touchtest() -> void:
 	await _wait(0.3)
 	_check(mc.state == Machine.S.DROP, "[내리기] 버튼")
 	await _until(func() -> bool: return mc.state == Machine.S.IDLE, 20.0)
+
+
+## 1.26.9 regression checks: staff-only upper hall, removed wall plates, preserved cameras and sounds.
+func hall1269() -> void:
+	var gallery_seats := 0
+	for seat: Array in Floors.SEATS:
+		var at: Vector3 = seat[0]
+		if at.x >= 150.0 and at.x <= 170.0 and at.z >= 6.45 and at.z < 12.2 and at.y >= 4.7:
+			gallery_seats += 1
+	_check(gallery_seats == 0, "대강당 2층 발코니 좌석이 관계자 공간으로 바뀜")
+	var hall_panels := 0
+	for id: String in main.floors.usables:
+		if id.begins_with("fx:venue:") and int(id.get_slice(":", 2)) >= 32:
+			hall_panels += 1
+	_check(hall_panels == 0, "돌출 2×6 홀 조작판 제거")
+	_check(main.floors.aud.cams.size() == 41, "대강당 카메라 41대 유지")
+	_check(Sfx.streams.get("radio_open") is AudioStreamWAV and (Sfx.streams["radio_open"] as AudioStreamWAV).get_length() > 1.0, "제공된 무전기 효과음 연결")
+	_check(main.tel._tones.back is AudioStreamWAV and (main.tel._tones.back as AudioStreamWAV).get_length() >= 5.9, "내선 연결 대기음 반복 재생")
+	if OS.get_cmdline_user_args().has("--hallshot"):
+		var old_pos: Vector3 = main.player.global_position
+		var old_yaw: float = main.yaw
+		var old_pitch: float = main.pitch
+		main._start_walk()
+		main.player.global_position = Vector3(157.5, 6.65, 9.0)
+		main.floors.aud.show_in(true)
+		main.yaw = PI
+		main.pitch = 0.0
+		await _wait(0.8)
+		await _shot("hall_2f_staff")
+		main.player.global_position = old_pos
+		main.yaw = old_yaw
+		main.pitch = old_pitch
 
 
 func sim(count: int, mi: int) -> void:
@@ -4596,7 +4637,7 @@ func v1161() -> void:
 	await _wait(1.0)
 	var cm: Comms = main.comms
 	main.tel._call_t = 9999.0
-	for k in ["radio_key", "radio_open", "radio_roger"]:
+	for k in ["radio_key", "radio_open", "radio_roger", "radio_user"]:
 		_check(Sfx.streams.get(k) is AudioStreamWAV and (Sfx.streams[k] as AudioStreamWAV).get_length() > 0.3, "무전기 소리 " + k)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), true)
 	var rec := AudioEffectRecord.new()

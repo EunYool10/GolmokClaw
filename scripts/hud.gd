@@ -734,7 +734,11 @@ func _fit_menu() -> void:
 	var h := list.get_combined_minimum_size().y
 	# 왼쪽 사진이 있는 화면은 종이 높이를 하나로 둔다: 사진 칸의 비율이 늘 같아 사진이 화면마다 다르게 잘리지 않고,
 	# 화면을 넘길 때 종이 크기가 바뀌지 않는다. 더 긴 목록은 안에서 굴린다.
-	menu_scroll.custom_minimum_size.y = SIDE_LIST_H if menu_side.visible else clampf(h, 120.0, 640.0)
+	if Save.mobile():
+		var available := maxf(160.0, root.size.y - 190.0)
+		menu_scroll.custom_minimum_size.y = clampf(h, 120.0, minf(560.0, available))
+	else:
+		menu_scroll.custom_minimum_size.y = SIDE_LIST_H if menu_side.visible else clampf(h, 120.0, 640.0)
 
 
 func _thin_bar(sc: ScrollContainer) -> void:
@@ -1508,16 +1512,18 @@ func _build_shot_layer() -> void:
 		print_box.anchor_right = 0.0
 		print_box.anchor_top = 0.0
 		print_box.anchor_bottom = 0.0
-		print_box.offset_left = 40
-		print_box.offset_right = 376
-		print_box.offset_top = 40
-		print_box.offset_bottom = 254
+		var pw := minf(336.0, maxf(220.0, root.size.x - 32.0))
+		print_box.offset_left = (root.size.x - pw) * 0.5
+		print_box.offset_right = (root.size.x + pw) * 0.5
+		print_box.offset_top = maxf(16.0, root.size.y * 0.06)
+		print_box.offset_bottom = print_box.offset_top + pw * 0.64 + 42.0
 	print_box.rotation_degrees = -3.0
 	print_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	print_box.visible = false
 	shot_layer.add_child(print_box)
 	print_tex = TextureRect.new()
-	print_tex.custom_minimum_size = Vector2(320, 180)
+	var photo_w := 320.0 if not Save.mobile() else minf(320.0, maxf(200.0, root.size.x - 48.0))
+	print_tex.custom_minimum_size = Vector2(photo_w, photo_w * 0.5625)
 	print_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	print_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	print_box.add_child(print_tex)
@@ -1931,8 +1937,21 @@ func _my_face() -> String:
 ## 왼쪽 사진과 내 모습, 닫기 버튼, 종이의 너비
 func _dress_menu(p: String, stay: bool) -> void:
 	var plain := p == "start" or (p == "tg_looks" and looks_back == "close")
-	menu_side.visible = not plain
-	menu_card.custom_minimum_size.x = 0.0 if p == "start" else (820.0 if plain else 1190.0)
+	var mobile := Save.mobile()
+	menu_side.visible = not plain and not mobile
+	var target_w := 820.0 if plain else 1190.0
+	if mobile:
+		target_w = minf(maxf(280.0, root.size.x - 28.0), target_w)
+	menu_card.custom_minimum_size.x = 0.0 if p == "start" else target_w
+	menu_card.custom_minimum_size.y = maxf(360.0, root.size.y - 24.0) if mobile else 0.0
+	var card_style := menu_card.get_theme_stylebox("panel") as StyleBoxFlat
+	if card_style != null:
+		var margin := 14.0 if mobile else 24.0
+		card_style.content_margin_left = margin
+		card_style.content_margin_right = margin
+		card_style.content_margin_top = margin
+		card_style.content_margin_bottom = margin
+	(menu_card.get_child(0) as HBoxContainer).add_theme_constant_override("separation", 0 if mobile else 34)
 	menu_x.visible = p != "start"
 	menu_sub.visible = p == "main" or p == "start"
 	if not stay:
@@ -1950,7 +1969,7 @@ func _dress_menu(p: String, stay: bool) -> void:
 ## 두 줄로 나란히 놓는 목록을 시작한다.
 func _two() -> void:
 	var g := GridContainer.new()
-	g.columns = 2
+	g.columns = 1 if Save.mobile() and root.size.x < 900.0 else 2
 	g.add_theme_constant_override("h_separation", 28)
 	g.add_theme_constant_override("v_separation", 0)
 	list.add_child(g)
