@@ -87,7 +87,8 @@ var rd_lit_until := 0.0
 var _pa_n := 0
 var _pa_say: AudioStreamPlayer
 var _rd_say: AudioStreamPlayer
-var _rx_end := 0.0
+var _bed: AudioStreamPlayer
+var _bed_until := 0.0
 ## 충전기에서 든 무전기. 운영진 태블릿을 보는 동안 (그리고 대답이 올 잠깐)은 태블릿이 무전기가 된다 (1.19.0).
 var _radio := false
 var _tab := false
@@ -124,6 +125,13 @@ func _ready() -> void:
 	make_buses()
 	_pa_say = _player("PA")
 	_rd_say = _player("Radio")
+	_bed = _player("Sfx")
+	var hs: AudioStreamWAV = load("res://assets/audio/radio_hiss.wav")
+	hs.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	hs.loop_begin = 0
+	hs.loop_end = int(hs.get_length() * hs.mix_rate)
+	_bed.stream = hs
+	_bed.volume_db = -9.0
 	_slot.call_deferred()
 
 
@@ -866,18 +874,21 @@ func _rd_note(who: String, text: String) -> void:
 func on_air(sec: float) -> void:
 	if not has_radio:
 		return
-	_rx_end = maxf(_rx_end, _now() + sec)
-	rd_rx_until = maxf(rd_rx_until, _rx_end)
+	_bed_until = maxf(_bed_until, _now() + sec)
+	rd_rx_until = maxf(rd_rx_until, _bed_until)
+	if not _bed.playing and not tts_off:
+		_bed.play(_rng.randf_range(0.0, 2.0))
 
 
 func _bed_tick() -> void:
 	# the words may start late on a busy machine: never close over them
-	if _rx_end > 0.0 and _rd_say.playing:
-		_rx_end = maxf(_rx_end, _now() + 0.2)
-		rd_rx_until = maxf(rd_rx_until, _rx_end)
-	if _rx_end <= 0.0 or (has_radio and _now() < _rx_end):
+	if _bed_until > 0.0 and _rd_say.playing:
+		_bed_until = maxf(_bed_until, _now() + 0.2)
+		rd_rx_until = maxf(rd_rx_until, _bed_until)
+	if _bed_until <= 0.0 or (has_radio and _now() < _bed_until):
 		return
-	_rx_end = 0.0
+	_bed_until = 0.0
+	_bed.stop()
 	if not has_radio:
 		_rd_say.stop()
 	else:

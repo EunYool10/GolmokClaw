@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.26.7"
+const VERSION := "1.26.8"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -374,7 +374,7 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 70.0
 	cam.near = 0.03
-	cam.far = 30.0
+	cam.far = 120.0
 	cam.cull_mask = 0xFFFFF & ~(Mirror.LAYER_SELF | Mirror.LAYER_SELF_TAG | Mirror.LAYER_REC | ControlRoom.LAYER_STILL)  # 내 캐릭터와 이름표는 거울에만, 녹화 속 사람은 상황실 화면에만 보인다
 	add_child(cam)
 	cam.current = true

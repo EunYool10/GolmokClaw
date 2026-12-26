@@ -43,12 +43,30 @@ func _ready() -> void:
 		check(int(desk.prog[k]) == 0, "monitor %d wraps" % k)
 	var aud = game.floors.aud
 	var crew = aud.crew
-	check(aud.cams.size() == 41 and crew.rigs.size() == 23, "41 cameras and 23 operators")
+	check(aud.cams.size() == 41 and crew.rigs.size() == 23, "41 cameras and 23 movable rigs")
+	var staffed := 0
+	var remote := 0
+	for rig: Dictionary in crew.rigs:
+		if rig.op != null:
+			staffed += 1
+		elif bool(aud.cams[int(rig.i)].get("remote", false)):
+			remote += 1
+	check(staffed == 8 and remote == 15, "8 original operators and 15 remote cameras")
+	aud.pick_cam(11)
+	check(not bool(aud.cams[11].get("fixed", false)), "remote camera remains adjustable")
+	aud.pick_cam(0)
 	var fixed := 0
 	for cam: Dictionary in aud.cams:
 		if bool(cam.get("fixed", false)):
 			fixed += 1
 	check(fixed == 15, "15 fixed cameras")
+	check(not game.floors.usables.has("fx:venue:0") and game.floors.usables.has("fx:venue:32"), "stage panels removed and hall controls retained")
+	check(game.floors.fx.has("booth") and aud.BOOTH_EQ.size() >= 15, "booth equipment controls registered")
+	for i in aud.BOOTH_EQ.size():
+		var eq_id := "fx:booth:%d" % i
+		check(game.floors.usables.has(eq_id) and not game.floors.fx_prompt(eq_id).is_empty(), "booth control %d available" % i)
+		check(game.floors.fx_use(eq_id).contains("실행했어요"), "booth control %d works" % i)
+	check(game.cam.far >= 120.0, "hall visitors remain inside camera range")
 	aud.pick_cam(40)
 	var fixed_angle: Array = aud.angle(40)
 	aud.goto_home()

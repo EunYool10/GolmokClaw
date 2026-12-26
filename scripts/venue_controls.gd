@@ -56,21 +56,22 @@ func build() -> void:
 			_unit(n, pos, normal, title, false)
 
 func _unit(i: int, at: Vector3, normal: Vector3, title: String, stage: bool) -> void:
-	var root := Node3D.new()
-	root.position = at
-	root.basis = Basis.looking_at(-normal, Vector3.UP)
-	add_child(root)
-	var mat := Mk.mat(Color("#48505a"), 0.42, 0.45)
+	var w := 0.32 if stage else 0.22
 	var col := Color.from_hsv(fmod(0.11 + (i % 12) * 0.055, 1.0), 0.55, 1.0)
 	var lamp := StandardMaterial3D.new()
 	lamp.albedo_color = Color("#303740")
 	lamp.emission_enabled = true
 	lamp.emission = col
 	lamp.emission_energy_multiplier = 0.0
-	var w := 0.32 if stage else 0.22
-	Mk.soft(root, Vector3(w, 0.20 if stage else 0.17, 0.055), Vector3.ZERO, mat, 0.012)
-	Mk.box(root, Vector3(w * 0.76, 0.07, 0.008), Vector3(0, 0.025, 0.031), lamp)
-	Mk.cyl(root, 0.023, 0.018, Vector3(0, -0.055, 0.037), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
+	if not stage:
+		var root := Node3D.new()
+		root.position = at
+		root.basis = Basis.looking_at(-normal, Vector3.UP)
+		add_child(root)
+		var mat := Mk.mat(Color("#48505a"), 0.42, 0.45)
+		Mk.soft(root, Vector3(w, 0.17, 0.055), Vector3.ZERO, mat, 0.012)
+		Mk.box(root, Vector3(w * 0.76, 0.07, 0.008), Vector3(0, 0.025, 0.031), lamp)
+		Mk.cyl(root, 0.023, 0.018, Vector3(0, -0.055, 0.037), Mk.chrome(), Vector3(90, 0, 0), -1.0, 12)
 	var spot: SpotLight3D
 	if stage and i < 16:
 		spot = SpotLight3D.new()
@@ -83,8 +84,9 @@ func _unit(i: int, at: Vector3, normal: Vector3, title: String, stage: bool) -> 
 		spot.look_at(to_global(Vector3(0, 2.0, -6.5)), Vector3.UP)
 		spot.visible = false
 	devices.append({"name": title, "on": false, "mat": lamp, "spot": spot, "stage": stage})
-	var rot := rad_to_deg(root.basis.get_euler().y)
-	fl._usable("fx:venue:%d" % i, Vector3(w, 0.19, 0.12), to_global(at + normal * 0.05), rot)
+	if not stage:
+		var rot := rad_to_deg(Basis.looking_at(-normal, Vector3.UP).get_euler().y)
+		fl._usable("fx:venue:%d" % i, Vector3(w, 0.19, 0.12), to_global(at + normal * 0.05), rot)
 
 func fx_prompt(id: String) -> String:
 	var i := int(id.get_slice(":", 2))

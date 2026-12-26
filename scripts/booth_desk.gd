@@ -266,7 +266,7 @@ static func _video(tb: Tablet, a: Aud) -> void:
 		var so := str(a.crew.call("shot_of", i))
 		sh += ("PGM " if k == 0 else "     PVW ") + str(Aud.SRC[i]) + (" · " + so if so != "" else "")
 	tb._tx(Vector2(64, 486), sh, Mk.font_b, 15, Color("#c8d0d8"))
-	tb._tx(Vector2(64, 528), "%s  ·  전환 %s초  ·  카메라 %d대 (기사 23대 · 고정 15대)" % ["골목 문화회관 대강당", str(a.rate).trim_suffix(".0"), a.cams.size()], Mk.font_b, 14, Color("#5f676e"))
+	tb._tx(Vector2(64, 528), "%s  ·  전환 %s초  ·  카메라 %d대 (기사 8대 · 원격 15대 · 고정 15대)" % ["골목 문화회관 대강당", str(a.rate).trim_suffix(".0"), a.cams.size()], Mk.font_b, 14, Color("#5f676e"))
 	for slot in 12:
 		var i := a.src_page * 12 + slot
 		if i >= Aud.SRC.size():
@@ -331,7 +331,7 @@ static func _camera(tb: Tablet, a: Aud) -> void:
 	bezel(tb, mr)
 	var tl := RED if a.sel_cam == a.pgm else (GREEN if a.sel_cam == a.pvw else OFF)
 	var so := str(a.crew.call("shot_of", a.sel_cam))
-	screen(tb, mr, a.src_tex(a.sel_cam), str(Aud.CAM_NAME[a.sel_cam]) + (" · 기사 " + so if so != "" else "") + (" · PGM 나가는 중" if a.sel_cam == a.pgm else (" · PVW 다음 화면" if a.sel_cam == a.pvw else "")), tl)
+	screen(tb, mr, a.src_tex(a.sel_cam), str(Aud.CAM_NAME[a.sel_cam]) + (" · " + so if so != "" else "") + (" · PGM 나가는 중" if a.sel_cam == a.pgm else (" · PVW 다음 화면" if a.sel_cam == a.pvw else "")), tl)
 	var cc := mr.get_center()
 	tb.draw_line(cc - Vector2(22, 0), cc + Vector2(22, 0), Color(1, 1, 1, 0.5), 1.5)
 	tb.draw_line(cc - Vector2(0, 22), cc + Vector2(0, 22), Color(1, 1, 1, 0.5), 1.5)
@@ -420,27 +420,38 @@ static func _camera(tb: Tablet, a: Aud) -> void:
 
 ## 3 조명: 무대 모니터, 큐 화면과 GO · BACK, 페이더 여섯, 호리존트 색 · 핀 조명 자리 · 블랙아웃
 static func _light(tb: Tablet, a: Aud) -> void:
-	var mr := Rect2(56, 118, 568, 320)
-	bezel(tb, mr)
-	screen(tb, mr, a.src_tex(0), "CAM 1 · 무대")
-	var cp := Rect2(44, 466, 592, 396)
-	plate(tb, cp, "큐")
-	var lcd := Rect2(64, 496, 552, 252)
-	tb._rr(lcd, Color("#07131a"), 4, 2, Color("#0e0f12"))
-	tb._tx(Vector2(78, 514), "큐 목록", Mk.font_b, 14, Color("#6fb6c8"))
-	tb._tx(Vector2(602, 514), "블랙아웃" if a.bo else "", Mk.font_b, 14, RED, 2)
-	for k in Aud.CUES.size():
-		var y := 528.0 + k * 30.0
-		var now := k == a.cue
-		if now:
-			tb.draw_rect(Rect2(68, y, 544, 28), Color("#1f4a5a"))
-		tb._tx(Vector2(80, y + 14), "Q%d" % (k + 1), Mk.font_b, 15, AMBER if now else Color("#6fb6c8"))
-		tb._tx(Vector2(130, y + 14), str(Aud.CUES[k][0]), Mk.font_b, 16, Color("#dff4fb"))
-		var note := "지금" if now else ("다음" if k == (a.cue + 1) % Aud.CUES.size() else "")
-		tb._tx(Vector2(530, y + 14), note, Mk.font_b, 14, AMBER if now else Color("#9fd0ff"), 2)
-		tb._tx(Vector2(602, y + 14), "%.0f초" % float(Aud.CUES[k][2]), Mk.font_b, 14, Color("#6fb6c8"), 2)
-	key(tb, "b:go", Rect2(64, 764, 340, 82), "GO", GREEN, 30, "다음 큐 Q%d" % ((a.cue + 1) % Aud.CUES.size() + 1))
-	key(tb, "b:back", Rect2(418, 764, 198, 82), "BACK", OFF, 22, "앞 큐로")
+	var bank := bool(tb.get_meta("stage_bank", false))
+	if bank:
+		plate(tb, Rect2(44, 104, 592, 758), "무대 장비")
+		key(tb, "b:stagebank", Rect2(410, 110, 208, 30), "큐 화면으로", OFF, 14)
+		var venue = a.fl.fx.get("venue")
+		if venue != null:
+			for k in 32:
+				var d: Dictionary = venue.devices[k]
+				key(tb, "b:venue:%d" % k, Rect2(62 + (k % 4) * 140, 158 + int(k / 4.0) * 84, 132, 72), str(d.name), AMBER if d.on else OFF, 13)
+	else:
+		var mr := Rect2(56, 118, 568, 320)
+		bezel(tb, mr)
+		screen(tb, mr, a.src_tex(0), "CAM 1 · 무대")
+		var cp := Rect2(44, 466, 592, 396)
+		plate(tb, cp, "큐")
+		var lcd := Rect2(64, 496, 552, 252)
+		tb._rr(lcd, Color("#07131a"), 4, 2, Color("#0e0f12"))
+		tb._tx(Vector2(78, 514), "큐 목록", Mk.font_b, 14, Color("#6fb6c8"))
+		tb._tx(Vector2(602, 514), "블랙아웃" if a.bo else "", Mk.font_b, 14, RED, 2)
+		for k in Aud.CUES.size():
+			var y := 528.0 + k * 30.0
+			var now := k == a.cue
+			if now:
+				tb.draw_rect(Rect2(68, y, 544, 28), Color("#1f4a5a"))
+			tb._tx(Vector2(80, y + 14), "Q%d" % (k + 1), Mk.font_b, 15, AMBER if now else Color("#6fb6c8"))
+			tb._tx(Vector2(130, y + 14), str(Aud.CUES[k][0]), Mk.font_b, 16, Color("#dff4fb"))
+			var note := "지금" if now else ("다음" if k == (a.cue + 1) % Aud.CUES.size() else "")
+			tb._tx(Vector2(530, y + 14), note, Mk.font_b, 14, AMBER if now else Color("#9fd0ff"), 2)
+			tb._tx(Vector2(602, y + 14), "%.0f초" % float(Aud.CUES[k][2]), Mk.font_b, 14, Color("#6fb6c8"), 2)
+		key(tb, "b:go", Rect2(64, 764, 340, 82), "GO", GREEN, 30, "다음 큐 Q%d" % ((a.cue + 1) % Aud.CUES.size() + 1))
+		key(tb, "b:back", Rect2(418, 764, 198, 82), "BACK", OFF, 22, "앞 큐로")
+		key(tb, "b:stagebank", Rect2(410, 470, 208, 28), "무대 장비", OFF, 14)
 	plate(tb, Rect2(652, 104, 904, 388), "조명 페이더")
 	# 1.26.4: 효과 조명 (무대 뒤 바닥의 움직이는 머리 여덟 · 앞 봉의 번쩍이 둘)
 	plate(tb, Rect2(652, 504, 904, 108), "효과 조명")
@@ -530,6 +541,10 @@ static func press(tb: Tablet, id: String) -> bool:
 	var arg := p[2] if p.size() > 2 else ""
 	var n := int(arg) if arg.is_valid_int() else 0
 	match p[1]:
+		"stagebank":
+			tb.set_meta("stage_bank", not bool(tb.get_meta("stage_bank", false)))
+		"venue":
+			a.fl.fx_use("fx:venue:%d" % n)
 		"pgm":
 			a.cut_to(n)
 			a.crew.call("manual")

@@ -354,6 +354,7 @@ func build() -> void:
 		mm.visible_instance_count = 0
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
+		mi.set_meta("keep_distance", true)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_wmm.append(mm)
@@ -431,6 +432,7 @@ func _hall_set(h: int, seats: Array) -> void:
 		mm.visible_instance_count = 0
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
+		mi.set_meta("keep_distance", true)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visible = false
 		(_roots[h] as Node3D).add_child(mi)
@@ -1419,13 +1421,42 @@ func _stand(p: Node3D, at: Vector3, yaw: float) -> void:
 	k.position = at
 	k.rotation.y = yaw
 	p.add_child(k)
-	var blk := Mk.mat(Color("#18181b"), 0.45, 0.3)
-	Mk.cyl(k, 0.16, 0.02, Vector3(0, 0.01, 0), blk, Vector3.ZERO, -1.0, 12)
-	Mk.cyl(k, 0.012, 0.95, Vector3(0, 0.48, 0), blk, Vector3.ZERO, -1.0, 6)
-	var dk := Mk.box(k, Vector3(0.5, 0.34, 0.012), Vector3(0, 1.05, 0.02), blk)
-	dk.rotation_degrees.x = 25.0
-	var sh := Mk.box(k, Vector3(0.4, 0.28, 0.004), Vector3(0, 1.06, 0.03), Mk.mat(Color("#f6f3ea"), 0.8))
-	sh.rotation_degrees.x = 25.0
+	var metal := Mk.mat(Color("#202328"), 0.42, 0.55)
+	var foot := Mk.mat(Color("#34383d"), 0.38, 0.68)
+	var paper := Mk.mat(Color("#e9e4d8"), 0.9)
+	var ink := Mk.mat(Color("#34363a"), 0.85)
+	# 접이식 삼각 받침과 높이 조절 기둥
+	Mk.cyl(k, 0.17, 0.026, Vector3(0, 0.025, 0), foot, Vector3.ZERO, -1.0, 16)
+	for i in 3:
+		var a := TAU * i / 3.0 + 0.35
+		var d := Vector3(cos(a), 0, sin(a))
+		Mk.tube(k, [Vector3(0, 0.07, 0), d * 0.3 + Vector3(0, 0.018, 0)], 0.018, metal)
+		Mk.cyl(k, 0.028, 0.018, d * 0.3 + Vector3(0, 0.015, 0), foot, Vector3.ZERO, -1.0, 10)
+	Mk.cyl(k, 0.018, 0.58, Vector3(0, 0.33, 0), metal, Vector3.ZERO, -1.0, 10)
+	Mk.cyl(k, 0.012, 0.37, Vector3(0, 0.805, 0), foot, Vector3.ZERO, -1.0, 8)
+	# 악보 받침은 얇은 테두리와 접힌 아래 턱이 있는 기울어진 금속판이다
+	var tray := Node3D.new()
+	tray.position = Vector3(0, 1.02, 0.025)
+	tray.rotation_degrees.x = 16.0
+	k.add_child(tray)
+	Mk.box(tray, Vector3(0.48, 0.32, 0.018), Vector3(0, 0, 0), metal)
+	Mk.box(tray, Vector3(0.424, 0.263, 0.004), Vector3(0, 0.004, 0.011), paper)
+	for x: float in [-0.218, 0.218]:
+		Mk.box(tray, Vector3(0.014, 0.29, 0.012), Vector3(x, 0.005, 0.014), foot)
+	Mk.box(tray, Vector3(0.45, 0.018, 0.035), Vector3(0, -0.15, 0.022), metal)
+	Mk.box(tray, Vector3(0.12, 0.018, 0.027), Vector3(0, 0.153, 0.021), metal)
+	# 악보의 오선과 단순한 음표 표시는 양쪽에서 읽힌다
+	for side: float in [-1.0, 1.0]:
+		var z := 0.014 + side * 0.0025
+		for line in 5:
+			Mk.box(tray, Vector3(0.32, 0.0025, 0.001), Vector3(0, 0.038 - line * 0.025, z), ink)
+		for note in 4:
+			var nx := -0.12 + note * 0.075
+			var ny := 0.026 - (note % 3) * 0.025
+			Mk.sph(tray, 0.008, Vector3(nx, ny, z + side * 0.001), ink, Vector3(1.45, 0.72, 0.3), 8)
+			Mk.box(tray, Vector3(0.0025, 0.045, 0.001), Vector3(nx + 0.009, ny + 0.021, z + side * 0.001), ink)
+		# 용지 가장자리 클립
+		Mk.box(tray, Vector3(0.038, 0.009, 0.006), Vector3(0.155, 0.133, z + side * 0.001), foot)
 
 
 ## 악기와 활 (n: 연주자, 앞이 +z, 몸 가운데 높이가 lift)

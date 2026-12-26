@@ -421,6 +421,8 @@ static func make_body(t: Dictionary) -> RigidBody3D:
 static func visual(t: Dictionary) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh(t)
+	if set_of(t) in ["staff", "guest"]:
+		mi.set_meta("keep_distance", true)
 	return mi
 
 
@@ -452,6 +454,8 @@ static func mesh(t: Dictionary) -> ArrayMesh:
 	var am: ArrayMesh = mi.mesh
 	root.free()
 	_cache[t.id] = am
+	if set_of(t) in ["staff", "guest"]:
+		am.set_meta("character", true)
 	return am
 
 
@@ -927,6 +931,7 @@ static func avatar_mesh(id: String) -> ArrayMesh:
 			var root := Node3D.new()
 			_dog(root, 1.0, Color("#d9a66b"), Color("#fff4e4"))
 			var mi := Mk.merge(root)
+			mi.mesh.set_meta("character", true)
 			_cache["@dog"] = mi.mesh
 			root.free()
 		return _cache["@dog"]

@@ -17,6 +17,7 @@ const FACE := PI
 const O := Vector3(160.0, 0.0, 0.0)
 
 ## 사람이 잡는 카메라: [자리 이름, 받침 바닥, 받침대 높이, 맡은 앵글, 기사 인형, 몸 색, 배 색]
+const STAFFED_COUNT := 8
 const RIGS := [
 	["1층 앞 왼쪽", Vector3(-6.75, 0.0, -2.2), 0.0, ["piano", "hands", "q_k", "aud", "bow"], "bear", Color("#8a5a3b"), Color("#e2c19c")],
 	["1층 앞 오른쪽", Vector3(6.75, 0.0, -2.2), 0.0, ["piano", "q_all", "q_k", "aud", "bow"], "cat", Color("#efa04e"), Color("#fff4e4")],
@@ -26,21 +27,21 @@ const RIGS := [
 	["2층 왼쪽", Vector3(-3.8, M, 12.5), 0.3, ["stage", "piano", "q_all", "bow"], "panda", Color("#f6f5f1"), Color("#2a2a2e")],
 	["2층 오른쪽", Vector3(7.0, M, 12.5), 0.3, ["stage", "q_k", "hands", "bow"], "frog", Color("#7cc35a"), Color("#edf6cf")],
 	["2층 오른쪽 끝", Vector3(8.3, M, 12.5), 0.3, ["wide", "aud", "curtain", "stage"], "dog", Color("#d9b27c"), Color("#f6ead6")],
-	["기사 1", Vector3(-8.7, 1, -10.4), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "bear", Color("#d99358"), Color("#f6ead6")],
-	["기사 2", Vector3(8.7, 1, -10.4), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "cat", Color("#78a5c7"), Color("#f6ead6")],
-	["기사 3", Vector3(-8.7, 1, -8.1), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "rabbit", Color("#d9b15b"), Color("#f6ead6")],
-	["기사 4", Vector3(8.7, 1, -8.1), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "penguin", Color("#8c9f6a"), Color("#f6ead6")],
-	["기사 5", Vector3(-8.7, 1, -5.8), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "dog", Color("#be758b"), Color("#f6ead6")],
-	["기사 6", Vector3(8.7, 1, -5.8), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "bear", Color("#d99358"), Color("#f6ead6")],
-	["기사 7", Vector3(-8.7, 1, -3.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "cat", Color("#78a5c7"), Color("#f6ead6")],
-	["기사 8", Vector3(8.7, 1, -3.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "rabbit", Color("#d9b15b"), Color("#f6ead6")],
-	["기사 9", Vector3(-8.9, 0, -0.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "penguin", Color("#8c9f6a"), Color("#f6ead6")],
-	["기사 10", Vector3(-8.9, 0, 2), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "dog", Color("#be758b"), Color("#f6ead6")],
-	["기사 11", Vector3(-8.9, 0, 4.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "bear", Color("#d99358"), Color("#f6ead6")],
-	["기사 12", Vector3(8.9, 0, -0.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "cat", Color("#78a5c7"), Color("#f6ead6")],
-	["기사 13", Vector3(8.9, 0, 2), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "rabbit", Color("#d9b15b"), Color("#f6ead6")],
-	["기사 14", Vector3(8.9, 0, 4.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"], "penguin", Color("#8c9f6a"), Color("#f6ead6")],
-	["기사 15", Vector3(0, 6.35, 11.6), 0.3, ["stage", "piano", "q_all", "aud", "bow"], "dog", Color("#be758b"), Color("#f6ead6")]
+	["원격 1", Vector3(-8.7, 1, -10.4), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 2", Vector3(8.7, 1, -10.4), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 3", Vector3(-8.7, 1, -8.1), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 4", Vector3(8.7, 1, -8.1), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 5", Vector3(-8.7, 1, -5.8), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 6", Vector3(8.7, 1, -5.8), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 7", Vector3(-8.7, 1, -3.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 8", Vector3(8.7, 1, -3.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 9", Vector3(-8.9, 0, -0.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 10", Vector3(-8.9, 0, 2), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 11", Vector3(-8.9, 0, 4.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 12", Vector3(8.9, 0, -0.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 13", Vector3(8.9, 0, 2), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 14", Vector3(8.9, 0, 4.5), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 15", Vector3(0, 6.35, 11.6), 0.3, ["stage", "piano", "q_all", "aud", "bow"]]
 ]
 ## 앵글 이름 (멀티뷰 · 콘솔에 나온다)
 const SHOT_NAME := {"wide": "무대 전체", "stage": "무대", "curtain": "막", "piano": "피아노", "hands": "건반 손",
@@ -134,33 +135,37 @@ func _rig(k: int) -> void:
 			Mk.tube(r, [at + Vector3(x, 0, oz - d / 2.0 + 0.05), at + Vector3(x, 0.95, oz - d / 2.0 + 0.05), at + Vector3(x, 0.95, oz + d / 2.0 - 0.05), at + Vector3(x, 0, oz + d / 2.0 - 0.05)], 0.018, alu)
 			Mk.tube(r, [at + Vector3(x, 0.5, oz - d / 2.0 + 0.05), at + Vector3(x, 0.5, oz + d / 2.0 - 0.05)], 0.012, alu)
 		Mk.tube(r, [at + Vector3(-w / 2.0 + 0.03, 0.95, oz - d / 2.0 + 0.05), at + Vector3(w / 2.0 - 0.03, 0.95, oz - d / 2.0 + 0.05)], 0.018, alu)
-	# 기사 인형 (키에 맞춰 카메라 높이를 정한다)
-	var who := {"id": "crew_%d" % k, "set": "staff", "base": str(rg[4]), "s": 1.0, "c": rg[5], "c2": rg[6]}
-	var pm: ArrayMesh = Plush.mesh(who)
-	var bb := pm.get_aabb()
-	var sc := 1.42 / maxf(bb.size.y, 0.01)
-	var op := Node3D.new()
-	add_child(op)
-	var mi := MeshInstance3D.new()
-	mi.mesh = pm
-	mi.scale = Vector3.ONE * sc
-	mi.position.y = -bb.position.y * sc
-	op.add_child(mi)
-	# 헤드셋: 머리 위 띠, 양쪽 귀덮개, 입 앞 마이크
-	var hy := (bb.end.y - bb.size.y * 0.2) * sc - bb.position.y * sc
-	var hw := bb.size.x * sc * 0.36
-	var hz := (bb.position.z + bb.size.z * 0.5) * sc
-	var hs := Mk.mat(Color("#1b1c1f"), 0.45)
-	var pts: Array = []
-	for s in 9:
-		var an := PI * s / 8.0
-		pts.append(Vector3(cos(an) * hw * 1.02, hy + sin(an) * hw * 0.95, hz))
-	Mk.tube(op, pts, 0.012, hs)
-	for sx: float in [-1.0, 1.0]:
-		Mk.cyl(op, 0.045, 0.035, Vector3(sx * hw * 1.04, hy, hz), hs, Vector3(0, 0, 90), -1.0, 14)
-	Mk.tube(op, [Vector3(hw * 1.06, hy - 0.02, hz), Vector3(hw * 0.8, hy - 0.12, hz + hw * 0.7), Vector3(hw * 0.3, hy - 0.16, hz + hw * 1.05)], 0.006, hs)
-	Mk.sph(op, 0.016, Vector3(hw * 0.3, hy - 0.16, hz + hw * 1.05), hs, Vector3.ONE, 8)
-	var pivot := at + Vector3(0, minf(hy - 0.08, 1.45), 0)
+	var op: Node3D
+	var pivot := at + Vector3(0, 1.35, 0)
+	if k < STAFFED_COUNT:
+		# 기사 인형 (키에 맞춰 카메라 높이를 정한다)
+		var who := {"id": "crew_%d" % k, "set": "staff", "base": str(rg[4]), "s": 1.0, "c": rg[5], "c2": rg[6]}
+		var pm: ArrayMesh = Plush.mesh(who)
+		var bb := pm.get_aabb()
+		var sc := 1.42 / maxf(bb.size.y, 0.01)
+		op = Node3D.new()
+		add_child(op)
+		var mi := MeshInstance3D.new()
+		mi.mesh = pm
+		mi.set_meta("keep_distance", true)
+		mi.scale = Vector3.ONE * sc
+		mi.position.y = -bb.position.y * sc
+		op.add_child(mi)
+		# 헤드셋: 머리 위 띠, 양쪽 귀덮개, 입 앞 마이크
+		var hy := (bb.end.y - bb.size.y * 0.2) * sc - bb.position.y * sc
+		var hw := bb.size.x * sc * 0.36
+		var hz := (bb.position.z + bb.size.z * 0.5) * sc
+		var hs := Mk.mat(Color("#1b1c1f"), 0.45)
+		var pts: Array = []
+		for s in 9:
+			var an := PI * s / 8.0
+			pts.append(Vector3(cos(an) * hw * 1.02, hy + sin(an) * hw * 0.95, hz))
+		Mk.tube(op, pts, 0.012, hs)
+		for sx: float in [-1.0, 1.0]:
+			Mk.cyl(op, 0.045, 0.035, Vector3(sx * hw * 1.04, hy, hz), hs, Vector3(0, 0, 90), -1.0, 14)
+		Mk.tube(op, [Vector3(hw * 1.06, hy - 0.02, hz), Vector3(hw * 0.8, hy - 0.12, hz + hw * 0.7), Vector3(hw * 0.3, hy - 0.16, hz + hw * 1.05)], 0.006, hs)
+		Mk.sph(op, 0.016, Vector3(hw * 0.3, hy - 0.16, hz + hw * 1.05), hs, Vector3.ONE, 8)
+		pivot = at + Vector3(0, minf(hy - 0.08, 1.45), 0)
 	# 삼각대: 다리 셋 (바퀴 달린 받침 위), 가운데 기둥, 다리 사이 고정대, 바닥으로 내려가는 선
 	for i in 3:
 		var dv := Vector3(sin(i * TAU / 3.0 + 0.5), 0, cos(i * TAU / 3.0 + 0.5))
@@ -202,7 +207,8 @@ func _rig(k: int) -> void:
 	a._add_cam(pivot, h, Vector3(0, 0.03, -0.5), tally)
 	var i: int = a.cams.size() - 1
 	var c: Dictionary = a.cams[i]
-	c.man = true
+	c.man = k < STAFFED_COUNT
+	c.remote = k >= STAFFED_COUNT
 	c.shot = "wide"
 	c.hold = 0.0
 	c.next = randf_range(1.0, 5.0)
@@ -230,6 +236,8 @@ func _fixed(k: int) -> void:
 
 ## 기사는 카메라 뒤, 팬 막대를 쥔 자리에서 카메라와 함께 돈다
 func _place_op(rd: Dictionary) -> void:
+	if rd.op == null:
+		return
 	var c: Dictionary = a.cams[int(rd.i)]
 	var yaw := float(c.yaw)
 	var op: Node3D = rd.op
@@ -341,7 +349,7 @@ func shot_of(i: int) -> String:
 	var c: Dictionary = a.cams[i]
 	if float(c.get("hold", 0.0)) > 0.0:
 		return "콘솔이 잡는 앵글"
-	return ("잡는 중 · " if c.has("to") else "") + str(SHOT_NAME.get(str(c.get("shot", "")), ""))
+	return ("원격 · " if bool(c.get("remote", false)) else "") + ("잡는 중 · " if c.has("to") else "") + str(SHOT_NAME.get(str(c.get("shot", "")), ""))
 
 
 # --- 오토 모드 (부조종실 직원) ----------------------------------------------------------------------------

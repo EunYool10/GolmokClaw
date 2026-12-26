@@ -959,8 +959,12 @@ func _pms() -> void:
 	_t3(pv, "전력 감시 장치", Vector3(0, 1.335, 0.0405), 14, Color("#c9ccd2"), false)
 	Mk.sph(pv, 0.004, Vector3(0.24, 1.335, 0.041), Mk.glow(Color("#39d353"), 2.0), Vector3(1, 1, 0.5), 8)
 	Mk.tube(pv, [Vector3(0.2, 1.31, 0.02), Vector3(0.2, 0.9, 0.02), Vector3(0.2, 0.1, 0.02)], 0.01, Mk.mat(Color("#b9bcc0"), 0.5))
-	_pms_t = _scr(lv, Vector3(-0.235, 1.664, 0.0438), 15, Color("#d5e6ff"))
+	_pms_t = _scr(lv, Vector3(-0.235, 1.664, 0.0438), 19, Color("#d5e6ff"))
 	_pms_t.line_spacing = 2.0
+	# 수전 화면의 아래쪽에 얇은 부하 그래프와 눈금이 보이도록 만든다.
+	Mk.box(pv, Vector3(0.43, 0.002, 0.001), Vector3(0, 1.371, 0.0437), Mk.mat(Color("#294052"), 0.5))
+	for i in 4:
+		Mk.box(pv, Vector3(0.0015, 0.084, 0.001), Vector3(-0.18 + i * 0.12, 1.415, 0.0438), Mk.mat(Color("#203143"), 0.55))
 	# 오늘 사용량 그래프 (두 번째 화면에서만)
 	_bars = Node3D.new()
 	_bars.position = Vector3(0, 0, 0.0425)
@@ -969,8 +973,8 @@ func _pms() -> void:
 	rng.seed = 7
 	var bm := Mk.glow(Color("#3fa9ff"), 0.9)
 	for i in 12:
-		var h := rng.randf_range(0.05, 0.17) if i < 11 else 0.12
-		var b := Mk.box(_bars, Vector3(0.026, h, 0.001), Vector3(-0.2 + i * 0.036, 1.38 + h / 2.0, 0), bm if i < 11 else Mk.glow(Color("#ffb020"), 1.0))
+		var h := rng.randf_range(0.025, 0.078) if i < 11 else 0.06
+		var b := Mk.box(_bars, Vector3(0.026, h, 0.001), Vector3(-0.2 + i * 0.036, 1.375 + h / 2.0, 0), bm if i < 11 else Mk.glow(Color("#ffb020"), 1.0))
 		if i == 11:
 			_bar_now = b
 	_bars.visible = false
@@ -1092,7 +1096,7 @@ func fx_use(id: String) -> String:
 				s = "UPS 배터리 시험을 멈췄어요"
 			else:
 				ups_test = 15.0
-				Sfx.play("tap", -4.0)
+				Sfx.play("click", -10.0)
 				_event("UPS 배터리 시험")
 				s = "UPS 배터리 시험 · 15초 동안 배터리로 버텨요"
 		"kvm":
@@ -1100,7 +1104,7 @@ func fx_use(id: String) -> String:
 			var tw := create_tween().set_parallel()
 			tw.tween_property(_kvm, "position:z", 0.52 if kvm_open else 0.0, 0.45).set_trans(Tween.TRANS_CUBIC)
 			tw.tween_property(_kvm_lid, "rotation_degrees:x", -92.0 if kvm_open else 0.0, 0.4).set_delay(0.3 if kvm_open else 0.0)
-			Sfx.play("slide", -4.0, 0.9)
+			Sfx.play("slide", -9.0, 0.9)
 			s = "콘솔 서랍을 꺼냈어요 · 서버 상태가 보여요" if kvm_open else "콘솔 서랍을 넣었어요"
 		"mdf":
 			mdf_open = not mdf_open
@@ -1112,7 +1116,7 @@ func fx_use(id: String) -> String:
 				s = "정전이라 제습기를 켤 수 없어요"
 			else:
 				dh_on = not dh_on
-				Sfx.play("tap", -4.0)
+				Sfx.play("click", -10.0)
 				create_tween().tween_property(_dh_flap, "rotation_degrees:x", -40.0 if dh_on else 0.0, 0.5)
 				s = ("제습기를 켰어요 · 지금 습도 %d%%" if dh_on else "제습기를 껐어요 · 지금 습도 %d%%") % roundi(hum)
 		"pump":
@@ -1127,13 +1131,13 @@ func fx_use(id: String) -> String:
 				pump_on = true
 				_event("배수 펌프 수동 운전")
 				s = "배수 펌프를 돌려요 · 낮은 수위에서 스스로 멈춰요"
-			Sfx.play("click", -2.0, 0.8)
+				Sfx.play("click", -9.0, 0.8)
 		"eld":
 			if eld_t > 0.0:
 				s = "시험 중이에요"
 			else:
 				eld_t = 3.0
-				Sfx.play("tap", -4.0)
+				Sfx.play("click", -10.0)
 				_event("누전 경보기 시험")
 				s = "누전 경보기 시험 · 경보음과 빨간 등이 정상이에요"
 		"em":
@@ -1141,7 +1145,7 @@ func fx_use(id: String) -> String:
 				s = "정전이라 비상 조명이 이미 켜져 있어요"
 			else:
 				em_test = 8.0
-				Sfx.play("click", -4.0, 1.2)
+				Sfx.play("click", -10.0, 1.0)
 				_event("비상 조명 시험")
 				s = "비상 조명 시험 · 8초 동안 일반 등을 끄고 비상등만 켜요"
 		"dr":
@@ -1149,7 +1153,7 @@ func fx_use(id: String) -> String:
 			drawers[k] = not bool(drawers[k])
 			var d: Node3D = _drw[k]
 			create_tween().tween_property(d, "position:z", 0.32 if bool(drawers[k]) else 0.0, 0.35).set_trans(Tween.TRANS_CUBIC)
-			Sfx.play("slide", -6.0, 1.2)
+			Sfx.play("slide", -10.0, 1.0)
 			s = ("공구함 %s을 열었어요 · %s" % [DRAWERS[k][0], DRAWERS[k][1]]) if bool(drawers[k]) else "공구함 %s을 닫았어요" % str(DRAWERS[k][0])
 		"log":
 			var d := Time.get_datetime_dict_from_system()
@@ -1158,11 +1162,11 @@ func fx_use(id: String) -> String:
 			log_lines.append(line)
 			while log_lines.size() > 8:
 				log_lines.pop_front()
-			Sfx.play("rustle", -4.0)
+			Sfx.play("rustle", -11.0)
 			s = "점검 일지에 서명했어요 · %s" % line
 		"spd":
 			spd_t = 1.6
-			Sfx.play("tap", -4.0)
+			Sfx.play("click", -10.0)
 			_event("서지 보호기 시험")
 			s = "서지 보호기 시험 · L1 L2 L3 N 모두 정상이에요"
 		"pms":
@@ -1446,7 +1450,7 @@ func _vis() -> void:
 	_lamp(_eld_l[0], supplied)
 	if eld_t <= 0.0:
 		_lamp(_eld_l[1], false)
-	_bars.visible = pms_page == 1
+	_bars.visible = pms_page in [0, 1]
 	_em_apply()
 
 
@@ -1496,7 +1500,7 @@ func _displays() -> void:
 	var src := "상용" if ats == 0 and acb else ("발전기" if ats == 1 else "정전")
 	match pms_page:
 		0:
-			_pms_t.text = "수전 현황                    전원: %s\n\n전압    R-S %5.1f V\n전류    R   %5.1f A\n전력        %5.1f kW\n역률         0.94\n주파수      %4.1f Hz\n\nUPS %s · 배터리 %d%%" % [src, v if supplied else 0.0, a, kw, 60.0 if supplied else 0.0, "배터리 운전" if batt else "정상", roundi(ups_batt)]
+			_pms_t.text = "수전 · %s\n전압  %4.0f V\n전류  %4.0f A\n전력  %5.1f kW\n역률  0.94 · %4.1f Hz\nUPS · 배터리 %d%%" % [src, v if supplied else 0.0, a, kw, 60.0 if supplied else 0.0, roundi(ups_batt)]
 		1:
 			_pms_t.text = "오늘 사용량                %7.1f kWh\n\n\n\n\n\n\n\n                최근 12시간 (주황: 지금)" % (kwh - _kwh0 + 812.4)
 		2:

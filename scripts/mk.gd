@@ -47,6 +47,16 @@ static func far_cull(root: Node, q: int) -> int:
 		if not (nd is GeometryInstance3D) or nd is GPUParticles3D or nd is CPUParticles3D:
 			continue
 		var g := nd as GeometryInstance3D
+		# 사람과 군중은 작은 소품의 거리 제한을 적용하지 않는다.
+		var keep := g.has_meta("keep_distance")
+		if g is MeshInstance3D:
+			var mesh := (g as MeshInstance3D).mesh
+			keep = keep or (mesh != null and mesh.has_meta("character"))
+		if keep:
+			if g.has_meta("far"):
+				g.visibility_range_end = 0.0
+				g.remove_meta("far")
+			continue
 		var auto := g.has_meta("far")
 		if (g.visibility_range_end > 0.0 and not auto) or not g.is_inside_tree():
 			continue

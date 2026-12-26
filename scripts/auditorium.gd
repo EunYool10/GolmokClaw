@@ -80,8 +80,8 @@ var _info_m: StandardMaterial3D
 ## 1.26.4: 카메라 열한 대 (CAM 4~11은 기사가 잡는다, aud_crew.gd). 소스 = 카메라 + 안내 화면 + 검정
 const SRC := ["CAM 1","CAM 2","CAM 3","CAM 4","CAM 5","CAM 6","CAM 7","CAM 8","CAM 9","CAM 10","CAM 11","CAM 12","CAM 13","CAM 14","CAM 15","CAM 16","CAM 17","CAM 18","CAM 19","CAM 20","CAM 21","CAM 22","CAM 23","CAM 24","CAM 25","CAM 26","CAM 27","CAM 28","CAM 29","CAM 30","CAM 31","CAM 32","CAM 33","CAM 34","CAM 35","CAM 36","CAM 37","CAM 38","CAM 39","CAM 40","CAM 41","안내 화면","검정"]
 const SRC_S := ["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","안내","검정"]
-const CAM_AT := ["2층 뒤","발코니","무대 왼쪽","1층 앞 왼쪽","1층 앞 오른쪽","1층 뒤 왼쪽","1층 뒤 오른쪽","2층 왼쪽 끝","2층 왼쪽","2층 오른쪽","2층 오른쪽 끝","기사 1","기사 2","기사 3","기사 4","기사 5","기사 6","기사 7","기사 8","기사 9","기사 10","기사 11","기사 12","기사 13","기사 14","기사 15","고정 1","고정 2","고정 3","고정 4","고정 5","고정 6","고정 7","고정 8","고정 9","고정 10","고정 11","고정 12","고정 13","고정 14","고정 15"]
-const CAM_NAME := ["CAM 1 · 2층 뒤","CAM 2 · 발코니","CAM 3 · 무대 왼쪽","CAM 4 · 1층 앞 왼쪽","CAM 5 · 1층 앞 오른쪽","CAM 6 · 1층 뒤 왼쪽","CAM 7 · 1층 뒤 오른쪽","CAM 8 · 2층 왼쪽 끝","CAM 9 · 2층 왼쪽","CAM 10 · 2층 오른쪽","CAM 11 · 2층 오른쪽 끝","CAM 12 · 기사 1","CAM 13 · 기사 2","CAM 14 · 기사 3","CAM 15 · 기사 4","CAM 16 · 기사 5","CAM 17 · 기사 6","CAM 18 · 기사 7","CAM 19 · 기사 8","CAM 20 · 기사 9","CAM 21 · 기사 10","CAM 22 · 기사 11","CAM 23 · 기사 12","CAM 24 · 기사 13","CAM 25 · 기사 14","CAM 26 · 기사 15","CAM 27 · 고정 1","CAM 28 · 고정 2","CAM 29 · 고정 3","CAM 30 · 고정 4","CAM 31 · 고정 5","CAM 32 · 고정 6","CAM 33 · 고정 7","CAM 34 · 고정 8","CAM 35 · 고정 9","CAM 36 · 고정 10","CAM 37 · 고정 11","CAM 38 · 고정 12","CAM 39 · 고정 13","CAM 40 · 고정 14","CAM 41 · 고정 15"]
+const CAM_AT := ["2층 뒤","발코니","무대 왼쪽","1층 앞 왼쪽","1층 앞 오른쪽","1층 뒤 왼쪽","1층 뒤 오른쪽","2층 왼쪽 끝","2층 왼쪽","2층 오른쪽","2층 오른쪽 끝","원격 1","원격 2","원격 3","원격 4","원격 5","원격 6","원격 7","원격 8","원격 9","원격 10","원격 11","원격 12","원격 13","원격 14","원격 15","고정 1","고정 2","고정 3","고정 4","고정 5","고정 6","고정 7","고정 8","고정 9","고정 10","고정 11","고정 12","고정 13","고정 14","고정 15"]
+const CAM_NAME := ["CAM 1 · 2층 뒤","CAM 2 · 발코니","CAM 3 · 무대 왼쪽","CAM 4 · 1층 앞 왼쪽","CAM 5 · 1층 앞 오른쪽","CAM 6 · 1층 뒤 왼쪽","CAM 7 · 1층 뒤 오른쪽","CAM 8 · 2층 왼쪽 끝","CAM 9 · 2층 왼쪽","CAM 10 · 2층 오른쪽","CAM 11 · 2층 오른쪽 끝","CAM 12 · 원격 1","CAM 13 · 원격 2","CAM 14 · 원격 3","CAM 15 · 원격 4","CAM 16 · 원격 5","CAM 17 · 원격 6","CAM 18 · 원격 7","CAM 19 · 원격 8","CAM 20 · 원격 9","CAM 21 · 원격 10","CAM 22 · 원격 11","CAM 23 · 원격 12","CAM 24 · 원격 13","CAM 25 · 원격 14","CAM 26 · 원격 15","CAM 27 · 고정 1","CAM 28 · 고정 2","CAM 29 · 고정 3","CAM 30 · 고정 4","CAM 31 · 고정 5","CAM 32 · 고정 6","CAM 33 · 고정 7","CAM 34 · 고정 8","CAM 35 · 고정 9","CAM 36 · 고정 10","CAM 37 · 고정 11","CAM 38 · 고정 12","CAM 39 · 고정 13","CAM 40 · 고정 14","CAM 41 · 고정 15"]
 const Crew := preload("res://scripts/aud_crew.gd")
 const Desk := preload("res://scripts/aud_desk.gd")
 const Venue := preload("res://scripts/venue_controls.gd")
@@ -108,6 +108,8 @@ const ANN := [["공연 시작 안내", "잠시 후 공연을 시작합니다. �
 	["쉬는 시간", "지금부터 15분 동안 쉬는 시간입니다. 로비에서 쉬어 가세요."], ["공연 끝", "오늘 공연이 모두 끝났습니다. 두고 가시는 물건이 없는지 살펴 주세요."],
 	["소강당 안내", "소강당 행사는 로비 동쪽 복도 끝에서 열립니다."]]
 const AUX := ["PGM 그대로", "안내 화면", "끄기"]
+const BOOTH_EQ := ["오토 전환", "카메라 오토", "PGM 전환", "PVW 전환", "로비 TV", "검게 하기", "배경 음악", "다음 곡",
+	"안내 음량", "메인 출력", "객석 조명", "앞 조명", "공연 표시", "막 제어", "효과 조명", "전체 인터컴"]
 
 ## 카메라: {vp, cam, head, lens, yaw, pitch, fov, pre (저장한 앵글 여섯), tally (재질)}
 var cams: Array = []
@@ -145,6 +147,7 @@ var bgm_on := false
 var ann := -1
 var _ann_n := 0
 var _fx_t := 0.0
+var booth_eq_state: Array = []
 ## 콘솔이 열려 있는 동안 (booth_desk.gd가 이어서 켠다)
 var desk_t := 0.0
 
@@ -463,7 +466,7 @@ func _add_cam(pivot: Vector3, head: Node3D, lens: Vector3, tally: StandardMateri
 	add_child(vp)
 	var cam := Camera3D.new()
 	cam.near = 0.05
-	cam.far = 45.0
+	cam.far = 120.0
 	cam.cull_mask = ControlRoom._mask(O + pivot, false)
 	vp.add_child(cam)
 	cam.current = true
@@ -1226,6 +1229,57 @@ func intercom_send(message: int) -> void:
 	m.hud.toast_msg("[인터컴] " + ic_log, 4.0)
 	if m.get("comms") != null:
 		m.comms._tts(replies[n], 0.65)
+
+func fx_prompt(id: String) -> String:
+	if not id.begins_with("fx:booth:"):
+		return ""
+	var i := int(id.get_slice(":", 2))
+	if i < 0 or i >= BOOTH_EQ.size():
+		return ""
+	return "%s · %s" % [BOOTH_EQ[i], "끄기" if bool(booth_eq_state[i]) else "작동"]
+
+func fx_use(id: String) -> String:
+	if not id.begins_with("fx:booth:"):
+		return ""
+	var i := int(id.get_slice(":", 2))
+	if i < 0 or i >= BOOTH_EQ.size():
+		return ""
+	booth_eq_state[i] = not bool(booth_eq_state[i])
+	match i:
+		0:
+			auto()
+		1:
+			crew.set_auto(not bool(crew.get("auto_dir")))
+		2:
+			cut()
+		3:
+			preview((pvw + 1) % cams.size())
+		4:
+			set_aux((aux + 1) % AUX.size())
+		5:
+			set_ftb()
+		6:
+			play_bgm(not bgm_on)
+		7:
+			next_piece()
+		8:
+			ch_on.ann = not bool(ch_on.ann)
+		9:
+			ch_on.main = not bool(ch_on.main)
+		10:
+			set_level("house", 0.0 if float(lv.house) > 0.5 else 1.0)
+		11:
+			set_level("front", 0.0 if float(lv.front) > 0.5 else 1.0)
+		12:
+			set_air(not on_air)
+		13:
+			curtain_go(0.0 if curtain_to > 0.5 else 1.0)
+		14:
+			crew.set_fx((int(crew.get("fx_mode")) + 1) % 5)
+		15:
+			intercom_call(3)
+	Sfx.play("click", -10.0)
+	return "%s · 실행했어요" % BOOTH_EQ[i]
 
 func shows_on() -> bool:
 	for d: Dictionary in shows.get("H"):
@@ -2876,6 +2930,10 @@ func _rack_unit(k: Node3D, kind: String, c: Vector3, h: float) -> void:
 
 
 func _booth() -> void:
+	fl.fx["booth"] = self
+	booth_eq_state.clear()
+	for i in BOOTH_EQ.size():
+		booth_eq_state.append(false)
 	var r := _room()
 	var wall := Mk.mat(Color("#2c2b2d"), 0.85)
 	var steel := Mk.mat(Color("#2b2e33"), 0.45, 0.5)
@@ -3033,6 +3091,17 @@ func _booth() -> void:
 	var mv1 := _page(Vector2i(640, 360), _pg_mv.bind(0))
 	var mv2 := _page(Vector2i(640, 360), _pg_mv.bind(6))
 	_sel_m = _flat(src_tex(0))
+	# 메인 음향 컴퓨터 화면은 믹서 위에 놓고 아래의 PVW 화면과 분리한다.
+	var main_mon := Node3D.new()
+	main_mon.position = Vector3(1.0, y0 + 1.68, z0 + 0.24)
+	main_mon.rotation_degrees.x = -6.0
+	r.add_child(main_mon)
+	Mk.soft(main_mon, Vector3(0.88, 0.51, 0.045), Vector3.ZERO, blk, 0.012)
+	var main_q := QuadMesh.new()
+	main_q.size = Vector2(0.83, 0.46)
+	Mk.part(main_mon, main_q, Vector3(0, 0.005, 0.023), aud_p)
+	Mk.cyl(r, 0.025, 0.83, Vector3(1.0, y0 + 1.19, z0 + 0.11), steel, Vector3.ZERO, -1.0, 12)
+	Mk.box(r, Vector3(0.14, 0.09, 0.12), Vector3(1.0, y0 + 1.65, z0 + 0.16), steel)
 	_live.append_array([mv1, mv2])
 	var tiles := [[mv1, "멀티뷰 CAM 1~6"], [mv2, "멀티뷰 CAM 7~11 · 안내"], [_sel_m, "고른 카메라"],
 		[_pvw_m, "PVW 다음 화면"], [_pgm_m, "PGM 나가는 화면"], [_flat(_info_tex), "안내 화면"],
@@ -3056,7 +3125,34 @@ func _booth() -> void:
 	# 서쪽 벽: 장비 랙 둘 (앞이 동쪽, 벽에서 10 cm 띄워 뒤로 손이 들어간다)
 	_av_rack(r, Vector3(-9.64, y0, 14.55), Vector3(1, 0, 0), [["patch", 1], ["switch", 1], ["router", 2], ["blank", 1], ["rec", 1], ["rec", 1], ["brush", 1], ["ic", 1], ["dmx", 1], ["dmx", 1], ["blank", 1], ["drawer", 2], ["blank", 2], ["cond", 1], ["pdu", 1], ["blank", 2], ["blank", 2], ["blank", 2], ["blank", 2], ["blank", 1], ["drawer", 3], ["blank", 2], ["ups", 3]])
 	_av_rack(r, Vector3(-9.64, y0, 15.3), Vector3(1, 0, 0), [["patch", 1], ["patch", 1], ["rx", 1], ["rx", 1], ["rx", 1], ["brush", 1], ["amp", 2], ["blank", 1], ["amp", 2], ["blank", 1], ["amp", 2], ["blank", 1], ["switch", 1], ["cond", 1], ["pdu", 1], ["blank", 2], ["blank", 2], ["blank", 2], ["drawer", 2], ["blank", 2], ["blank", 2], ["blank", 2], ["ups", 3]])
+	# 벽면 장비 조작반: 16개 스위치는 모두 실제 부조종실 기능에 연결한다.
+	var eq: Node3D = bk._on(r, Vector3(-4.55, y0 + 1.72, 16.18), Vector3(0, 0, -1))
+	Mk.box(eq, Vector3(5.35, 1.08, 0.07), Vector3(0, 0, 0.025), Mk.mat(Color("#20252b"), 0.48, 0.4))
+	Mk.box(eq, Vector3(5.18, 0.91, 0.012), Vector3(0, -0.015, 0.067), Mk.mat(Color("#30363d"), 0.52, 0.3))
+	bk._txt(eq, "부조종실 장비 조작", Vector3(0, 0.39, 0.076), 2.7, 0.12, Color("#e5edf5"), Mk.font_b, false)
+	var labels := ["AUTO", "기사", "PGM", "PVW", "로비 TV", "검게", "음악", "다음 곡", "안내", "메인", "객석 등", "앞 조명", "공연 등", "막", "효과", "인터컴"]
+	for i in BOOTH_EQ.size():
+		var col := i % 8
+		var row := int(i / 8.0)
+		var bx := -2.25 + col * 0.64
+		var by := 0.14 - row * 0.35
+		Mk.box(eq, Vector3(0.53, 0.25, 0.035), Vector3(bx, by, 0.082), Mk.mat(Color("#171a1e"), 0.4, 0.4))
+		var led := Mk.glow(Color("#55d88a"), 1.0)
+		Mk.box(eq, Vector3(0.44, 0.15, 0.012), Vector3(bx, by + 0.015, 0.106), Mk.mat(Color("#38434a"), 0.5))
+		Mk.sph(eq, 0.012, Vector3(bx + 0.19, by + 0.08, 0.118), led, Vector3.ONE, 8)
+		bk._txt(eq, labels[i], Vector3(bx, by - 0.035, 0.119), 0.4, 0.07, Color("#eaf0f4"), Mk.font_b, false)
+		var use_at: Vector3 = eq.global_transform * Vector3(bx, by, 0.14)
+		fl._usable("fx:booth:%d" % i, Vector3(0.53, 0.25, 0.17), use_at, rad_to_deg(eq.global_transform.basis.get_euler().y))
 	# 천장의 케이블 사다리 (랙 위에서 책상 위로), 책상에서 랙으로 가는 바닥 케이블 덮개
+	# 장비 랙 옆에 컴퓨터 본체를 한 줄로 모은다.
+	for z: float in [13.55, 13.86]:
+		var pc: Node3D = bk._on(r, Vector3(-9.35, y0, z), Vector3(1, 0, 0))
+		Mk.soft(pc, Vector3(0.23, 0.48, 0.48), Vector3(0, 0.25, 0.25), blk, 0.015)
+		Mk.box(pc, Vector3(0.2, 0.44, 0.012), Vector3(0, 0.25, 0.495), steel)
+		for j in 8:
+			Mk.box(pc, Vector3(0.15, 0.008, 0.003), Vector3(0, 0.12 + j * 0.026, 0.503), blk)
+		Mk.sph(pc, 0.008, Vector3(0.065, 0.43, 0.505), Mk.glow(Color("#64baff"), 1.2), Vector3.ONE, 8)
+		_blk(Vector3(0.48, 0.49, 0.23), Vector3(-9.35, y0 + 0.245, z))
 	var tray := Mk.mat(Color("#8d9196"), 0.45, 0.6)
 	for zz: float in [14.2, 14.5]:
 		_span(r, -9.6, 1.9, top - 0.22, top - 0.2, zz - 0.01, zz + 0.01, tray)
@@ -3123,7 +3219,7 @@ func _booth() -> void:
 		Mk.box(lp, Vector3(0.008, 0.008, 0.002), Vector3(-0.035, 0.07 - i * 0.028, 0.0185), Mk.glow(Color("#ffb257") if i == 1 else Color("#7a7d82"), 1.0 if i == 1 else 0.2))
 	bk._txt(lp, "객석 등", Vector3(0, 0.1, 0.013), 0.1, 0.018, Color("#24282d"), Mk.font_r, false)
 	bk._clock(r, Vector3(-9.74, y0 + 2.2, 15.98), Vector3(1, 0, 0))
-	var sign_n: Node3D = bk._on(r, Vector3(1.3, y0 + 1.55, 16.46), Vector3(0, 0, 1))
+	var sign_n: Node3D = bk._on(r, Vector3(1.25, y0 + 1.55, 16.19), Vector3(0, 0, -1))
 	Mk.box(sign_n, Vector3(0.92, 0.44, 0.018), Vector3(0, 0, 0.009), Mk.mat(Color("#e6c52c"), 0.5))
 	Mk.box(sign_n, Vector3(0.87, 0.17, 0.003), Vector3(0, -0.115, 0.019), Mk.mat(Color("#c52b26"), 0.5))
 	bk._txt(sign_n, "통제구역", Vector3(0, 0.09, 0.02), 0.72, 0.15, Color("#1d1915"), Mk.font_b, false)
@@ -3139,6 +3235,7 @@ func _booth() -> void:
 	# 양쪽 작업 구역의 모니터와 인터컴
 	for x: float in [-6.4, 6.4]:
 		_span(r, x - 1.25, x + 1.25, y0 + 0.74, y0 + 0.79, 13.4, 14.15, desk_m)
+		_blk(Vector3(2.5, 0.79, 0.75), Vector3(x, y0 + 0.395, 13.775))
 		# 작업면, 케이블 덮개, 키보드와 마우스
 		Mk.soft(r, Vector3(2.4, 0.016, 0.69), Vector3(x, y0 + 0.798, 13.78), Mk.mat(Color("#272c33"), 0.6), 0.012)
 		Mk.soft(r, Vector3(0.54, 0.023, 0.17), Vector3(x - 0.28, y0 + 0.817, 14.01), blk, 0.012)
@@ -3167,7 +3264,6 @@ func _booth() -> void:
 	_span(r, -1.98, 1.68, top - 0.034, top - 0.03, 13.51, 13.59, Mk.glow(Color("#ffe6c4"), 0.9))
 	bk._sprk(r, -0.6, 14.05, top)
 	bk._sprk(r, 0.6, 15.25, top)
-	bk._smoke(r, 0.0, 15.85, top)
 	bk._diffuser(r, 1.8, 15.25, top)
 	Floors.vent_square(r, Vector3(-1.8, top - 0.02, 15.25), 0.3)
 	bk._hatch(r, -1.8, 15.85, top, 0.45)
