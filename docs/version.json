@@ -1,17 +1,17 @@
 {
-  "version": "1.26.6",
+  "version": "1.26.7",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "부조정실 확장 · 공연 카메라와 조작 장치 · 악기 편성과 배경 음악 개선",
+  "notes": "Vulkan 조명 렌더링 종료 오류 수정",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.6/GolmokClaw-1.26.6-windows.zip",
-      "sha256": "6dd15a9f77652bcc79d25b908958e4e86fa8a24892eb1937196af915a7e005b5",
-      "size": 97126598
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.7/GolmokClaw-1.26.7-windows.zip",
+      "sha256": "4318545dd8fc0767046e4b48b1408bf0e9480d7e3a0fa7edcd9d8bf249c9b533",
+      "size": 97507609
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.6/GolmokClaw-1.26.6.apk",
-      "sha256": "01c4f0ce559bdbcc1073a3f1dfb2a10bba3343fefcb18ef5795b82ec405fe78e",
-      "size": 86943655
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.7/GolmokClaw-1.26.7.apk",
+      "sha256": "06c03f007810dad8a5214418a2b5dac1dbec90e429ec3b4d4ff92d21af770159",
+      "size": 87333942
     }
   }
 }
