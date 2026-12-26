@@ -1,17 +1,17 @@
 {
-  "version": "1.26.5",
+  "version": "1.26.6",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "캐논 공연 음량과 객석 표시 수정 · 엘리제를 위하여와 작은 밤의 음악 추가",
+  "notes": "부조정실 확장 · 공연 카메라와 조작 장치 · 악기 편성과 배경 음악 개선",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.5/GolmokClaw-1.26.5-windows.zip",
-      "sha256": "55f0887e7291cb3db0409d844e3a8f2a1ea7d1206d9d6d0626418507d825690b",
-      "size": 82955619
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.6/GolmokClaw-1.26.6-windows.zip",
+      "sha256": "6dd15a9f77652bcc79d25b908958e4e86fa8a24892eb1937196af915a7e005b5",
+      "size": 97126598
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.5/GolmokClaw-1.26.5.apk",
-      "sha256": "9259bcc81cd67d481326f3a0f4331cdef2a2660276d70df48a1d21656d26d7ce",
-      "size": 72722733
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.6/GolmokClaw-1.26.6.apk",
+      "sha256": "01c4f0ce559bdbcc1073a3f1dfb2a10bba3343fefcb18ef5795b82ec405fe78e",
+      "size": 86943655
     }
   }
 }
