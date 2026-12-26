@@ -1,17 +1,17 @@
 {
-  "version": "1.26.3",
-  "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "바로 시작하기로 두 강당 공연을 곧 시작해요 · 캐논 연주 · 무대 조작반 · 소강당 이야기 마당 새 주제와 목소리 · 공연 중 표시등과 소화전함",
-  "files": {
-    "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.3/GolmokClaw-1.26.3-windows.zip",
-      "sha256": "962267c0f3b1c33f69e3043c9dca8cfd7358a4fd580f8b3a6df1135e4f64d434",
-      "size": 79689245
-    },
-    "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.3/GolmokClaw-1.26.3.apk",
-      "sha256": "4d69c9680117222dcdb6e8ff16d442c5bf247942f8a5878c38b7adc7f3dd6fef",
-      "size": 69452940
-    }
-  }
+    "version":  "1.26.4",
+    "page":  "https://eunyool10.github.io/GolmokClaw/",
+    "notes":  "문화회관 카메라 기사 8명과 오토 모드 · 효과 조명 · 안내 데스크 모니터 · 내선 014·015",
+    "files":  {
+                  "windows":  {
+                                  "url":  "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.4/GolmokClaw-1.26.4-windows.zip",
+                                  "sha256":  "aec2b192d75b9ec40c5bfe76ab31bd02843e46dbce46cc1d00666b4bddfeeb7d",
+                                  "size":  79736027
+                              },
+                  "android":  {
+                                  "url":  "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.4/GolmokClaw-1.26.4.apk",
+                                  "sha256":  "e9a888af4afe0eafec1e2b8465e8616d4588d778e22c7470fad023326de6206d",
+                                  "size":  69498678
+                              }
+              }
 }
