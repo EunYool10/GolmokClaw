@@ -1,17 +1,17 @@
 {
-  "version": "1.26.8",
+  "version": "1.26.9",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "부조정실 장비와 전력 감시 화면, 공연장 표시 개선",
+  "notes": "대강당 2층 관계자 공간과 모바일 조작을 개선하고 도로·음향·장비 겹침을 정리했어요.",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.8/GolmokClaw-1.26.8-windows.zip",
-      "sha256": "6dd1fb5d8fdd941ba13aab7040324f34ba28497839b844137f565152b8e23a57",
-      "size": 99101780
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.9/GolmokClaw-1.26.9-windows.zip",
+      "sha256": "094f17e8e69c733ba0ba94ceffb5fb4a7312185b7ef407843b61409453559df5",
+      "size": 99113179
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.8/GolmokClaw-1.26.8.apk",
-      "sha256": "4763cb22a8537305d024482a6a0b9dcf6fd28fa7a0425acba8635179031c4394",
-      "size": 87719191
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.9/GolmokClaw-1.26.9.apk",
+      "sha256": "9bb96cf5ec0cc2cf76ad5b648276fb5979f8533abe66523661eebee3ad0f4bc4",
+      "size": 87735931
     }
   }
 }
