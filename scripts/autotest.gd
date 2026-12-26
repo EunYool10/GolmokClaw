@@ -630,7 +630,7 @@ func touchtest() -> void:
 	await _until(func() -> bool: return mc.state == Machine.S.IDLE, 20.0)
 
 
-## 1.26.9 regression checks: staff-only upper hall, removed wall plates, preserved cameras and sounds.
+## 1.27.0 regression checks: full control-room floor, outside cameras, extended stage, and distinct radio tones.
 func hall1269() -> void:
 	var gallery_seats := 0
 	for seat: Array in Floors.SEATS:
@@ -643,7 +643,16 @@ func hall1269() -> void:
 		if id.begins_with("fx:venue:") and int(id.get_slice(":", 2)) >= 32:
 			hall_panels += 1
 	_check(hall_panels == 0, "돌출 2×6 홀 조작판 제거")
-	_check(main.floors.aud.cams.size() == 41, "대강당 카메라 41대 유지")
+	_check(main.floors.aud.cams.size() == 45, "대강당 카메라 45대와 외부 카메라 네 대")
+	var outside_cams := 0
+	for ci in range(41, 45):
+		var cam: Dictionary = main.floors.aud.cams[ci]
+		var at: Vector3 = (cam.head as Node3D).position
+		if absf(at.x) > 10.0 or at.z > 24.0:
+			outside_cams += 1
+	_check(outside_cams == 4, "추가 카메라 네 대가 외벽과 정문 바깥에 설치됨")
+	var aud_consts: Dictionary = main.floors.aud.get_script().get_script_constant_map()
+	_check(is_equal_approx(float(aud_consts["APRON"]), -2.1), "무대 앞쪽을 0.9m 연장")
 	_check(Sfx.streams.get("radio_open") is AudioStreamWAV and (Sfx.streams["radio_open"] as AudioStreamWAV).get_length() > 1.0, "제공된 무전기 효과음 연결")
 	_check(main.tel._tones.back is AudioStreamWAV and (main.tel._tones.back as AudioStreamWAV).get_length() >= 5.9, "내선 연결 대기음 반복 재생")
 	if OS.get_cmdline_user_args().has("--hallshot"):
@@ -651,12 +660,17 @@ func hall1269() -> void:
 		var old_yaw: float = main.yaw
 		var old_pitch: float = main.pitch
 		main._start_walk()
-		main.player.global_position = Vector3(157.5, 6.65, 9.0)
+		main.player.global_position = Vector3(164.0, 6.65, 12.6)
 		main.floors.aud.show_in(true)
-		main.yaw = PI
+		main.yaw = 0.0
 		main.pitch = 0.0
 		await _wait(0.8)
-		await _shot("hall_2f_staff")
+		await _shot("hall_2f_control")
+		main.player.global_position = Vector3(160.0, 0.1, 0.7)
+		main.yaw = 0.0
+		main.pitch = 0.0
+		await _wait(0.8)
+		await _shot("hall_stage_extended")
 		main.player.global_position = old_pos
 		main.yaw = old_yaw
 		main.pitch = old_pitch
@@ -4639,6 +4653,9 @@ func v1161() -> void:
 	main.tel._call_t = 9999.0
 	for k in ["radio_key", "radio_open", "radio_roger", "radio_user"]:
 		_check(Sfx.streams.get(k) is AudioStreamWAV and (Sfx.streams[k] as AudioStreamWAV).get_length() > 0.3, "무전기 소리 " + k)
+	var radio_start := Sfx.streams["radio_key"] as AudioStreamWAV
+	var radio_end := Sfx.streams["radio_roger"] as AudioStreamWAV
+	_check(radio_start.data != radio_end.data and radio_start.get_length() < radio_end.get_length(), "무전 시작음과 종료음이 다른 효과음")
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), true)
 	var rec := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, rec)
@@ -4651,25 +4668,25 @@ func v1161() -> void:
 	await _wait(1.2)
 	cm.rd_say(3)
 	await _wait(1.0)
-	_check(not (cm._rx_end > 0.0), "내가 말할 때는 잡음 없음")
+	_check(cm._bed_until <= 0.0, "내가 말할 때는 수신 잡음 없음")
 	await _wait(2.2)
-	_check((cm._rx_end > 0.0) and Comms._now() < cm.rd_rx_until, "무전 수신 시간 유지")
+	_check((cm._bed_until > 0.0) and Comms._now() < cm.rd_rx_until, "무전 수신 시간 유지")
 	var over := false
 	for i in 400:
-		if not (cm._rx_end > 0.0):
+		if cm._bed_until <= 0.0:
 			break
 		over = cm._rd_say.playing
 		await get_tree().process_frame
-	_check(not (cm._rx_end > 0.0) and not cm._rd_say.playing, "말이 다 끝난 다음 수신 종료 %s" % over)
+	_check(cm._bed_until <= 0.0 and not cm._rd_say.playing, "말이 다 끝난 다음 수신 종료 %s" % over)
 	await _wait(1.0)
 	# a voice arriving in pieces keeps the static on; putting the radio back ends it without the tones
 	for i in 5:
 		cm.on_air(0.8)
 		await _wait(0.3)
-	_check((cm._rx_end > 0.0), "목소리가 이어지는 동안 유지")
+	_check(cm._bed_until > 0.0, "목소리가 이어지는 동안 유지")
 	cm.take_toggle()
 	await _wait(0.2)
-	_check(not (cm._rx_end > 0.0) and not cm.has_radio, "무전기를 꽂으면 바로 멈춤")
+	_check(cm._bed_until <= 0.0 and not cm.has_radio, "무전기를 꽂으면 바로 멈춤")
 	rec.set_recording_active(false)
 	rec.get_recording().save_to_wav(dir.path_join("radio.wav"))
 	Comms.tts_off = true

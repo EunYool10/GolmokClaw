@@ -2731,9 +2731,10 @@ func _blue_lamp(p: Node3D, at: Vector3, n: Vector3) -> void:
 func _stage_big() -> void:
 	var sg := _node()
 	var ty := F + 0.0012
-	_bx(sg, -10.0, 10.0, F - 0.004, ty, -3.055, -3.03, white)
+	var apron := float(a.get_script().get_script_constant_map()["APRON"])
+	_bx(sg, -10.0, 10.0, F - 0.004, ty, apron - 0.055, apron - 0.03, white)
 	var tape := Mk.mat(Color("#f3f1ea"), 0.7)
-	for z: float in [-3.4, -6.0, -9.0, -11.0]:
+	for z: float in [apron - 0.4, -6.0, -9.0, -11.0]:
 		_bx(sg, -0.06, 0.06, F, ty, z - 0.012, z + 0.012, tape)
 		_bx(sg, -0.012, 0.012, F, ty, z - 0.06, z + 0.06, tape)
 	var spikes := [[-3.5, -5.2, Color("#f2c14e")], [2.8, -7.4, Color("#4c9be8")], [-1.2, -9.6, Color("#e85d9a")], [4.6, -5.8, Color("#f2c14e")], [-4.8, -8.2, Color("#7bd389")]]

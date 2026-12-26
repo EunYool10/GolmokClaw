@@ -19,8 +19,8 @@ const O := Vector3(160.0, 0.0, 0.0)
 ## 사람이 잡는 카메라: [자리 이름, 받침 바닥, 받침대 높이, 맡은 앵글, 기사 인형, 몸 색, 배 색]
 const STAFFED_COUNT := 8
 const RIGS := [
-	["1층 앞 왼쪽", Vector3(-6.75, 0.0, -2.2), 0.0, ["piano", "hands", "q_k", "aud", "bow"], "bear", Color("#8a5a3b"), Color("#e2c19c")],
-	["1층 앞 오른쪽", Vector3(6.75, 0.0, -2.2), 0.0, ["piano", "q_all", "q_k", "aud", "bow"], "cat", Color("#efa04e"), Color("#fff4e4")],
+	["1층 앞 왼쪽", Vector3(-6.75, 0.0, -1.3), 0.0, ["piano", "hands", "q_k", "aud", "bow"], "bear", Color("#8a5a3b"), Color("#e2c19c")],
+	["1층 앞 오른쪽", Vector3(6.75, 0.0, -1.3), 0.0, ["piano", "q_all", "q_k", "aud", "bow"], "cat", Color("#efa04e"), Color("#fff4e4")],
 	["1층 뒤 왼쪽", Vector3(-9.45, 1.6875, 10.9), 0.3, ["wide", "stage", "piano", "curtain"], "penguin", Color("#33425f"), Color("#f7f6f1")],
 	["1층 뒤 오른쪽", Vector3(9.45, 1.6875, 10.9), 0.3, ["stage", "q_all", "hands", "piano"], "rabbit", Color("#f3f0ec"), Color("#f2b8c0")],
 	["2층 왼쪽 끝", Vector3(-8.3, M, 12.5), 0.3, ["wide", "aud", "stage", "curtain"], "pig", Color("#f6aab9"), Color("#fde3e8")],

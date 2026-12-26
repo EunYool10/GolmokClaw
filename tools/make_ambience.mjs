@@ -21,11 +21,19 @@ for(const [name,cut,slow,amp] of [['rain',0.18,0.018,0.045],['wind',0.025,0.004,
  let peak=0;for(const v of a)peak=Math.max(peak,Math.abs(v));
  for(let i=0;i<n;i++)a[i]*=amp/peak;save(name,a);
 }
-for(const [name,notes] of [['radio_key',[720,920]],['radio_open',[660,880,990]],['radio_roger',[880,660]]]){
- const step=0.13;
- tone(name,notes.length*step+0.08,t=>{
-  let j=Math.floor(t/step);if(j>=notes.length)return 0;
-  let u=t-j*step, env=Math.min(1,u*80,(step-u)*60);
-  return 0.075*Math.max(0,env)*Math.sin(tau*notes[j]*u);
- });
-}
+// Radio TX start and end must be unmistakably different: a short key click plus
+// rising high pair when opening, a lower, longer falling doublet when closing.
+tone('radio_key',0.31,t=>{
+ const click=t<0.035 ? Math.sin(tau*6100*t)*Math.sin(tau*3170*t)*Math.exp(-t*130)*0.32 : 0;
+ const beep=(at,f,dur,amp)=>{const u=t-at;if(u<0||u>dur)return 0;const env=Math.min(1,u*100,(dur-u)*24);return amp*env*(Math.sin(tau*f*u)+0.18*Math.sin(tau*f*2.02*u));};
+ return click+beep(0.045,1120,0.075,0.17)+beep(0.16,1580,0.085,0.15);
+});
+tone('radio_open',0.47,t=>{
+ const notes=[660,880,990],step=0.13,j=Math.floor(t/step);if(j>=notes.length)return 0;
+ const u=t-j*step,env=Math.min(1,u*80,(step-u)*60);
+ return 0.075*Math.max(0,env)*Math.sin(tau*notes[j]*u);
+});
+tone('radio_roger',0.54,t=>{
+ const beep=(at,f,dur,amp)=>{const u=t-at;if(u<0||u>dur)return 0;const env=Math.min(1,u*75,(dur-u)*7);return amp*env*(Math.sin(tau*f*u)+0.24*Math.sin(tau*f*2.01*u));};
+ return beep(0.025,540,0.19,0.17)+beep(0.285,360,0.22,0.19);
+});

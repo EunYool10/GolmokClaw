@@ -266,7 +266,7 @@ static func _video(tb: Tablet, a: Aud) -> void:
 		var so := str(a.crew.call("shot_of", i))
 		sh += ("PGM " if k == 0 else "     PVW ") + str(Aud.SRC[i]) + (" · " + so if so != "" else "")
 	tb._tx(Vector2(64, 486), sh, Mk.font_b, 15, Color("#c8d0d8"))
-	tb._tx(Vector2(64, 528), "%s  ·  전환 %s초  ·  카메라 %d대 (기사 8대 · 원격 15대 · 고정 15대)" % ["골목 문화회관 대강당", str(a.rate).trim_suffix(".0"), a.cams.size()], Mk.font_b, 14, Color("#5f676e"))
+	tb._tx(Vector2(64, 528), "%s  ·  전환 %s초  ·  카메라 %d대 (기사 8 · 원격 15 · 고정 15 · 외부 4)" % ["골목 문화회관 대강당", str(a.rate).trim_suffix(".0"), a.cams.size()], Mk.font_b, 14, Color("#5f676e"))
 	for slot in 12:
 		var i := a.src_page * 12 + slot
 		if i >= Aud.SRC.size():

@@ -6,7 +6,7 @@ Unicode true
 !define APPNAME "골목 뽑기방"
 !define APPID "GolmokClaw"
 !ifndef VERSION
-  !define VERSION "1.26.9"
+  !define VERSION "1.27.0"
 !endif
 !define PUBLISHER "은율"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPID}"
