@@ -7,7 +7,7 @@ extends Node3D
 
 const EXT := [["001", "3층 상황실"], ["002", "1층 매장"], ["003", "2층"], ["004", "지하 창고"], ["005", "EPS실"],
 	["006", "1층 화장실"], ["007", "2층 화장실"], ["008", "3층 화장실"], ["009", "지하 화장실"],
-	["010", "3.5층"], ["011", "서버실"], ["012", "대강당 무대 뒤"], ["013", "소강당 무대 뒤"]]
+	["010", "3.5층"], ["011", "서버실"], ["012", "대강당 무대 뒤"], ["013", "소강당 무대 뒤"], ["014", "문화회관 안내 데스크"], ["015", "부조종실"]]
 ## 1.24.4: 문화회관 무대 뒤 두 곳 (UP + 2, UP + 3). 아무도 안 받으면 상황실 자리로 넘어가고, 거기로 걸려 오는 전화는 없다
 ## 1.17.0: 화장실 전화는 지나가던 사람이 받을 수도 있지만, 보통은 아무도 받지 않는다
 ## 1.20.0: 3.5층과 서버실 전화. 아무도 안 받으면 상황실 자리로 넘어간다
@@ -99,6 +99,8 @@ func build() -> void:
 	_phone(UP + 1, ControlRoom.P(Vector3(10.8, 1.42, 3.5)), 0.0)
 	_phone(UP + 2, Vector3(148.0, 2.42, -7.65), -90.0)
 	_phone(UP + 3, Vector3(178.2, 2.37, -0.206), 0.0)
+	_phone(UP + 4, Vector3(168.348, 3.2, 22.5), 90.0)
+	_phone(UP + 5, Vector3(157.56, 8.07, 13.62), -90.0)
 	fl.wc.bell_rang.connect(func(i: int, k: int) -> void:
 		_bell_q.append([i, k])
 		if _bell_f < 0:
@@ -563,7 +565,12 @@ func incoming(k: int, from: int, id: int, more := {}) -> void:
 func near() -> int:
 	var pp := (main.player as Node3D).global_position
 	if pp.x > 140.0:
-		# 1.24.4: 문화회관: 소강당 쪽, 대강당 쪽 (로비는 전화가 없다)
+		var q := pp - Vector3(160, 0, 0)
+		if absf(q.x) < 2.5 and q.z > 13.0 and q.z < 16.2 and q.y > 5.0:
+			return UP + 5
+		if q.z >= 16.2 and q.y < 4.5:
+			return UP + 4
+		# 소강당 쪽, 대강당 무대 뒤
 		if pp.x - 160.0 > 12.9 and pp.z < 14.0:
 			return UP + 3
 		return UP + 2 if pp.z < 16.2 else -1
@@ -609,15 +616,11 @@ func _process(dt: float) -> void:
 		_go -= dt
 		if _go <= 0.0:
 			_call()
-	if st == "out" and _t >= _pick_at and other >= UP and role(me) != 0:
-		_ring(other, false)
-		other = 0
-		log.append([2, "상황실 자리로 넘어갔어요"])
 	if st == "out" and _t >= _pick_at:
 		if _net():
 			_send({"op": "stop"})
 		var fem: Variant = _desk() if other == 0 else false
-		if other >= 5 or fem == null:
+		if (other >= 5 and other < UP + 2) or fem == null:
 			# nobody there to pick it up
 			_ring(other, false)
 			_hum("")

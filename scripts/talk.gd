@@ -165,6 +165,8 @@ func vary(base: String, words: Array) -> Array:
 
 
 func hi(k: int) -> Array:
+	if k >= Tel.UP + 2:
+		return ["", ["네, 대강당 무대 뒤입니다.", "네, 소강당 무대 뒤입니다.", "네, 문화회관 안내 데스크입니다.", "네, 부조종실입니다."][clampi(k - Tel.UP - 2, 0, 3)]]
 	return vary("tel_hi_%d" % k, HI[k])
 
 
@@ -183,6 +185,10 @@ func _ack(job := Callable()) -> void:
 
 ## The six old lines.
 func line(i: int) -> void:
+	if t.other >= Tel.UP + 2:
+		var replies := ["네, 지금 확인하고 있어요.", "네, 확인했어요.", "공연장 상황을 살피고 있어요.", "여기서는 바깥 날씨가 잘 안 보여요.", "네, 상황실에도 전달할게요.", "네, 수고하세요."]
+		t.answer("", replies[clampi(i, 0, replies.size() - 1)], i == 5)
+		return
 	var k := clampi(int(t.other), 0, 4)
 	var v: Array = []
 	var fire := _fire_on()

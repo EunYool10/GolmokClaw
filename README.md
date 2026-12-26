@@ -10,9 +10,9 @@
 
 | 기기 | 파일 |
 |---|---|
-| Windows 설치 프로그램 | `GolmokClaw-Setup-1.26.3.exe` |
-| Windows 압축 파일 (설치 없이) | `GolmokClaw-1.26.3-windows.zip` |
-| 안드로이드 앱 | `GolmokClaw-1.26.3.apk` |
+| Windows 설치 프로그램 | `GolmokClaw-Setup-1.26.4.exe` |
+| Windows 압축 파일 (설치 없이) | `GolmokClaw-1.26.4-windows.zip` |
+| 안드로이드 앱 | `GolmokClaw-1.26.4.apk` |
 
 - **Windows**: 처음 실행할 때 'Windows의 PC 보호' 창이 뜨면 **추가 정보 → 실행**을 눌러요.
 - **안드로이드**: 처음이라면 **출처를 알 수 없는 앱 설치**를 허용해요.

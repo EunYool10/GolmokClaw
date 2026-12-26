@@ -649,7 +649,7 @@ func _what(i: int) -> String:
 		4:
 			return "오른쪽에서 등장"
 		5:
-			return "영상 %s로" % str(SRC[(int(a.pgm) + 1) % 4])
+			return "영상 %s로" % str(SRC[(int(a.pgm) + 1) % (CAM_NAME.size() + 1)])
 	return ""
 
 
@@ -740,7 +740,7 @@ func fx_use(id: String) -> String:
 			Sfx.play("lamp", -8.0)
 			s = "파란 작업등을 켰어요" if lamp_on else "파란 작업등을 껐어요"
 		"mon":
-			mon = (mon + 1) % 3
+			mon = (mon + 1) % CAM_NAME.size()
 			Sfx.play("click", -10.0)
 			s = "적외선 화면 · " + str(CAM_NAME[mon])
 		"drw":
@@ -774,7 +774,7 @@ func _go(i: int) -> String:
 		4:
 			return "오른쪽 날개에 등장 신호"
 		5:
-			a.cut_to((int(a.pgm) + 1) % 4)
+			a.cut_to((int(a.pgm) + 1) % (CAM_NAME.size() + 1))
 			return "영상 %s" % str(SRC[int(a.pgm)])
 	return ""
 

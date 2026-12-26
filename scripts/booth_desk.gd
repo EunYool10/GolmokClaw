@@ -202,9 +202,12 @@ static func draw(tb: Tablet) -> void:
 		tb.draw_circle(Vector2(r.position.x + 14, r.position.y - 9), 3.0, AMBER if tb.tab == t else Color("#3a2a10"))
 		key(tb, "tab:%d" % t, r, "%d  %s" % [i + 1, PAGES[i][1]], AMBER if tb.tab == t else OFF, 15)
 	# 1.26.3: 바로 시작하기 (두 강당 모두 지금 시작하고 손님을 부른다)
-	key(tb, "b:now", Rect2(920, 30, 286, 46), "바로 시작하기 · 두 강당", GREEN if a.shows_on() else OFF, 16)
+	key(tb, "b:now", Rect2(912, 30, 178, 46), "바로 시작하기", GREEN if a.shows_on() else OFF, 16)
+	# 1.26.4: 오토 모드 (부조종실 직원이 화면 · 효과 조명을 알아서)
+	var ad := bool(a.crew.get("auto_dir"))
+	key(tb, "b:autod", Rect2(1100, 30, 178, 46), "오토 모드 " + ("켜짐" if ad else "꺼짐"), AMBER if ad else OFF, 16)
 	var tm := Time.get_time_dict_from_system()
-	digits(tb, Rect2(1222, 28, 186, 48), "%02d:%02d:%02d" % [tm.hour, tm.minute, tm.second], VFD, 24)
+	digits(tb, Rect2(1288, 28, 140, 48), "%02d:%02d:%02d" % [tm.hour, tm.minute, tm.second], VFD, 19)
 	key(tb, "close", Rect2(1438, 30, 118, 46), "닫기")
 	match tb.tab:
 		13:
@@ -224,8 +227,8 @@ static func _video(tb: Tablet, a: Aud) -> void:
 	var mv := Rect2(48, 112, 1504, 446)
 	bezel(tb, mv)
 	tb.draw_rect(mv, Color("#050505"))
-	var pv := Rect2(60, 122, 600, 338)
-	var pg := Rect2(672, 122, 600, 338)
+	var pv := Rect2(60, 122, 480, 270)
+	var pg := Rect2(552, 122, 480, 270)
 	screen(tb, pv, a.src_tex(a.pvw), "PVW · " + str(Aud.SRC[a.pvw]), GREEN)
 	screen(tb, pg, a.pgm_tex(), "PGM · " + str(Aud.SRC[a.pgm]), RED)
 	var st := ""
@@ -235,24 +238,38 @@ static func _video(tb: Tablet, a: Aud) -> void:
 		st = "AUTO 바꾸는 중"
 	elif a.mix > 0.0:
 		st = "T바 %d%%" % roundi(a.mix * 100.0)
-	tb._tx(Vector2(64, 490), "로비 TV · " + ["PGM과 같은 화면", "안내 화면", "꺼짐"][a.aux], Mk.font_b, 16, Color("#9aa3ab"))
-	tb._tx(Vector2(1268, 490), st, Mk.font_b, 17, AMBER, 2)
-	tb._tx(Vector2(64, 528), "%s  ·  전환 %s초" % ["골목 문화회관 대강당", str(a.rate).trim_suffix(".0")], Mk.font_b, 14, Color("#5f676e"))
-	for i in 3:
+	tb._tx(Vector2(64, 418), "로비 TV · " + ["PGM과 같은 화면", "안내 화면", "꺼짐"][a.aux], Mk.font_b, 16, Color("#9aa3ab"))
+	tb._tx(Vector2(1030, 418), st, Mk.font_b, 17, AMBER, 2)
+	# 1.26.4: 오토 모드 상태와 나가는 · 다음 카메라의 기사가 잡는 것
+	var ad := bool(a.crew.get("auto_dir"))
+	var wt := float(a.crew.call("waiting"))
+	var al := "오토 모드 꺼짐 · 화면은 직접 고르세요"
+	if ad:
+		al = "오토 모드 · 손으로 바꿔서 %d초 기다려요" % ceili(wt) if wt > 0.0 else "오토 모드 · 부조종실 직원이 화면을 고르는 중"
+	tb._tx(Vector2(64, 452), al, Mk.font_b, 16, AMBER if ad else Color("#9aa3ab"))
+	var sh := ""
+	for k in 2:
+		var i: int = a.pgm if k == 0 else a.pvw
+		var so := str(a.crew.call("shot_of", i))
+		sh += ("PGM " if k == 0 else "     PVW ") + str(Aud.SRC[i]) + (" · " + so if so != "" else "")
+	tb._tx(Vector2(64, 486), sh, Mk.font_b, 15, Color("#c8d0d8"))
+	tb._tx(Vector2(64, 528), "%s  ·  전환 %s초  ·  카메라 %d대 (CAM 4~11은 기사가 잡아요)" % ["골목 문화회관 대강당", str(a.rate).trim_suffix(".0"), a.cams.size()], Mk.font_b, 14, Color("#5f676e"))
+	for i in Aud.SRC.size() - 1:
 		var tl := RED if i == a.pgm else (GREEN if i == a.pvw else OFF)
-		screen(tb, Rect2(1288, 122 + i * 144, 252, 138), a.src_tex(i), str(Aud.SRC[i]), tl)
+		var tr2 := Rect2(1046 + (i % 3) * 166, 122 + int(i / 3.0) * 96, 160, 90)
+		screen(tb, tr2, a.src_tex(i), str(Aud.SRC_S[i]) if i >= a.cams.size() else str(Aud.SRC[i]), tl)
 	# 프로그램 · 미리 보기
 	var me := Rect2(44, 578, 836, 284)
 	plate(tb, me, "프로그램 · 미리 보기")
-	for i in 5:
-		var x := 176.0 + i * 138.0
-		key(tb, "b:pgm:%d" % i, Rect2(x, 614, 122, 58), "", RED if i == a.pgm else OFF)
-		oled(tb, Rect2(x, 682, 122, 24), str(Aud.SRC[i]), RED if i == a.pgm else (GREEN if i == a.pvw else Color("#eaf2ff")))
-		key(tb, "b:pvw:%d" % i, Rect2(x, 716, 122, 58), "", GREEN if i == a.pvw else OFF)
-	tb._tx(Vector2(68, 643), "PGM", Mk.font_b, 22, RED)
-	printed(tb, Vector2(68, 664), "나가는 화면", DIM, 0, 12)
-	tb._tx(Vector2(68, 745), "PVW", Mk.font_b, 22, GREEN)
-	printed(tb, Vector2(68, 766), "다음 화면", DIM, 0, 12)
+	for i in Aud.SRC.size():
+		var x := 140.0 + i * 56.0
+		key(tb, "b:pgm:%d" % i, Rect2(x, 614, 50, 58), "", RED if i == a.pgm else OFF)
+		oled(tb, Rect2(x, 682, 50, 24), str(Aud.SRC_S[i]), RED if i == a.pgm else (GREEN if i == a.pvw else Color("#eaf2ff")))
+		key(tb, "b:pvw:%d" % i, Rect2(x, 716, 50, 58), "", GREEN if i == a.pvw else OFF)
+	tb._tx(Vector2(64, 643), "PGM", Mk.font_b, 22, RED)
+	printed(tb, Vector2(64, 664), "나가는", DIM, 0, 12)
+	tb._tx(Vector2(64, 745), "PVW", Mk.font_b, 22, GREEN)
+	printed(tb, Vector2(64, 766), "다음", DIM, 0, 12)
 	printed(tb, Vector2(68, 820), "전환 시간", PRINT, 0, 14)
 	for k in 3:
 		key(tb, "b:rate:%d" % k, Rect2(176 + k * 100, 798, 88, 44), ["0.5초", "1초", "2초"][k], AMBER if is_equal_approx(a.rate, float(RATES[k])) else OFF, 16)
@@ -293,7 +310,8 @@ static func _camera(tb: Tablet, a: Aud) -> void:
 	var mr := Rect2(52, 116, 976, 549)
 	bezel(tb, mr)
 	var tl := RED if a.sel_cam == a.pgm else (GREEN if a.sel_cam == a.pvw else OFF)
-	screen(tb, mr, a.src_tex(a.sel_cam), str(Aud.CAM_NAME[a.sel_cam]) + (" · PGM 나가는 중" if a.sel_cam == a.pgm else (" · PVW 다음 화면" if a.sel_cam == a.pvw else "")), tl)
+	var so := str(a.crew.call("shot_of", a.sel_cam))
+	screen(tb, mr, a.src_tex(a.sel_cam), str(Aud.CAM_NAME[a.sel_cam]) + (" · 기사 " + so if so != "" else "") + (" · PGM 나가는 중" if a.sel_cam == a.pgm else (" · PVW 다음 화면" if a.sel_cam == a.pvw else "")), tl)
 	var cc := mr.get_center()
 	tb.draw_line(cc - Vector2(22, 0), cc + Vector2(22, 0), Color(1, 1, 1, 0.5), 1.5)
 	tb.draw_line(cc - Vector2(0, 22), cc + Vector2(0, 22), Color(1, 1, 1, 0.5), 1.5)
@@ -307,10 +325,15 @@ static func _camera(tb: Tablet, a: Aud) -> void:
 	var pan := roundi(rad_to_deg(angle_difference(float(c.yaw), float(home[0]))))
 	var tilt := roundi(rad_to_deg(float(c.pitch)))
 	plate(tb, Rect2(44, 690, 992, 172), "카메라 고르기 · 내보내기")
-	for i in 3:
-		var x := 68.0 + i * 186.0
-		oled(tb, Rect2(x, 722, 170, 24), str(Aud.CAM_NAME[i]), RED if i == a.pgm else (GREEN if i == a.pvw else Color("#eaf2ff")))
-		key(tb, "b:cam:%d" % i, Rect2(x, 756, 170, 76), "CAM %d" % (i + 1), AMBER if i == a.sel_cam else OFF, 20)
+	# 1.26.4: 카메라 열한 대 (두 줄), 마지막 칸은 고른 카메라를 기사에게 돌려주기
+	for i in a.cams.size():
+		var r := Rect2(62.0 + (i % 6) * 95.0, 726.0 + int(i / 6.0) * 66.0, 88, 58)
+		var tl2 := RED if i == a.pgm else (GREEN if i == a.pvw else OFF)
+		if tl2.a > 0.0:
+			tb._rr(Rect2(r.position.x, r.position.y - 6, r.size.x, 3), tl2, 1)
+		key(tb, "b:cam:%d" % i, r, "CAM %d" % (i + 1), AMBER if i == a.sel_cam else OFF, 15, str(Aud.CAM_AT[i]))
+	var man := a.sel_cam >= int(a.crew.get("first"))
+	key(tb, "b:free", Rect2(62.0 + 5 * 95.0, 792, 88, 58), "기사에게", Color(GREEN, 0.7) if man and float((a.cams[a.sel_cam] as Dictionary).get("hold", 0.0)) > 0.0 else OFF, 14, "맡기기")
 	key(tb, "b:topvw", Rect2(640, 756, 180, 76), "PVW로", GREEN if a.sel_cam == a.pvw else OFF, 20, "다음 화면에 올리기")
 	key(tb, "b:topgm", Rect2(834, 756, 180, 76), "바로 내보내기", RED if a.sel_cam == a.pgm else OFF, 18, "PGM으로")
 	oled(tb, Rect2(640, 722, 374, 24), "고른 카메라를 스위처로", Color("#9aa3ab"))
@@ -391,10 +414,18 @@ static func _light(tb: Tablet, a: Aud) -> void:
 		tb._tx(Vector2(602, y + 14), "%.0f초" % float(Aud.CUES[k][2]), Mk.font_b, 14, Color("#6fb6c8"), 2)
 	key(tb, "b:go", Rect2(64, 764, 340, 82), "GO", GREEN, 30, "다음 큐 Q%d" % ((a.cue + 1) % Aud.CUES.size() + 1))
 	key(tb, "b:back", Rect2(418, 764, 198, 82), "BACK", OFF, 22, "앞 큐로")
-	plate(tb, Rect2(652, 104, 904, 508), "조명 페이더")
+	plate(tb, Rect2(652, 104, 904, 388), "조명 페이더")
+	# 1.26.4: 효과 조명 (무대 뒤 바닥의 움직이는 머리 여덟 · 앞 봉의 번쩍이 둘)
+	plate(tb, Rect2(652, 504, 904, 108), "효과 조명")
+	var fm := int(a.crew.get("fx_mode"))
+	var fnames: Array = a.crew.get("FX_NAMES") if a.crew.get("FX_NAMES") != null else ["끄기", "차례로", "번쩍", "숨쉬기", "색 돌기"]
+	for k in 5:
+		key(tb, "b:efx:%d" % k, Rect2(674 + k * 126, 538, 116, 58), str(fnames[k]), (Color("#ff6ad5") if k > 0 else AMBER) if fm == k else OFF, 16)
+	var fs := int(a.crew.get("fx_spd"))
+	key(tb, "b:efs", Rect2(1316, 538, 218, 58), "빠르기 · " + ["느리게", "보통", "빠르게"][fs], OFF, 16)
 	for i in Aud.LV_KEYS.size():
 		var k: String = Aud.LV_KEYS[i]
-		fader(tb, "b:fd:" + k, Rect2(672 + i * 146, 138, 136, 462), float(a.lv[k]), str(Aud.LV_NAMES[i]), Color("#d65046") if k == "gm" else Color("#cfd3d8"))
+		fader(tb, "b:fd:" + k, Rect2(672 + i * 146, 138, 136, 344), float(a.lv[k]), str(Aud.LV_NAMES[i]), Color("#d65046") if k == "gm" else Color("#cfd3d8"))
 	plate(tb, Rect2(652, 624, 904, 238), "호리존트 색 · 핀 조명")
 	for k in Aud.CYC_COLS.size():
 		var cs: Array = Aud.CYC_COLS[k][1]
@@ -473,12 +504,27 @@ static func press(tb: Tablet, id: String) -> bool:
 	match p[1]:
 		"pgm":
 			a.cut_to(n)
+			a.crew.call("manual")
 		"pvw":
 			a.preview(n)
+			a.crew.call("manual")
 		"cut":
 			a.cut()
+			a.crew.call("manual")
 		"auto", "tbar":
 			a.auto()
+			a.crew.call("manual")
+		"autod":
+			a.crew.call("set_auto", not bool(a.crew.get("auto_dir")))
+		"efx":
+			a.crew.call("set_fx", n)
+		"efs":
+			a.crew.set("fx_spd", (int(a.crew.get("fx_spd")) + 1) % 3)
+		"free":
+			var fc: Dictionary = a.cams[a.sel_cam]
+			if fc.has("man"):
+				fc.hold = 0.0
+				fc.next = 0.0
 		"rate":
 			a.rate = RATES[n]
 		"ftb":
@@ -500,8 +546,10 @@ static func press(tb: Tablet, id: String) -> bool:
 			a.store = not a.store
 		"topvw":
 			a.preview(a.sel_cam)
+			a.crew.call("manual")
 		"topgm":
 			a.cut_to(a.sel_cam)
+			a.crew.call("manual")
 		"fd":
 			a.set_level(arg, 0.0 if float(a.lv[arg]) > 0.5 else 1.0)
 		"go":
@@ -584,6 +632,7 @@ static func _drag(tb: Tablet, a: Aud, id: String, pos: Vector2) -> void:
 			tb.set_meta("joy", j.limit_length(1.0))
 			return
 		if id == "b:tbar":
+			a.crew.call("manual")
 			if a.tbar(clampf((lp.y - r.position.y - 18.0) / (r.size.y - 36.0), 0.0, 1.0)):
 				tb.set_meta("drag", "")
 			return

@@ -6867,6 +6867,8 @@ func looks(path: String, only := "") -> void:
 		if q.has("pre"):
 			await _frames(20)
 			main._use(str(q.pre))
+			if q.has("tab"):
+				main.hud.tablet.tab = int(q.tab)
 			await _wait(float(q.get("wait", 1.0)))
 		await _frames(int(q.get("frames", 50 if p.x > 60.0 else 24)))
 		await _cam_shot(p, Vector3(float(to[0]), float(to[1]), float(to[2])), str(q.n), float(q.get("fov", 70.0)), 0, float(q.get("away", 0.6)))
