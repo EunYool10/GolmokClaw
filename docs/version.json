@@ -1,17 +1,17 @@
 {
-  "version": "1.26.9",
+  "version": "1.27.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "대강당 2층 관계자 공간과 모바일 조작을 개선하고 도로·음향·장비 겹침을 정리했어요.",
+  "notes": "대강당 2층 통합 부조정실, 외부 카메라 네 대, 연장된 무대와 구분되는 무전 송수신음",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.9/GolmokClaw-1.26.9-windows.zip",
-      "sha256": "094f17e8e69c733ba0ba94ceffb5fb4a7312185b7ef407843b61409453559df5",
-      "size": 99113179
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.0/GolmokClaw-1.27.0-windows.zip",
+      "sha256": "d774f36b23d126be4ac30f58452afbdc3faf78e7803b69e9ebe97b746f6299c0",
+      "size": 99117802
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.26.9/GolmokClaw-1.26.9.apk",
-      "sha256": "9bb96cf5ec0cc2cf76ad5b648276fb5979f8533abe66523661eebee3ad0f4bc4",
-      "size": 87735931
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.0/GolmokClaw-1.27.0.apk",
+      "sha256": "99578333e230f440e26e9bbe2b1488056ddd91393b4d110c86e7b19b4bb53fc0",
+      "size": 87740100
     }
   }
 }
