@@ -1,17 +1,17 @@
 {
-  "version": "1.27.1",
+  "version": "1.27.2",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "대강당 부조정실 바닥 · 유리 수정, 카메라 45대 자리 다시 잡기, 무대 옆 계단",
+  "notes": "휴대폰 버튼 겹침 수정과 큰 메뉴 글자, 메뉴 제목 글씨, 문화회관 전화와 안내 데스크",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.1/GolmokClaw-1.27.1-windows.zip",
-      "sha256": "9667aea55dab67aac0efb85f639de43583428dc65d26dacd7e284550050a03ba",
-      "size": 97912300
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.2/GolmokClaw-1.27.2-windows.zip",
+      "sha256": "f168d69bc3cd5b99533a4f20ce23857b979d53117d0b9ca3b76da33e36851f91",
+      "size": 98362231
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.1/GolmokClaw-1.27.1.apk",
-      "sha256": "5997b61cfac8aeaa1d03db3403d8f2edb6423da451debbb1b5d142fd246c4263",
-      "size": 87740100
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.2/GolmokClaw-1.27.2.apk",
+      "sha256": "484dd3026fe8ead11629bfddacc4f56100453aa380cf769f2262561a07c3078b",
+      "size": 88190660
     }
   }
 }
