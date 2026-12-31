@@ -42,7 +42,9 @@ func _layout() -> void:
 	# Scale the controls with the viewport while preserving thumb-sized hit targets.
 	_ui_scale = clampf(minf(s.x / 1600.0, s.y / 900.0), 0.58, 1.0)
 	_stick_r = 96.0 * _ui_scale
-	var safe := maxf(12.0, 18.0 * _ui_scale)
+	var safe := maxf(16.0, 28.0 * _ui_scale)
+	var cut := _cutout()
+	s -= Vector2(cut.z, cut.w)
 	var mw := 200.0 * _ui_scale
 	var mh := 130.0 * _ui_scale
 	var sw := 160.0 * _ui_scale
@@ -58,17 +60,31 @@ func _layout() -> void:
 			var n := i - 1
 			r = Rect2(s.x - safe - sw, main.position.y - gap - sh * float(n + 1), sw, sh)
 		else:
-			var slots := [
-				Vector2(main.position.x - sw - gap, main.end.y - sh),
-				Vector2(main.end.x - sw, main.position.y - sh - gap),
-				Vector2(main.position.x - sw - gap, main.position.y - sh - gap),
-			]
-			r = Rect2(slots[mini(i - 1, slots.size() - 1)], Vector2(sw, sh))
+			# 1.27.2: 첫 버튼 왼쪽에 하나, 그 위로 두 줄씩 (에어컨 · CCTV처럼 여덟아홉 개여도 겹치지 않는다)
+			var n := i - 2
+			var at := Vector2(main.position.x - sw - gap, main.end.y - sh)
+			if n >= 0:
+				at = Vector2(main.end.x - sw - (n % 2) * (sw + gap), main.position.y - (sh + gap) * (1 + int(n / 2.0)))
+			r = Rect2(at, Vector2(sw, sh))
 		_rects.append([buttons[i][0], r, buttons[i][1]])
 	var top_w := 120.0 * _ui_scale
 	var top_h := 70.0 * _ui_scale
-	_rects.append(["menu", Rect2(s.x - safe - top_w, safe, top_w, top_h), "메뉴"])
-	_rects.append(["photo", Rect2(s.x - safe - top_w * 2.0 - gap, safe, top_w, top_h), "사진"])
+	_rects.append(["menu", Rect2(s.x - safe - top_w, safe + cut.y, top_w, top_h), "메뉴"])
+	_rects.append(["photo", Rect2(s.x - safe - top_w * 2.0 - gap, safe + cut.y, top_w, top_h), "사진"])
+
+
+## 휴대폰의 카메라 구멍 · 둥근 모서리가 가리는 만큼 (왼쪽, 위, 오른쪽, 아래)
+func _cutout() -> Vector4:
+	if not OS.has_feature("mobile"):
+		return Vector4.ZERO
+	var w := Vector2(DisplayServer.window_get_size())
+	var sa := Rect2(DisplayServer.get_display_safe_area())
+	if w.x <= 0.0 or w.y <= 0.0 or not sa.has_area():
+		return Vector4.ZERO
+	var k := size / w
+	var lim := size * 0.08
+	return Vector4(clampf(sa.position.x * k.x, 0.0, lim.x), clampf(sa.position.y * k.y, 0.0, lim.y),
+		clampf((w.x - sa.end.x) * k.x, 0.0, lim.x), clampf((w.y - sa.end.y) * k.y, 0.0, lim.y))
 
 
 func _hit(p: Vector2) -> String:
@@ -148,7 +164,7 @@ func _draw() -> void:
 		for k in down:
 			if down[k].id == r[0]:
 				on = true
-		var primary := str(r[0]) == "use"
+		var primary: bool = not buttons.is_empty() and str(r[0]) == str(buttons[0][0])
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("#d8b36f") if primary and on else (Color("#bd9555") if primary else Color("#222c35") if on else Color("#f3efe6"))
 		sb.border_color = Color("#f1d59e") if primary else Color("#687682" if on else "#9d988e")
@@ -159,9 +175,9 @@ func _draw() -> void:
 		var label: String = r[2]
 		var fs := maxi(15, roundi((29.0 if primary else 21.0) * _ui_scale))
 		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(font, rect.position + Vector2((rect.size.x - w) / 2.0, rect.size.y / 2.0 + fs * 0.35), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#192128") if not primary else Color("#231b0d"))
+		draw_string(font, rect.position + Vector2((rect.size.x - w) / 2.0, rect.size.y / 2.0 + fs * 0.35), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#231b0d") if primary else (Color("#f3efe6") if on else Color("#192128")))
 	var safe := maxf(12.0, 18.0 * _ui_scale)
-	var base_default := Vector2(maxf(_stick_r + safe, minf(size.x * 0.14, 168.0 * _ui_scale)), size.y - maxf(_stick_r + safe, size.y * 0.18))
+	var base_default := Vector2(_cutout().x + maxf(_stick_r + safe, minf(size.x * 0.14, 168.0 * _ui_scale)), size.y - maxf(_stick_r + safe, size.y * 0.18))
 	var base := stick_base if stick_id != -1 else base_default
 	draw_circle(base, _stick_r + 11.0 * _ui_scale, Color(0.03, 0.045, 0.06, 0.12 if stick_id == -1 else 0.24))
 	draw_arc(base, _stick_r, 0, TAU, 48, Color(1, 1, 1, 0.5 if stick_id != -1 else 0.34), maxf(2.0, 4.0 * _ui_scale))

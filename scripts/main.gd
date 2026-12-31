@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.27.1"
+const VERSION := "1.27.2"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -2330,7 +2330,7 @@ func _use(id: String) -> void:
 			hud.toast_msg(said, 3.0)
 		return
 	if id.begins_with("fx:idesk:mon:"):
-		floors.aud.desk.ui_page = 0 if id.ends_with("0") else 3
+		floors.aud.desk.ui_page = int(floors.aud.desk.prog[0]) if id.ends_with("0") else 3 + int(floors.aud.desk.prog[1])
 		floors.aud.desk.ui_row = 0
 		open_desk("idesk")
 		return

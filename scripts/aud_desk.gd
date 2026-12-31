@@ -77,8 +77,7 @@ func fx_prompt(id: String) -> String:
 		var p := int(id.get_slice(":", 3))
 		return str(PROP_NAMES[p]) + " 사용" if p >= 0 and p < PROP_NAMES.size() else ""
 	var k := int(id.get_slice(":", 3))
-	var ps: Array = PROGS[k]
-	return "안내 데스크 컴퓨터 · 다음 화면 (%s → %s)" % [str(ps[prog[k]]), str(ps[(prog[k] + 1) % ps.size()])]
+	return "안내 데스크 컴퓨터 쓰기 · %s" % str(PROGS[k][prog[k]])
 
 
 func fx_use(id: String) -> String:
@@ -115,6 +114,11 @@ func _process(dt: float) -> void:
 	var pl := fl.get_parent().get("player") as Node3D
 	if pl == null or pl.global_position.distance_to(O + desk_at) > 7.0:
 		return
+	# 모니터에도 고른 업무 화면이 나온다
+	if ui_page < 3:
+		prog[0] = ui_page
+	else:
+		prog[1] = ui_page - 3
 	_cur = _cur.lerp(_cur_to, 1.0 - exp(-3.0 * dt))
 	if _cur.distance_to(_cur_to) < 4.0 and randf() < dt * 0.4:
 		_cur_to = Vector2(randf_range(200, 900), randf_range(80, 470))
@@ -319,7 +323,11 @@ func _lost(cv: Control, r: Rect2) -> void:
 	_table_head(cv, r, cols, y)
 	y += 30
 	var now := Show.now_min()
-	for e: Array in LOST:
+	if int(str(LOST[0][0]).get_slice(":", 0)) * 60 + int(str(LOST[0][0]).get_slice(":", 1)) > now:
+		_tx(cv, Vector2(r.position.x + 8, y + 20), "오늘은 아직 맡은 물건이 없어요", 13, SUB)
+	for li in LOST.size():
+		var e: Array = LOST[li].duplicate()
+		e[3] = str(lost_state.get(li, e[3]))
 		var hm := str(e[0]).split(":")
 		if int(hm[0]) * 60 + int(hm[1]) > now:
 			continue
@@ -340,6 +348,8 @@ func _seats(cv: Control, r: Rect2) -> void:
 	var order: Array = d.order
 	for i in mini(int(d.n), order.size()):
 		taken[int(order[i])] = true
+	# 2층은 관계자 공간이라 손님 좌석이 없다. 좌석이 있을 때만 그 칸을 그린다
+	var gal := order.any(func(kk: int) -> bool: return (Floors.SEATS[kk][0] as Vector3).y - O.y > 4.0)
 	_tx(cv, Vector2(r.position.x, r.position.y + 18), "좌석 현황 · 대강당", 18, INK, 0, true)
 	_tx(cv, Vector2(r.position.x, r.position.y + 40), "앉은 손님 %d명 · 빈자리 %d" % [int(d.n), int(d.cap) - int(d.n)], 13, SUB)
 	var pip := Rect2(r.end.x - 224, r.position.y, 224, 126)
@@ -349,12 +359,13 @@ func _seats(cv: Control, r: Rect2) -> void:
 		cv.draw_texture_rect(pt, pip, false)
 	cv.draw_rect(Rect2(pip.position.x, pip.end.y - 20, pip.size.x, 20), Color(0, 0, 0, 0.6))
 	_tx(cv, Vector2(pip.position.x + 8, pip.end.y - 6), "무대 화면 · 부조종실", 11, Color.WHITE)
-	var m1 := Rect2(r.position.x, r.position.y + 140, r.size.x * 0.56, r.size.y - 170)
+	var m1 := Rect2(r.position.x, r.position.y + 140, r.size.x * (0.56 if gal else 1.0), r.size.y - 170)
 	var m2 := Rect2(m1.end.x + 20, r.position.y + 140, r.size.x - m1.size.x - 20, r.size.y - 170)
-	for mr: Rect2 in [m1, m2]:
+	for mr: Rect2 in ([m1, m2] if gal else [m1]):
 		cv.draw_rect(Rect2(mr.get_center().x - 60, mr.position.y - 18, 120, 10), Color("#c9ccd0"))
 	_tx(cv, Vector2(m1.get_center().x, m1.position.y - 24), "1층 · 무대", 11, SUB, 1)
-	_tx(cv, Vector2(m2.get_center().x, m2.position.y - 24), "2층 발코니", 11, SUB, 1)
+	if gal:
+		_tx(cv, Vector2(m2.get_center().x, m2.position.y - 24), "2층 발코니", 11, SUB, 1)
 	for kk: int in order:
 		var p: Vector3 = (Floors.SEATS[kk][0] as Vector3) - O
 		var up := p.y > 4.0
@@ -400,7 +411,7 @@ const APP_NAMES := ["예매 관리", "공연 일정", "분실물 접수", "좌�
 var ui_page := 0
 var ui_row := 0
 var ui_note := ""
-var ui_day := 0
+var ui_day := Show.weekday()
 var ui_hall := 0
 var tickets := {}
 var lost_state: Dictionary = {}
@@ -413,15 +424,23 @@ func ui_lines() -> Array:
 				out.append("%s   %s   %s   발권 %d매" % [Show.hhmm(float(sh.at)), Show.title_of(sh), Show.HALL_NAME[int(sh.hall)], int(tickets.get(sh.id, 0))])
 		1:
 			for sh: Dictionary in Show.today(ui_day):
-				out.append("%s   %s   %s" % [Show.hhmm(float(sh.at)), Show.title_of(sh), Show.HALL_NAME[int(sh.hall)]])
+				out.append("%s요일   %s   %s   %s · %s" % [str(Show.WEEK[ui_day]), Show.hhmm(float(sh.at)), Show.HALL_NAME[int(sh.hall)], Show.title_of(sh), Show.sub_of(sh)])
 		2:
 			for i in LOST.size():
+				var hm := str(LOST[i][0]).split(":")
+				if int(hm[0]) * 60 + int(hm[1]) > Show.now_min():
+					break
 				out.append("%s   %s   %s   %s" % [LOST[i][0], LOST[i][1], LOST[i][2], str(lost_state.get(i, LOST[i][3]))])
 		3:
 			var h: Dictionary = a.shows.H[ui_hall]
 			out.append("%s · 입장 %d명 / %d석" % [Show.HALL_NAME[ui_hall], int(h.n), int(h.cap)])
+			var nx := {}
+			for sh: Dictionary in Show.today(Show.weekday()):
+				if nx.is_empty() and int(sh.hall) == ui_hall and float(sh.at) > Show.now_min():
+					nx = sh
+			out.append("다음 공연 · " + ("%s %s" % [Show.hhmm(float(nx.at)), Show.title_of(nx)] if not nx.is_empty() else "오늘은 더 없어요"))
 			var order: Array = h.order
-			for j in mini(int(h.n), 9):
+			for j in mini(int(h.n), 8):
 				out.append("좌석 %d · %s" % [int(order[j]) + 1, "자리 비움" if (h.hid as Dictionary).has(j) else "착석"])
 		4:
 			out = ["무대 막 · %.0f%%" % (float(a.curtain) * 100.0), "공연 음악 · " + ("재생 중" if a.bgm_on else "정지"),
@@ -437,6 +456,13 @@ func ui_actions() -> Array:
 		4: return ["막 열기·닫기", "음악 재생·정지", "오토 모드"]
 	return []
 
+func _note_log(sh: Dictionary, what: String) -> void:
+	var tm := Time.get_time_dict_from_system()
+	_log.push_front(["%02d:%02d:%02d" % [tm.hour, tm.minute, tm.second], "%s %s · %s" % [Show.HALL_NAME[int(sh.hall)], Show.title_of(sh), what]])
+	if _log.size() > 7:
+		_log.resize(7)
+
+
 func ui_action(n: int) -> void:
 	var lines := ui_lines()
 	if ui_page == 0:
@@ -445,21 +471,29 @@ func ui_action(n: int) -> void:
 			return
 		var sh: Dictionary = shows[ui_row]
 		var count := int(tickets.get(sh.id, 0))
-		if n == 0:
+		var over := Show.now_min() > float(sh.at) + float(sh.len)
+		if n == 0 and over:
+			ui_note = "이미 끝난 공연이에요"
+		elif n == 0:
 			tickets[sh.id] = count + 1
 			ui_note = "표를 발권했어요"
+			_note_log(sh, "1매 발권")
 		elif n == 1:
 			if count > 0:
 				tickets[sh.id] = count - 1
 				ui_note = "발권한 표를 환불했어요"
+				_note_log(sh, "1매 환불")
 			else:
 				ui_note = "환불할 발권 기록이 없어요"
 		elif n == 2:
-			if count > 0 and shows.size() > 1:
-				var other: Dictionary = shows[(ui_row + 1) % shows.size()]
+			if count > 0 and ui_row + 1 >= shows.size():
+				ui_note = "오늘은 다음 공연이 없어요"
+			elif count > 0:
+				var other: Dictionary = shows[ui_row + 1]
 				tickets[sh.id] = count - 1
 				tickets[other.id] = int(tickets.get(other.id, 0)) + 1
 				ui_note = "다음 공연으로 교환했어요"
+				_note_log(other, "1매로 교환")
 			else:
 				ui_note = "교환할 발권 기록이 없어요"
 	elif ui_page == 1:

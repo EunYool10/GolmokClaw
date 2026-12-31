@@ -622,6 +622,11 @@ func _process(dt: float) -> void:
 		_go -= dt
 		if _go <= 0.0:
 			_call()
+	# 3.5층과 서버실에는 늘 있는 사람이 없어 상황실에서 받는다
+	if st == "out" and _t >= _pick_at and other in [UP, UP + 1] and role(me) != 0:
+		_ring(other, false)
+		other = 0
+		log.append([2, "상황실 자리로 넘어갔어요"])
 	if st == "out" and _t >= _pick_at:
 		if _net():
 			_send({"op": "stop"})

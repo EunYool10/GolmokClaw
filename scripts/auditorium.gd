@@ -147,7 +147,6 @@ var bgm_on := false
 var ann := -1
 var _ann_n := 0
 var _fx_t := 0.0
-var booth_eq_state: Array = []
 ## 콘솔이 열려 있는 동안 (booth_desk.gd가 이어서 켠다)
 var desk_t := 0.0
 
@@ -1238,7 +1237,44 @@ func fx_prompt(id: String) -> String:
 	var i := int(id.get_slice(":", 2))
 	if i < 0 or i >= BOOTH_EQ.size():
 		return ""
-	return "%s · %s" % [BOOTH_EQ[i], "끄기" if bool(booth_eq_state[i]) else "작동"]
+	return "%s · %s" % [BOOTH_EQ[i], _booth_do(i)]
+
+
+## 1.27.2: 누르면 일어나는 일 (콘솔 · 오토 모드 · 공연이 바꾼 것까지 지금 상태에서 읽는다)
+func _booth_do(i: int) -> String:
+	match i:
+		0:
+			return "서서히 넘기기 · %s" % str(SRC[pvw])
+		1:
+			return "끄기" if bool(crew.get("auto_dir")) else "켜기"
+		2:
+			return "바로 넘기기 · %s" % str(SRC[pvw])
+		3:
+			return "다음 화면 %s" % str(SRC[(pvw + 1) % cams.size()])
+		4:
+			return str(AUX[(aux + 1) % AUX.size()])
+		5:
+			return "화면 다시 켜기" if ftb_on else "검게"
+		6:
+			return "멈추기" if bgm_on else "틀기"
+		7:
+			return "넘기기"
+		8:
+			return "끄기" if bool(ch_on.ann) else "켜기"
+		9:
+			return "끄기" if bool(ch_on.main) else "켜기"
+		10:
+			return "끄기" if float(lv.house) > 0.5 else "켜기"
+		11:
+			return "끄기" if float(lv.front) > 0.5 else "켜기"
+		12:
+			return "끄기" if on_air else "켜기"
+		13:
+			return "막 열기" if curtain_to > 0.5 else "막 닫기"
+		14:
+			var nm: Array = Crew.FX_NAMES
+			return str(nm[(int(crew.get("fx_mode")) + 1) % nm.size()])
+	return "호출"
 
 func fx_use(id: String) -> String:
 	if not id.begins_with("fx:booth:"):
@@ -1246,7 +1282,9 @@ func fx_use(id: String) -> String:
 	var i := int(id.get_slice(":", 2))
 	if i < 0 or i >= BOOTH_EQ.size():
 		return ""
-	booth_eq_state[i] = not bool(booth_eq_state[i])
+	var did := _booth_do(i)
+	if i in [0, 2, 3]:
+		crew.call("manual")
 	match i:
 		0:
 			auto()
@@ -1281,7 +1319,7 @@ func fx_use(id: String) -> String:
 		15:
 			intercom_call(3)
 	Sfx.play("click", -10.0)
-	return "%s · 실행했어요" % BOOTH_EQ[i]
+	return "%s · %s" % [BOOTH_EQ[i], did] if i != 15 else ""
 
 func shows_on() -> bool:
 	for d: Dictionary in shows.get("H"):
@@ -2966,9 +3004,6 @@ func _rack_unit(k: Node3D, kind: String, c: Vector3, h: float) -> void:
 
 func _booth() -> void:
 	fl.fx["booth"] = self
-	booth_eq_state.clear()
-	for i in BOOTH_EQ.size():
-		booth_eq_state.append(false)
 	var r := _room()
 	var wall := Mk.mat(Color("#2c2b2d"), 0.85)
 	var steel := Mk.mat(Color("#2b2e33"), 0.45, 0.5)
@@ -3880,7 +3915,11 @@ func _poster(cv: Control, bg: Color, fg: Color, title: String, sub: String, foot
 
 
 func _pg_concert(cv: Control) -> void:
-	_poster(cv, Color("#16285e"), Color("#f2f4f8"), Show.concert_title(), "피아노와 현악 사중주", "대강당 · 저녁 7시 30분")
+	var eve := "피아노와 현악 사중주"
+	for sh: Dictionary in Show.today(Show.weekday()):
+		if str(sh.id) == "eve":
+			eve = str(sh.sub)
+	_poster(cv, Color("#16285e"), Color("#f2f4f8"), Show.concert_title(), eve, "대강당 · 저녁 7시 30분")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	for k in 40:

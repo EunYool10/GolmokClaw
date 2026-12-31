@@ -669,9 +669,9 @@ func _build_menu() -> void:
 	vb.add_child(fh)
 	menu_back = Button.new()
 	menu_back.flat = true
-	menu_back.custom_minimum_size = Vector2(0, 44)
+	menu_back.custom_minimum_size = Vector2(0, 62 if Save.mobile() else 44)
 	menu_back.size_flags_vertical = Control.SIZE_SHRINK_END
-	_style(menu_back, Mk.font_b, 20, M_INK)
+	_style(menu_back, Mk.font_b, 25 if Save.mobile() else 20, M_INK)
 	for st in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		menu_back.add_theme_color_override(st, M_RED)
 	for sbn in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
@@ -1038,11 +1038,11 @@ func show_menu(p: String, context := "", keep := "") -> void:
 			for pair in rows:
 				var a := Label.new()
 				a.text = pair[0]
-				_style(a, Mk.font_b, 19, M_INK)
+				_style(a, Mk.font_b, 24 if mob else 19, M_INK)
 				g.add_child(a)
 				var b := Label.new()
 				b.text = pair[1]
-				_style(b, Mk.font_r, 19, M_SOFT)
+				_style(b, Mk.font_r, 24 if mob else 19, M_SOFT)
 				g.add_child(b)
 			list.add_child(g)
 			_note("코인은 20초마다 1개씩 생기고 15개까지 모여요. 동전 교환기에서 한 시간마다 코인 5개를 받을 수 있고, 가게 바닥에 떨어진 코인을 주울 수도 있어요. 기계마다 다섯 번 연속으로 놓치면 행운 램프가 다 켜지고, 다음 판은 집게 힘이 세져요. 한 기계의 인형을 다 모으면 코인 10개를 선물로 받아요. 날마다 처음 오면 코인 5개를 드려요. 도감을 모을수록 STAFF 문 너머로 갈 수 있어요.")
@@ -1704,7 +1704,7 @@ func _note(t: String) -> void:
 	l.custom_minimum_size = Vector2(620, 0)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.add_theme_constant_override("line_spacing", 5)
-	_style(l, Mk.font_r, 19, M_SOFT)
+	_style(l, Mk.font_r, 23 if Save.mobile() else 19, M_SOFT)
 	list.add_child(l)
 	_gap(10)
 
@@ -1943,7 +1943,7 @@ func _dress_menu(p: String, stay: bool) -> void:
 	if mobile:
 		target_w = minf(maxf(280.0, root.size.x - 28.0), target_w)
 	menu_card.custom_minimum_size.x = 0.0 if p == "start" else target_w
-	menu_card.custom_minimum_size.y = maxf(360.0, root.size.y - 24.0) if mobile else 0.0
+	menu_card.custom_minimum_size.y = maxf(360.0, root.size.y - 24.0) if mobile and p != "start" else 0.0
 	var card_style := menu_card.get_theme_stylebox("panel") as StyleBoxFlat
 	if card_style != null:
 		var margin := 14.0 if mobile else 24.0
@@ -2034,7 +2034,7 @@ func _row(text: String, action: String, danger := false, adjust := false) -> But
 	b.value = text.get_slice("\t", 1) if text.contains("\t") else ""
 	b.danger = danger
 	b.kind = "pick" if adjust else "go"
-	b.custom_minimum_size = Vector2(0, 58 if Save.mobile() else 48)
+	b.custom_minimum_size = Vector2(0, 74 if Save.mobile() else 48)
 	b.set_meta("action", action)
 	b.pressed.connect(func() -> void:
 		if b.kind == "slide":
@@ -2135,7 +2135,7 @@ func _paper_edit(le: LineEdit) -> void:
 func _section(t: String) -> void:
 	var l := Label.new()
 	l.text = t
-	_style(l, Mk.font_b, 16, MenuKit.FAINT)
+	_style(l, Mk.font_b, 19 if Save.mobile() else 16, MenuKit.FAINT)
 	_gap(18)
 	list.add_child(l)
 	_gap(4)

@@ -95,6 +95,10 @@ func fx_use(id: String) -> String:
 		return ""
 	var d: Dictionary = devices[i]
 	d.on = not bool(d.on)
+	# 1.27.2: 막 열기 · 막 닫기 · 다음 연주곡은 켜고 끄는 것이 아니라 누를 때마다 한 번씩 한다
+	var once := bool(d.stage) and int(i / 2.0) in [10, 11, 13]
+	if once:
+		d.on = true
 	var m: StandardMaterial3D = d.mat
 	if m != null:
 		m.albedo_color = Color("#b0c9d2") if d.on else Color("#303740")
@@ -132,11 +136,35 @@ func fx_use(id: String) -> String:
 			15:
 				a.crew.set_fx(1 if d.on else 0)
 	Sfx.play("click", -9.0)
+	_sync()
+	if once:
+		return str(d.name)
 	return "%s %s" % [d.name, "켜짐" if d.on else "꺼짐"]
 
+## 1.27.2: 콘솔이나 공연이 바꾼 막 · 음악 · 표시등 · 효과 조명 · 핀 조명을 그대로 보여 준다
+func _sync() -> void:
+	for i in range(16, 32):
+		var on := false
+		match int(i / 2.0):
+			8, 9:
+				on = float(a.lv_to.pin) > 0.05 and int(a.pin_at) == (0 if int(i / 2.0) == 8 else 2)
+			10:
+				on = float(a.curtain_to) < 0.5
+			11:
+				on = float(a.curtain_to) > 0.5
+			12:
+				on = bool(a.bgm_on)
+			14:
+				on = bool(a.on_air)
+			15:
+				on = int(a.crew.get("fx_mode")) > 0
+		devices[i].on = on
+
+
 func _process(_dt: float) -> void:
-	if a == null:
+	if a == null or a.crew == null:
 		return
+	_sync()
 	for i in mini(16, devices.size()):
 		var d: Dictionary = devices[i]
 		if d.spot != null:

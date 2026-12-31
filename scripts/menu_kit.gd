@@ -18,6 +18,8 @@ static var _pic := {}
 static func serif() -> Font:
 	if _serif == null:
 		_serif = load("res://assets/fonts/tag/SongMyung.ttf") as Font
+		if _serif != null:
+			_serif.fallbacks = [Mk.font_b]
 	return _serif
 
 
@@ -92,7 +94,7 @@ class Row:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	func _track() -> Rect2:
-		return Rect2(size.x - 330.0, size.y / 2.0 - 16.0, 262.0, 32.0)
+		return Rect2(size.x - (346.0 if Save.mobile() else 330.0), size.y / 2.0 - 16.0, 262.0, 32.0)
 
 	func _pick() -> Rect2:
 		return Rect2(size.x - 300.0, 0, 300.0, size.y)
@@ -100,6 +102,7 @@ class Row:
 	func _draw() -> void:
 		var h := size.y
 		var y := h / 2.0
+		var u := 5 if Save.mobile() else 0  # 1.27.2: 휴대폰은 글자를 더 크게
 		var lit := has_focus()
 		if lit:
 			draw_rect(Rect2(0, 0, size.x, h - 1.0), LIT)
@@ -115,22 +118,22 @@ class Row:
 				var s := float(LookShot.SIZE)
 				draw_texture_rect_region(tex, r, Rect2(s * 0.17, s * 0.09, s * 0.66, s * 0.73))
 			x += 52.0
-		MenuKit.say(self, Mk.font_b, label, x, y, 21, ink)
+		MenuKit.say(self, Mk.font_b, label, x, y, 21 + u, ink)
 		match kind:
 			"go":
 				MenuKit.chevron(self, Vector2(size.x - 14.0, y), 1.0, ink if lit else FAINT)
 				if value != "":
-					MenuKit.say(self, Mk.font_r, MenuKit.clip(Mk.font_r, value, 18, size.x * 0.55), size.x - 32.0, y, 18, SOFT, 2)
+					MenuKit.say(self, Mk.font_r, MenuKit.clip(Mk.font_r, value, 18 + u, size.x * 0.55), size.x - 32.0, y, 18 + u, SOFT, 2)
 			"say":
 				if value != "":
-					MenuKit.say(self, Mk.font_r, MenuKit.clip(Mk.font_r, value, 18, size.x * 0.55), size.x - 14.0, y, 18, SOFT, 2)
+					MenuKit.say(self, Mk.font_r, MenuKit.clip(Mk.font_r, value, 18 + u, size.x * 0.55), size.x - 14.0, y, 18 + u, SOFT, 2)
 			"pick":
 				var p := _pick()
 				MenuKit.chevron(self, Vector2(p.position.x + 14.0, y), -1.0, ink if lit else FAINT)
 				MenuKit.chevron(self, Vector2(size.x - 14.0, y), 1.0, ink if lit else FAINT)
-				MenuKit.say(self, Mk.font_r, MenuKit.clip(Mk.font_r, value, 18, p.size.x - 60.0), p.get_center().x, y, 18, INK if lit else SOFT, 1)
+				MenuKit.say(self, Mk.font_r, MenuKit.clip(Mk.font_r, value, 18 + u, p.size.x - 60.0), p.get_center().x, y, 18 + u, INK if lit else SOFT, 1)
 			"switch":
-				MenuKit.say(self, Mk.font_r, value, size.x - 74.0, y, 18, SOFT, 2)
+				MenuKit.say(self, Mk.font_r, value, size.x - 74.0, y, 18 + u, SOFT, 2)
 				var c := INK if on else Color("#c6c3bb")
 				var a := Vector2(size.x - 47.0, y)
 				var b := Vector2(size.x - 25.0, y)
@@ -146,7 +149,7 @@ class Row:
 				draw_line(Vector2(t.position.x, y), Vector2(px, y), INK, 3.0)
 				draw_circle(Vector2(px, y), 9.5, INK, true, -1.0, true)
 				draw_circle(Vector2(px, y), 7.5 if not lit else 6.0, Color.WHITE, true, -1.0, true)
-				MenuKit.say(self, Mk.font_b, value if value != "" else str(roundi(v)), size.x - 14.0, y, 19, INK, 2)
+				MenuKit.say(self, Mk.font_b, value if value != "" else str(roundi(v)), size.x - 14.0, y, 19 + u, INK, 2)
 
 	func _put(nv: float) -> void:
 		nv = clampf(snappedf(nv, step if not _drag else minf(step, 1.0)), lo, hi)
@@ -240,8 +243,9 @@ class Tile:
 		if lit:
 			draw_rect(r.grow(-1.5), RED, false, 3.0)
 		var y := r.end.y + 18.0
-		MenuKit.say(self, Mk.font_b, title, 1.0, y, 20, RED if lit else INK)
-		MenuKit.say(self, Mk.font_r, MenuKit.clip(Mk.font_r, sub, 16, size.x - 4.0), 1.0, y + 23.0, 16, SOFT)
+		var u := 3 if Save.mobile() else 0
+		MenuKit.say(self, Mk.font_b, title, 1.0, y, 20 + u, RED if lit else INK)
+		MenuKit.say(self, Mk.font_r, MenuKit.clip(Mk.font_r, sub, 16 + u, size.x - 4.0), 1.0, y + 23.0 + u, 16 + u, SOFT)
 
 
 ## 첫 쪽 맨 위의 진한 버튼 (계속하기)

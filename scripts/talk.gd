@@ -4,6 +4,7 @@ extends RefCounted
 ## 전기 · 에어컨 · 환풍기를 부탁할 수 있고, 메모지에 직접 적은 말도 알아듣는다. 걸려 오는 전화도 여기서 고른다. 소리는 모두
 ## assets/voice에 녹음해 둔 것 (tel_*)이고, 적은 말에는 뜻이 가장 가까운 녹음으로 답한다.
 
+const Show := preload("res://scripts/aud_show.gd")
 const SFX := ["", "_b", "_c", "_d"]
 const HI := [["네, 3층 상황실입니다.", "여보세요, 3층 상황실이에요."], ["네, 1층 가게입니다.", "여보세요, 1층 가게예요."], ["네, 2층 홀입니다.", "여보세요, 2층 홀이에요."],
 	["네, 지하 창고입니다.", "여보세요, 지하 창고예요."], ["네, EPS실입니다.", "여보세요, EPS실이에요."]]
@@ -186,8 +187,7 @@ func _ack(job := Callable()) -> void:
 ## The six old lines.
 func line(i: int) -> void:
 	if t.other >= Tel.UP + 2:
-		var replies := ["네, 지금 확인하고 있어요.", "네, 확인했어요.", "공연장 상황을 살피고 있어요.", "여기서는 바깥 날씨가 잘 안 보여요.", "네, 상황실에도 전달할게요.", "네, 수고하세요."]
-		t.answer("", replies[clampi(i, 0, replies.size() - 1)], i == 5)
+		t.answer("", _hall_line(clampi(t.other - Tel.UP - 2, 0, 3), i), i == 5)
 		return
 	var k := clampi(int(t.other), 0, 4)
 	var v: Array = []
@@ -209,6 +209,58 @@ func line(i: int) -> void:
 		5:
 			v = vary("tel_fbye_%d" % k, FBYE) if fire else vary("tel_bye_%d" % k, BYE)
 	t.answer(v[0], v[1], i == 5)
+
+
+## 1.27.2: 문화회관 네 곳 (대강당 무대 뒤 · 소강당 무대 뒤 · 안내 데스크 · 부조종실)의 대답. 지금 공연과 오늘 일정을 본다
+func _hall_line(p: int, i: int) -> String:
+	var au = t.fl.aud
+	var h := 1 if p == 1 else 0
+	var s: Dictionary = au.shows.H[h].show if au != null and au.shows != null else {}
+	var nm := Show.title_of(s) if not s.is_empty() else ""
+	match i:
+		0:
+			if nm != "":
+				return ["무대는 이상 없어요. 지금 %s 순서예요.", "소강당은 이상 없어요. 지금 %s 순서예요.", "로비는 이상 없어요. 대강당은 지금 %s 순서예요.", "화면도 소리도 모두 정상이에요. 지금 %s 순서예요."][p] % nm
+			return ["네, 무대와 막 모두 이상 없어요.", "네, 소강당은 조용해요. 이상 없어요.", "네, 로비는 이상 없어요.", "네, 카메라 %d대 모두 정상이에요." % (au.cams.size() if au != null else 0)][p]
+		1:
+			return ["네, 무대 감독님께도 전할게요.", "네, 확인했어요.", "네, 근무 일지에 적어 둘게요.", "네, 인터컴으로 모두에게 알릴게요."][p]
+		2:
+			if nm != "":
+				return ["막 옆에서 %s 진행을 보고 있어요.", "%s 순서를 챙기고 있어요.", "%s 표를 확인하고 있어요.", "%s 화면을 고르고 있어요."][p] % nm
+			return ["무대 바닥 표시 테이프를 살펴보고 있어요.", "의자 줄을 맞추고 있어요.", "분실물 목록을 정리하고 있어요.", "카메라 앵글을 하나씩 맞춰 보고 있어요."][p]
+		3:
+			if p == 2 and SKY.has(t.fl.weather):
+				return str(vary("hall_sky", SKY[t.fl.weather])[1])
+			return ["무대 뒤에는 창문이 없어요. 안내 데스크에 물어봐 주세요.", "여기서는 밖이 안 보여요. 안내 데스크에 물어봐 주세요.", "문이 닫혀 있어서 밖이 잘 안 보여요.", "외부 카메라로 보니 바닥이 젖어 있어요." if t.fl.weather in ["rain", "drizzle", "storm"] else "외부 카메라로 보니 골목이 잘 보여요."][p]
+		4:
+			return "지금은 자리를 비울 수 없어요. 상황실에 전해 둘게요."
+	return ["네, 수고하세요.", "네, 들어가세요.", "네, 좋은 하루 보내세요.", "네, 수고하세요."][p]
+
+
+## 받침에 맞는 조사를 붙인다
+static func _josa(w: String, a: String, b: String) -> String:
+	var u := w.unicode_at(w.length() - 1) if w != "" else 0
+	return w + (a if u >= 0xAC00 and u <= 0xD7A3 and (u - 0xAC00) % 28 > 0 else b)
+
+
+## 오늘 공연: 지금 하는 것, 없으면 다음에 할 것
+func _shows_say(s: String) -> String:
+	if _has(s, "어디") and not _has(s, "언제|몇시"):
+		return "골목의 문화회관에서 해요. 로비에 안내 데스크가 있어요."
+	var now := Show.now_min()
+	var hall := 1 if _has(s, "소강당|이야기마당|인형극|영화") else (0 if _has(s, "대강당|음악회|연주") else -1)
+	var out: Array = []
+	for sh: Dictionary in Show.today(Show.weekday()):
+		if hall >= 0 and int(sh.hall) != hall:
+			continue
+		var at := float(sh.at)
+		if now >= at and now < at + float(sh.len):
+			out.append("지금 %s에서 %s 하고 있어요." % [str(Show.HALL_NAME[int(sh.hall)]), _josa(Show.title_of(sh), "을", "를")])
+		elif at > now:
+			out.append("%s에 %s에서 %s 있어요." % [Show.hhmm(at), str(Show.HALL_NAME[int(sh.hall)]), _josa(Show.title_of(sh), "이", "가")])
+		if out.size() >= 2:
+			break
+	return " ".join(out) if not out.is_empty() else "오늘 공연은 모두 끝났어요. 내일 또 있어요."
 
 
 # --- 고를 수 있는 말 ----------------------------------------------------------------------------------
@@ -641,6 +693,9 @@ func understand(text: String) -> void:
 		return
 	if _has(s, "다쳤|아파|아프|피가나|구급|넘어졌"):
 		_chat("hurt")
+		return
+	if _has(s, "공연|음악회|연주회|인형극|영화제|이야기마당") and (q or _has(s, "일정|시간|몇시|오늘|알려")):
+		t.answer("", _shows_say(s))
 		return
 	# 1.23: 하던 놀이 · 개발자 · 놀이 · 계산 · 남은 날 · 메뉴 · 운세 · MBTI
 	var mi := _mind_say(text, true)
