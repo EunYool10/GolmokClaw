@@ -1,16 +1,16 @@
 {
-  "version": "1.27.0",
+  "version": "1.27.1",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "대강당 2층 통합 부조정실, 외부 카메라 네 대, 연장된 무대와 구분되는 무전 송수신음",
+  "notes": "대강당 부조정실 바닥 · 유리 수정, 카메라 45대 자리 다시 잡기, 무대 옆 계단",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.0/GolmokClaw-1.27.0-windows.zip",
-      "sha256": "d774f36b23d126be4ac30f58452afbdc3faf78e7803b69e9ebe97b746f6299c0",
-      "size": 99117802
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.1/GolmokClaw-1.27.1-windows.zip",
+      "sha256": "9667aea55dab67aac0efb85f639de43583428dc65d26dacd7e284550050a03ba",
+      "size": 97912300
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.0/GolmokClaw-1.27.0.apk",
-      "sha256": "99578333e230f440e26e9bbe2b1488056ddd91393b4d110c86e7b19b4bb53fc0",
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.1/GolmokClaw-1.27.1.apk",
+      "sha256": "5997b61cfac8aeaa1d03db3403d8f2edb6423da451debbb1b5d142fd246c4263",
       "size": 87740100
     }
   }
