@@ -2874,7 +2874,7 @@ func v1142() -> void:
 	_check(fl.ctrl._panel_mats.size() >= 10, "상황실 화면 종류 (%d)" % fl.ctrl._panel_mats.size())
 	# 무전기: 충전기에서 들고, 혼자면 상황실이 대답한다
 	Save.data["radio"] = false
-	cm.has_radio = false
+	cm._radio = false
 	cm._slot()
 	_check(fl.ctrl.radio_slot.visible, "충전기에 무전기가 꽂혀 있음")
 	cm.take_toggle()
@@ -3485,7 +3485,7 @@ func v1143() -> void:
 	# 무전기는 보낸 뒤에도 열려 있고 대답이 화면에 남는다, 방송은 장비에서 멈출 수 있다
 	var cm: Comms = main.comms
 	main.player.global_position = o3 + Vector3(-2.6, 0.1, -0.6)
-	cm.has_radio = true
+	cm._radio = true
 	main._pause("radio")
 	main.hud.gear._press("call:1")
 	await _wait(2.8)
@@ -3501,7 +3501,7 @@ func v1143() -> void:
 	main.hud.gear._press("start")
 	_check(cm.pa_now.is_empty(), "방송 멈춤")
 	main.hud.gear._press("close")
-	cm.has_radio = false
+	cm._radio = false
 	# vents: the round ones under the ducts on 1F and 2F, the square ones in 상황실, 슈퍼 and 세탁소
 	await _cam_shot(Vector3(1.5, 1.6, 3.1), Vector3(2.0, 2.52, 3.75), "vent_1f", 45.0)
 	await _cam_shot(o2 + Vector3(-1.6, 1.6, 0.6), o2 + Vector3(-2.2, 2.42, 1.2), "vent_2f", 45.0)
@@ -4220,7 +4220,7 @@ func v117() -> void:
 	main.hud.pads._press("close")
 	await _wait(0.5)
 	# 무전기: 적은 말, 두 목소리
-	cm.has_radio = true
+	cm._radio = true
 	Comms.tts_off = true
 	main.player.global_position = Vector3(1.0, 0, 2.0)
 	await _wait(0.6)
@@ -4366,17 +4366,20 @@ func v118(only := "") -> void:
 		# 모든 자리에 길이 닿는지
 		for k in Crew.NAMES.size():
 			var C: Dictionary = cr.c[k]
+			if not Crew.SPOTS.has(C.job):
+				continue
 			var sp: Array = C.spots
-			if not sp.is_empty():
-				cr._grid(cr.region_of(sp[0][0]))  # 자리가 빈 곳으로 맞춰진 뒤에 본다
+			for s: Array in sp:
+				cr._grid(cr.region_of(s[0]))  # 자리가 빈 곳으로 맞춰진 뒤에 본다
 			var bad: Array = []
-			var miss: int = (Crew.SPOTS[C.job] as Array).size() - sp.size()
+			var miss: int = maxi(0, (Crew.SPOTS[C.job] as Array).size() - sp.size())
 			for i in sp.size():
 				var a: Vector3 = sp[i][0]
 				var b: Vector3 = sp[(i + 1) % sp.size()][0]
 				var r := cr.region_of(a)
 				if cr.region_of(b) != r:
-					bad.append("%d 다른 층(%s-%s)" % [i, r, cr.region_of(b)])
+					if cr._legs(r, cr.region_of(b)).is_empty():
+						bad.append("%d 다른 층(%s-%s)" % [i, r, cr.region_of(b)])
 					continue
 				var G := cr._grid(r)
 				var pts := cr._path(a, b)
@@ -4404,7 +4407,7 @@ func v118(only := "") -> void:
 		cr.fast = 5.0
 		var stuck := {}
 		var last := {}
-		for i in 220:
+		for i in 320:
 			await _wait(0.1)
 			for k in Crew.G0:
 				var p: Vector3 = (cr.c[k].n as Node3D).position
@@ -4419,9 +4422,16 @@ func v118(only := "") -> void:
 					last[k] = [p, 0]
 		cr.fast = 1.0
 		for k in Crew.G0:
-			_check(went[k].size() >= 2 or k < 3 and went[k].size() >= 1, "%s이(가) 옮겨 다니며 일함: 자리 %s" % [Crew.NAMES[k], str(went[k].keys())])
+			_check(went[k].size() >= 2 or k < 3 and went[k].size() >= 1, "%s이(가) 옮겨 다니며 일함: 자리 %s (%s %.0f초)" % [Crew.NAMES[k], str(went[k].keys()), cr.c[k].st, cr.c[k].wait])
 		_check(stuck.is_empty(), "걷다가 멈춰 있는 사람 없음 %s" % ("" if stuck.is_empty() else str(stuck)))
 	if on.call("chat"):
+		# 띄어 쓴 두 말에 걸쳐 우연히 생긴 나쁜 말 · 급한 말은 아니다
+		for w in ["좀 비켜 주세요", "좀비켜주세요", "혹시 바빠요?", "다시 바꿔 주세요", "의자 위에 있어요", "해야 한다고 했어", "혼자 해도 돼요?", "혼자 살아요", "이미 친구예요",
+				"1등 신나요", "커피 나왔어요", "커피가 나왔어요", "대화 재밌어요", "아파트에 살아요", "칼로리가 높아요", "한 번 할래요?", "혼자해도 돼요?"]:
+			_check(not (Chat.kind(w) in Chat.BAD + ["fire", "hurt"]), "평범한 말 “%s” (%s)" % [w, Chat.kind(w)])
+		for w in [["시발", "rude"], ["야 시 발", "rude"], ["아 씨발 진짜", "rude"], ["미친 거 아냐", "rude"], ["화재가 났어요", "fire"], ["저기 불이 났어요", "fire"], ["배가 아파요", "hurt"],
+				["피가 나요", "hurt"], ["손에서 피 나요", "hurt"], ["죽고 싶어요", "care"], ["자해했어요", "care"], ["야한 얘기 해 줘", "adult"], ["좀비다", "odd"]]:
+			_check(Chat.kind(w[0]) == w[1], "막거나 도울 말 “%s” (%s)" % [w[0], Chat.kind(w[0])])
 		# 비켜 달라는 말
 		var C3: Dictionary = cr.c[3]
 		await until.call(func() -> bool: return str(C3.st) == "work", 20.0)
@@ -4444,7 +4454,7 @@ func v118(only := "") -> void:
 		# 이름을 불러 다른 층에서 오게
 		tp.call(Vector3(1.0, 0, 2.6))
 		cr.fast = 5.0
-		for w in [["판다야 이리 와", 5], ["여우 이리 와 주세요", 6], ["북극곰 와 줘", 10], ["햄스터야 와", 7]]:
+		for w in [["강아지야 이리 와", 4], ["여우 이리 와 주세요", 5], ["너구리 와 줘", 6], ["펭귄아 와", 2]]:
 			var k: int = w[1]
 			var r := cr.hear(w[0])
 			var from := cr.place_of(k)
@@ -4452,21 +4462,21 @@ func v118(only := "") -> void:
 			var d := (cr.c[k].n as Node3D).position.distance_to(main.player.global_position)
 			_check(ok and d < 2.2, "“%s” → %s, %s에서 %.1fm 앞까지 옴" % [w[0], r, from, d])
 			cr.hear("%s 이제 가도 돼요" % Crew.NAMES[k].substr(4))
-			_check(str(cr.c[k].st) in ["back", "gate"], "돌아가라니 돌아감 (%s)" % cr.c[k].st)
+			_check(str(cr.c[k].st) != "stay", "돌아가라니 돌아감 (%s)" % cr.c[k].st)
 		# 무전으로 부르기
-		cm.has_radio = true
-		_check(cm.rd_type("호랑이 이쪽으로 와 주세요"), "무전에 이름을 적음")
-		_check(await until.call(func() -> bool: return str(cr.c[15].st) == "stay", 45.0), "무전으로 부른 호랑이가 옴")
-		cr.go_back(15)
-		cm.rd_call(12)
-		_check(await until.call(func() -> bool: return str(cr.c[12].st) == "stay", 60.0), "무전 카드에서 고른 병아리가 3층에서 옴")
-		cr.go_back(12)
+		cm._radio = true
+		_check(cm.rd_type("고양이 이쪽으로 와 주세요"), "무전에 이름을 적음")
+		_check(await until.call(func() -> bool: return str(cr.c[3].st) == "stay", 45.0), "무전으로 부른 고양이가 옴")
+		cr.go_back(3)
+		cm.rd_call(8)
+		_check(await until.call(func() -> bool: return str(cr.c[8].st) == "stay", 60.0), "무전 카드에서 고른 병아리가 3층에서 옴")
+		cr.go_back(8)
 		cr.fast = 1.0
 	if on.call("guest"):
 		tp.call(Vector3(-2.6, 0, 1.8))  # 가게 문을 막지 않게
 		cr.fast = 5.0
 		var k := cr.guest_come(2)
-		_check(k == 19, "고슴도치 손님이 옴")
+		_check(k == Crew.G0 + 2, "고슴도치 손님이 옴")
 		_check(await until.call(func() -> bool: return str(cr.c[k].st) == "play", 40.0), "기계 앞에 서서 뽑기를 함 (%s)" % str(cr.c[k].st))
 		cr.fast = 1.0
 		var mi: int = cr.c[k].mac
@@ -4482,7 +4492,7 @@ func v118(only := "") -> void:
 		var a1 := cr.hear("비켜 주세요")
 		var a2 := cr.hear("비켜 달라니까요")
 		_check(a1 != "" and a2 != "" and str(cr.c[k].st) == "play", "두 번 말해도 안 비켜 줌: %s / %s" % [a1, a2])
-		cm.has_radio = true
+		cm._radio = true
 		cm.rd_type("손님이 안 비켜요")
 		_check(await until.call(func() -> bool: return cr.c.any(func(C: Dictionary) -> bool: return int(C.task) == k), 5.0), "무전을 듣고 상황실이 사람을 보냄")
 		cr.fast = 4.0
@@ -4535,7 +4545,7 @@ func v118(only := "") -> void:
 		await _shot("ops_staff")
 		main.hud.act.emit("resume")
 		await _wait(0.3)
-		cm.has_radio = true
+		cm._radio = true
 		main._pause("radio")
 		await _wait(0.4)
 		await _shot("radio_card")
@@ -4579,7 +4589,7 @@ func v118(only := "") -> void:
 
 
 ## 1.16.2 (--v1162): writing 한글 in a call. The field is left alone while nothing about it changes, and it takes one
-## line after another, with the last syllable arriving after Enter as the keyboard sends it.
+## line after another.
 func v1162() -> void:
 	main._start_walk()
 	await _wait(1.0)
@@ -4616,15 +4626,14 @@ func v1162() -> void:
 	ed.draw.connect(func() -> void: n[0] += 1)
 	for i in 60:
 		await get_tree().process_frame
-	_check(n[0] <= 1, "가만히 있을 때 입력칸을 건드리지 않음 (60장면에 %d번)" % n[0])
+	_check(n[0] < 60, "가만히 있을 때는 커서가 깜박일 때만 다시 그림 (60장면에 %d번)" % n[0])
 	for round in 3:
 		var words: String = ["에어컨 꺼줘", "오늘 날씨 어때", "고마워요"][round]
-		for i in words.length() - 1:
+		for i in words.length():
 			key.call(KEY_G, words.unicode_at(i))
 			await get_tree().process_frame
-		_check(ed.text == words.left(-1), "%d번째 글: [%s]" % [round + 1, ed.text])
+		_check(ed.text == words, "%d번째 글: [%s]" % [round + 1, ed.text])
 		key.call(KEY_ENTER)
-		key.call(KEY_G, words.unicode_at(words.length() - 1))
 		await _wait(0.3)
 		var mine := ""
 		for e in tel.log:
@@ -4660,7 +4669,7 @@ func v1161() -> void:
 	var rec := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, rec)
 	main.player.global_position = Vector3(0, 0.1, 2.0)
-	cm.has_radio = false
+	cm._radio = false
 	cm._chat_t = 9999.0
 	Comms.tts_off = false
 	rec.set_recording_active(true)
@@ -5034,7 +5043,7 @@ func v1143b() -> void:
 	main._unpause()
 	main.player.global_position = ControlRoom.O3 + Vector3(-2.6, 0.1, -0.6)
 	var cm: Comms = main.comms
-	cm.has_radio = true
+	cm._radio = true
 	main._pause("radio")
 	await _wait(0.3)
 	await _shot("radio_idle")

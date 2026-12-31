@@ -688,10 +688,10 @@ func understand(text: String) -> void:
 	if bad in ["adult", "violent"]:
 		t.answer("", Chat.line(bad))
 		return
-	if bad == "rude" or _has(s, "바보|멍청|닥쳐|시발|씨발|병신|새끼|미친|ㅅㅂ|ㅂㅅ|존나|죽어") or s in ["꺼져", "꺼져라", "시끄러", "시끄러워"]:
+	if bad == "rude":
 		_chat("rude")
 		return
-	if _has(s, "다쳤|아파|아프|피가나|구급|넘어졌"):
+	if Chat.hit("다쳤|아파(?!트)|아프(?!리카)|(?<!커)피가나|구급|넘어졌", s, text):
 		_chat("hurt")
 		return
 	if _has(s, "공연|음악회|연주회|인형극|영화제|이야기마당") and (q or _has(s, "일정|시간|몇시|오늘|알려")):
@@ -708,7 +708,7 @@ func understand(text: String) -> void:
 		else:
 			_alarm_off()
 		return
-	if _has(s, "불이났|불났|불이야|불이나고|불나고|화재|연기가|119"):
+	if Chat.hit("불이났|불났|불이야|불이나고|불나고|화재(?!밌|미)|연기가|119", s, text):
 		if _has(s, "훈련|연습") and t.other <= 1:
 			_fire("drill")
 		else:
