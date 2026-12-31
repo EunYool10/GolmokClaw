@@ -1,16 +1,16 @@
 {
-  "version": "1.27.2",
+  "version": "1.27.3",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "휴대폰 버튼 겹침 수정과 큰 메뉴 글자, 메뉴 제목 글씨, 문화회관 전화와 안내 데스크",
+  "notes": "평범한 말을 나쁜 말이나 급한 말로 알아듣던 문제 수정",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.2/GolmokClaw-1.27.2-windows.zip",
-      "sha256": "f168d69bc3cd5b99533a4f20ce23857b979d53117d0b9ca3b76da33e36851f91",
-      "size": 98362231
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.3/GolmokClaw-1.27.3-windows.zip",
+      "sha256": "3db6541bf29d17d0ce33bb09ea855039fde2d93bb32c726d0487df14d6c59d0b",
+      "size": 98362824
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.2/GolmokClaw-1.27.2.apk",
-      "sha256": "484dd3026fe8ead11629bfddacc4f56100453aa380cf769f2262561a07c3078b",
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.3/GolmokClaw-1.27.3.apk",
+      "sha256": "8adb2e74fcf4990d0aa73645ccde3fbf6a18732dd376d2351c17ffec9c9b462d",
       "size": 88190660
     }
   }
