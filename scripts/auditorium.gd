@@ -80,8 +80,8 @@ var _info_m: StandardMaterial3D
 ## 1.27.0: 기존 41대 + 건물 외벽·정문 카메라 네 대. 소스 = 카메라 + 안내 화면 + 검정
 const SRC := ["CAM 1","CAM 2","CAM 3","CAM 4","CAM 5","CAM 6","CAM 7","CAM 8","CAM 9","CAM 10","CAM 11","CAM 12","CAM 13","CAM 14","CAM 15","CAM 16","CAM 17","CAM 18","CAM 19","CAM 20","CAM 21","CAM 22","CAM 23","CAM 24","CAM 25","CAM 26","CAM 27","CAM 28","CAM 29","CAM 30","CAM 31","CAM 32","CAM 33","CAM 34","CAM 35","CAM 36","CAM 37","CAM 38","CAM 39","CAM 40","CAM 41","CAM 42","CAM 43","CAM 44","CAM 45","안내 화면","검정"]
 const SRC_S := ["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","안내","검정"]
-const CAM_AT := ["2층 천장","2층 오른쪽","무대 왼쪽","1층 앞 왼쪽","1층 앞 오른쪽","1층 뒤 왼쪽","1층 뒤 오른쪽","2층 왼쪽 끝","2층 왼쪽","2층 오른쪽","2층 오른쪽 끝","원격 1","원격 2","원격 3","원격 4","원격 5","원격 6","원격 7","원격 8","원격 9","원격 10","원격 11","원격 12","원격 13","원격 14","원격 15","고정 1","고정 2","고정 3","고정 4","고정 5","고정 6","고정 7","고정 8","고정 9","고정 10","고정 11","고정 12","고정 13","고정 14","고정 15","외부 왼쪽 외벽","외부 오른쪽 외벽","정문 바깥 왼쪽","정문 바깥 오른쪽"]
-const CAM_NAME := ["CAM 1 · 2층 천장","CAM 2 · 2층 오른쪽","CAM 3 · 무대 왼쪽","CAM 4 · 1층 앞 왼쪽","CAM 5 · 1층 앞 오른쪽","CAM 6 · 1층 뒤 왼쪽","CAM 7 · 1층 뒤 오른쪽","CAM 8 · 2층 왼쪽 끝","CAM 9 · 2층 왼쪽","CAM 10 · 2층 오른쪽","CAM 11 · 2층 오른쪽 끝","CAM 12 · 원격 1","CAM 13 · 원격 2","CAM 14 · 원격 3","CAM 15 · 원격 4","CAM 16 · 원격 5","CAM 17 · 원격 6","CAM 18 · 원격 7","CAM 19 · 원격 8","CAM 20 · 원격 9","CAM 21 · 원격 10","CAM 22 · 원격 11","CAM 23 · 원격 12","CAM 24 · 원격 13","CAM 25 · 원격 14","CAM 26 · 원격 15","CAM 27 · 고정 1","CAM 28 · 고정 2","CAM 29 · 고정 3","CAM 30 · 고정 4","CAM 31 · 고정 5","CAM 32 · 고정 6","CAM 33 · 고정 7","CAM 34 · 고정 8","CAM 35 · 고정 9","CAM 36 · 고정 10","CAM 37 · 고정 11","CAM 38 · 고정 12","CAM 39 · 고정 13","CAM 40 · 고정 14","CAM 41 · 고정 15","CAM 42 · 외부 왼쪽 외벽","CAM 43 · 외부 오른쪽 외벽","CAM 44 · 정문 바깥 왼쪽","CAM 45 · 정문 바깥 오른쪽"]
+const CAM_AT := ["2층 천장","2층 오른쪽","무대 왼쪽","무대 앞 왼쪽","무대 앞 오른쪽","1층 뒤 왼쪽","1층 뒤 오른쪽","2층 왼쪽 끝","2층 왼쪽","2층 오른쪽","2층 오른쪽 끝","원격 1","원격 2","원격 3","원격 4","원격 5","원격 6","원격 7","원격 8","원격 9","원격 10","원격 11","원격 12","원격 13","원격 14","원격 15","고정 1","고정 2","고정 3","고정 4","고정 5","고정 6","고정 7","고정 8","고정 9","고정 10","고정 11","고정 12","고정 13","고정 14","고정 15","외부 왼쪽 외벽","외부 오른쪽 외벽","정문 바깥 왼쪽","정문 바깥 오른쪽"]
+const CAM_NAME := ["CAM 1 · 2층 천장","CAM 2 · 2층 오른쪽","CAM 3 · 무대 왼쪽","CAM 4 · 무대 앞 왼쪽","CAM 5 · 무대 앞 오른쪽","CAM 6 · 1층 뒤 왼쪽","CAM 7 · 1층 뒤 오른쪽","CAM 8 · 2층 왼쪽 끝","CAM 9 · 2층 왼쪽","CAM 10 · 2층 오른쪽","CAM 11 · 2층 오른쪽 끝","CAM 12 · 원격 1","CAM 13 · 원격 2","CAM 14 · 원격 3","CAM 15 · 원격 4","CAM 16 · 원격 5","CAM 17 · 원격 6","CAM 18 · 원격 7","CAM 19 · 원격 8","CAM 20 · 원격 9","CAM 21 · 원격 10","CAM 22 · 원격 11","CAM 23 · 원격 12","CAM 24 · 원격 13","CAM 25 · 원격 14","CAM 26 · 원격 15","CAM 27 · 고정 1","CAM 28 · 고정 2","CAM 29 · 고정 3","CAM 30 · 고정 4","CAM 31 · 고정 5","CAM 32 · 고정 6","CAM 33 · 고정 7","CAM 34 · 고정 8","CAM 35 · 고정 9","CAM 36 · 고정 10","CAM 37 · 고정 11","CAM 38 · 고정 12","CAM 39 · 고정 13","CAM 40 · 고정 14","CAM 41 · 고정 15","CAM 42 · 외부 왼쪽 외벽","CAM 43 · 외부 오른쪽 외벽","CAM 44 · 정문 바깥 왼쪽","CAM 45 · 정문 바깥 오른쪽"]
 const Crew := preload("res://scripts/aud_crew.gd")
 const Desk := preload("res://scripts/aud_desk.gd")
 const Venue := preload("res://scripts/venue_controls.gd")
@@ -189,11 +189,9 @@ static func sec_x0(i: int) -> float:
 	return -9.0 + i * (SEC_W + AISLE)
 
 
-## 발코니 바닥 (z에서)
-static func balcony(z: float) -> float:
-	if z >= B0:
-		return M
-	return M - (BN - clampi(int((z - BF) / RD), 0, BN - 1)) * BH
+## 2층 바닥: 앞 유리까지 한 높이 (1.27.1: 옛 계단식 객석 높이가 남아 앞으로 가면 바닥 아래로 꺼졌다)
+static func balcony(_z: float) -> float:
+	return M
 
 
 ## 1.24.2: ㄱ자 계단의 발 높이 (계단 밖이면 -1)
@@ -252,8 +250,11 @@ static func ground(p: Vector3) -> float:
 		return L
 	if z < APRON:
 		return STAGE
-	if absf(x) >= 8.0 and z < -1.8:
-		return ceilf(clampf((-1.8 - z) / 1.2, 0.0, 1.0) * 4.0 - 0.001) * 0.25
+	# 1.27.1: 무대 옆 계단도 앞으로 나온 무대 끝(APRON)에 맞춘다. 앞 통로에서 오르는 디딤판 하나
+	if absf(x) >= 8.0 and z < APRON + 1.2:
+		return ceilf(clampf((APRON + 1.2 - z) / 1.2, 0.0, 1.0) * 4.0 - 0.001) * 0.25
+	if absf(x) >= 7.68 and z < APRON + 1.1 and z > APRON + 0.45:
+		return 0.25
 	if z < R0:
 		return 0.0
 	if z < R0 + RN * RD:
@@ -272,14 +273,14 @@ static func top(p: Vector3) -> float:
 		return S_TOP - 1.9
 	if x > 10.0:
 		return L + 1.3
-	if x > -9.9 and x < 9.9 and z > 13.1 and z < 16.3 and p.y > 5.0:
+	if x > -9.9 and x < 9.9 and z > BF - 0.12 and z < 16.3 and p.y > 5.0:
 		return M + 0.6
 	if z >= 16.2 and z <= 17.85:
 		return CEIL - 1.9 if p.y > M - 0.6 else M - 2.25
 	if z > 24.0:
 		return L + 0.6
 	if z >= BF - 0.05 and z < 16.2 and p.y < balcony(z) - 0.6:
-		return minf(4.15 + (z - BF) * BH / RD, M - 0.4) - 1.85
+		return M - 0.3 - 1.85
 	return CEIL - 1.9
 
 
@@ -2982,6 +2983,13 @@ func _booth() -> void:
 	var top := y0 + 2.6
 	# 2층 전체를 하나의 조정실로 재구성한다. 바닥 · 천장 · 옆 벽을 전면 유리까지 연장한다.
 	_span(r, -9.8, 9.8, y0 - 0.01, y0 + 0.004, front_z, 16.2, bk.carpet)
+	# 1.27.1: 바닥판. 1층에서 올려다보면 조정실 카펫 무늬가 비쳐 보였다 → 아래는 짙은 천장, 앞은 나무 띠
+	_span(r, -9.96, 9.96, y0 - 0.26, y0 - 0.012, front_z - 0.1, 16.18, Mk.mat(Color("#2b2623"), 0.9))
+	_span(r, -9.96, 9.96, y0 - 0.3, y0 + 0.0, front_z - 0.14, front_z - 0.1, Mk.mat(Color("#4a3426"), 0.55))
+	# 앞 유리와 모니터 받침은 지나갈 수 없다
+	_blk(Vector3(19.6, 2.6, 0.16), Vector3(0, y0 + 1.3, front_z - 0.02))
+	for mx0: float in [-6.0, -2.0, 2.0, 6.0]:
+		_blk(Vector3(3.4, 2.45, 0.2), Vector3(mx0, y0 + 1.225, front_z + 0.6))
 	# 텍스 무늬 이음매가 T자 틀(x ±0.3 · z 13.75 …)에 오도록 무늬를 옮긴다
 	var ct := bk.ceil_t.duplicate() as StandardMaterial3D
 	ct.uv1_offset = Vector3(0.5, 0.0, 0.4833)
@@ -2990,7 +2998,8 @@ func _booth() -> void:
 	for gi in range(-16, 17):
 		var gx := (float(gi) + 0.5) * 0.6
 		_span(r, gx - 0.006, gx + 0.006, top - 0.006, top, front_z, 16.2, grid)
-	for gz: float in [13.75, 14.35, 14.95, 15.55, 16.15]:
+	for gi in 17:
+		var gz := 6.55 + gi * 0.6
 		_span(r, -9.74, 9.74, top - 0.006, top, gz - 0.006, gz + 0.006, grid)
 	for wx: float in [-9.8, 9.8]:
 		_span(r, wx - 0.06, wx + 0.06, y0, top, front_z - 0.12, 16.2, wall, true)
@@ -3284,6 +3293,9 @@ func _booth() -> void:
 	for x: float in [-8.4, -6.0, -3.6, 3.6, 6.0, 8.4]:
 		bk._panel(r, x, 15.25, top, bk.led)
 		_om(Vector3(x, top - 0.2, 15.25), 2.5, 0.45)
+	for x: float in [-6.0, -1.8, 1.8, 6.0]:
+		for z: float in [8.65, 11.05]:
+			bk._panel(r, x, z, top, bk.led)
 	# 좌우 운영 콘솔은 전면 모니터 월을 향해 재배치한다.
 	var side_z := 9.55
 	for x: float in [-6.4, 6.4]:
@@ -3328,6 +3340,9 @@ func _booth() -> void:
 			_sit(Vector3(x, y0, z0 + 1.55), 0.0, Vector3(x, y0, z0 + 2.2))
 	Mk.merge(r)
 	_om(Vector3(0, y0 + 2.3, 14.9), 4.2, 1.1)
+	# 1.27.1: 앞쪽 절반의 천장 등 (유리에 비치지 않게 뒤쪽보다 어둡게)
+	for x: float in [-6.0, 0.0, 6.0]:
+		_om(Vector3(x, top - 0.35, 9.85), 5.0, 0.75)
 
 
 ## 원격 카메라 셋: CAM 1 (2층 천장), CAM 2 (2층 오른쪽 벽), CAM 3 (무대 왼쪽 벽). 머리가 실제로 돈다
@@ -3342,8 +3357,10 @@ func _cameras() -> void:
 	Mk.box(h1, Vector3(0.16, 0.1, 0.01), Vector3(0, 0.08, 0.175), Mk.glow(Color("#7aa8ff"), 1.0))
 	Mk.box(h1, Vector3(0.05, 0.025, 0.03), Vector3(0, 0.175, -0.2), t1)
 	Mk.tube(h1, [Vector3(0.04, 0.0, 0.12), Vector3(0.12, -0.12, 0.42)], 0.01, dark)
-	var cam1_at := Vector3(0.0, M + 1.45, 15.2)
-	Mk.box(self, Vector3(0.07, 1.15, 0.07), Vector3(cam1_at.x, M + 2.6 - 0.575, cam1_at.z), dark)
+	# 1.27.1: 뒤 가운데에 굵은 봉으로 서서 콘솔만 찍었다 → 앞 유리 바로 뒤, 모니터 사이 틈의 천장
+	var cam1_at := Vector3(0.2, M + 2.12, BF + 0.55)
+	Mk.cyl(self, 0.022, 0.3, Vector3(cam1_at.x, M + 2.45, cam1_at.z), dark, Vector3.ZERO, -1.0, 12)
+	Mk.cyl(self, 0.07, 0.02, Vector3(cam1_at.x, M + 2.585, cam1_at.z), dark, Vector3.ZERO, -1.0, 16)
 	_add_cam(cam1_at, h1, Vector3(0, 0.07, -0.45), t1)
 	var h2 := Node3D.new()
 	add_child(h2)
@@ -3369,35 +3386,27 @@ func _cameras() -> void:
 	_add_cam(Vector3(-9.5, 5.44, -1.0), h3, Vector3(0, 0, -0.22), t3)
 
 
-## 외부 좌우 벽과 정문 차양 아래에 PTZ 네 대를 달고 각 외부 구역으로 조준한다.
+## 외부 카메라 넷 [자리, 보는 곳, 화면 너비]: 골목에 있는 문화회관 앞벽 좌우와 정문 차양 위 (세계 좌표).
+## 1.27.1: 안쪽 공간(x 160) 바깥 허공에 달려 있어 화면이 까맣게 나왔다. 몸체는 front()가 골목에 만든다.
+const WALL_Z := 11.4  # Street.WALL (상수끼리 서로 불러 멈추지 않게 숫자로)
+const OUT_CAMS := [
+	[Vector3(-8.15, 3.05, WALL_Z - 0.34), Vector3(-13.5, 0.6, 7.4), 9.0],
+	[Vector3(-2.75, 3.05, WALL_Z - 0.34), Vector3(1.0, 0.8, 5.2), 7.0],
+	[Vector3(-7.2, 3.05, WALL_Z - 1.0), Vector3(-5.2, 0.7, WALL_Z - 4.2), 6.0],
+	[Vector3(-3.9, 3.05, WALL_Z - 1.0), Vector3(-4.7, 0.3, 7.7), 4.0]]
+
+
 func _outside_cams() -> void:
-	var steel := Mk.mat(Color("#272b31"), 0.38, 0.62)
-	var lens := Mk.mat(Color("#071018"), 0.18, 0.7)
-	var mounts := [
-		[Vector3(-10.42, 3.45, 8.5), Vector3(-17.0, 3.0, 8.5), 11.0, Vector3(0.18, 0.12, 0.12)],
-		[Vector3(10.42, 3.45, 8.5), Vector3(17.0, 3.0, 8.5), 11.0, Vector3(-0.18, 0.12, 0.12)],
-		[Vector3(-6.8, 3.35, 24.18), Vector3(-6.8, 2.5, 30.0), 9.0, Vector3(0, 0.12, -0.18)],
-		[Vector3(6.8, 3.35, 24.18), Vector3(6.8, 2.5, 30.0), 9.0, Vector3(0, 0.12, -0.18)]]
-	for rig: Array in mounts:
-		var at: Vector3 = rig[0]
-		var target: Vector3 = rig[1]
-		var width: float = float(rig[2])
-		var bracket: Vector3 = rig[3]
-		Mk.box(self, Vector3(0.32, 0.08, 0.22), at + bracket, steel)
+	for rig: Array in OUT_CAMS:
 		var h := Node3D.new()
 		add_child(h)
-		var tally := _lamp_m()
-		Mk.soft(h, Vector3(0.34, 0.17, 0.42), Vector3(0, 0, 0), steel, 0.035)
-		Mk.box(h, Vector3(0.16, 0.11, 0.015), Vector3(0, 0.005, -0.215), lens)
-		Mk.cyl(h, 0.062, 0.08, Vector3(0, 0.005, -0.228), lens, Vector3(90, 0, 0), -1.0, 14)
-		Mk.sph(h, 0.012, Vector3(0.11, 0.045, -0.12), tally, Vector3.ONE, 8)
-		_add_cam(at, h, Vector3(0, 0.0, -0.27), tally)
+		_add_cam((rig[0] as Vector3) - O, h, Vector3(0, 0.0, -0.27), _lamp_m())
 		var ci := cams.size() - 1
 		var c: Dictionary = cams[ci]
-		var external_preset := aim_at(ci, target, width)
-		(c.pre as Array)[0] = external_preset
-		c.home = external_preset
-		set_angle(ci, external_preset)
+		var home := aim_at(ci, (rig[1] as Vector3) - O, float(rig[2]))
+		(c.pre as Array)[0] = home
+		c.home = home
+		set_angle(ci, home)
 
 
 # --- 무대 -------------------------------------------------------------------------------------------
@@ -3430,15 +3439,18 @@ func _stage() -> void:
 			_span(r, minf(8.0 * sx, 9.97 * sx), maxf(8.0 * sx, 9.97 * sx), i * 0.25 - 0.015, i * 0.25 + 0.002, za + 0.25, za + 0.3, Mk.mat(Color("#8a7a60"), 0.6))
 		# 1.24.4: 손잡이가 기둥 없이 떠 있었다: 바닥 · 단 · 무대에 세운 기둥 넷 (둥근 받침판), 아래 끝을 꺾어 내린 손잡이, 중간 가로대
 		var rl := Mk.chrome()
-		Mk.tube(r, [Vector3(8.05 * sx, 0.82, APRON + 1.34), Vector3(8.05 * sx, 0.95, APRON + 1.3), Vector3(8.05 * sx, 0.95, APRON + 1.2), Vector3(8.05 * sx, 1.95, APRON), Vector3(8.05 * sx, 1.95, APRON - 0.3)], 0.022, rl)
-		Mk.tube(r, [Vector3(8.05 * sx, 0.5, APRON + 1.24), Vector3(8.05 * sx, 0.5, APRON + 1.2), Vector3(8.05 * sx, 1.5, APRON), Vector3(8.05 * sx, 1.5, APRON - 0.26)], 0.012, rl)
-		for pz: float in [APRON + 1.24, APRON + 0.75, APRON + 0.15, APRON - 0.26]:
+		# 1.27.1: 난간 아래쪽 절반은 비워 앞 통로에서 계단으로 들어선다 (전에는 통로 끝이 막혔다)
+		Mk.tube(r, [Vector3(8.05 * sx, 1.48, APRON + 0.44), Vector3(8.05 * sx, 1.6, APRON + 0.42), Vector3(8.05 * sx, 1.95, APRON), Vector3(8.05 * sx, 1.95, APRON - 0.3)], 0.022, rl)
+		Mk.tube(r, [Vector3(8.05 * sx, 1.17, APRON + 0.4), Vector3(8.05 * sx, 1.5, APRON), Vector3(8.05 * sx, 1.5, APRON - 0.26)], 0.012, rl)
+		_span(r, minf(7.7 * sx, 7.99 * sx), maxf(7.7 * sx, 7.99 * sx), 0.0, 0.25, APRON + 0.45, APRON + 1.08, Mk.mat(Color("#2a2523"), 0.8))
+		_span(r, minf(7.7 * sx, 7.75 * sx), maxf(7.7 * sx, 7.75 * sx), 0.235, 0.253, APRON + 0.45, APRON + 1.08, Mk.mat(Color("#8a7a60"), 0.6))
+		for pz: float in [APRON + 0.4, APRON - 0.26]:
 			var climb := (APRON + 1.2 - pz) / 1.2
 			var fy := STAGE if pz <= APRON else ceilf(clampf(climb, 0.0, 1.0) * 4.0 - 0.001) * 0.25
 			var ry := clampf(0.95 + climb, 0.95, 1.95) - 0.02
 			Mk.cyl(r, 0.017, ry - fy, Vector3(8.05 * sx, (fy + ry) / 2.0, pz), rl, Vector3.ZERO, -1.0, 10)
 			Mk.cyl(r, 0.038, 0.012, Vector3(8.05 * sx, fy + 0.006, pz), rl, Vector3.ZERO, -1.0, 14)
-		_blk(Vector3(0.08, 1.2, 1.1), Vector3(7.98 * sx, 0.6, APRON + 0.6))
+		_blk(Vector3(0.08, 1.95, 0.4), Vector3(7.98 * sx, 0.975, APRON + 0.22))
 	# 프로시니엄 벽 (열린 곳 x -7..7, 높이 8.5까지)과 가장자리 나무 띠
 	_holed(r, "x", PROS - 0.2, PROS + 0.2, -10.0, 10.0, 0.0, CEIL, [[-7.6, 7.6, STAGE - 0.03, 8.5]], Mk.mat(Color("#2a211c"), 0.7))
 	for sx: float in [-1.0, 1.0]:
@@ -4192,6 +4204,23 @@ static func front(p: Node3D, y0: float, zf: float, cz: float) -> void:
 	Mk.box(p, Vector3(0.14, 0.08, 0.004), Vector3(mx, y0 + 1.55, zf - 0.158), Mk.mat(Color("#2a2c30"), 0.5))
 	Mk.box(p, Vector3(0.02, 0.06, 0.02), Vector3(mx + 0.18, y0 + 1.4, zf - 0.17), Mk.mat(Color("#3a3d42"), 0.5))
 	Mk.cyl(p, 0.025, y0 + 1.15 - (y0 + 0.3), Vector3(mx, (y0 + 1.15 + y0 + 0.3) / 2.0, zf - 0.04), Mk.mat(Color("#8d9196"), 0.5, 0.4), Vector3.ZERO, -1.0, 10)
+	# 1.27.1: 대강당 외부 카메라 넷 (CAM 42~45): 벽 받침 · 차양 위 기둥, 보는 쪽으로 돌린 몸체와 렌즈
+	var cam_m := Mk.mat(Color("#e4e4e0"), 0.4)
+	var cam_d := Mk.mat(Color("#14161a"), 0.2, 0.4)
+	for k in OUT_CAMS.size():
+		var at: Vector3 = OUT_CAMS[k][0]
+		if k < 2:
+			Mk.box(p, Vector3(0.12, 0.16, 0.02), Vector3(at.x, at.y + 0.16, zf - 0.01), cam_m)
+			Mk.tube(p, [Vector3(at.x, at.y + 0.16, zf - 0.01), Vector3(at.x, at.y + 0.16, at.z), Vector3(at.x, at.y + 0.08, at.z)], 0.018, cam_m)
+		else:
+			Mk.cyl(p, 0.018, at.y - 0.05 - (cy + 0.07), Vector3(at.x, (at.y - 0.05 + cy + 0.07) / 2.0, at.z), cam_m, Vector3.ZERO, -1.0, 12)
+		var cb := Node3D.new()
+		p.add_child(cb)
+		cb.position = at
+		cb.basis = Basis.looking_at((OUT_CAMS[k][1] as Vector3) - at, Vector3.UP)
+		Mk.soft(cb, Vector3(0.13, 0.12, 0.34), Vector3(0, 0, 0), cam_m, 0.025)
+		Mk.box(cb, Vector3(0.15, 0.012, 0.4), Vector3(0, 0.068, -0.02), cam_m)
+		Mk.cyl(cb, 0.046, 0.03, Vector3(0, 0, -0.18), cam_d, Vector3(90, 0, 0), -1.0, 16)
 	# 화분 둘 (작은 측백)
 	for x: float in [FX.x - 0.35, FX.y + 0.35]:
 		Mk.cyl(p, 0.25, 0.5, Vector3(x, y0 + 0.25, zf - 0.3), Mk.mat(Color("#3a3835"), 0.6), Vector3.ZERO, 0.2, 20)

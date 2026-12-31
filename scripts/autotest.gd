@@ -6157,11 +6157,12 @@ func _audwalk() -> void:
 	await stop.call(Vector3(-7.4, L, 21.6), Vector3(-7.4, L, 23.6), "1층에서 계단 옆판에 막힘", func(p: Vector3) -> bool: return p.z < 22.45 and p.y < L + 0.05)
 	await stop.call(Vector3(-9.2, L, 17.0), Vector3(-9.2, L, 19.0), "1층에서 계단 밑 막음벽에 막힘", func(p: Vector3) -> bool: return p.z < 17.8 and p.y < L + 0.05)
 	await go.call([Vector3(-2.0, M, 17.1), Vector3(0.0, M, 17.1), Vector3(0.0, M, 15.6), Vector3(0.0, M, 14.4)], "부조종실")
-	await go.call([Vector3(-5.5, M, 17.1), Vector3(-5.5, M, 15.6), Vector3(-5.5, M, 13.2)], "발코니 서쪽")
-	await go.call([Vector3(5.5, M, 17.1), Vector3(5.5, M, 15.6), Vector3(5.5, M, 13.2)], "발코니 동쪽")
+	# 1.27.1: 조정실 바닥은 앞 유리까지 한 높이이고, 유리는 지나갈 수 없다
+	await go.call([Vector3(0.0, M, 15.4), Vector3(3.4, M, 14.0), Vector3(3.4, M, 10.6), Vector3(0.0, M, 9.2), Vector3(0.0, M, 8.0), Vector3(-3.0, M, 9.0)], "조정실 앞쪽")
+	await stop.call(Vector3(0.0, M, 8.6), Vector3(0.0, M, 5.0), "조정실 앞 유리에 막힘", func(p: Vector3) -> bool: return p.z > 6.6 and absf(p.y - M) < 0.05)
 	await go.call([Vector3(-5.5, L, 21.0), Vector3(-5.5, L, 17.0), Vector3(-5.5, L, 14.0)], "1층 서쪽 문")
 	# 1.24.2: 객석 통로를 내려가 앞 통로로, 무대 옆 계단을 올라 바닥 모니터 뒤로 무대 가운데까지
-	await go.call([Vector3(-1.9, L, 14.8), Vector3(-1.9, 1.0, 6.4), Vector3(-1.9, 0.0, -1.5), Vector3(3.5, 0.0, -1.5), Vector3(9.0, 0.0, -1.5), Vector3(9.0, 1.0, -3.4), Vector3(7.0, 1.0, -4.1), Vector3(3.5, 1.0, -4.1)], "대강당 통로에서 무대")
+	await go.call([Vector3(-1.9, L, 14.8), Vector3(-1.9, 1.0, 6.4), Vector3(-1.9, 0.0, -1.5), Vector3(3.5, 0.0, -1.5), Vector3(7.3, 0.0, -1.35), Vector3(8.8, 0.5, -1.4), Vector3(9.0, 1.0, -3.2), Vector3(7.0, 1.0, -4.1), Vector3(3.5, 1.0, -4.1)], "대강당 통로에서 무대")
 	# 로비 → 복도 → 소강당 문 → 뒤 통로 → 가운데 통로를 내려가 둥근 무대까지
 	await go.call([Vector3(8.0, L, 18.8), Vector3(11.6, L, 18.8), Vector3(11.6, L, 13.2), Vector3(13.8, L, 13.2), Vector3(17.24, L, 11.21), Vector3(18.81, 0.45, 5.73), Vector3(19.31, 0.95, 4.0)], "소강당")
 	# 무대 뒤 방: 문을 모두 열고 복도에서 방 안으로 (대강당 서쪽 · 동쪽, 소강당 뒤)

@@ -26,7 +26,7 @@ func build() -> void:
 		if bank < 6:
 			var side := -1.0 if bank % 2 == 0 else 1.0
 			var z := 1.0 + int(bank / 2.0) * 4.4
-			at = Vector3(side * 9.88, a.balcony(z) + 1.45, z)
+			at = Vector3(side * 9.88, (4.85 if z < 6.5 else 6.65) + 1.45, z)
 			normal = Vector3(-side, 0, 0)
 		elif bank < 12:
 			var side := -1.0 if bank % 2 == 0 else 1.0
