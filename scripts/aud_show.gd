@@ -32,6 +32,7 @@ const FURS := [["#8a5a3c", "#c89a62", "#5b4a3e", "#e8dcc8", "#a7a39d"], ["#f3efe
 	["#33313a", "#e8964a", "#9aa0a8", "#f2ede4"], ["#e9ad62", "#d9a066", "#f2e2c4"], ["#a3a7ad", "#8d9198"]]
 const S := 4.2          # 뽑기 인형보다 이만큼 크다
 const RB := 0.046 * S   # 몸 반지름
+const BANDS := 4        # 객석을 앞뒤로 나눈 묶음: 가까운 묶음은 자세하게, 먼 묶음은 가볍게 그린다
 const WN := 16          # 한꺼번에 걸어 다니는 손님
 const SPEED := 1.25
 
@@ -86,12 +87,11 @@ var fl: Floors
 var H: Array = []
 var seated := {}          # SEATS 번호 -> true: 손님이 앉아 있는 자리
 var _meshes: Array = []
-var _fur: StandardMaterial3D
 var _wmm: Array = []      # 걷는 손님: 모양마다
 var _wuse: Array = []     # 모양마다 쓰는 칸 {칸: true}
 var _wk: Array = []
 var _roots: Array = []          # 강당마다 손님 · 무대를 담는 곳 (안 보이는 강당 것은 통째로 숨긴다)
-var _lo := false                # 휴대폰 화질: 손님 인형을 더 거칠게
+var _lo := false                # 휴대폰 화질: 걸어 다니는 손님도 가볍게
 var _tick := 0.0
 var _seen := false
 var _fresh := true
@@ -328,15 +328,13 @@ static func _pick(h: int, t: float, wd: int) -> Dictionary:
 # --- 짓기 -------------------------------------------------------------------------------------------
 
 func build() -> void:
-	_fur = (Mk.fabric(Color.WHITE) as StandardMaterial3D).duplicate() as StandardMaterial3D
-	_fur.vertex_color_use_as_albedo = true
 	_lo = int(Save.data.get("quality", 2)) < 2
 	for h in 2:
 		var rt := Node3D.new()
 		add_child(rt)
 		_roots.append(rt)
 	for v in KINDS.size():
-		_meshes.append(a._mesh_of(_plush.bind(v)))
+		_meshes.append(Sculpt.crowd(KINDS[v], S, Color("#f3e6d2"), -0.0468 * S, 2 if _lo else 1))
 	var hs: Array = [[], []]
 	for k: Variant in a._fold:
 		if a._reserved.has(k):
@@ -407,13 +405,19 @@ func _hall_set(h: int, seats: Array) -> void:
 	keyed.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
 	var d := {"h": h, "order": [], "v": [], "ii": [], "xf": [], "col": [], "n": 0, "hid": {}, "tk": {}, "show": {}, "ph": "", "pos": {}, "mm": [], "mi": [], "vc": [], "cap": keyed.size()}
 	var per: Array = []
-	per.resize(KINDS.size())
+	per.resize(KINDS.size() * BANDS)
 	per.fill(0)
+	var z0 := INF
+	var z1 := -INF
+	for k: int in seats:
+		z0 = minf(z0, (Floors.SEATS[k][0] as Vector3).z)
+		z1 = maxf(z1, (Floors.SEATS[k][0] as Vector3).z)
 	for q: Array in keyed:
 		var k := int(q[1])
 		var v := rng.randi() % KINDS.size()
 		var fur: Array = FURS[v]
 		var s: Array = Floors.SEATS[k]
+		v += KINDS.size() * mini(BANDS - 1, int((s[0].z - z0) / (z1 - z0 + 0.01) * BANDS))
 		var sc := rng.randf_range(0.88, 1.04)
 		var at: Vector3 = (s[0] as Vector3) - O + Vector3(0, RB * 0.92 * sc - 0.04, 0)
 		(d.pos as Dictionary)[k] = (d.order as Array).size()
@@ -423,11 +427,11 @@ func _hall_set(h: int, seats: Array) -> void:
 		per[v] = int(per[v]) + 1
 		(d.xf as Array).append(Transform3D(Basis(Vector3.UP, float(s[1]) + rng.randf_range(-0.1, 0.1)).scaled(Vector3.ONE * sc), at))
 		(d.col as Array).append(Color(str(fur[rng.randi() % fur.size()])))
-	for v in KINDS.size():
+	for v in KINDS.size() * BANDS:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = _meshes[v]
+		mm.mesh = _meshes[v % KINDS.size()]
 		mm.instance_count = int(per[v])
 		mm.visible_instance_count = 0
 		var mi := MultiMeshInstance3D.new()
@@ -444,65 +448,6 @@ func _hall_set(h: int, seats: Array) -> void:
 		mm.set_instance_transform(int(d.ii[p]), d.xf[p])
 		mm.set_instance_color(int(d.ii[p]), d.col[p])
 	H.append(d)
-
-
-## 손님 인형 하나 (앞이 -z, 몸 가운데가 원점): 몸, 머리, 배, 팔, 발, 눈, 모양마다 귀와 코
-func _plush(t: Node3D, v: int) -> void:
-	var fur := _fur
-	var lt := Mk.fabric(Color("#f3e6d2"))
-	var pink := Mk.fabric(Color("#eeb3ba"))
-	var ink := Mk.mat(Color("#141217"), 0.32)
-	var hr := 0.05 * S
-	var hc := Vector3(0, 0.062 * S, -0.003 * S)
-	var kind: String = KINDS[v]
-	Mk.sph(t, RB, Vector3.ZERO, fur, Vector3(1.1 if kind == "hamster" else 1.0, 0.92, 0.92), _sg(9))
-	Mk.sph(t, hr, hc, fur, Vector3(1.04, 0.96, 0.96), _sg(10))
-	Mk.sph(t, RB * 0.6, Vector3(0, -0.1 * RB, -RB * 0.64), lt, Vector3(1, 1.05, 0.5), _sg(7))
-	for sx: float in [-1.0, 1.0]:
-		Mk.sph(t, 0.017 * S, Vector3(sx * RB * 0.84, 0, -RB * 0.3), fur, Vector3(0.85, 1.35, 0.9), _sg(6))
-		Mk.sph(t, 0.019 * S, Vector3(sx * 0.022 * S, -RB * 0.72, -RB * 0.5), fur, Vector3(1, 0.72, 1.3), _sg(6))
-		var d := Vector3(sx * 0.36, 0.12, -1.0).normalized()
-		Mk.sph(t, 0.0068 * S, hc + d * hr * 0.97, ink, Vector3(1, 1.15, 1), _sg(6))
-		var e := Node3D.new()
-		t.add_child(e)
-		match kind:
-			"bear":
-				e.position = hc + Vector3(sx * hr * 0.68, hr * 0.68, 0.004 * S)
-				Mk.sph(e, 0.018 * S, Vector3.ZERO, fur, Vector3(1, 1, 0.62), _sg(7))
-				Mk.sph(e, 0.011 * S, Vector3(0, 0, -0.007 * S), lt, Vector3(1, 1, 0.4), _sg(6))
-			"rabbit":
-				e.position = hc + Vector3(sx * hr * 0.36, hr * 1.25, 0.006 * S)
-				e.rotation_degrees.z = -sx * 10.0
-				Mk.sph(e, 0.016 * S, Vector3.ZERO, fur, Vector3(0.7, 2.3, 0.45), _sg(7))
-				Mk.sph(e, 0.01 * S, Vector3(0, 0, -0.004 * S), pink, Vector3(0.6, 2.1, 0.3), _sg(6))
-			"cat":
-				e.position = hc + Vector3(sx * hr * 0.6, hr * 0.8, 0.0)
-				e.rotation_degrees.z = -sx * 18.0
-				Mk.cyl(e, 0.0, 0.034 * S, Vector3.ZERO, fur, Vector3.ZERO, 0.017 * S, _sg(6))
-				Mk.cyl(e, 0.0, 0.022 * S, Vector3(0, -0.004 * S, -0.005 * S), pink, Vector3.ZERO, 0.01 * S, _sg(6))
-			"hamster":
-				e.position = hc + Vector3(sx * hr * 0.62, hr * 0.74, 0.002 * S)
-				Mk.sph(e, 0.012 * S, Vector3.ZERO, fur, Vector3(1, 1, 0.55), _sg(6))
-				Mk.sph(e, 0.008 * S, Vector3(0, 0, -0.003 * S), pink, Vector3(1, 1, 0.4), _sg(6))
-			"koala":
-				e.position = hc + Vector3(sx * hr * 0.86, hr * 0.5, 0.004 * S)
-				Mk.sph(e, 0.026 * S, Vector3.ZERO, fur, Vector3(1, 1, 0.5), _sg(8))
-				Mk.sph(e, 0.018 * S, Vector3(0, 0, -0.006 * S), lt, Vector3(1, 1, 0.35), _sg(6))
-	var md := Vector3(0, -0.36, -1.0).normalized()
-	match kind:
-		"bear", "rabbit", "cat":
-			var mp := hc + md * hr * 0.82
-			Mk.sph(t, (0.021 if kind == "bear" else 0.015) * S, mp, lt, Vector3(1.25, 0.88, 0.7), _sg(6))
-			Mk.sph(t, 0.0078 * S, mp + md * 0.012 * S + Vector3(0, 0.006 * S, 0), ink if kind == "bear" else pink, Vector3(1.3, 0.9, 0.8), _sg(5))
-		"hamster":
-			Mk.sph(t, 0.006 * S, hc + Vector3(0, -0.1 * hr, -hr * 0.98), pink, Vector3.ONE, _sg(5))
-		"koala":
-			Mk.sph(t, 0.016 * S, hc + Vector3(0, -0.12 * hr, -hr * 0.95), ink, Vector3(0.8, 1.15, 0.6), _sg(6))
-
-
-## 둥근 모양의 조각 수 (휴대폰 화질에서는 더 적게)
-func _sg(n: int) -> int:
-	return maxi(4, n - 2) if _lo else n
 
 
 # --- 손님 -------------------------------------------------------------------------------------------
@@ -681,7 +626,7 @@ func _walk(h: int, p: int, out: bool) -> bool:
 	if not a.visible or _wk.size() >= WN:
 		return false
 	var d: Dictionary = H[h]
-	var v := int(d.v[p])
+	var v := int(d.v[p]) % KINDS.size()
 	var used: Dictionary = _wuse[v]
 	var slot := -1
 	for i in WN:
@@ -1314,12 +1259,12 @@ func _big_stage() -> void:
 	body.mesh = gf.mesh
 	body.scale = Vector3.ONE * 6.0
 	body.position.y = float(gf.lift)
-	body.rotation.y = PI
 	_guitar.add_child(body)
 	var g := Node3D.new()
 	_guitar.add_child(g)
-	g.position = Vector3(0, 0.85, 0.2)
-	g.rotation_degrees.z = -25
+	g.position = Vector3(-0.06, float(gf.lift) - 0.02, 0.36)
+	g.rotation_degrees.z = -62
+	g.scale = Vector3.ONE * 0.85
 	var paint := Mk.mat(Color("#973b27"), 0.24, 0.3)
 	var neck := Mk.mat(Color("#a77b50"), 0.5)
 	Mk.sph(g, 0.18, Vector3(0, 0, 0), paint, Vector3(1.0, 1.35, 0.3), 16)
@@ -1473,11 +1418,11 @@ func _instrument(n: Node3D, kind: String, lift: float) -> void:
 	var axis := Vector3.RIGHT
 	if kind == "cello":
 		ins.position = Vector3(0.0, cy - 0.34, 0.42)
-		ins.rotation_degrees.x = -14.0
+		ins.rotation_degrees = Vector3(-10.0, 0, -20.0)  # 목은 왼쪽 뺨 옆으로 지나간다
 		Mk.soft(ins, Vector3(0.38, 0.3, 0.15), Vector3(0, -0.12, 0), wood, 0.06)
 		Mk.soft(ins, Vector3(0.3, 0.24, 0.14), Vector3(0, 0.15, 0), wood, 0.05)
-		Mk.box(ins, Vector3(0.05, 0.62, 0.03), Vector3(0, 0.45, 0.08), dark)
-		Mk.sph(ins, 0.035, Vector3(0, 0.78, 0.07), wood, Vector3.ONE, 8)
+		Mk.box(ins, Vector3(0.05, 0.5, 0.03), Vector3(0, 0.39, 0.08), dark)
+		Mk.sph(ins, 0.035, Vector3(0, 0.66, 0.07), wood, Vector3.ONE, 8)
 		Mk.cyl(ins, 0.008, 0.3, Vector3(0, -0.42, 0), Mk.chrome(), Vector3.ZERO, -1.0, 6)
 		bow.position = Vector3(-0.05, cy - 0.4, 0.55)
 		Mk.cyl(bow, 0.008, 0.7, Vector3.ZERO, stick, Vector3(0, 0, 90), -1.0, 6)
@@ -1682,8 +1627,8 @@ func slide(cv: Control) -> bool:
 	if kind == "puppet":
 		cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color("#2f5a3a"))
 		cv.draw_rect(Rect2(0, 0, 1280, 18), Color("#f6f4e8"))
-		a._t(cv, Vector2(640, 300), "어린이 인형극", 96, Color("#f6f4e8"), 1)
-		a._t(cv, Vector2(640, 390), "곰 인형의 겨울 여행", 52, Color("#e9e2c4"), 1)
+		a._t(cv, Vector2(640, 170), "어린이 인형극", 96, Color("#f6f4e8"), 1)
+		a._t(cv, Vector2(640, 255), "곰 인형의 겨울 여행", 52, Color("#e9e2c4"), 1)
 		a._t(cv, Vector2(640, 600), "끝났어요. 와 주셔서 고마워요!" if ph in ["bow", "out"] else "소강당 · 일요일 오전 11시", 34, Color("#e9e2c4"), 1)
 		return true
 	if kind == "film":

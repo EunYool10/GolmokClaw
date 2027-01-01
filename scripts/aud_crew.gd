@@ -164,20 +164,8 @@ func _rig(k: int) -> void:
 		mi.scale = Vector3.ONE * sc
 		mi.position.y = -bb.position.y * sc
 		op.add_child(mi)
-		# 헤드셋: 머리 위 띠, 양쪽 귀덮개, 입 앞 마이크
-		var hy := (bb.end.y - bb.size.y * 0.2) * sc - bb.position.y * sc
-		var hw := bb.size.x * sc * 0.36
-		var hz := (bb.position.z + bb.size.z * 0.5) * sc
-		var hs := Mk.mat(Color("#1b1c1f"), 0.45)
-		var pts: Array = []
-		for s in 9:
-			var an := PI * s / 8.0
-			pts.append(Vector3(cos(an) * hw * 1.02, hy + sin(an) * hw * 0.95, hz))
-		Mk.tube(op, pts, 0.012, hs)
-		for sx: float in [-1.0, 1.0]:
-			Mk.cyl(op, 0.045, 0.035, Vector3(sx * hw * 1.04, hy, hz), hs, Vector3(0, 0, 90), -1.0, 14)
-		Mk.tube(op, [Vector3(hw * 1.06, hy - 0.02, hz), Vector3(hw * 0.8, hy - 0.12, hz + hw * 0.7), Vector3(hw * 0.3, hy - 0.16, hz + hw * 1.05)], 0.006, hs)
-		Mk.sph(op, 0.016, Vector3(hw * 0.3, hy - 0.16, hz + hw * 1.05), hs, Vector3.ONE, 8)
+		Sculpt.headset(op, pm, sc)
+		var hy := (bb.size.y * 0.8) * sc
 		pivot = at + Vector3(0, minf(hy - 0.08, 1.45), 0)
 	if k >= MOUNTED:
 		# 벽 받침 (팔과 받침판) 또는 2층 바닥 밑의 짧은 봉
@@ -547,17 +535,7 @@ func _staff() -> void:
 	mi.scale = Vector3.ONE * sc
 	mi.position.y = -bb.position.y * sc
 	staff.add_child(mi)
-	var hy := (bb.end.y - bb.size.y * 0.22) * sc - bb.position.y * sc
-	var hw := bb.size.x * sc * 0.36
-	var hz := (bb.position.z + bb.size.z * 0.5) * sc
-	var hs := Mk.mat(Color("#1b1c1f"), 0.45)
-	var pts: Array = []
-	for s in 9:
-		var an := PI * s / 8.0
-		pts.append(Vector3(cos(an) * hw * 1.02, hy + sin(an) * hw * 0.95, hz))
-	Mk.tube(staff, pts, 0.011, hs)
-	for sx: float in [-1.0, 1.0]:
-		Mk.cyl(staff, 0.04, 0.03, Vector3(sx * hw * 1.04, hy, hz), hs, Vector3(0, 0, 90), -1.0, 14)
+	Sculpt.headset(staff, pm, sc)
 	staff.position = Vector3(-1.1, y0 + 0.47, 14.6 + DESK_DZ)
 	staff.rotation.y = FACE
 	_paw = Node3D.new()

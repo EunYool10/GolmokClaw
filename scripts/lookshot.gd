@@ -29,11 +29,11 @@ func _ready() -> void:
 		env.environment = Environment.new()
 		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.environment.ambient_light_color = Color(0.85, 0.85, 0.9)
-		env.environment.ambient_light_energy = 0.7
+		env.environment.ambient_light_energy = 0.52
 		vp.add_child(env)
 		var sun := DirectionalLight3D.new()
 		sun.rotation_degrees = Vector3(-40, 30, 0)
-		sun.light_energy = 1.25
+		sun.light_energy = 0.8
 		vp.add_child(sun)
 		var mi := MeshInstance3D.new()
 		vp.add_child(mi)
@@ -89,7 +89,7 @@ func _process(_dt: float) -> void:
 		var c := bb.get_center()
 		var rad := maxf(bb.size.length() * 0.5, 0.01)
 		var cam: Camera3D = r[2]
-		cam.position = c + Vector3(0.3, 0.25, 1).normalized() * (rad / tan(deg_to_rad(cam.fov * 0.5)) * 0.92)
+		cam.position = c + Vector3(0.3, 1.2 if id in ["ray", "f_ray"] else 0.25, 1).normalized() * (rad / tan(deg_to_rad(cam.fov * 0.5)) * 0.92)
 		cam.look_at(c)
 		(r[0] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 		r[3] = id

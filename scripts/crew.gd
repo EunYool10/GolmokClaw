@@ -263,7 +263,7 @@ func build() -> void:
 			acts.append(s[2])
 		c.append({"n": a, "body": body, "bub": bub, "snd": snd, "tag": tag, "use": use, "col": col, "st": "desk", "path": [], "legs": [],
 			"goal": Vector3.ZERO, "me": false, "wait": 0.0, "ph": randf() * 10.0, "su": false, "yaw": 0.0, "gp": -1, "gt": 0.0,
-			"follow": 0, "ok": false, "replan": 0.0, "job": job, "spots": spots, "si": -1, "act": "", "props": _props(body, acts, bb.end.z * SCALE),
+			"follow": 0, "ok": false, "replan": 0.0, "job": job, "spots": spots, "si": -1, "act": "", "props": _props(body, acts, mi.mesh),
 			"ctx": "", "ctx_t": 0.0, "bad": 0, "bad_t": -99.0, "why": "", "gs": -1, "air": 0.0,
 			"prev": "", "block": 0.0, "said_t": -99.0, "need": false, "task": -1, "until": 0.0, "guest": guest, "mac": -1, "asked": 0, "top": top})
 		if guest:
@@ -310,9 +310,13 @@ func _label(t: String, px: int, col: Color) -> Label3D:
 
 ## 손에 드는 것: 대걸레, 걸레, 서류판, 상자, 국자, 수건
 ## front: 배가 나온 만큼 (물건이 몸에 파묻히지 않게 그 앞에 든다)
-func _props(body: Node3D, acts: Array, front: float) -> Dictionary:
+func _props(body: Node3D, acts: Array, m: ArrayMesh) -> Dictionary:
 	var out := {}
-	var z := -maxf(0.2, front)
+	var up := m.get_aabb().position.y
+	# 1.30.0: 물건을 드는 높이의 배 · 손 앞면 (주둥이가 나온 캐릭터도 손에서 떨어지지 않게)
+	var reach := func(x0: float, x1: float, y0: float, y1: float) -> float:
+		var b := Sculpt.span(m, Vector3(x0 / SCALE, y0 / SCALE + up, 0), Vector3(x1 / SCALE, y1 / SCALE + up, 1))
+		return -maxf(0.12, b.end.z * SCALE)
 	for a in acts:
 		if out.has(a) or a in ["type", "look"]:
 			continue
@@ -322,7 +326,7 @@ func _props(body: Node3D, acts: Array, front: float) -> Dictionary:
 		match str(a):
 			"mop":
 				# 자루는 배 앞에서 비스듬히, 걸레 판은 바닥에 납작하게 (바닥 위 2 mm)
-				p.position = Vector3(0.15, 0.0, z + 0.03)
+				p.position = Vector3(0.25, 0.0, float(reach.call(0.19, 0.31, 0.22, 0.64)) - 0.012)
 				var lean := deg_to_rad(26.0)
 				var top := Vector3(0, 0.62, 0.0)
 				var foot := Vector3(0, 0.045, -tan(lean) * 0.575)
@@ -331,24 +335,24 @@ func _props(body: Node3D, acts: Array, front: float) -> Dictionary:
 				Mk.box(p, Vector3(0.28, 0.026, 0.1), Vector3(0, 0.015, foot.z), Mk.fabric(Color("#5aa6d6")))
 				Mk.box(p, Vector3(0.06, 0.02, 0.05), Vector3(0, 0.038, foot.z), Mk.mat(Color("#2f6f9a"), 0.6))
 			"wipe":
-				p.position = Vector3(0.05, 0.36, z - 0.05)
+				p.position = Vector3(0.25, 0.31, float(reach.call(0.19, 0.31, 0.24, 0.38)) - 0.014)
 				Mk.box(p, Vector3(0.11, 0.08, 0.03), Vector3.ZERO, Mk.fabric(Color("#f2c94c")))
 			"check":
-				p.position = Vector3(0.0, 0.33, z - 0.11)
+				p.position = Vector3(0.0, 0.33, float(reach.call(-0.08, 0.08, 0.25, 0.42)) - 0.1)
 				p.rotation.x = deg_to_rad(-55.0)
 				Mk.box(p, Vector3(0.16, 0.22, 0.012), Vector3.ZERO, Mk.mat(Color("#8a6136"), 0.7))
 				Mk.box(p, Vector3(0.14, 0.17, 0.002), Vector3(0, -0.015, 0.0075), Mk.mat(Color("#fbfaf4"), 0.9))
 				Mk.box(p, Vector3(0.06, 0.02, 0.02), Vector3(0, 0.1, 0.011), Mk.mat(Color("#b8bcc2"), 0.3, 0.8))
 			"stock":
-				p.position = Vector3(0, 0.32, z - 0.1)
+				p.position = Vector3(0, 0.32, float(reach.call(-0.11, 0.11, 0.24, 0.4)) - 0.085)
 				Mk.box(p, Vector3(0.22, 0.15, 0.16), Vector3.ZERO, Mk.mat(Color("#c79a5b"), 0.9))
 				Mk.box(p, Vector3(0.223, 0.02, 0.05), Vector3(0, 0.0665, 0), Mk.mat(Color("#d9b97f"), 0.9))
 			"stir":
-				p.position = Vector3(0.14, 0.46, z - 0.04)
+				p.position = Vector3(0.24, 0.4, float(reach.call(0.18, 0.3, 0.32, 0.46)) - 0.02)
 				Mk.cyl(p, 0.008, 0.2, Vector3(0, 0, -0.06), Mk.mat(Color("#c4c8cc"), 0.3, 0.8), Vector3(70, 0, 0), -1.0, 8)
 				Mk.sph(p, 0.03, Vector3(0, -0.035, -0.16), Mk.mat(Color("#c4c8cc"), 0.3, 0.8), Vector3(1, 0.5, 1), 12)
 			"fold":
-				p.position = Vector3(0, 0.33, z - 0.11)
+				p.position = Vector3(0, 0.33, float(reach.call(-0.13, 0.13, 0.3, 0.37)) - 0.095)
 				Mk.box(p, Vector3(0.26, 0.02, 0.18), Vector3.ZERO, Mk.fabric(Color("#f3f1ea")))
 				Mk.box(p, Vector3(0.24, 0.02, 0.16), Vector3(0, 0.0205, 0), Mk.fabric(Color("#a8c8e8")))
 		p.set_meta("at", p.position)
