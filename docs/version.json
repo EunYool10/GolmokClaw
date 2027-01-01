@@ -1,17 +1,17 @@
 {
-  "version": "1.29.0",
+  "version": "1.30.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "문화회관 부조종실 · 무대 · 객석 · 로비 새 단장, 겹치던 물건 정리",
+  "notes": "인형 · 내 캐릭터 · 운영진 · 손님 모두 새 모양",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.29.0/GolmokClaw-1.29.0-windows.zip",
-      "sha256": "642f9d06ff8e7b750c05b2c87b3fd41dda042261279b7cdf5e2ae1bc700460cf",
-      "size": 98453828
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.30.0/GolmokClaw-1.30.0-windows.zip",
+      "sha256": "dff71742bbd941da75b3c6a23feefe6232013630a74790a74ff62a3d7639b89e",
+      "size": 101757076
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.29.0/GolmokClaw-1.29.0.apk",
-      "sha256": "eca2f983c0116a96a97d6a90d0ee8e3cb5ab465b848a9e51aaaf024d1aae7625",
-      "size": 88285333
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.30.0/GolmokClaw-1.30.0.apk",
+      "sha256": "d109739dd0c2c672418c13e40c35d7a8ab844b5dff9bc01f6b75580ebba79c88",
+      "size": 91585878
     }
   }
 }
