@@ -19,15 +19,20 @@ const REC_DT := 0.25
 const REC_MAX := 60
 const BARS := [Color("#bfbfbf"), Color("#bfbf00"), Color("#00bfbf"), Color("#00bf00"), Color("#bf00bf"), Color("#bf0000"), Color("#0000bf")]
 
+const Room := preload("res://scripts/booth_room.gd")
+
 var a: Node3D
 var fl: Node3D
 var bk: Node3D
+var room: Node3D
 
 ## 가까이 있을 때만 보이는 것 (단추 · 불 · 글씨)
 var dyn: Node3D
 ## 움직이지 않는 것은 모아 한 번에 그린다
 var _base: Node3D
 var _leds := {}          # 이름 → 재질
+var _keys := {}          # 이름 → 눌리는 키
+var _bars_lv: Array = [] # [막대, 조명 이름, 가운데 z]
 var _faders: Array = []  # [손잡이, 가운데 z, "lv" | "ch", 이름]
 var _meters: Array = []  # [막대, 채널]
 var _slow := 0.0
@@ -108,6 +113,12 @@ func build() -> void:
 	_stage_model(r)
 	_whiteboard(r)
 	_corners(r)
+	room = Room.new()
+	room.a = a
+	room.fl = fl
+	room.bk = bk
+	add_child(room)
+	room.build()
 	_power_covers()
 	for k in 4:
 		var rd: Dictionary = a.crew.rigs[k]
@@ -133,8 +144,7 @@ func _desk(r: Node3D, at: Vector3, w: float, title: String, screen: Material, sw
 		for k in 3:
 			Mk.box(r, Vector3(0.32, 0.19, 0.012), c + Vector3(0, 0.17 + k * 0.21, 0.303), Mk.mat(Color("#5c6168"), 0.5, 0.3))
 			Mk.box(r, Vector3(0.13, 0.014, 0.02), c + Vector3(0, 0.235 + k * 0.21, 0.315), bk.ss)
-	# 조작면
-	Mk.soft(r, Vector3(w - 0.14, 0.035, 0.5), at + Vector3(0, 0.805, 0.06), blk, 0.008)
+	_console(r, at, w, title)
 	# 모니터와 받침
 	var mw := sw + 0.05
 	var mh := sw * 0.5625 + 0.05
@@ -150,52 +160,166 @@ func _desk(r: Node3D, at: Vector3, w: float, title: String, screen: Material, sw
 	a._sit(at + Vector3(0, 0, 1.0), 0.0, at + Vector3(0.55, 0, 1.15))
 
 
-func _off_quad(g: int, size: Vector2, at: Vector3, yaw: float) -> void:
+func _off_quad(g: int, size: Vector2, at: Vector3, yaw: float, tilt := 0.0) -> void:
 	var q := QuadMesh.new()
 	q.size = size
-	var mi := Mk.part(dyn if g == 2 else self, q, at, Mk.mat(Color("#08090a"), 0.25), Vector3(0, yaw, 0)) as MeshInstance3D
+	var mi := Mk.part(dyn if g == 2 else self, q, at, Mk.mat(Color("#08090a"), 0.25), Vector3(tilt, yaw, 0)) as MeshInstance3D
 	mi.visible = false
 	(_offs[g] as Array).append(mi)
 
 
-## 조작면의 단추: 누르는 판, 불, 이름. at은 단추 윗면 가운데
+## 1.29.0: 조작 콘솔 몸통. 앞 팔걸이, 옆 나무 판, 조작면 (나사 · 통풍 · 단자), 뒤로 세운 단자 판, 목이 휘는 작은 등
+func _console(r: Node3D, at: Vector3, w: float, title: String) -> void:
+	var cw := w - 0.14
+	var shell := Mk.mat(Color("#2a2d31"), 0.72, 0.15)
+	var deck := Mk.mat(Color("#1d1f23"), 0.74, 0.1)
+	var line := Mk.mat(Color("#4a4f55"), 0.8)
+	var ss: Material = bk.ss
+	Mk.soft(r, Vector3(cw, 0.035, 0.5), at + Vector3(0, 0.805, 0.06), shell, 0.008)
+	Mk.box(r, Vector3(cw - 0.05, 0.002, 0.462), at + Vector3(0, 0.8235, 0.062), deck)
+	Mk.soft(r, Vector3(cw, 0.034, 0.045), at + Vector3(0, 0.806, 0.325), Mk.mat(Color("#141517"), 0.85), 0.014)
+	for sx: float in [-1.0, 1.0]:
+		Mk.soft(r, Vector3(0.026, 0.068, 0.55), at + Vector3(sx * (cw / 2.0 + 0.008), 0.818, 0.07), bk.walnut, 0.008)
+		for sz: float in [-0.145, 0.27]:
+			Mk.cyl(r, 0.006, 0.003, at + Vector3(sx * (cw / 2.0 - 0.013), 0.8245, sz), ss, Vector3.ZERO, -1.0, 12)
+			Mk.box(r, Vector3(0.009, 0.001, 0.0015), at + Vector3(sx * (cw / 2.0 - 0.013), 0.8264, sz), deck, Vector3(0, 40, 0))
+	# 뒤에 세운 단자 판: 이름, 숨구멍, 단자 줄과 꽂힌 선
+	var bz := -0.212
+	Mk.soft(r, Vector3(cw, 0.075, 0.03), at + Vector3(0, 0.845, bz), shell, 0.006)
+	Mk.box(r, Vector3(cw - 0.02, 0.004, 0.002), at + Vector3(0, 0.877, bz + 0.0155), Mk.glow(Color("#3a6ea8"), 0.9))
+	for i in 7:
+		var jx := -cw / 2.0 + 0.1 + i * 0.036
+		Mk.cyl(r, 0.0105, 0.006, at + Vector3(jx, 0.853, bz + 0.016), ss, Vector3(90, 0, 0), -1.0, 14)
+		Mk.cyl(r, 0.006, 0.007, at + Vector3(jx, 0.853, bz + 0.0165), deck, Vector3(90, 0, 0), -1.0, 10)
+	for i in 14:
+		Mk.box(r, Vector3(0.012, 0.026, 0.002), at + Vector3(cw / 2.0 - 0.1 - i * 0.02, 0.852, bz + 0.0155), deck)
+	for e: Array in [[-0.3, 0.05], [-0.36, 0.12]]:
+		Mk.tube(r, [at + Vector3(-cw / 2.0 + 0.172 + float(e[1]), 0.853, bz - 0.014), at + Vector3(-cw / 2.0 + 0.19 + float(e[1]), 0.845, bz - 0.06), at + Vector3(-cw / 2.0 + 0.2, 0.792, -0.335), at + Vector3(-cw / 2.0 + 0.2, 0.6, -0.375)], 0.005, Mk.mat(Color("#121314"), 0.7))
+	# 휘는 등
+	var gx := cw / 2.0 - 0.06
+	Mk.cyl(r, 0.012, 0.02, at + Vector3(gx, 0.888, bz), ss, Vector3.ZERO, -1.0, 14)
+	Mk.tube(r, [at + Vector3(gx, 0.89, bz), at + Vector3(gx, 1.04, bz + 0.005), at + Vector3(gx - 0.01, 1.14, bz + 0.05), at + Vector3(gx - 0.02, 1.15, bz + 0.13)], 0.0045, Mk.mat(Color("#17181a"), 0.6))
+	Mk.cyl(r, 0.009, 0.1, at + Vector3(gx - 0.024, 1.142, bz + 0.17), Mk.mat(Color("#17181a"), 0.5), Vector3(82, 0, 0), -1.0, 14)
+	Mk.box(r, Vector3(0.008, 0.002, 0.08), at + Vector3(gx - 0.024, 1.1325, bz + 0.17), Mk.glow(Color("#ffe3b8"), 1.3))
+	# 모니터 양옆의 작은 스피커, 메모지와 펜
+	if w > 2.3:
+		for sx: float in [-1.0, 1.0]:
+			var sp := at + Vector3(sx * 0.62, 0.79, -0.285)
+			Mk.soft(r, Vector3(0.13, 0.21, 0.12), sp + Vector3(0, 0.105, 0), Mk.mat(Color("#1b1c1f"), 0.7), 0.01)
+			Mk.cyl(r, 0.045, 0.004, sp + Vector3(0, 0.072, 0.0615), Mk.mat(Color("#34373b"), 0.85), Vector3(90, 0, 0), -1.0, 22)
+			Mk.cyl(r, 0.018, 0.006, sp + Vector3(0, 0.072, 0.063), Mk.mat(Color("#55595e"), 0.6), Vector3(90, 0, 0), 0.012, 16)
+			Mk.cyl(r, 0.018, 0.005, sp + Vector3(0, 0.157, 0.062), Mk.mat(Color("#6a6f75"), 0.5, 0.4), Vector3(90, 0, 0), -1.0, 18)
+	else:
+		Mk.box(r, Vector3(0.12, 0.014, 0.1), at + Vector3(0.62, 0.795, -0.3), Mk.mat(Color("#f2e6a0"), 0.9), Vector3(0, 8, 0))
+		Mk.cyl(r, 0.004, 0.13, at + Vector3(0.63, 0.806, -0.3), Mk.mat(Color("#2b55a0"), 0.5), Vector3(0, 20, 90), -1.0, 8)
+
+
+## 조작 칸 하나: 인쇄한 칸 테, 위에 이름, 아래에 불 들어오는 키 (검은 홈, 둥근 뚜껑). at은 칸 윗면 가운데. 키 색은 켜짐에 따라 바뀐다
 func _btn(id: String, at: Vector3, s: Vector2, label: String, col: Color) -> void:
-	Mk.box(_base, Vector3(s.x - 0.02, 0.02, s.y - 0.02), at - Vector3(0, 0.01, 0), Mk.mat(Color("#3b4047"), 0.5))
-	var m: StandardMaterial3D = Aud._lamp_m()
+	var line := Mk.mat(Color("#474c52"), 0.8)
+	var ix := s.x - 0.014
+	var iz := s.y - 0.014
+	for sz: float in [-1.0, 1.0]:
+		Mk.box(_base, Vector3(ix, 0.001, 0.0016), at + Vector3(0, 0.0001, sz * iz / 2.0), line)
+	for sx: float in [-1.0, 1.0]:
+		Mk.box(_base, Vector3(0.0016, 0.001, iz), at + Vector3(sx * ix / 2.0, 0.0001, 0), line)
+	var lh := clampf(s.y * 0.2, 0.026, 0.036)
+	var kz := clampf(s.y - lh - 0.055, 0.044, 0.11)
+	var kx := clampf(s.x - 0.09, 0.09, kz * 1.7)
+	var kc := Vector3(0, 0, iz / 2.0 - 0.012 - kz / 2.0)
+	Mk.soft(_base, Vector3(kx + 0.014, 0.006, kz + 0.014), at + kc + Vector3(0, 0.002, 0), Mk.mat(Color("#08090a"), 0.7), 0.003)
+	var k := Node3D.new()
+	k.position = at + kc + Vector3(0, 0.0085, 0)
+	dyn.add_child(k)
+	var m := StandardMaterial3D.new()
+	m.roughness = 0.5
 	m.set_meta("col", col)
-	Mk.box(dyn, Vector3(s.x - 0.05, 0.004, 0.012), at + Vector3(0, 0.002, -s.y / 2.0 + 0.024), m)
+	m.set_meta("key", true)
+	Mk.soft(k, Vector3(kx, 0.011, kz), Vector3.ZERO, m, 0.005)
 	_leds[id] = m
-	var l: Label3D = bk._txt(dyn, label, at + Vector3(0, 0.003, 0.012), s.x - 0.035, minf(0.034, s.y - 0.05), INK, null, false)
+	_keys[id] = k
+	var l: Label3D = bk._txt(dyn, label, at + Vector3(0, 0.0012, -iz / 2.0 + 0.006 + lh / 2.0), ix - 0.016, lh, INK, null, false)
 	l.rotation_degrees.x = -90.0
 	fl._usable("fx:bgear:" + id, Vector3(s.x - 0.005, 0.1, s.y - 0.005), O + at + Vector3(0, 0.03, 0))
 
 
-## 페이더: 홈, 손잡이(지금 값 자리로 움직인다), 이름
+## 페이더 줄 하나: 위에 글씨 창과 돌림 손잡이 둘, 눈금과 홈, 옆의 막대 불, 가운데가 잘록한 손잡이 (지금 값 자리로 움직인다)
 func _fader(id: String, at: Vector3, label: String, kind: String, key: String, cap: Color) -> void:
-	Mk.box(_base, Vector3(0.012, 0.003, 0.28), at + Vector3(0, 0.001, 0), Mk.mat(Color("#050505"), 0.5))
-	for i in 5:
-		Mk.box(_base, Vector3(0.05, 0.002, 0.003), at + Vector3(0, 0.001, 0.12 - i * 0.06), Mk.mat(Color("#8a929a"), 0.6))
+	var dark := Mk.mat(Color("#050505"), 0.6)
+	var tick := Mk.mat(Color("#9aa2aa"), 0.8)
+	Mk.box(_base, Vector3(0.0016, 0.001, 0.42), at + Vector3(0.088, 0.0001, 0.02), Mk.mat(Color("#474c52"), 0.8))
+	Mk.soft(_base, Vector3(0.018, 0.003, 0.272), at + Vector3(0, 0.0004, 0), Mk.mat(Color("#3a3e43"), 0.5, 0.5), 0.001)
+	Mk.box(_base, Vector3(0.006, 0.0012, 0.262), at + Vector3(0, 0.0022, 0), dark)
+	for i in 11:
+		var big := i % 5 == 0
+		for sx: float in [-1.0, 1.0]:
+			Mk.box(_base, Vector3(0.014 if big else 0.008, 0.001, 0.0018), at + Vector3(sx * (0.021 if big else 0.018), 0.0002, 0.12 - i * 0.024), tick)
+	# 글씨 창 (이름)
+	Mk.box(_base, Vector3(0.15, 0.004, 0.038), at + Vector3(0, 0.001, 0.172), Mk.mat(Color("#0a0c0e"), 0.4))
+	var l: Label3D = bk._txt(dyn, label, at + Vector3(0, 0.0036, 0.172), 0.13, 0.026, Color("#9fd6ff") if kind == "lv" else Color("#a9f0b8"), null, false)
+	l.rotation_degrees.x = -90.0
+	# 막대 불 (값만큼 켜진다)
+	Mk.box(_base, Vector3(0.012, 0.002, 0.25), at + Vector3(0.052, 0.0006, 0), dark)
+	if kind == "lv":
+		var bar := Mk.box(dyn, Vector3(0.007, 0.002, 1.0), at + Vector3(0.052, 0.0022, 0), Mk.glow(AMBER, 1.3)) as MeshInstance3D
+		_bars_lv.append([bar, key, at.z])
 	var k := Node3D.new()
 	k.position = at + Vector3(0, 0.014, 0)
 	dyn.add_child(k)
-	Mk.box(k, Vector3(0.06, 0.024, 0.036), Vector3.ZERO, Mk.mat(cap, 0.4))
-	Mk.box(k, Vector3(0.061, 0.002, 0.004), Vector3(0, 0.0125, 0), Mk.mat(Color("#15171a"), 0.5))
+	var cm := Mk.mat(cap, 0.6)
+	Mk.box(k, Vector3(0.008, 0.02, 0.012), Vector3(0, -0.006, 0), Mk.mat(Color("#8d9297"), 0.4, 0.7))
+	Mk.soft(k, Vector3(0.036, 0.009, 0.066), Vector3(0, 0.004, 0), cm, 0.003)
+	for sz: float in [-1.0, 1.0]:
+		Mk.soft(k, Vector3(0.033, 0.013, 0.022), Vector3(0, 0.0115, sz * 0.0205), cm, 0.005, Vector3(sz * 14.0, 0, 0))
+		for q in 3:
+			Mk.box(k, Vector3(0.03, 0.0008, 0.001), Vector3(0, 0.0186, sz * (0.014 + q * 0.005)), Mk.mat(cap.darkened(0.45), 0.8), Vector3(sz * 14.0, 0, 0))
+	Mk.box(k, Vector3(0.0365, 0.002, 0.003), Vector3(0, 0.0095, 0), Mk.mat(Color("#101214") if cap.v > 0.5 and cap.s < 0.3 else Color("#f4f4f0"), 0.6))
 	_faders.append([k, at.z, kind, key])
-	var l: Label3D = bk._txt(dyn, label, at + Vector3(0, 0.002, 0.17), 0.17, 0.028, INK, null, false)
-	l.rotation_degrees.x = -90.0
 	fl._usable("fx:bgear:" + id, Vector3(0.17, 0.1, 0.36), O + at + Vector3(0, 0.03, 0.01))
 
 
-## 벽 단추 (벽에 붙인 노드 k 안). at은 벽면에서 앞으로 나온 자리
+## 벽 단추 (벽에 붙인 노드 k 안): 강철 테 안의 불 들어오는 네모 단추, 위에 이름. at은 벽면에서 앞으로 나온 자리
 func _wbtn(k: Node3D, id: String, at: Vector3, s: Vector2, label: String, col: Color) -> void:
-	Mk.box(k, Vector3(s.x - 0.02, s.y - 0.02, 0.02), at, Mk.mat(Color("#3b4047"), 0.5))
-	var m: StandardMaterial3D = Aud._lamp_m()
+	var lh := clampf(s.y * 0.3, 0.03, 0.045)
+	var kh := s.y - lh - 0.03
+	var kw := minf(s.x - 0.08, kh * 2.2)
+	var kc := at + Vector3(0, -s.y / 2.0 + 0.01 + kh / 2.0, 0)
+	Mk.soft(k, Vector3(kw + 0.02, kh + 0.016, 0.014), kc - Vector3(0, 0, 0.004), bk.ss, 0.004)
+	var c := Node3D.new()
+	c.position = kc + Vector3(0, 0, 0.008)
+	k.add_child(c)
+	var m := StandardMaterial3D.new()
+	m.roughness = 0.5
 	m.set_meta("col", col)
-	Mk.box(k, Vector3(s.x - 0.06, 0.01, 0.004), at + Vector3(0, s.y / 2.0 - 0.026, 0.012), m)
+	m.set_meta("key", true)
+	Mk.soft(c, Vector3(kw, kh - 0.004, 0.016), Vector3.ZERO, m, 0.005)
 	_leds[id] = m
-	bk._txt(k, label, at + Vector3(0, -0.01, 0.0125), s.x - 0.04, minf(0.045, s.y - 0.05), INK, null, false)
+	_keys[id] = c
+	bk._txt(k, label, at + Vector3(0, s.y / 2.0 - 0.006 - lh / 2.0, -0.0035), s.x - 0.03, lh, INK, null, false)
 	var w := Mk.world_of(k)
 	fl._usable("fx:bgear:" + id, Vector3(s.x - 0.005, s.y - 0.005, 0.12), w * (at + Vector3(0, 0, 0.03)), rad_to_deg(w.basis.get_euler().y))
+
+
+## 불 들어오는 키: 꺼지면 색이 비치는 짙은 뚜껑, 켜지면 그 색으로 빛난다
+static func _key_lamp(m: StandardMaterial3D, on: bool, c: Color) -> void:
+	m.albedo_color = c if on else Color("#868d94").lerp(c, 0.32)
+	m.emission_enabled = on
+	m.emission = c
+	m.emission_energy_multiplier = 1.3
+
+
+## 누르면 키가 들어갔다 나온다
+func _tap(id: String) -> void:
+	var k: Node3D = _keys.get(id)
+	if k == null:
+		return
+	var wall := not (k.get_parent() == dyn)
+	var p0: Vector3 = k.get_meta("p0", k.position)
+	k.set_meta("p0", p0)
+	k.position = p0
+	var t := create_tween()
+	t.tween_property(k, "position", p0 - (Vector3(0, 0, 0.007) if wall else Vector3(0, 0.007, 0)), 0.045)
+	t.tween_property(k, "position", p0, 0.12)
 
 
 # --- 책상 넷 ------------------------------------------------------------------------------------------
@@ -221,7 +345,7 @@ func _sound_desk(r: Node3D) -> void:
 	for i in 4:
 		var x := -1.06 + i * 0.25
 		_fader("ch:%d" % i, t + Vector3(x, 0, -0.02), ["안내", "음악", "효과음", "메인"][i], "ch", Aud.CH[i], Color("#d8d8d4") if i < 3 else Color("#c8323d"))
-		var bar := Mk.box(dyn, Vector3(0.016, 0.004, 1.0), t + Vector3(x + 0.07, 0.003, 0.12), Mk.glow(GREEN, 1.4)) as MeshInstance3D
+		var bar := Mk.box(dyn, Vector3(0.007, 0.002, 1.0), t + Vector3(x + 0.052, 0.0022, 0.1), Mk.glow(GREEN, 1.4)) as MeshInstance3D
 		_meters.append([bar, Aud.CH[i], t.z + 0.12])
 	_btn("bgm:0", t + Vector3(0.08, 0, 0.1), Vector2(0.28, 0.2), "음악", GREEN)
 	_btn("next:0", t + Vector3(0.08, 0, -0.12), Vector2(0.28, 0.18), "다음 곡", BLUE)
@@ -336,30 +460,32 @@ func _mk_blinds(r: Node3D) -> void:
 	cloth.albedo_color = Color("#6d7278")
 	cloth.roughness = 0.95
 	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for x: float in Aud.FRONT_X:
-		Mk.box(r, Vector3(2.76, 0.07, 0.08), Vector3(x, Y + 2.48, BF + 0.2), bk.alu)
+	for i in Aud.GLASS_X.size() - 1:
+		var x := (float(Aud.GLASS_X[i]) + float(Aud.GLASS_X[i + 1])) / 2.0
+		var w := float(Aud.GLASS_X[i + 1]) - float(Aud.GLASS_X[i]) - 0.08
+		Mk.soft(r, Vector3(w, 0.085, 0.085), Vector3(x, Y + 2.545, BF + 0.13), bk.alu, 0.012)
 		var k := Node3D.new()
-		k.position = Vector3(x, Y + 2.45, BF + 0.2)
+		k.position = Vector3(x, Y + 2.51, BF + 0.13)
 		add_child(k)
-		Mk.box(k, Vector3(2.66, 1.0, 0.004), Vector3(0, -0.5, 0), cloth)
+		Mk.box(k, Vector3(w - 0.06, 1.0, 0.004), Vector3(0, -0.5, 0), cloth)
 		_blinds.append(k)
-		var bar := Mk.box(self, Vector3(2.68, 0.03, 0.03), Vector3(x, Y + 2.42, BF + 0.2), bk.alu) as MeshInstance3D
+		var bar := Mk.box(self, Vector3(w - 0.05, 0.03, 0.03), Vector3(x, Y + 2.48, BF + 0.13), bk.alu) as MeshInstance3D
 		_rolls.append(bar)
 	_blind_set()
 
 
 func _blind_set() -> void:
-	var l := 0.04 + blind * 1.86
+	var l := 0.03 + blind * 2.38
 	for k: Node3D in _blinds:
 		k.scale.y = l
 	for b: MeshInstance3D in _rolls:
-		b.position.y = Y + 2.45 - l
+		b.position.y = Y + 2.51 - l
 
 
 func _wall_panels(r: Node3D) -> void:
 	# 가운데 문 옆: 조정실 등 · 블라인드
-	var k: Node3D = bk._on(dyn, Vector3(1.12, Y + 1.3, 16.19), Vector3(0, 0, -1))
-	Mk.box(k, Vector3(0.4, 0.34, 0.014), Vector3(0, 0, 0.007), Mk.mat(Color("#23272c"), 0.45, 0.3))
+	var k: Node3D = bk._on(dyn, Vector3(0.96, Y + 1.24, 16.19), Vector3(0, 0, -1))
+	Mk.soft(k, Vector3(0.4, 0.36, 0.014), Vector3(0, 0, 0.007), Mk.mat(Color("#23272c"), 0.7, 0.2), 0.005)
 	_wbtn(k, "room:0", Vector3(0, 0.08, 0.02), Vector2(0.36, 0.15), "조정실 등", AMBER)
 	_wbtn(k, "blind:0", Vector3(0, -0.08, 0.02), Vector2(0.36, 0.15), "블라인드", BLUE)
 	# 스톱워치 (왼쪽 뒤 벽)
@@ -381,10 +507,10 @@ func _wall_panels(r: Node3D) -> void:
 
 func _power_covers() -> void:
 	for x: float in Aud.FRONT_X:
-		_off_quad(0, Vector2(2.6, 1.4625), Vector3(x, Y + 1.4, BF + 0.62 + 0.014), 0.0)
+		var t := deg_to_rad(Aud.FRONT_TILT)
+		_off_quad(0, Aud.FRONT_S, Vector3(x, Y + 0.58, BF + 0.52) + Vector3(0, 0.012 * cos(t) - 0.003 * sin(t), 0.012 * sin(t) + 0.003 * cos(t)), 0.0, Aud.FRONT_TILT)
 	for k in 9:
-		if k != 7:
-			_off_quad(1, Vector2(0.72, 0.405), Vector3(9.649, Y + 2.12 - int(k / 3.0) * 0.6, 13.95 + (k % 3) * 0.82), -90.0)
+		_off_quad(1, Vector2(0.784, 0.441), Room.mon_at(k) - Vector3(0.002, 0, 0), -90.0)
 
 
 ## 시험 신호기 수레: 누르면 나가는 화면(PGM · 로비 TV)에 색 막대가 20초 나온다
@@ -404,6 +530,7 @@ func _signal_cart(r: Node3D) -> void:
 	Mk.soft(r, Vector3(0.6, 0.37, 0.05), at + Vector3(-0.1, 1.15, -0.14), Mk.mat(Color("#141518"), 0.4), 0.01)
 	Mk.box(r, Vector3(0.2, 0.07, 0.12), at + Vector3(-0.1, 0.945, -0.14), steel)
 	a._screen(dyn, Vector2(0.55, 0.31), at + Vector3(-0.1, 1.15, -0.112), a._pgm_m)
+	Mk.soft(r, Vector3(0.4, 0.022, 0.23), at + Vector3(0.08, 0.9235, 0.14), Mk.mat(Color("#1d1f23"), 0.74, 0.1), 0.005)
 	_btn("bars:0", at + Vector3(0.08, 0.935, 0.14), Vector2(0.36, 0.2), "시험 신호", AMBER)
 	a._blk(Vector3(0.86, 1.3, 0.54), at + Vector3(0, 0.65, 0))
 	_bars = Control.new()
@@ -456,7 +583,7 @@ func _stage_model(r: Node3D) -> void:
 
 
 func _whiteboard(r: Node3D) -> void:
-	var at := Vector3(2.98, Y + 1.5, 16.19)
+	var at := Vector3(3.13, Y + 1.5, 16.19)
 	var k: Node3D = bk._on(r, at, Vector3(0, 0, -1))
 	Mk.box(k, Vector3(1.3, 0.95, 0.014), Vector3(0, 0, 0.008), Mk.mat(Color("#f6f7f6"), 0.15))
 	for s: float in [-1.0, 1.0]:
@@ -514,8 +641,6 @@ func _corners(r: Node3D) -> void:
 	Mk.box(dyn, Vector3(0.05, 0.02, 0.004), c + Vector3(0.07, 0.3, -0.212), m)
 	_leds["coffee:0"] = m
 	fl._usable("fx:bgear:coffee:0", Vector3(0.3, 0.4, 0.34), O + c + Vector3(0, 0.2, -0.05))
-	for i in 4:
-		bk._cab(r, Vector3(-9.55, Y, 9.5 + i * 0.95), -PI / 2.0, 0.9, 0.34, 0.8, Mk.mat(Color("#8a949c"), 0.45, 0.2), ["렌즈", "마이크", "케이블", "색지"][i])
 	# 서쪽 벽 앞쪽 · 동쪽 벽: 선반, 서랍장, 장비 상자
 	bk._wire_shelf(r, Vector3(9.42, Y, 9.15), PI / 2.0, 1.3, 0.45, 1.75, 41)
 	bk._cab(r, Vector3(9.46, Y, 10.25), PI / 2.0, 0.6, 0.42, 1.1, Mk.mat(Color("#7b858e"), 0.45, 0.2), "대본")
@@ -541,6 +666,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	var pl := fl.get_parent().get("player") as Node3D
 	var near: bool = pl != null and Aud.in_booth(pl.global_position)
+	room.tick(dt, near)
 	if sw_on:
 		sw_t += dt
 	if blind != blind_to:
@@ -573,6 +699,10 @@ func _process(dt: float) -> void:
 		if f[2] == "ch" and not bool(a.ch_on[f[3]]):
 			v = 0.0
 		(f[0] as Node3D).position.z = float(f[1]) + 0.12 - v * 0.24
+	for m: Array in _bars_lv:
+		var l := maxf(0.003, float(a.lv[m[1]]) * 0.24)
+		(m[0] as MeshInstance3D).scale.z = l
+		(m[0] as MeshInstance3D).position.z = float(m[2]) + 0.12 - l / 2.0
 	for m: Array in _meters:
 		var l := maxf(0.004, float(a.meter(m[1])) * 0.24)
 		var b: MeshInstance3D = m[0]
@@ -643,9 +773,12 @@ func _refresh() -> void:
 	for id: String in _leds:
 		var m: StandardMaterial3D = _leds[id]
 		var on := _lit(id)
-		if on != bool(m.get_meta("on", false)):
+		if not m.has_meta("on") or on != bool(m.get_meta("on")):
 			m.set_meta("on", on)
-			Aud._lamp(m, on, m.get_meta("col"))
+			if m.has_meta("key"):
+				_key_lamp(m, on, m.get_meta("col"))
+			else:
+				Aud._lamp(m, on, m.get_meta("col"))
 
 
 func _lit(id: String) -> bool:
@@ -767,6 +900,8 @@ func fx_prompt(id: String) -> String:
 			return "무대 막 %s" % ("열기" if a.curtain_to > 0.5 else "닫기")
 		"board":
 			return "판 넘기기"
+		"pb":
+			return "분전반 문 %s" % ("닫기" if room.pb_open else "열기")
 		"coffee":
 			return ["커피 내리기", "커피 내리는 중", "커피 마시기"][coffee]
 		"cap":
@@ -928,6 +1063,8 @@ func fx_use(id: String) -> String:
 		"board":
 			board = (board + 1) % 3
 			out = ""
+		"pb":
+			out = room.board_use()
 		"coffee":
 			match coffee:
 				0:
@@ -945,6 +1082,7 @@ func fx_use(id: String) -> String:
 		_:
 			return ""
 	Sfx.play("click", -10.0)
+	_tap(id.substr(9))
 	_refresh()
 	return out
 

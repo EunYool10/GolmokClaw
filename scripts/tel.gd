@@ -100,7 +100,7 @@ func build() -> void:
 	_phone(UP + 2, Vector3(148.0, 2.42, -7.65), -90.0)
 	_phone(UP + 3, Vector3(178.2, 2.37, -0.206), 0.0)
 	_phone(UP + 4, Vector3(168.348, 3.2, 22.5), 90.0)
-	_phone(UP + 5, Vector3(161.1, 8.07, 16.19), 0.0)
+	_phone(UP + 5, Vector3(161.48, 8.07, 16.19), 0.0)
 	fl.wc.bell_rang.connect(func(i: int, k: int) -> void:
 		_bell_q.append([i, k])
 		if _bell_f < 0:

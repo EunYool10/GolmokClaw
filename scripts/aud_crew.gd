@@ -184,9 +184,19 @@ func _rig(k: int) -> void:
 		pivot = base
 		if absf(base.x) > 5.0:
 			var sx := signf(base.x)
-			Mk.box(r, Vector3(0.03, 0.3, 0.22), Vector3(sx * 9.93, base.y - 0.2, base.z), steel)
-			Mk.box(r, Vector3(9.93 - absf(base.x) + 0.08, 0.05, 0.1), Vector3(sx * (9.93 + absf(base.x) - 0.08) / 2.0, base.y - 0.2, base.z), steel)
-			Mk.cyl(r, 0.04, 0.06, base + Vector3(0, -0.155, 0), blk, Vector3.ZERO, -1.0, 14)
+			# 1.29.0: 어두운 벽에서 카메라만 떠 보였다 → 밝은 회색의 벽판, 팔과 버팀대, 카메라 받침, 벽을 타고 오는 전선관
+			var gm := Mk.mat(Color("#c6cacd"), 0.55, 0.2)
+			var ax := absf(base.x)
+			Mk.soft(r, Vector3(0.06, 0.34, 0.2), Vector3(sx * 9.965, base.y - 0.24, base.z), gm, 0.008)
+			for sy: float in [-0.37, -0.11]:
+				for sz: float in [-0.07, 0.07]:
+					Mk.cyl(r, 0.009, 0.008, Vector3(sx * 9.932, base.y + sy, base.z + sz), steel, Vector3(0, 0, 90), -1.0, 6)
+			Mk.soft(r, Vector3(9.95 - ax + 0.09, 0.045, 0.085), Vector3(sx * (9.95 + ax - 0.09) / 2.0, base.y - 0.165, base.z), gm, 0.008)
+			Mk.tube(r, [Vector3(sx * 9.94, base.y - 0.36, base.z), Vector3(sx * (ax + 0.1), base.y - 0.185, base.z)], 0.014, gm)
+			Mk.cyl(r, 0.08, 0.016, base + Vector3(0, -0.135, 0), gm, Vector3.ZERO, -1.0, 24)
+			Mk.tube(r, [base + Vector3(sx * 0.06, -0.12, 0.03), base + Vector3(sx * 0.2, -0.125, 0.055), Vector3(sx * 9.94, base.y - 0.13, base.z + 0.05)], 0.006, blk)
+			Mk.soft(r, Vector3(0.07, 0.11, 0.11), Vector3(sx * 9.955, base.y + 0.0, base.z + 0.02), gm, 0.006)
+			Mk.cyl(r, 0.011, 1.1, Vector3(sx * 9.945, base.y + 0.6, base.z + 0.02), gm, Vector3.ZERO, -1.0, 12)
 		else:
 			Mk.cyl(r, 0.022, M - 0.26 - base.y - 0.12, Vector3(base.x, (M - 0.26 + base.y + 0.12) / 2.0, base.z), steel, Vector3.ZERO, -1.0, 12)
 			Mk.cyl(r, 0.08, 0.02, Vector3(base.x, M - 0.27, base.z), steel, Vector3.ZERO, -1.0, 16)
@@ -202,7 +212,12 @@ func _rig(k: int) -> void:
 		Mk.cyl(r, 0.05, 0.05, pivot + Vector3(0, -0.15, 0), blk, Vector3.ZERO, -1.0, 16)
 		Mk.tube(r, [pivot + Vector3(0.05, -0.15, 0.05), at + Vector3(0.12, 0.3, 0.12), at + Vector3(0.25, 0.01, 0.35), at + Vector3(0.6, 0.01, 0.6)], 0.008, blk)
 		a._blk(Vector3(0.75, 1.5, 0.75), at + Vector3(0, 0.75, 0))
+	if k >= STAFFED_COUNT:
+		Mk.cyl(r, 0.066, 0.045, pivot + Vector3(0, -0.108, 0), Mk.mat(Color("#dfe1e0"), 0.5, 0.1), Vector3.ZERO, 0.058, 24)
 	Mk.merge(r)
+	if k >= STAFFED_COUNT:
+		_ptz_rig(k, pivot, at)
+		return
 	# 머리 (함께 돈다): 유압 머리, 몸체, 렌즈와 후드, 뷰파인더 (뒤를 보는 화면), 손잡이, 앞뒤 탤리, 팬 막대 둘과 줌 · 초점 손잡이
 	var h := Node3D.new()
 	add_child(h)
@@ -258,6 +273,36 @@ static func mini_cam(p: Node3D, at: Vector3, tally: StandardMaterial3D) -> Node3
 	Mk.cyl(h, 0.033, 0.01, Vector3(0, 0, -0.07), Mk.mat(Color("#9a9ea4"), 0.35, 0.7), Vector3(90, 0, 0), -1.0, 16)
 	Mk.box(h, Vector3(0.016, 0.01, 0.016), Vector3(0, 0.044, -0.03), tally)
 	return h
+
+
+## 1.29.0: 원격 카메라의 머리: 사람이 잡는 팬 막대 없이, 둥근 목 위에서 도는 작은 회전 카메라 (옆 팔 둘, 둥근 몸통, 렌즈와 유리, 불, 번호)
+func _ptz_rig(k: int, pivot: Vector3, at: Vector3) -> void:
+	var rg: Array = RIGS[k]
+	var h := Node3D.new()
+	add_child(h)
+	var shell := Mk.mat(Color("#e3e5e4"), 0.5, 0.1)
+	var blk := Mk.mat(Color("#101114"), 0.35)
+	var tally: StandardMaterial3D = a._lamp_m()
+	Mk.sph(h, 0.055, Vector3(0, -0.07, 0), blk, Vector3(1, 0.7, 1), 18)
+	for sx: float in [-1.0, 1.0]:
+		Mk.soft(h, Vector3(0.022, 0.13, 0.085), Vector3(sx * 0.093, -0.02, 0.01), shell, 0.009)
+	Mk.soft(h, Vector3(0.166, 0.13, 0.17), Vector3.ZERO, shell, 0.045)
+	Mk.cyl(h, 0.05, 0.05, Vector3(0, 0, -0.095), blk, Vector3(90, 0, 0), -1.0, 24)
+	Mk.cyl(h, 0.053, 0.008, Vector3(0, 0, -0.118), Mk.mat(Color("#7f8488"), 0.35, 0.7), Vector3(90, 0, 0), -1.0, 24)
+	Mk.cyl(h, 0.038, 0.002, Vector3(0, 0, -0.1215), Mk.mat(Color("#1a2a44"), 0.08, 0.3), Vector3(90, 0, 0), -1.0, 22)
+	Mk.box(h, Vector3(0.05, 0.008, 0.012), Vector3(0, 0.061, -0.05), tally)
+	a._lbl(h, "%d" % (first + k + 1), Vector3(0.1045, -0.01, 0.01), 0.06, 0.045, Color("#24282d"), 90.0)
+	a._add_cam(pivot, h, Vector3(0, 0, -0.16), tally)
+	var i: int = a.cams.size() - 1
+	var c: Dictionary = a.cams[i]
+	c.man = false
+	c.remote = true
+	c.shot = "wide"
+	c.hold = 0.0
+	c.next = randf_range(1.0, 5.0)
+	c.home = a.aim_at(i, Vector3(0, 3.6, -7.0), 17.0)
+	a.set_angle(i, c.home)
+	rigs.append({"i": i, "op": null, "at": at, "jobs": rg[3], "bob": 0.0, "back": 0.0})
 
 
 func _mini_rig(k: int) -> void:
