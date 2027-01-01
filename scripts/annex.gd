@@ -14,7 +14,7 @@ const S0 := 5.42
 const RUN := 3.12
 const Z0 := 2.36
 const BACK := -3.5
-const BOARD_URL := "https://schoolfix.onrender.com/api/board"
+const BOARD_URL := "https://schoolfix-79e7.onrender.com/api/board"
 const WORD := {"pending": ["접수", Color("#a87412")], "reviewing": ["검토 중", Color("#a87412")], "assigned": ["담당 배정", Color("#2f6fd0")],
 	"scheduled": ["예정", Color("#2f6fd0")], "in_progress": ["처리 중", Color("#2f6fd0")], "completed": ["완료", Color("#2f8f5b")]}
 
