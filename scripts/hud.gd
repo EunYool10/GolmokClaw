@@ -2219,9 +2219,13 @@ func show_login(ctx := "menu", err := "", note := "") -> void:
 		var sync := ""
 		if cl != null and (cl as Cloud).on():
 			sync = " 기록은 같은 계정으로 로그인한 폰·PC와 맞춰져요." + ("" if str((cl as Cloud).last) == "" else " (" + str((cl as Cloud).last) + ")")
-		_login_text("이 계정으로 로그인되어 있어요." + sync)
+		# 1.28.0: 로그인 유지가 끝난 계정은 기록이 맞춰지지 않는다 → 다시 연결하는 단추
+		var off := str(Save.data.uid) == "" or str(Save.data.rt) == ""
+		_login_text("로그인이 끝나서 기록이 맞춰지지 않고 있어요. 다시 연결하면 계정의 기록이 이 기기에 적용돼요." if off else "이 계정으로 로그인되어 있어요." + sync)
 		_login_err(err)
-		first = _login_btn("이 계정으로 시작" if ctx == "title" else "닫기", "start" if ctx == "title" else "close", true)
+		if off:
+			_login_btn("Google 계정 다시 연결", "google_re", true)
+		first = _login_btn("이 계정으로 시작" if ctx == "title" else "닫기", "start" if ctx == "title" else "close", not off)
 		_login_btn("로그아웃", "logout", false)
 		_login_links([["이용약관", "terms"], ["개인정보 처리방침", "privacy"], ["기록 지우고 탈퇴", "leave"]])
 	_login_show(first)

@@ -140,7 +140,7 @@ func defaults() -> Dictionary:
 		"full": false, "quality": 1 if mobile() else 2, "frame": 0, "practice": false, "m_off": 0, "region": "", "sens10": 5, "hour_t": 0.0,
 		"first": {}, "stats": {}, "streak": 0, "best": 0, "day": 0, "days": 0, "opened": [], "dev": false,
 		"card": {}, "cards": 0, "room": {}, "bought": [], "style": {"claw": "claw_silver", "wall": "wall_cream", "rug": "rug_blue", "lamp": "lamp_warm"},
-		"gifts_in": [], "staff_got": {}, "food": {}, "food_mile": [], "todo": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "login_wait": {}, "agree": {}, "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 50, "voice_vol": 70, "tag_font": 0, "tag_col": 0, "rb_tag": false, "pa_voice": 0, "voice_listen": true,
+		"gifts_in": [], "staff_got": {}, "food": {}, "food_mile": [], "todo": {}, "free": false, "mile": [], "complete": false, "q_user": false, "q_auto": false, "big": [], "drinks": [], "punch": 0, "rhythm": 0, "locker": 0, "account": "", "login_asked": false, "uid": "", "rt": "", "owner": "", "login_wait": {}, "agree": {}, "t": 0.0, "intro_seen": 0, "nick": "", "look": "", "look_asked": false, "start_multi": false, "mic_dev": "Default", "out_dev": "Default", "mic_gain": 50, "voice_vol": 70, "tag_font": 0, "tag_col": 0, "rb_tag": false, "pa_voice": 0, "voice_listen": true,
 	}
 
 
@@ -252,6 +252,9 @@ func _read(d: Dictionary) -> void:
 	data.uid = uid if uid.length() <= 128 and RegEx.create_from_string("^[A-Za-z0-9]*$").search(uid) != null else ""
 	var rt := str(d.get("rt", ""))
 	data.rt = rt if rt.length() <= 4096 and data.uid != "" else ""
+	# 1.28.0: 이 기록이 어느 계정의 것인지 (다른 계정이나 게스트의 기록이면 로그인할 때 계정 기록을 바탕으로 합친다)
+	var ow := str(d.get("owner", data.uid))
+	data.owner = ow if ow.length() <= 128 and RegEx.create_from_string("^[A-Za-z0-9]*$").search(ow) != null else ""
 	var ag: Variant = d.get("agree", {})
 	if ag is Dictionary and str((ag as Dictionary).get("v", "")).length() in range(1, 21):
 		data.agree = {"v": str(ag.v), "t": _num(ag.get("t"), 0.0)}
@@ -579,6 +582,7 @@ func export_code() -> String:
 	d.erase("login_asked")
 	d.erase("uid")
 	d.erase("rt")
+	d.erase("owner")
 	d.erase("login_wait")
 	d.erase("practice")
 	var raw := JSON.stringify(d).to_utf8_buffer()
@@ -619,12 +623,13 @@ func parse_code(code: String) -> Dictionary:
 ## Replaces the record with one read by parse_code, keeping this device's settings.
 func apply_record(rec: Dictionary) -> void:
 	var keep := _keep_settings()
-	var me := [data.get("account", ""), data.get("login_asked", false), data.get("uid", ""), data.get("rt", ""), data.get("agree", {})]
+	var me := [data.get("account", ""), data.get("login_asked", false), data.get("uid", ""), data.get("rt", ""), data.get("agree", {}), data.get("owner", "")]
 	data = rec.duplicate(true)
 	data.account = me[0]
 	data.login_asked = me[1]
 	data.uid = me[2]
 	data.rt = me[3]
+	data.owner = me[5]
 	data.agree = me[4]  # 동의는 이 기기에서 한 것만 (다른 기기의 동의로 대신하지 않는다)
 	for k in keep:
 		if keep[k] != null:

@@ -1,5 +1,5 @@
 extends Node3D
-## 1.26.4: 대강당 카메라 기사 여덟 (1층 넷 · 2층 넷)과 그들이 잡는 카메라 (스위처의 CAM 4~11),
+## 1.26.4: 대강당 카메라 기사 여덟 (1층 넷. 1.28.0: 2층 넷은 바닥 앞 가장자리에 단 미니 카메라)과 그들이 잡는 카메라 (스위처의 CAM 4~11),
 ## 부조종실 직원과 오토 모드, 무대 효과 조명 (바닥의 움직이는 머리 여덟 · 앞 조명 봉의 번쩍이 둘).
 ## 좌표는 auditorium과 같이 O 기준이다 (이 노드는 auditorium 아래 제자리).
 ##
@@ -11,31 +11,32 @@ extends Node3D
 
 const STAGE := 1.0
 const L := 2.25
+const BF := 6.5
 const M := 6.65
 ## 인형이 보는 쪽: Plush 몸은 +z를 본다 (피아니스트가 rotation.y = PI/2로 건반 쪽 +x를 보는 것과 같다)
 const FACE := PI
 const O := Vector3(160.0, 0.0, 0.0)
 
 ## 사람이 잡는 카메라: [자리 이름, 받침 바닥, 받침대 높이, 맡은 앵글, 기사 인형, 몸 색, 배 색]
-const STAFFED_COUNT := 8
+const STAFFED_COUNT := 4
 ## 조정실 콘솔이 앞으로 옮겨진 만큼 (z 13.2 → 11.35): 직원과 손도 함께
 const DESK_DZ := -1.85
 const RIGS := [
 	# 1.27.1: 무대가 앞으로 나오면서 맨 앞 통로를 막고, 무대 앞 스피커에 화면이 가렸다 → 무대 앞 양 끝
-	["무대 앞 왼쪽", Vector3(-7.3, 1.0, -2.65), 0.0, ["piano", "hands", "q_k", "aud", "bow"], "bear", Color("#8a5a3b"), Color("#e2c19c")],
-	["무대 앞 오른쪽", Vector3(7.3, 1.0, -2.65), 0.0, ["piano", "q_all", "q_k", "aud", "bow"], "cat", Color("#efa04e"), Color("#fff4e4")],
-	["1층 뒤 왼쪽", Vector3(-9.45, 1.6875, 10.9), 0.3, ["wide", "stage", "piano", "curtain"], "penguin", Color("#33425f"), Color("#f7f6f1")],
-	["1층 뒤 오른쪽", Vector3(9.45, 1.6875, 10.9), 0.3, ["stage", "q_all", "hands", "piano"], "rabbit", Color("#f3f0ec"), Color("#f2b8c0")],
+	["무대 앞 왼쪽", Vector3(-6.45, 1.0, -2.95), 0.0, ["piano", "hands", "q_k", "aud", "bow"], "bear", Color("#8a5a3b"), Color("#e2c19c")],
+	["무대 앞 오른쪽", Vector3(6.45, 1.0, -2.95), 0.0, ["piano", "q_all", "q_k", "aud", "bow"], "cat", Color("#efa04e"), Color("#fff4e4")],
+	["1층 뒤 왼쪽", Vector3(-9.48, 1.6875, 10.9), 0.3, ["wide", "stage", "piano", "curtain"], "penguin", Color("#33425f"), Color("#f7f6f1")],
+	["1층 뒤 오른쪽", Vector3(9.48, 1.6875, 10.9), 0.3, ["stage", "q_all", "hands", "piano"], "rabbit", Color("#f3f0ec"), Color("#f2b8c0")],
 	# 1.27.1: 2층이 조정실로 넓어지면서 콘솔 뒤에 남아 있었다 → 앞 유리 바로 뒤, 렌즈가 모니터 사이로 나가는 자리
-	["2층 왼쪽 끝", Vector3(-8.5, M, 7.75), 0.3, ["wide", "bow", "stage", "curtain"], "pig", Color("#f6aab9"), Color("#fde3e8")],
-	["2층 왼쪽", Vector3(-4.0, M, 7.75), 0.3, ["stage", "piano", "q_all", "bow"], "panda", Color("#f6f5f1"), Color("#2a2a2e")],
-	["2층 오른쪽", Vector3(4.0, M, 7.75), 0.3, ["stage", "q_k", "hands", "bow"], "frog", Color("#7cc35a"), Color("#edf6cf")],
-	["2층 오른쪽 끝", Vector3(8.5, M, 7.75), 0.3, ["wide", "bow", "curtain", "stage"], "dog", Color("#d9b27c"), Color("#f6ead6")],
-	["원격 1", Vector3(-8.7, 1, -10.4), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
-	["원격 2", Vector3(8.7, 1, -10.4), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
-	["원격 3", Vector3(-8.7, 1, -8.1), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["2층 앞 왼쪽 끝", Vector3(-8.5, M - 0.13, BF - 0.34), 0.0, ["wide", "bow", "stage", "curtain"], "pig", Color("#f6aab9"), Color("#fde3e8")],
+	["2층 앞 왼쪽", Vector3(-4.9, M - 0.13, BF - 0.34), 0.0, ["stage", "piano", "q_all", "bow"], "panda", Color("#f6f5f1"), Color("#2a2a2e")],
+	["2층 앞 오른쪽", Vector3(4.9, M - 0.13, BF - 0.34), 0.0, ["stage", "q_k", "hands", "bow"], "frog", Color("#7cc35a"), Color("#edf6cf")],
+	["2층 앞 오른쪽 끝", Vector3(8.5, M - 0.13, BF - 0.34), 0.0, ["wide", "bow", "curtain", "stage"], "dog", Color("#d9b27c"), Color("#f6ead6")],
+	["원격 1", Vector3(-7.75, 1, -10.6), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 2", Vector3(7.75, 1, -10.6), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 3", Vector3(-8.7, 1, -8.66), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
 	["원격 4", Vector3(8.7, 1, -8.1), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
-	["원격 5", Vector3(-8.7, 1, -5.8), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
+	["원격 5", Vector3(-8.85, 1, -5.95), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
 	["원격 6", Vector3(8.7, 1, -5.8), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
 	["원격 7", Vector3(-9.4, 3.2, -2.6), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
 	["원격 8", Vector3(9.4, 3.2, -2.6), 0.0, ["stage", "piano", "q_all", "aud", "bow"]],
@@ -107,19 +108,23 @@ func build_rest() -> void:
 
 
 func _rig(k: int) -> void:
+	if k >= STAFFED_COUNT and k < 8:
+		_mini_rig(k)
+		return
 	var rg: Array = RIGS[k]
 	var base: Vector3 = rg[1]
 	var rise := float(rg[2])
 	var at := base + Vector3(0, rise, 0)
 	var r := Node3D.new()
 	add_child(r)
+	r.set_meta("rig", k)
 	var blk := Mk.mat(Color("#17181b"), 0.5)
 	var steel := Mk.mat(Color("#3a3d42"), 0.4, 0.6)
 	var alu := Mk.mat(Color("#9a9ea4"), 0.35, 0.7)
 	# 받침대 (2층 · 1층 뒤): 검은 앞판, 회색 카펫 윗면, 알루미늄 모서리, 2층은 옆 · 뒤 난간과 뒤 발판
 	if rise > 0.0:
 		# 1층 뒤는 옆 통로 끝 (폭 1 m)이라 좁게
-		var w := 0.9
+		var w := 0.9 if base.y > 4.0 else 0.8
 		var d := 0.95 if base.y < 4.0 else 0.65
 		var oz := 0.1 if base.y < 4.0 else 0.05
 		var c := at + Vector3(0, -rise / 2.0, oz)
@@ -151,6 +156,7 @@ func _rig(k: int) -> void:
 		var bb := pm.get_aabb()
 		var sc := 1.42 / maxf(bb.size.y, 0.01)
 		op = Node3D.new()
+		op.set_meta("rig", k)
 		add_child(op)
 		var mi := MeshInstance3D.new()
 		mi.mesh = pm
@@ -237,6 +243,40 @@ func _rig(k: int) -> void:
 	_place_op(rigs[rigs.size() - 1])
 
 
+## 1.28.0: 2층 바닥 앞 가장자리에 다는 미니 카메라. 유리보다 아래에 있어 부조종실에서 무대를 보는 눈을 가리지 않는다.
+## 받침은 p에, 도는 머리는 돌려준다. at은 도는 축
+static func mini_cam(p: Node3D, at: Vector3, tally: StandardMaterial3D) -> Node3D:
+	var m := Mk.mat(Color("#272b30"), 0.4, 0.4)
+	var z1: float = BF - 0.14
+	Mk.box(p, Vector3(0.1, 0.13, 0.012), Vector3(at.x, at.y - 0.03, z1 - 0.006), m)
+	Mk.box(p, Vector3(0.03, 0.02, z1 - at.z), Vector3(at.x, at.y - 0.08, (z1 + at.z) / 2.0), m)
+	Mk.cyl(p, 0.022, 0.03, at + Vector3(0, -0.06, 0), m, Vector3.ZERO, -1.0, 14)
+	var h := Node3D.new()
+	p.add_child(h)
+	Mk.soft(h, Vector3(0.085, 0.08, 0.12), Vector3.ZERO, m, 0.014)
+	Mk.cyl(h, 0.03, 0.05, Vector3(0, 0, -0.08), Mk.mat(Color("#0d0d0f"), 0.2), Vector3(90, 0, 0), -1.0, 16)
+	Mk.cyl(h, 0.033, 0.01, Vector3(0, 0, -0.07), Mk.mat(Color("#9a9ea4"), 0.35, 0.7), Vector3(90, 0, 0), -1.0, 16)
+	Mk.box(h, Vector3(0.016, 0.01, 0.016), Vector3(0, 0.044, -0.03), tally)
+	return h
+
+
+func _mini_rig(k: int) -> void:
+	var rg: Array = RIGS[k]
+	var at: Vector3 = rg[1]
+	var tally: StandardMaterial3D = a._lamp_m()
+	a._add_cam(at, mini_cam(self, at, tally), Vector3(0, 0, -0.12), tally)
+	var i: int = a.cams.size() - 1
+	var c: Dictionary = a.cams[i]
+	c.man = false
+	c.remote = true
+	c.shot = "wide"
+	c.hold = 0.0
+	c.next = randf_range(1.0, 5.0)
+	c.home = a.aim_at(i, Vector3(0, 3.6, -7.0), 17.0)
+	a.set_angle(i, c.home)
+	rigs.append({"i": i, "op": null, "at": at, "jobs": rg[3], "bob": 0.0, "back": 0.0})
+
+
 func _fixed(k: int) -> void:
 	var x := -7.5 + (k % 5) * 3.75
 	# 1.27.1: 마지막 다섯은 조정실 천장이 되어 바닥만 찍었다 → 무대 틀 위 벽에서 객석을 본다
@@ -263,6 +303,9 @@ func _place_op(rd: Dictionary) -> void:
 	var op: Node3D = rd.op
 	var bob := sin(_t * 1.3 + float(rd.bob)) * 0.006
 	op.position = (rd.at as Vector3) + Basis(Vector3.UP, yaw) * Vector3(0.06, 0, float(rd.back)) + Vector3(0, bob, 0)
+	# 1.28.0: 1층 뒤 기사가 옆 벽에 묻히지 않게
+	if absf((rd.at as Vector3).x) > 9.4:
+		op.position.x = clampf(op.position.x, -9.5, 9.5)
 	op.rotation = Vector3(-0.06 if c.has("to") else 0.0, yaw + FACE, 0)
 
 
@@ -521,6 +564,24 @@ func fx_use(id: String) -> String:
 		set_auto(not auto_dir)
 		return "직원: 제가 화면이랑 효과 조명을 알아서 볼게요." if auto_dir else "직원: 이제 직접 하세요. 저는 옆에서 볼게요."
 	return ""
+
+
+## 1.28.0: 기사에게 부탁해 다음 장면을 바로 잡는다 (k: 기사 번호)
+func ask_shot(k: int) -> String:
+	var rd: Dictionary = rigs[k]
+	var i := int(rd.i)
+	var c: Dictionary = a.cams[i]
+	if i == a.pgm or (a.mix > 0.0 and i == a.pvw):
+		return "기사: 지금 나가는 중이라 그대로 잡고 있을게요."
+	var pool: Array = rd.jobs
+	var key: String = pool[(pool.find(str(c.shot)) + 1) % pool.size()]
+	var tg := _target(key)
+	c.shot = key
+	c.to = a.aim_at(i, tg[0], float(tg[1]))
+	c.spd = 1.8
+	c.hold = 0.0
+	c.next = 20.0
+	return "기사: 네, %s 화면으로 잡을게요." % shot_of(i).get_slice(" · ", 1)
 
 
 # --- 효과 조명 -------------------------------------------------------------------------------------------

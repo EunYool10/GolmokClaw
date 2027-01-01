@@ -1,7 +1,7 @@
 extends Node3D
 ## The arcade: intro, title, first-person walking, and standing at a claw machine.
 
-const VERSION := "1.27.3"
+const VERSION := "1.28.0"
 const VERSION_URL := "https://eunyool10.github.io/GolmokClaw/version.json"
 const PAGE_URL := "https://eunyool10.github.io/GolmokClaw/"
 const EYE := 1.56
@@ -1228,6 +1228,11 @@ func _end_intro(fast := false) -> void:
 				hud.show_login("title")
 		elif not Save.agreed():
 			hud.show_consent("title")  # 1.19.0 전에 로그인한 사람에게도 한 번 묻는다
+		elif _resume_login():
+			hud.login_ctx = "title"
+			hud.login_wait()
+		elif str(Save.data.uid) == "" or str(Save.data.rt) == "":
+			hud.show_login("title")  # 1.28.0: 로그인 유지가 끝난 계정
 	if fast:
 		hud.set_fade(0.0)
 	else:
@@ -4063,13 +4068,21 @@ func _login_choice(kind: String) -> void:
 		"google":
 			_agree_now = false
 			hud.show_consent(hud.login_ctx)
+		"google_re":
+			_agree_now = false
+			if not Save.agreed():
+				hud.show_consent(hud.login_ctx)
+			elif google.start(false):
+				hud.login_wait()
+			else:
+				hud.show_login(hud.login_ctx, "로그인 창을 열지 못했어요. 잠시 뒤 다시 해 주세요")
 		"agree_no":
 			if str(Save.data.account) != "":
 				Save.logout()
 				cloud.forget()
 			hud.show_login(hud.login_ctx)
 		"agree_go":
-			if str(Save.data.account) != "":
+			if str(Save.data.account) != "" and str(Save.data.rt) != "":
 				Save.agree()
 				cloud.pull()
 				_login_done()
@@ -4153,6 +4166,7 @@ func _google_done(ok: bool, email: String, err: String) -> void:
 		if hud.login.visible:
 			hud.show_login(hud.login_ctx, err)
 		return
+	var was := str(Save.data.account)
 	if Save.login(email) != "":
 		hud.show_login(hud.login_ctx, "이 계정으로는 로그인할 수 없어요")
 		return
@@ -4160,6 +4174,8 @@ func _google_done(ok: bool, email: String, err: String) -> void:
 	Save.data.rt = google.last_rt
 	if _agree_now:
 		Save.agree()
+	elif was != str(Save.data.account):
+		Save.data.agree = {}  # 동의는 계정마다
 	Save.save()
 	cloud.forget()
 	cloud.pull()
@@ -4168,6 +4184,9 @@ func _google_done(ok: bool, email: String, err: String) -> void:
 		for mm in machines:
 			(mm as Machine).set_lamps(Save.miss((mm as Machine).pset()))
 	Sfx.play("chime")
+	if not Save.agreed():
+		hud.show_consent(hud.login_ctx)
+		return
 	_login_done()
 	Save.rainbow_once()
 	hud.toast_msg("운영진 계정으로 로그인했어요. 모든 인형을 도감에 넣었어요" if admin else "%s 계정으로 로그인했어요" % email.get_slice("@", 0), 4.5)

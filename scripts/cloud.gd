@@ -23,6 +23,9 @@ var _since := 999.0
 var _sig := ""
 var _applying := false
 var _after: Array = []
+## 1.28.0: 이번에 온라인 기록을 한 번이라도 확인했는지. 확인하기 전에는 올리지 않는다 (이 기기의 빈 기록이 계정 기록을 덮어쓰지 않게)
+var _seen := false
+var _retry := 0.0
 
 
 func _ready() -> void:
@@ -40,6 +43,8 @@ func forget() -> void:
 	_id_token = ""
 	_id_until = 0.0
 	dirty = false
+	_seen = false
+	_retry = 0.0
 	last = ""
 
 
@@ -69,6 +74,12 @@ func _on_changed() -> void:
 
 func _process(dt: float) -> void:
 	_since += dt
+	# 로그인했는데 아직 온라인 기록을 못 봤으면 (인터넷이 끊긴 때) 30초마다 다시 본다
+	if not _seen and not busy and on():
+		_retry -= dt
+		if _retry <= 0.0:
+			pull()
+		return
 	if dirty and not busy and on():
 		_wait -= dt
 		if _wait <= 0.0 and _since >= GAP:
@@ -158,6 +169,7 @@ func pull() -> void:
 	if busy or not on():
 		return
 	busy = true
+	_retry = 30.0
 	_with_token(func(tok: String) -> void:
 		if tok == "":
 			busy = false
@@ -166,23 +178,39 @@ func pull() -> void:
 			func(ok: bool, code: int, j: Variant) -> void:
 				busy = false
 				if ok and code == 404:
+					_seen = true
+					_mine()
 					push()
 					return
 				if not ok or code != 200 or not (j is Dictionary):
 					_status("동기화하지 못했어요. 인터넷 연결을 확인해 주세요")
 					return
+				_seen = true
 				var fields: Variant = (j as Dictionary).get("fields")
 				var code_s := ""
 				if fields is Dictionary and (fields as Dictionary).get("save") is Dictionary:
 					code_s = str(((fields as Dictionary).save as Dictionary).get("stringValue", ""))
 				var rec := Save.parse_code(code_s)
 				if rec.is_empty():
+					_mine()
 					push()
 					return
 				_settle(rec)))
 
 
+## 이제 이 기록은 지금 로그인한 계정의 것이다
+func _mine() -> void:
+	if str(Save.data.owner) != str(Save.data.uid):
+		Save.data.owner = Save.data.uid
+		Save.save()
+
+
 func _settle(rec: Dictionary) -> void:
+	# 1.28.0: 이 계정으로 처음 로그인한 기기: 게스트로 켠 시각이 더 늦어도 계정 기록이 바탕이다.
+	# 전에는 방금 켠 빈 기록이 더 새것으로 여겨져 계정의 코인 · 판 수 · 이름 · 캐릭터가 적용되지 않았다
+	if str(Save.data.owner) != str(Save.data.uid):
+		_adopt(rec)
+		return
 	var cloud_newer := float(rec.get("t", 0.0)) > float(Save.data.t) + 1.0
 	var local_newer := float(Save.data.t) > float(rec.get("t", 0.0)) + 1.0
 	var res: Array
@@ -207,6 +235,24 @@ func _settle(rec: Dictionary) -> void:
 		push()
 	else:
 		_status("동기화됨")
+
+
+func _adopt(rec: Dictionary) -> void:
+	var m: Dictionary = merge(rec, Save.data)[0]
+	for k in ["coins", "plays", "wins", "best", "cards", "days"]:
+		m[k] = maxi(int(m.get(k, 0)), int(Save.data.get(k, 0)))
+	for k in ["nick", "look"]:
+		if str(m.get(k, "")) == "":
+			m[k] = Save.data.get(k, "")
+	_applying = true
+	Save.apply_record(m)
+	Save.data.t = Save.now()
+	_mine()
+	Save.save()
+	_applying = false
+	_sig = _signature()
+	pulled.emit()
+	push()
 
 
 ## base plus the collection of other: [record, whether other added anything].
@@ -282,6 +328,9 @@ func erase(cb: Callable) -> void:
 
 func push() -> void:
 	if busy or not on():
+		return
+	if not _seen:
+		pull()
 		return
 	busy = true
 	dirty = false

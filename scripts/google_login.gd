@@ -55,7 +55,9 @@ func start(agree := false) -> bool:
 			break
 	if port == 0:
 		_server = null
-		return false
+		# 1.28.0: 이 컴퓨터의 포트를 하나도 못 쓰면 서버로만 넘겨받는다
+		if not relay_on():
+			return false
 	_state = Crypto.new().generate_random_bytes(16).hex_encode()
 	busy = true
 	_until = Time.get_unix_time_from_system() + WAIT
@@ -82,11 +84,11 @@ func resume(state: String, until: float) -> bool:
 
 ## r=1: 이 게임은 서버에 맡긴 로그인을 찾아갈 수 있다 (예전 게임은 바로 넘기는 길만 쓴다).
 func page_url() -> String:
-	return PAGE + "#p=%d&s=%s&r=1" % [port, _state]
+	return PAGE + "#p=%d&s=%s&r=1" % [port if port > 0 else int(PORTS[0]), _state]
 
 
 func reopen() -> void:
-	if busy and port > 0:
+	if busy and _state != "":
 		OS.shell_open(page_url())
 
 

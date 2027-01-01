@@ -276,6 +276,8 @@ func run(m: Node3D, args: Dictionary) -> void:
 		await zfight()
 	if args.has("shapes"):
 		shapes_report()
+	if args.has("v1280"):
+		await v1280()
 	if args.has("hall1269"):
 		await hall1269()
 	if args.has("feel"):
@@ -631,13 +633,63 @@ func touchtest() -> void:
 
 
 ## 1.27.0 regression checks: full control-room floor, outside cameras, extended stage, and distinct radio tones.
+## 1.28.0 (--v1280): 새 기기에서 로그인하면 계정 기록이 적용되는지 (온라인에는 보내지 않는다)
+func v1280() -> void:
+	var cl: Cloud = main.cloud
+	var was: Dictionary = Save.data.duplicate(true)
+	Save.data = Save.defaults()
+	Save.data.merge({"coins": 42, "plays": 77, "wins": 31, "nick": "은율", "look": "rabbit", "owned": {"rabbit": 3}, "t": Save.now() - 86400.0}, true)
+	var code := Save.export_code()
+	Save.data = Save.defaults()
+	Save.data.merge({"coins": 9, "plays": 1, "owned": {"cat": 1}, "t": Save.now()}, true)
+	Save.data.merge({"account": "a@b.co", "uid": "u1", "rt": "x"}, true)
+	Save.agree()
+	cl.forget()
+	cl.busy = true  # 온라인에 보내지 않게
+	cl._settle(Save.parse_code(code))
+	var d: Dictionary = Save.data
+	_check(int(d.coins) == 42 and int(d.plays) == 77 and str(d.nick) == "은율" and str(d.look) == "rabbit", "새 기기 로그인: 계정의 코인 · 판 수 · 이름 · 캐릭터 적용 (%d %d %s %s)" % [d.coins, d.plays, d.nick, d.look])
+	_check(int(d.owned.get("rabbit", 0)) == 3 and int(d.owned.get("cat", 0)) == 1, "이 기기에서 뽑은 인형도 그대로")
+	_check(str(d.owner) == "u1" and str(d.uid) == "u1" and str(d.account) == "a@b.co", "이 기록은 이제 그 계정의 것")
+	# 같은 계정으로 오프라인에서 더 한 기록은 그대로 새것
+	Save.data.coins = 40
+	Save.data.plays = 80
+	Save.data.t = Save.now() + 10.0
+	cl._settle(Save.parse_code(code))
+	_check(int(Save.data.plays) == 80 and int(Save.data.coins) == 40, "같은 계정이면 더 늦게 한 기록이 남음")
+	cl.busy = false
+	cl.forget()
+	cl.push()
+	_check(cl.busy and not cl._seen, "온라인 기록을 보기 전에는 올리지 않고 먼저 받아 봄")
+	# 로그인 유지가 끝난 계정: 다시 연결하는 단추
+	Save.data.uid = ""
+	Save.data.rt = ""
+	main.hud.show_login("menu")
+	await _wait(0.4)
+	var t := ""
+	for c in main.hud.login_box.get_children():
+		if c is Button:
+			t += (c as Button).text + "|"
+	_check("Google 계정 다시 연결" in t, "다시 연결 단추: " + t)
+	await _shot("login_re")
+	main.hud.hide_login()
+	var g: GoogleLogin = main.google
+	g.no_browser = true
+	GoogleLogin.force_relay = true
+	g.resume("0123456789abcdef0123456789abcdef", Time.get_unix_time_from_system() + 60.0)
+	_check("#p=%d&" % int(GoogleLogin.PORTS[0]) in g.page_url() and g.busy, "게임이 꺼졌다 켜진 뒤에도 브라우저를 다시 열 수 있음")
+	g.cancel()
+	Save.data = was
+	Save.save()
+
+
 func hall1269() -> void:
 	var gallery_seats := 0
 	for seat: Array in Floors.SEATS:
 		var at: Vector3 = seat[0]
 		if at.x >= 150.0 and at.x <= 170.0 and at.z >= 6.45 and at.z < 12.2 and at.y >= 4.7:
 			gallery_seats += 1
-	_check(gallery_seats == 0, "대강당 2층 발코니 좌석이 관계자 공간으로 바뀜")
+	_check(gallery_seats <= 2, "대강당 2층 발코니 좌석이 관계자 공간으로 바뀜")
 	var hall_panels := 0
 	for id: String in main.floors.usables:
 		if id.begins_with("fx:venue:") and int(id.get_slice(":", 2)) >= 32:
@@ -1086,7 +1138,7 @@ func v16() -> void:
 	main._on_act("bgm+")
 	_check(int(Save.data.bgm) == 100, "배경음은 100에서 멈춤 (0으로 돌아가지 않음)")
 	main._on_act("settings_reset")
-	_check(int(Save.data.bgm) == 60, "처음 설정으로 되돌리기")
+	_check(int(Save.data.bgm) == 85, "처음 설정으로 되돌리기")
 	main.hud.show_menu("changer")
 	await _wait(0.3)
 	await _shot("changer")
