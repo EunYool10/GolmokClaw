@@ -123,6 +123,15 @@ if (!fromGame) {
           $('back').focus();
           return;
         }
+        if (sent) {
+          // 게임이 서버에서 바로 찾아간다. 찾아가지 못하면 아래 단추로 직접 넘긴다.
+          $('lead').textContent = '게임 창으로 돌아가세요. 몇 초 안에 로그인돼요.';
+          say('');
+          $('back').textContent = '게임에서 로그인되지 않으면 누르기';
+          $('back').href = loop;
+          $('back').hidden = false;
+          return;
+        }
         $('lead').textContent = phone ? '이제 골목 뽑기방을 다시 열어 주세요. 열면 바로 로그인돼요.' : '게임 창으로 돌아가세요.';
         say(phone ? '' : '게임으로 돌아가는 중…');
         location.replace(loop);

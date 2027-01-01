@@ -1,17 +1,17 @@
 {
-  "version": "1.27.3",
+  "version": "1.28.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "평범한 말을 나쁜 말이나 급한 말로 알아듣던 문제 수정",
+  "notes": "Google 로그인 수정 · 부조종실에 누를 수 있는 장비 75가지 · 막힌 문과 겹친 카메라 수정",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.3/GolmokClaw-1.27.3-windows.zip",
-      "sha256": "3db6541bf29d17d0ce33bb09ea855039fde2d93bb32c726d0487df14d6c59d0b",
-      "size": 98362824
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.28.0/GolmokClaw-1.28.0-windows.zip",
+      "sha256": "00e015cb541d38dea8eb0f666313b5e5a67fe62403983764f75dccd256118f2e",
+      "size": 98402076
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.27.3/GolmokClaw-1.27.3.apk",
-      "sha256": "8adb2e74fcf4990d0aa73645ccde3fbf6a18732dd376d2351c17ffec9c9b462d",
-      "size": 88190660
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.28.0/GolmokClaw-1.28.0.apk",
+      "sha256": "aada8bbad252dc56ad678d4374e5ab74205cbbce2df139b1ac687de221f17653",
+      "size": 88231775
     }
   }
 }
