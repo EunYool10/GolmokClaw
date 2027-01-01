@@ -1,17 +1,17 @@
 {
-  "version": "1.28.0",
+  "version": "1.29.0",
   "page": "https://eunyool10.github.io/GolmokClaw/",
-  "notes": "Google 로그인 수정 · 부조종실에 누를 수 있는 장비 75가지 · 막힌 문과 겹친 카메라 수정",
+  "notes": "문화회관 부조종실 · 무대 · 객석 · 로비 새 단장, 겹치던 물건 정리",
   "files": {
     "windows": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.28.0/GolmokClaw-1.28.0-windows.zip",
-      "sha256": "00e015cb541d38dea8eb0f666313b5e5a67fe62403983764f75dccd256118f2e",
-      "size": 98402076
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.29.0/GolmokClaw-1.29.0-windows.zip",
+      "sha256": "642f9d06ff8e7b750c05b2c87b3fd41dda042261279b7cdf5e2ae1bc700460cf",
+      "size": 98453828
     },
     "android": {
-      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.28.0/GolmokClaw-1.28.0.apk",
-      "sha256": "aada8bbad252dc56ad678d4374e5ab74205cbbce2df139b1ac687de221f17653",
-      "size": 88231775
+      "url": "https://github.com/EunYool10/GolmokClaw/releases/download/v1.29.0/GolmokClaw-1.29.0.apk",
+      "sha256": "eca2f983c0116a96a97d6a90d0ee8e3cb5ab465b848a9e51aaaf024d1aae7625",
+      "size": 88285333
     }
   }
 }
